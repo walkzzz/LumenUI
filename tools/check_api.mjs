@@ -4,7 +4,7 @@
 //   2. lumen_corpus() 给出 8 屏原文；
 //   3. lumen_render(src) 一次拿齐 boxes+diags，且与 lumen_layout/lumen_check 两条老路径等价；
 //   4. 8 屏盒表与 native 落盘 layout_*.json 逐字段一致（不是「看着差不多」）；
-//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63。
+//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63；\n//   6. 命中测试：最深盒中心必命中同深度、path 一致；点空白必 hit=false。
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -19,8 +19,8 @@ const contract = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json
 // 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
 // 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
 vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
-const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version } = globalThis;
-const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version };
+const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest } = globalThis;
+const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest };
 const missing = Object.entries(need).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
 if (missing.length) {
   console.log(`FAIL 缺导出函数：${missing.join(', ')}（检查 moon.pkg 的 exports 或 format）`);
@@ -104,5 +104,34 @@ for (const c of corpus) {
   ? ok(`逐行闸门 62/63（行数 ${lines}）与 P8 一致`)
   : bad(`逐行闸门期望 62/63 共 63 行，实得 ${passed}/${lines}`);
 
-console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+
+// 7) 命中测试：点得动才算真 UI
+{
+  let bad7 = 0;
+  for (const c of corpus) {
+    const boxes = JSON.parse(lumen_render(c.source)).boxes;
+    if (!boxes.length) continue;
+    const maxDepth = Math.max(...boxes.map((b) => b.depth));
+    const deepest = boxes.filter((b) => b.depth === maxDepth);
+    for (const d of deepest) {
+      const cx = Math.floor(d.x + d.w / 2);
+      const cy = Math.floor(d.y + d.h / 2);
+      const h = JSON.parse(lumen_hittest(c.source, cx, cy));
+      const pathOk = Array.isArray(h.path) && h.path.length === h.depth + 1 && h.path[h.path.length - 1] === h.id;
+      if (!h.hit || h.depth !== maxDepth || !pathOk) {
+        bad7++;
+        console.log(`FAIL ${c.name} 最深盒 ${d.id} 中心(${cx},${cy}) 命中 ${JSON.stringify(h)}`);
+      }
+    }
+  }
+  bad7 === 0 ? ok('命中测试：每屏最深盒中心均命中同深度且 path 自洽')
+             : bad(`命中测试 ${bad7} 处不符`);
+
+  const empty = JSON.parse(lumen_hittest(corpus[0].source, -5, -5));
+  const far = JSON.parse(lumen_hittest(corpus[0].source, 9999, 9999));
+  (!empty.hit && !far.hit && empty.depth === -1 && empty.path.length === 0)
+    ? ok('点空白与屏外均为 hit=false（不返回最近的盒）')
+    : bad(`空白点击没有被如实拒绝：${JSON.stringify(empty)} / ${JSON.stringify(far)}`);
+}console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
+

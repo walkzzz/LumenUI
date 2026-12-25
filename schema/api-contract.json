@@ -1,19 +1,33 @@
 {
-  "apiVersion": "1.1.0",
+  "apiVersion": "1.2.0",
   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
   "exports": [
     "lumen_version",
     "lumen_render",
     "lumen_layout",
     "lumen_check",
-    "lumen_corpus"
+    "lumen_corpus",
+    "lumen_hittest"
   ],
   "renderShape": {
     "version": "string",
     "mounted": "int",
     "rejected": "int",
     "deferred": "int",
-    "boxes": "array<{id,kind,x,y,w,h,depth,label,src,size}>",
+    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size}>",
     "diags": "array<{code,line,msg}>"
-  }
+  },
+  "hitShape": {
+    "hit": "bool",
+    "id": "string（未命中为空串）",
+    "kind": "string",
+    "depth": "int（未命中为 -1）",
+    "path": "array<string> 从最外到最内的盒 id，供事件冒泡"
+  },
+  "hitRules": [
+    "半开区间：含左/上，不含右/下（与 Canvas 铺贴一致）",
+    "同深度重叠取后者（后画的在上）",
+    "点空返回 hit=false，不返回最近的盒"
+  ]
 }
+

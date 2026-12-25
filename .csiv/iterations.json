@@ -1,0 +1,69 @@
+{
+  "at": "2026-12-25T15:59:12Z",
+  "task": "M1B",
+  "proposals": [
+    {
+      "kind": "doc",
+      "file": "references/经验库.md",
+      "action": "[项目:major] 项目未纳入 git，cΔ 无变更集可算，H 结构上不可达",
+      "id": "PROP-001",
+      "at": "2026-12-25T15:59:12Z"
+    },
+    {
+      "kind": "doc",
+      "file": "references/经验库.md",
+      "action": "记录问题 ISS-issuesjsonl-122326a0: 关闭问题.py 关闭时不写 closed_at，MTTR τ 结构性不可测",
+      "id": "PROP-002",
+      "at": "2026-12-25T15:59:12Z"
+    },
+    {
+      "kind": "doc",
+      "file": "references/经验库.md",
+      "action": "[项目:major] 旧口径把 ..DEFAULT_COLUMN 判 E0，导致 02_product_list 整屏无根、画不出",
+      "id": "PROP-003",
+      "at": "2026-12-25T15:59:12Z"
+    },
+    {
+      "kind": "doc",
+      "file": "references/经验库.md",
+      "action": "[项目:major] Row 的自动高度算成了子宽累加，03_detail 被撑到 360x968",
+      "id": "PROP-004",
+      "at": "2026-12-25T15:59:12Z"
+    },
+    {
+      "kind": "doc",
+      "file": "references/经验库.md",
+      "action": "[项目:major] moon test 默认不收集 foreign_library 包的测试，cmd/api 的 A01-A04 静默漏跑",
+      "id": "PROP-005",
+      "at": "2026-12-25T15:59:12Z"
+    },
+    {
+      "kind": "doc",
+      "file": "references/经验库.md",
+      "action": "[项目:major] 宿主用 lumen_layout+lumen_check 两次跨界取数，且接口无版本号：产物与页面版本错配时只会安静画出错几何，无检出力",
+      "id": "PROP-006",
+      "at": "2026-12-25T15:59:12Z"
+    },
+    {
+      "kind": "doc",
+      "file": "references/经验库.md",
+      "action": "记录问题 ISS-issuesjsonl-ae392105: 度量.py 在 H 不可测（status=insufficient-data）时拒绝 --write：metrics.json 的 history 恒为空，趋势与 H 无法回溯",
+      "id": "PROP-007",
+      "at": "2026-12-25T15:59:12Z"
+    },
+    {
+      "kind": "doc",
+      "file": "references/经验库.md",
+      "action": "记录问题 ISS-issuesjsonl-b5f153d4: sync_publish --mode audit 的 AUD-7 未过：理论覆盖 47/48，GATEEFFECT 未钉住，另有 EFF-001..005 悬空用例",
+      "id": "PROP-008",
+      "at": "2026-12-25T15:59:12Z"
+    }
+  ],
+  "skipped": {
+    "project-minor": 15,
+    "other": 0
+  },
+  "applied": [],
+  "regression": null,
+  "converged": null
+}

@@ -13,6 +13,9 @@ pub struct CheckResult {
   rejected : Int
   deferred : Int
   diags : Array[Diag]
+  /// 单趟解析的结论：这一趟挂上来的节点。`mount_nodes` 只是它的视图，
+  /// 不再第二次扫文本——否则「诊断」与「几何」来自两次解析。
+  nodes : Array[Node]
 }
 
 ///|
@@ -277,6 +280,7 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
   let ids : Array[String] = []
   let kinds : Array[(String, String)] = []
   let diags : Array[Diag] = []
+  let nodes : Array[Node] = []
   let mut mounted = 0
   let mut rejected = 0
   let mut deferred = 0
@@ -300,6 +304,7 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
           rejected = rejected + 1
         } else {
           mounted = mounted + 1
+          nodes.push(nd)
           ids.push(nd.id)
           kinds.push((nd.id, nd.kind))
           if soft {
@@ -313,5 +318,6 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
     }
     ln = ln + 1
   }
-  { mounted, rejected, deferred, diags }
+  { mounted, rejected, deferred, diags, nodes }
 }
+

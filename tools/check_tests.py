@@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
 
 # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
 FORCED_PACKAGES = {
-    "walkzzz/lumen-moon/cmd/api": 5,
+    "walkzzz/lumen-moon/cmd/api": 7,
 }
-DEFAULT_MIN_TESTS = 47
+DEFAULT_MIN_TESTS = 49
 
 TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
 
@@ -95,4 +95,5 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
 

@@ -27,6 +27,19 @@
       ` · 现算 8 屏 ${layoutMs.toFixed(1)}ms（拒绝行 ${rejected}）` +
       ` · 绘制 Canvas2D · 越界 ${r.over} · ${line}`;
     document.title = `Lumen LIVE ${r.screens} 屏 · API ${ver} · 越界 ${r.over}`;
+
+    // M1-C：命中测试接上——点哪一屏就问哪一屏，几何与命中同源（都是 MoonBit 算的）。
+    document.querySelectorAll('canvas').forEach((cv, i) => {
+      cv.addEventListener('click', (ev) => {
+        const rect = cv.getBoundingClientRect();
+        const x = Math.round((ev.clientX - rect.left) / rect.width * cv.width);
+        const y = Math.round((ev.clientY - rect.top) / rect.height * cv.height);
+        const h = JSON.parse(window.lumen_hittest(corpus[i].source, x, y));
+        stats.dataset.hit = h.id;
+        stats.textContent = stats.textContent.replace(/ · 命中 .*$/, '') +
+          (h.hit ? ` · 命中 ${h.id}（${h.kind}）冒泡 ${h.path.join('→')}` : ` · 命中 无（${x},${y}）`);
+      });
+    });
   };
   mount();
 })();

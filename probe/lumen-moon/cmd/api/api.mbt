@@ -2,14 +2,15 @@
 /// M0-D 的 `console.log` 通道是临时办法；有导出符号才算库。
 ///
 /// 导出契约（构建会生成 `api.d.ts`；版本号与 `schema/api-contract.json` 对齐）：
-///   lumen_version()      -> "1.1.0"
+///   lumen_version()      -> "1.2.0"
 ///   lumen_render(source) -> {version, mounted, rejected, deferred, boxes:[...], diags:[...]}
 ///   lumen_layout(source) -> 盒表 JSON 数组（保留给只需要几何的宿主）
 ///   lumen_check(source)  -> {mounted, rejected, deferred, diags:[...]}
 ///   lumen_corpus()       -> [{"name":"01_login","source":"...\n..."}]
+///   lumen_hittest(source, x, y) -> {hit, id, kind, depth, path:[...]}  （M1-C）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
-const API_VERSION : String = "1.1.0"
+const API_VERSION : String = "1.2.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -63,13 +64,12 @@ pub fn lumen_version() -> String {
   API_VERSION
 }
 
-/// M1-B 的主调用：一次拿齐「几何 + 诊断 + 版本」，省掉宿主两次跨界。
-/// 注意内部仍然解析两遍（check_file 一遍、mount_nodes 一遍），代价见规格卡实测。
+/// 主调用：一次拿齐「几何 + 诊断 + 版本」，省掉宿主两次跨界。
+/// M1-C：只解析一趟——`check_file` 的结论里就带着挂上来的节点，
+/// 几何与诊断因此必然同源，不会再出现「诊断说 A、几何按 B 画」。
 pub fn lumen_render(source : String) -> String {
-  let lines = split_lines(source)
-  let r = @lib.check_file(lines)
-  let nodes = @lib.mount_nodes(lines)
-  let boxes = @lib.layout_screen(nodes)
+  let r = @lib.check_file(split_lines(source))
+  let boxes = @lib.layout_screen(r.nodes)
   "{\"version\":\"" + API_VERSION + "\",\"mounted\":" + r.mounted.to_string() +
   ",\"rejected\":" + r.rejected.to_string() + ",\"deferred\":" +
   r.deferred.to_string() + ",\"boxes\":" + @lib.layout_json(boxes) +
@@ -89,6 +89,29 @@ pub fn lumen_check(source : String) -> String {
   "{\"mounted\":" + r.mounted.to_string() + ",\"rejected\":" +
   r.rejected.to_string() + ",\"deferred\":" + r.deferred.to_string() +
   ",\"diags\":" + diags_json(r.diags) + "}"
+}
+
+/// 命中测试（M1-C）：点在哪、命中最内层哪个盒、冒泡链是什么。
+/// 点空白如实回 `hit:false` —— 不返回「最近的盒」。
+pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
+  let r = @lib.check_file(split_lines(source))
+  let boxes = @lib.layout_screen(r.nodes)
+  match @lib.hit_test(boxes, x, y) {
+    None => "{\"hit\":false,\"id\":\"\",\"kind\":\"\",\"depth\":-1,\"path\":[]}"
+    Some(h) => {
+      let mut path = ""
+      let mut first = true
+      for id in @lib.hit_path(boxes, x, y) {
+        if !first {
+          path = path + ","
+        }
+        first = false
+        path = path + "\"" + jesc(id) + "\""
+      }
+      "{\"hit\":true,\"id\":\"" + jesc(h.id) + "\",\"kind\":\"" + jesc(h.kind) +
+      "\",\"depth\":" + h.depth.to_string() + ",\"path\":[" + path + "]}"
+    }
+  }
 }
 
 /// 内置 8 屏语料原文，宿主页面不必重复抄用例。
@@ -113,3 +136,4 @@ pub fn lumen_corpus() -> String {
   }
   out + "]"
 }
+

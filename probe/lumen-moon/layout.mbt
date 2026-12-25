@@ -7,6 +7,9 @@
 pub struct Box {
   id : String
   kind : String
+  /// 声明的父 id（根为空串）。命中链必须走这里，不能靠矩形包含猜祖先——
+  /// 05_dialog 的 row2 与按钮区重叠，靠包含关系会把兄弟错认成祖先（实测踩过）。
+  parent : String
   x : Int
   y : Int
   w : Int
@@ -387,6 +390,7 @@ fn emit(
   out.push({
     id: node.id,
     kind: node.kind,
+    parent: node.parent,
     x: fx,
     y: fy,
     w,
@@ -553,6 +557,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       esc(b.id) +
       "\",\"kind\":\"" +
       esc(b.kind) +
+      "\",\"parent\":\"" +
+      esc(b.parent) +
       "\",\"x\":" +
       b.x.to_string() +
       ",\"y\":" +
@@ -575,31 +581,74 @@ pub fn layout_json(boxes : Array[Box]) -> String {
 }
 
 ///|
-/// 从协议文本挂出组件表（坏行整行丢弃，与 check_file 的 fatal 口径一致）
+/// 从协议文本挂出组件表（坏行整行丢弃，与 check_file 的 fatal 口径一致）。
+/// M1-C：不再自己扫一遍文本——直接取 `check_file` 那一趟挂上来的节点。
+/// 两份重复的 fatal 判定曾经各自维护，改一处漏一处的风险太高。
 pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
-  let ids : Array[String] = []
-  let out : Array[Node] = []
-  let mut ln = 1
-  for raw in lines {
-    let (node, ds) = check_line(raw, ln, ids, [])
-    let mut fatal = false
-    for d in ds {
-      if d.code == "E0" || d.code == "E1a" || d.code == "E1b" || d.code == "E1c" {
-        fatal = true
+  check_file(lines).nodes
+}
+
+///|
+/// 命中测试（M1-C）：返回点 (x, y) 命中的最内层盒；都没命中给 None。
+/// 口径：矩形含左/上边、不含右/下边（半开区间），与 Canvas 铺贴一致；
+/// 同深度重叠取后者（后画的在上）。不返回「最近的盒」——点空就是空。
+pub fn hit_test(boxes : Array[Box], x : Int, y : Int) -> Box? {
+  let mut best : Box? = None
+  for b in boxes {
+    let inside = x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
+    if inside {
+      match best {
+        None => best = Some(b)
+        Some(cur) =>
+          if b.depth >= cur.depth {
+            best = Some(b)
+          }
       }
     }
-    match node {
-      Some(n) =>
-        if !fatal {
-          out.push(n)
-          ids.push(n.id)
+  }
+  best
+}
+
+///|
+/// 命中链：从根到命中的盒，按**声明的 parent** 回溯，供页面做事件冒泡。
+/// 不能用「矩形包含」推祖先：兄弟盒重叠时会把并列的兄弟错认成祖先
+/// （05_dialog 的 row2 y=72..120 与按钮 y=61..105 重叠，实测按包含推出
+/// `root/bg/confirm/row2/acts/ok` 这条假链，被 check_api 抓红）。
+pub fn hit_path(boxes : Array[Box], x : Int, y : Int) -> Array[String] {
+  let out : Array[String] = []
+  match hit_test(boxes, x, y) {
+    None => ()
+    Some(h) => {
+      let chain : Array[String] = []
+      let mut cur_id = h.id
+      let mut alive = true
+      while alive && chain.length() <= h.depth {
+        chain.push(cur_id)
+        let mut pid = ""
+        let mut found = false
+        for b in boxes {
+          if b.id == cur_id {
+            pid = b.parent
+            found = true
+          }
         }
-      None => ()
+        if found && pid != "" {
+          cur_id = pid
+        } else {
+          alive = false
+        }
+      }
+      // 上面得到「命中 → 根」，翻过来才是冒泡顺序
+      let mut i = chain.length() - 1
+      while i >= 0 {
+        out.push(chain[i])
+        i = i - 1
+      }
     }
-    ln = ln + 1
   }
   out
 }
+
 
 
 

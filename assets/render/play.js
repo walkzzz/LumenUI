@@ -50,9 +50,35 @@
   btn('next').addEventListener('click', () => show(idx + 1));
   btn('reset').addEventListener('click', () => show(idx));
 
+  // M1-C：点一下就问 MoonBit 命中了哪个盒（含冒泡链），页面自己不算几何。
+  const cv = document.querySelector('#grid canvas');
+  function onClick(ev) {
+    if (!cv) return;
+    const rect = cv.getBoundingClientRect();
+    const x = Math.round((ev.clientX - rect.left) / rect.width * cv.width);
+    const y = Math.round((ev.clientY - rect.top) / rect.height * cv.height);
+    const h = JSON.parse(window.lumen_hittest(ta.value, x, y));
+    const line = h.hit
+      ? `命中 ${h.id}（${h.kind}, depth ${h.depth}）· 冒泡链 ${h.path.join(' → ')}`
+      : `(${x},${y}) 没命中任何盒 · 冒泡链为空`;
+    diag.textContent += `\n[click ${x},${y}] ${line}`;
+    window.__LAST_HIT = h;
+  }
+  document.getElementById('grid').addEventListener('click', onClick);
+
   // 支持 play.html#07_error 直接打开某一屏（截图取证与分享都用得上）
   const h = decodeURIComponent(location.hash.slice(1));
   const hit = h ? corpus.findIndex((c) => c.name === h) : -1;
   show(hit >= 0 ? hit : 0);
+
+  // 支持 play.html?hit=200,80 用脚本复现一次点击（无头截图也留得下证据）
+  const q = new URLSearchParams(location.search).get('hit');
+  if (q) {
+    const [x, y] = q.split(',').map(Number);
+    const r = JSON.parse(window.lumen_hittest(ta.value, x, y));
+    diag.textContent += r.hit
+      ? `\n[click ${x},${y}] 命中 ${r.id}（${r.kind}, depth ${r.depth}）· 冒泡链 ${r.path.join(' → ')}`
+      : `\n[click ${x},${y}] 没命中任何盒 · 冒泡链为空`;
+  }
   window.__PLAY = { render, show, version: ver };
 })();

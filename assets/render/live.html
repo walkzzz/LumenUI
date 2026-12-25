@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lumen LIVE · MoonBit 在页面内运行（M0-D）</title>
+<style>
+  :root { --ink:#111827; --line:#cbd5e1; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:#f1f5f9; color:var(--ink);
+         font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  p.sub { margin:0 0 20px; font-size:13px; color:#475569; }
+  #grid { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+  figure { margin:0; }
+  figcaption { font-size:12px; color:#334155; margin-bottom:6px; }
+  canvas { display:block; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  #stats { margin-top:18px; font-size:12px; color:#334155; }
+</style>
+</head>
+<body>
+  <h1>Lumen LIVE · MoonBit 在页面内运行</h1>
+  <p class="sub">本页加载 <code>moon_live.js</code>（<code>cmd/web</code> 的 js 产物）。布局由 MoonBit 在浏览器里现算，Canvas 只负责画。</p>
+  <div id="grid"></div>
+  <div id="stats">等待 MoonBit 输出…</div>
+  <script>
+    // MoonBit 的 println 在 js 后端落到 console.log，先劫持再加载产物
+    window.__LUMEN_LINES = [];
+    window.__LUMEN_LOG = console.log.bind(console);
+    console.log = function (...args) { window.__LUMEN_LINES.push(args.join(' ')); };
+  </script>
+  <script src="moon_live.js"></script>
+  <script src="lumen_canvas.js"></script>
+  <script src="live.js"></script>
+</body>
+</html>

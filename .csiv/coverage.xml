@@ -6,7 +6,7 @@
   <packages>
     <package name="." line-rate="0.739482">
       <classes>
-        <class name="check.mbt" filename="probe/lumen-moon/check.mbt" line-rate="0.768595">
+        <class name="check.mbt" filename="probe/lumen-moon/probe/lumen-moon/check.mbt" line-rate="0.768595">
           <lines>
             <line number="20" hits="332"/>
             <line number="25" hits="156"/>
@@ -131,7 +131,7 @@
             <line number="311" hits="2"/>
           </lines>
         </class>
-        <class name="parse.mbt" filename="probe/lumen-moon/parse.mbt" line-rate="0.864198">
+        <class name="parse.mbt" filename="probe/lumen-moon/probe/lumen-moon/parse.mbt" line-rate="0.864198">
           <lines>
             <line number="19" hits="3185"/>
             <line number="24" hits="2638"/>
@@ -216,13 +216,13 @@
             <line number="202" hits="94"/>
           </lines>
         </class>
-        <class name="corpus.mbt" filename="probe/lumen-moon/corpus.mbt" line-rate="1.000000">
+        <class name="corpus.mbt" filename="probe/lumen-moon/probe/lumen-moon/corpus.mbt" line-rate="1.000000">
           <lines>
             <line number="4" hits="2"/>
             <line number="89" hits="1"/>
           </lines>
         </class>
-        <class name="layout.mbt" filename="probe/lumen-moon/layout.mbt" line-rate="0.752212">
+        <class name="layout.mbt" filename="probe/lumen-moon/probe/lumen-moon/layout.mbt" line-rate="0.752212">
           <lines>
             <line number="22" hits="623"/>
             <line number="23" hits="1576"/>
@@ -452,7 +452,7 @@
             <line number="554" hits="0"/>
           </lines>
         </class>
-        <class name="render.mbt" filename="probe/lumen-moon/render.mbt" line-rate="0.000000">
+        <class name="render.mbt" filename="probe/lumen-moon/probe/lumen-moon/render.mbt" line-rate="0.000000">
           <lines>
             <line number="5" hits="0"/>
             <line number="6" hits="0"/>
@@ -462,7 +462,7 @@
             <line number="13" hits="0"/>
           </lines>
         </class>
-        <class name="report.mbt" filename="probe/lumen-moon/report.mbt" line-rate="0.000000">
+        <class name="report.mbt" filename="probe/lumen-moon/probe/lumen-moon/report.mbt" line-rate="0.000000">
           <lines>
             <line number="4" hits="0"/>
             <line number="5" hits="0"/>
@@ -508,7 +508,7 @@
             <line number="125" hits="0"/>
           </lines>
         </class>
-        <class name="schema.mbt" filename="probe/lumen-moon/schema.mbt" line-rate="1.000000">
+        <class name="schema.mbt" filename="probe/lumen-moon/probe/lumen-moon/schema.mbt" line-rate="1.000000">
           <lines>
             <line number="30" hits="95"/>
             <line number="35" hits="134"/>
@@ -520,10 +520,10 @@
             <line number="54" hits="416"/>
           </lines>
         </class>
-        <class name="lumen-moon.mbt" filename="probe/lumen-moon/lumen-moon.mbt" line-rate="nan">
+        <class name="lumen-moon.mbt" filename="probe/lumen-moon/probe/lumen-moon/lumen-moon.mbt" line-rate="nan">
           <lines></lines>
         </class>
-        <class name="schema_gen.mbt" filename="probe/lumen-moon/schema_gen.mbt" line-rate="1.000000">
+        <class name="schema_gen.mbt" filename="probe/lumen-moon/probe/lumen-moon/schema_gen.mbt" line-rate="1.000000">
           <lines>
             <line number="8" hits="106"/>
             <line number="13" hits="135"/>
@@ -641,7 +641,7 @@
             <line number="185" hits="1"/>
           </lines>
         </class>
-        <class name="cmd\main\main.mbt" filename="probe/lumen-moon/cmd\main\main.mbt" line-rate="0.000000">
+        <class name="cmd\main\main.mbt" filename="probe/lumen-moon/probe/lumen-moon/cmd\main\main.mbt" line-rate="0.000000">
           <lines>
             <line number="3" hits="0"/>
             <line number="4" hits="0"/>

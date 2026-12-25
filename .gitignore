@@ -23,3 +23,6 @@ __pycache__/
 
 # 会话/工具产物
 .openseek/
+
+# M0-D：cmd/web 的 js 产物副本（9.6MB 构建物，构建时 Copy-Item 生成）
+assets/render/moon_live.js

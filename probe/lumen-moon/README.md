@@ -73,3 +73,17 @@ python tools\build_viewer.py            # 双后端逐盒比对 + 生成 screens
 新增规则 B10 主轴溢出保护、B11 Row 自动高度取最高子（原实现把宽度加进高度，03 屏被撑到 968）、
 B12 Dialog 标题占位（否则按钮压标题）。页面内**不运行 MoonBit**（布局在 node 里算），
 「MoonBit 在页面内运行」属 M0-D。
+
+## M0-D 页面内运行（MoonBit 在浏览器里算布局）
+
+```powershell
+moon build --target js --release
+Copy-Item "_build\js\release\build\cmd\web\web.js" ..\..\assets\render\moon_live.js -Force
+# 截图：chrome --headless=new --screenshot=assets\render\canvas_live.png assets\render\live.html
+```
+
+两条路线都试过：**wasm-gc 不可当库**（EXPORTS 仅 `_start`，IMPORTS 含 fs/time/spectest）；
+**js 产物可用**——普通脚本、无 `export`/`require`、唯一宿主依赖 `globalThis.crypto`、入口在文件末尾。
+页面加载前劫持 `console.log` 收 `SCREEN|名字|盒数|JSON` 行，交给 `lumen_canvas.js` 作画。
+结果：8 屏 / 62 盒 / 越界 0，与 M0-C 一致。抽取绘制层时 `viewer.html` 漏引 `lumen_canvas.js`
+导致白屏，被截图当场逮到并修复（D-REG-01）。详见 `docs\规格卡-M0-D-页面内运行.md`。

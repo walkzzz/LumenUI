@@ -89,3 +89,20 @@ Copy-Item "_build\js\release\build\cmd\web\web.js" ..\..\assets\render\moon_live
 但这是离屏原地重绘的 CPU 时间，不含上屏合成，**不能当 60 fps 判据**。抽取绘制层时 `viewer.html` 漏引 `lumen_canvas.js`
 导致白屏，被截图当场逮到并修复（D-REG-01）。详见 `docs\规格卡-M0-D-页面内运行.md`。
 
+
+## M1-A 导出函数（布局核变成可调用的库）
+
+```powershell
+cd probe\lumen-moon
+moon build --target js --release
+Copy-Item "_build\js\release\build\cmd\api\api.js" ..\..\assets\render\lumen_api.js -Force
+cd ..\..
+node tools\check_api.mjs     # 必须 RESULT OK
+python tools\check_pages.py  # 必须 errors=0
+```
+
+`cmd\api` 用 `pkgtype(kind: "foreign_library")` + `options(link: { "js": { "format": "iife", "exports": [...] } })`
+导出 `lumen_layout(source)` / `lumen_check(source)` / `lumen_corpus()`（iife 挂 `globalThis`，
+这样 `file://` 双击也能用；esm 会被 CORS 拦）。页面 `live.html` 改成真调用，
+`play.html` 是 playground：左源码右布局，改一行就能立刻看到几何变化。
+门禁 `tools\check_api.mjs` 把「8/8 屏逐字段与 native 一致 + 62/63 逐行闸门 + E1c/E0 负例」变成可复跑判定。

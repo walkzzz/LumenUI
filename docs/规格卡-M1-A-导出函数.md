@@ -101,3 +101,37 @@ python tools\check_pages.py     # 页面装载顺序，必须 errors=0
 & $chrome --headless=new --force-device-scale-factor=2 --window-size=1400,900 `
   --screenshot="$PWD\assets\render\canvas_play.png" "file:///D:/forMoonbit365/LumenUI/assets/render/play.html#07_error"
 ```
+
+## 九、测试收集陷阱（本轮最重要的发现之一）
+
+`cmd/api` 声明 `pkgtype(kind: "foreign_library")` 后，**默认 `moon test` 不收集它的测试**：
+
+```
+$ moon test
+Total tests: 42, passed: 42, failed: 0      ← 当时对外报的"全绿"
+$ moon test -p walkzzz/lumen-moon/cmd/api
+Total tests: 4, passed: 4, failed: 0        ← A01–A04 其实从没跑过
+```
+
+这条陷阱有两层伤害：
+1. **「全绿」掩盖了未测**：A01–A04 断言的是导出函数的契约（JSON 盒数、错误码、语料换行转义），
+   恰恰是最该测的地方，却是唯一没跑的地方；
+2. **变更覆盖率被系统性低估**：`cΔ` 只有 **0.2143**，因为 `api.mbt` 的新增行一条都没被执行。
+   补跑后同一变更集升到 **0.9048**（38/42 可判语句），跨过 0.6 阈值——这说明此前的低分
+   不是「代码没测」，而是「测试没跑」。
+
+处置（定律 7：只修代码 = 白修）→ 门禁 `tools\check_tests.py`：
+
+| 规则 | 判定 |
+|---|---|
+| 默认包集 | 0 失败，且用例数 ≥ 46（低于基线即报「用例被删或包被漏收集」） |
+| `cmd/api` | 必须能被 `-p` 跑起且 ≥ 4 个用例 |
+| 登记完整性 | 仓库内所有含 `*_test.mbt`/`*_wbtest.mbt` 的包都必须在检查表里（排除 `.mooncakes` 与 `_build`） |
+
+正反双向实测：正常 `rc=0`；临时把 `api_wbtest.mbt` 改名后
+`FAIL 默认包集只有 42 个用例，低于基线 46` + `FAIL cmd/api 只有 0 个用例`，`rc=2`。
+
+覆盖率口径也随之固化（`.csiv/cov_m1a3.sh`）：
+`moon test --enable-coverage` + `moon test -p walkzzz/lumen-moon/cmd/api --enable-coverage`
+→ `moon coverage report -f cobertura -o .csiv/coverage.xml`（`-o` 不能省，否则 stdout 为空）。
+变更集用 `git diff <上一提交>..HEAD` 固定，避免「已提交所以 diff 为空、cΔ 不可测」。

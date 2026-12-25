@@ -85,5 +85,7 @@ Copy-Item "_build\js\release\build\cmd\web\web.js" ..\..\assets\render\moon_live
 两条路线都试过：**wasm-gc 不可当库**（EXPORTS 仅 `_start`，IMPORTS 含 fs/time/spectest）；
 **js 产物可用**——普通脚本、无 `export`/`require`、唯一宿主依赖 `globalThis.crypto`、入口在文件末尾。
 页面加载前劫持 `console.log` 收 `SCREEN|名字|盒数|JSON` 行，交给 `lumen_canvas.js` 作画。
-结果：8 屏 / 62 盒 / 越界 0，与 M0-C 一致。抽取绘制层时 `viewer.html` 漏引 `lumen_canvas.js`
+结果：8 屏 / 62 盒 / 越界 0，与 M0-C 一致；页内自测「200 次重绘共 19.7ms ≈ 0.012ms/屏」——
+但这是离屏原地重绘的 CPU 时间，不含上屏合成，**不能当 60 fps 判据**。抽取绘制层时 `viewer.html` 漏引 `lumen_canvas.js`
 导致白屏，被截图当场逮到并修复（D-REG-01）。详见 `docs\规格卡-M0-D-页面内运行.md`。
+

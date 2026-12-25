@@ -127,5 +127,25 @@
     return { screens: docs.length, over, boxes: total };
   }
 
-  window.LumenCanvas = { mount, drawBox };
+  // 帧时间实测：用一个画布反复重绘全部屏，量「一次完整重绘」的墙钟时间。
+  // 只量绘制（几何已在 MoonBit 侧算完），不量布局——这是 M0 出关判据要的口径。
+  function bench(docs, passes) {
+    const W = Math.max(...docs.map(d => Math.max(...d.boxes.map(b => b.x + b.w))));
+    const H = Math.max(...docs.map(d => Math.max(...d.boxes.map(b => b.y + b.h))));
+    const cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    const ctx = cv.getContext('2d');
+    const drawAll = () => {
+      docs.forEach(d => { ctx.clearRect(0, 0, cv.width, cv.height); d.boxes.forEach(b => drawBox(ctx, b)); });
+    };
+    drawAll();                                   // 预热，避免首帧编译开销污染样本
+    const passes2 = passes || 200;               // 次数要够多，否则被 performance.now 的 0.1ms 量化吃掉
+    const t0 = performance.now();
+    for (let i = 0; i < passes2; i++) drawAll();
+    const total = performance.now() - t0;
+    const ms = total / passes2;                   // 一次「8 屏全画」的毫秒数
+    return { total, passes: passes2, ms, perScreen: ms / docs.length, quantized: total < 2 };
+  }
+
+  window.LumenCanvas = { mount, drawBox, bench };
 })();

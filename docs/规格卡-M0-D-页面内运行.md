@@ -73,6 +73,7 @@ EXPORTS  [_start]            ← 只有这一个，没有任何业务函数
 | D3 | 几何无越界 | 越界 0 | PASS（0） |
 | D4 | 失败可观测 | MoonBit 未跑时页面显式报错 | PASS（代码路径 + 文案存在） |
 | D5 | 离线路径不回归 | `viewer.html` 仍出 8 屏 | PASS（截图复核） |
+| D6 | 绘制耗时可见 | 页内报出「N 次重绘共 X ms」 | 实测 200 次共 **19.7 ms** ≈ 0.012 ms/屏（DPR2） |
 
 证据：`assets\render\canvas_live.png`（在线）、`assets\render\canvas_8screens.png`（离线回归）。
 
@@ -101,6 +102,9 @@ EXPORTS  [_start]            ← 只有这一个，没有任何业务函数
    且 Dialog 宽度撑满全屏没有 max-width。属视觉规格缺失，不影响 D1–D5。
 4. **wasm-gc 路线未作废到底**：本轮只证明「现状产物不能当库」，没证明「MoonBit 永远出不了 wasm 库」。
    若 M2 真要 wasm，需另开实验（`moon.pkg` 的 link/exports 配置或上游支持）。
+5. **D6 的 0.012 ms/屏不是帧率**：这是在离屏画布上把同一批盒「原地重绘 200 次」的 CPU 时间，
+   同位置重复绘制会被浏览器缓存掉不少光栅化成本，且**不含上屏合成**。它只能证明「绘制调用不是瓶颈」，
+   `60 fps` 这条 M0 出关判据仍未测——要测必须在真窗口里用 `requestAnimationFrame` 长跑并计丢帧，属于 M2。
 
 ## 七、复现
 

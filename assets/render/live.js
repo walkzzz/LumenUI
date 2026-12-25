@@ -16,9 +16,14 @@
       return;
     }
     const r = window.LumenCanvas.mount(docs);
+    const b = window.LumenCanvas.bench(docs, 200);
+    // 只报「绘制调用」的 CPU 时间：不含光栅化上屏与合成，故不换算成 fps（换算会骗人）
+    const line = b.quantized
+      ? `绘制 200 次共 ${b.total.toFixed(1)}ms（低于时钟精度，不可当帧率）`
+      : `绘制 200 次共 ${b.total.toFixed(1)}ms ≈ ${b.perScreen.toFixed(3)}ms/屏（未含上屏合成）`;
     document.getElementById('stats').textContent +=
-      ` · 布局来源 MoonBit(js 产物在页面内运行) · 绘制 Canvas2D · 越界 ${r.over}`;
-    document.title = `Lumen LIVE ${r.screens} 屏 · 越界 ${r.over}`;
+      ` · 布局来源 MoonBit(js 产物在页面内运行) · 绘制 Canvas2D · 越界 ${r.over} · ${line}`;
+    document.title = `Lumen LIVE ${r.screens} 屏 · 越界 ${r.over} · ${b.perScreen.toFixed(2)}ms/屏`;
   };
   mount();
 })();

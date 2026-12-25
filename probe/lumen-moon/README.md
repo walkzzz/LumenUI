@@ -59,3 +59,17 @@ python tools\paint_layout.py assets\render\layout_*.json --sheet assets\render\c
 
 协议变更 CR-001（N4）：`..BASE` 进语法闸门前剥除，语义 = 用 schema 默认值补齐。
 原因是 `..DEFAULT_COLUMN` 按旧口径报 E0 会让 02 屏整屏无根、画不出东西。
+
+## M0-C Canvas 真渲染
+
+```powershell
+moon build --target js --release
+node _build\js\release\build\cmd\web\web.js > ..\..\.csiv\js_screens.txt   # js 后端算 8 屏
+python tools\build_viewer.py            # 双后端逐盒比对 + 生成 screens.js
+# 截图：Chrome --headless=new --screenshot=assets\render\canvas_8screens.png viewer.html
+```
+
+结果：双后端 **8/8 一致**（62 盒）、浏览器**越界 0**、单测 41/41。
+新增规则 B10 主轴溢出保护、B11 Row 自动高度取最高子（原实现把宽度加进高度，03 屏被撑到 968）、
+B12 Dialog 标题占位（否则按钮压标题）。页面内**不运行 MoonBit**（布局在 node 里算），
+「MoonBit 在页面内运行」属 M0-D。

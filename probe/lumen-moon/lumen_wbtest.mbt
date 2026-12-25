@@ -434,3 +434,52 @@ test "L15 08_profile 屏不溢出：所有盒在 360 宽内" {
   }
   assert_eq(idx, 1)
 }
+
+///|
+test "L16 Row 主轴溢出保护：子宽夹到剩余宽度，画布不被撑出" {
+  let ns = [
+    mk("Row", "root", "", [("width", "300"), ("height", "60")]),
+    mk("Text", "t1", "root", [("text", "\"手冲咖啡壶 500ml\""), ("size", "20")]),
+    mk("Button", "b1", "root", [("label", "\"收藏\"")]),
+  ]
+  let bs = layout_screen(ns)
+  for b in bs {
+    assert_true(b.x + b.w <= 300)
+  }
+}
+
+///|
+test "L17 三屏（03_detail）在 360 宽内不再溢出" {
+  let screens = corpus()
+  for s in screens {
+    if s.0 == "03_detail" {
+      for b in layout_screen(mount_nodes(s.1)) {
+        assert_true(b.x + b.w <= 360)
+      }
+    }
+  }
+}
+
+///|
+test "L18 Row 自动高度取最高子节点，不是宽度累加" {
+  let ns = [
+    mk("Row", "root", "", [("width", "300"), ("padding", "10")]),
+    mk("Button", "b1", "root", [("label", "\"A\"")]),
+    mk("Text", "t1", "root", [("text", "\"短\"")]),
+  ]
+  let bs = layout_screen(ns)
+  assert_eq(find_box(bs, "root").h, 10 + 44 + 10)
+}
+
+///|
+test "L19 Dialog 标题占位：子内容从标题下方开始" {
+  let ns = [
+    mk("Dialog", "dlg", "", [("title", "\"确认删除？\""), ("width", "300")]),
+    mk("Row", "acts", "dlg", [("height", "44")]),
+  ]
+  let bs = layout_screen(ns)
+  let d = find_box(bs, "dlg")
+  let a = find_box(bs, "acts")
+  assert_eq(a.y, d.y + 24 + 30)
+  assert_eq(d.h, 24 + 30 + 44 + 24)
+}

@@ -118,6 +118,16 @@ fn pad_of(kind : String, fields : Array[(String, String)]) -> Int {
 }
 
 ///|
+/// Dialog 有标题时，标题要占一条高度，子内容从标题下方开始（否则按钮会压住标题）
+fn title_h_of(kind : String, fields : Array[(String, String)]) -> Int {
+  if kind == "Dialog" && str_field(fields, "title").length() > 0 {
+    30
+  } else {
+    0
+  }
+}
+
+///|
 fn spacing_of(fields : Array[(String, String)]) -> Int {
   int_field(fields, "spacing", 0)
 }
@@ -292,7 +302,15 @@ fn sizeof(
           if cs.length() > 1 {
             acc = acc + sp * (cs.length() - 1)
           }
-          acc + 2 * pad
+          // Row 的自动高度取最高子节点，不是宽度累加（曾把宽度加进高度，03 屏被撑到 968）
+          let mut mh = 0
+          for c in cs {
+            let (_, ch) = sizeof(nodes, c, inner_w, avail_h)
+            if ch > mh {
+              mh = ch
+            }
+          }
+          mh + 2 * pad + title_h_of(node.kind, node.fields)
         } else if node.kind == "Stack" {
           let mut m = 0
           for c in cs {
@@ -301,7 +319,7 @@ fn sizeof(
               m = ch
             }
           }
-          m + 2 * pad
+          m + 2 * pad + title_h_of(node.kind, node.fields)
         } else {
           let mut acc = 0
           for c in cs {
@@ -311,7 +329,7 @@ fn sizeof(
           if cs.length() > 1 {
             acc = acc + sp * (cs.length() - 1)
           }
-          acc + 2 * pad
+          acc + 2 * pad + title_h_of(node.kind, node.fields)
         }
       }
   }
@@ -381,13 +399,14 @@ fn emit(
     } else {
       0
     }
-    let ch = if h - 2 * pad > 0 {
-      h - 2 * pad
+    let th = title_h_of(node.kind, node.fields)
+    let ch = if h - 2 * pad - th > 0 {
+      h - 2 * pad - th
     } else {
       0
     }
     let cx = fx + pad
-    let cy = fy + pad
+    let cy = fy + pad + th
     let cs = kids_of(nodes, node.id)
     let sp = spacing_of(node.fields)
     let al = str_field(node.fields, "align")
@@ -395,6 +414,17 @@ fn emit(
       let mut cursor = cx
       for c in cs {
         let (cwd, chd) = row_child_size(nodes, c, cw, ch)
+        // 主轴溢出保护（B10）：子宽夹到剩余宽度，宁可被裁也不许把画布撑出去
+        let remain = cw - (cursor - cx)
+        let cwd_eff = if cwd > remain {
+          if remain > 0 {
+            remain
+          } else {
+            0
+          }
+        } else {
+          cwd
+        }
         let own_y = str_field(c.fields, "alignment")
         let eff_y = if own_y.length() > 0 {
           own_y
@@ -408,8 +438,8 @@ fn emit(
         } else {
           cy
         }
-        emit(nodes, c, cursor, cyy, cwd, chd, depth + 1, out) |> ignore
-        cursor = cursor + cwd + sp
+        emit(nodes, c, cursor, cyy, cwd_eff, chd, depth + 1, out) |> ignore
+        cursor = cursor + cwd_eff + sp
       }
     } else if node.kind == "Stack" {
       for c in cs {
@@ -557,5 +587,6 @@ pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
   }
   out
 }
+
 
 

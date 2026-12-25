@@ -1,0 +1,127 @@
+// Lumen Canvas 渲染替身（M0-C）：只做「几何 -> 像素」，不重算任何布局。
+// 输入 window.LUMEN_SCREENS 里 MoonBit 吐出的盒表；换到真后端时把这段换成引擎绘制即可。
+(function () {
+  const S = 2;                       // 2x 超采样，便于看字
+  const INK = '#111827', MUTED = '#e5e7eb', LINE = '#cbd5e1',
+        PRIMARY = '#2563eb', WHITE = '#ffffff';
+  const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
+
+  function rr(ctx, x, y, w, h, r, fill, stroke) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1 * S; ctx.stroke(); }
+  }
+
+  function text(ctx, str, x, y, px, color, align) {
+    if (!str) return;
+    ctx.font = `${px * S}px ${FONT}`;
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = align || 'left';
+    ctx.fillText(str, x, y);
+  }
+
+  function drawBox(ctx, b) {
+    const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S;
+    const label = b.label || '';
+    switch (b.kind) {
+      case 'Column': case 'Row': case 'Stack': case 'ScrollView':
+        return;
+      case 'Card':
+        rr(ctx, x, y, w, h, 12 * S, WHITE, LINE); return;
+      case 'Dialog':
+        rr(ctx, x, y, w, h, 16 * S, WHITE, LINE);
+        ctx.lineWidth = 2 * S; ctx.stroke();
+        text(ctx, label, x + 16 * S, y + 12 * S, 15, INK); return;
+      case 'Text':
+        text(ctx, label, x, y + 2 * S, Math.min(b.size || 16, 32), INK); return;
+      case 'Button':
+        rr(ctx, x, y, w, h, 8 * S, PRIMARY);
+        text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center'); return;
+      case 'Image':
+        rr(ctx, x, y, w, h, 10 * S, MUTED);
+        text(ctx, 'IMG', x + w / 2, y + (h - 11 * S) / 2, 11, '#6b7280', 'center'); return;
+      case 'Divider':
+        ctx.fillStyle = LINE; ctx.fillRect(x, y, w, Math.max(1, h)); return;
+      case 'ListTile':
+        ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - 1 * S, w, 1 * S);
+        text(ctx, label, x + 8 * S, y + 7 * S, 14, INK); return;
+      case 'Avatar':
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = MUTED; ctx.fill(); return;
+      case 'Icon':
+        rr(ctx, x, y, w, h, 6 * S, MUTED); return;
+      case 'Badge':
+        rr(ctx, x, y, w, h, 9 * S, '#ef4444'); return;
+      case 'Checkbox': {
+        const s = 16 * S;
+        ctx.strokeStyle = LINE; ctx.lineWidth = 2 * S;
+        ctx.strokeRect(x, y + (h - s) / 2, s, s);
+        text(ctx, label, x + 22 * S, y + (h - 14 * S) / 2, 14, INK); return;
+      }
+      case 'Switch': {
+        const cy = y + h / 2;
+        rr(ctx, x, cy - 12 * S, 40 * S, 24 * S, 12 * S, PRIMARY);
+        ctx.beginPath();
+        ctx.arc(x + 28 * S, cy, 10 * S, 0, Math.PI * 2);
+        ctx.fillStyle = WHITE; ctx.fill();
+        text(ctx, label, x + 48 * S, cy - 7 * S, 14, INK); return;
+      }
+      case 'Slider':
+        ctx.fillStyle = MUTED; ctx.fillRect(x, y + h / 2 - 2 * S, w, 4 * S);
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + h / 2, 8 * S, 0, Math.PI * 2);
+        ctx.fillStyle = PRIMARY; ctx.fill(); return;
+      case 'Tabs':
+        ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - 2 * S, w, 2 * S); return;
+      case 'ProgressBar':
+        rr(ctx, x, y, w, h, h / 2, MUTED);
+        rr(ctx, x, y, w * 0.4, h, h / 2, PRIMARY); return;
+      case 'Toast':
+        rr(ctx, x, y, w, h, 8 * S, '#1f2937');
+        text(ctx, label, x + 10 * S, y + (h - 13 * S) / 2, 13, WHITE); return;
+      default:
+        rr(ctx, x, y, w, h, 6 * S, MUTED);
+    }
+  }
+
+  function render(doc) {
+    const boxes = doc.boxes;
+    const W = Math.max(...boxes.map(b => b.x + b.w), 1);
+    const H = Math.max(...boxes.map(b => b.y + b.h), 1);
+    const cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    boxes.forEach(b => drawBox(ctx, b));
+    const fig = document.createElement('figure');
+    const cap = document.createElement('figcaption');
+    cap.textContent = `${doc.screen} · ${boxes.length} 盒 · ${W}×${H}`;
+    fig.appendChild(cap); fig.appendChild(cv);
+    return fig;
+  }
+
+  const docs = window.LUMEN_SCREENS || [];
+  const grid = document.getElementById('grid');
+  let over = 0;
+  docs.forEach(d => {
+    grid.appendChild(render(d));
+    const W = Math.max(...d.boxes.map(b => b.x + b.w));
+    if (d.boxes.some(b => b.x < 0 || b.y < 0 || b.x + b.w > W + 1)) over += 1;
+  });
+  document.getElementById('stats').textContent =
+    `屏数 ${docs.length} · 越界 ${over} · 盒合计 ${docs.reduce((a, d) => a + d.boxes.length, 0)}` +
+    ` · 布局来源 MoonBit(js) · 绘制 Canvas2D`;
+  document.title = `Lumen Canvas ${docs.length} 屏 · 越界 ${over}`;
+})();

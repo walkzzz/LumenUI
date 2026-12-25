@@ -1,0 +1,4 @@
+import {
+  "walkzzz/lumen-moon" @lib,
+}
+pkgtype(kind: "executable")

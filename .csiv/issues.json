@@ -2,7 +2,7 @@
   "task_id": "M0-B",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-25T15:00:26Z",
+  "finished_at": "2026-12-25T15:06:24Z",
   "counts": {
     "blocker": 0,
     "major": 1,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 2,
-  "closed": 9,
+  "closed": 12,
   "closed_counts": {
     "blocker": 0,
-    "major": 2,
-    "minor": 7,
+    "major": 3,
+    "minor": 9,
     "nit": 0
   },
-  "total_all": 11,
+  "total_all": 14,
   "blocking": true,
   "issues": [
     {
@@ -31,7 +31,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：D:/forMoonbit365/LumenUI 执行 git init 并做基线提交 d8f17dc（85 文件、工作区干净）；cDelta 采集链（覆盖率报告 + git diff -U0）自下一个变更提交起可产出数值，M0-B 的准出判据 E3 强制 --derive-c 必须给数，给不出即 FAIL",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-122326a0",
@@ -44,7 +44,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-dc8b3ac2",
@@ -57,7 +57,20 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：parse.mbt 新增 strip_spreads（CR-001/N4），展开按 schema 默认值补齐；由 T07（改写后）与 L14 钉住，02 屏从 0 盒变 9 盒",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-3917f6bd",
+      "severity": "major",
+      "stage": "LAYOUT",
+      "summary": "Row 的自动高度算成了子宽累加，03_detail 被撑到 360x968",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "已修：sizeof 的 Row 分支改为 max(child h)+2pad+title_h；由 L18（Row 自动高度取最高子节点）钉住，03_detail 968→466",
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-bb3610cb",
@@ -70,7 +83,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：规格卡-M0-A §三 ADR-001 记录选型依据（JSON 零依赖）与复评条件；不是缺陷而是决策",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-980eecf4",
@@ -83,7 +96,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：给 FK 加 #derive(Eq, Debug)；由 T02（断言 id.k == KStr）钉住，编译期缺派生即红",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-3bc4d505",
@@ -96,7 +109,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：词法层全部改码点比较（is_space/is_word/is_digit 按 32/97/48 判定），由 T05/T06/T15/T16 等解析用例集体钉住；README 与阶段0附录A.7 记录踩坑",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-b5f153d4",
@@ -109,7 +122,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-584f8cd9",
@@ -122,7 +135,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：Row 内 Text 改取内在宽度（字数×字号，夹 [20,可用宽]），emit 收显式尺寸；由 L13、L15 钉住（08_profile 1008→360 宽）",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-692c84bf",
@@ -135,7 +148,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：在 .csiv/cov.sh 里给 basename 补 probe/lumen-moon/ 前缀后再算 cΔ，产出 c=0.7402；口径写进规格卡 M0-B §六",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-3f564314",
@@ -148,7 +161,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：layout.mbt 全量改 Array[T]；编译错误 [3002] 由 moon test 全绿钉住（37/37）",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
     },
     {
       "id": "ISS-issuesjsonl-66384786",
@@ -161,7 +174,33 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：改用 --enable-coverage 双横线，生成 .csiv/coverage.xml 并据此算 cΔ；命令写进 cov.sh 可复现",
-      "at": "2026-12-25T15:00:26Z"
+      "at": "2026-12-25T15:06:24Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-d0c5240b",
+      "severity": "minor",
+      "stage": "LAYOUT",
+      "summary": "Dialog 子内容从内容区顶部开始，按钮压住标题文字",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "已修：新增 title_h_of，Dialog 有标题时内容区下移 30；由 L19 钉住，05_dialog 标题不再被按钮压住",
+      "at": "2026-12-25T15:06:24Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-8ac14729",
+      "severity": "minor",
+      "stage": "TOOLS",
+      "summary": "内置浏览器标签页 viewport=0x0，screenshot 报 BUA page viewport unavailable",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "已处置：取证改用 Chrome --headless=new --screenshot，命令写入 M0-C 段与 README，可复现",
+      "at": "2026-12-25T15:06:24Z"
     }
   ]
 }

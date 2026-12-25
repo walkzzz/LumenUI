@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "assets" / "render"
-NEEDS_CANVAS = {"viewer.js", "live.js"}
+NEEDS_CANVAS = {"viewer.js", "live.js", "play.js"}
 
 
 def scripts(html: Path):
@@ -33,13 +33,14 @@ def check(html: Path):
     for i, s in enumerate(names):
         if s in NEEDS_CANVAS and "lumen_canvas.js" not in names[:i]:
             errs.append(f"{html.name}: {s} 依赖 window.LumenCanvas，但 lumen_canvas.js 未在其之前加载")
-    if html.name == "live.html":
-        if "moon_live.js" not in names:
-            errs.append("live.html: 没有加载 moon_live.js，MoonBit 不会运行")
-        elif names.index("moon_live.js") < names.index("live.js") - 1:
-            pass  # 绘制脚本在产物之后即可
-        elif names.index("moon_live.js") > names.index("live.js"):
-            errs.append("live.html: live.js 必须在 moon_live.js 之后加载，否则取不到捕获行")
+    # 需要「页面内跑 MoonBit」的页：必须加载 lumen_api.js，且其消费脚本必须排在它后面
+    for page, consumer in (("live.html", "live.js"), ("play.html", "play.js")):
+        if html.name != page:
+            continue
+        if "lumen_api.js" not in names:
+            errs.append(f"{page}: 没有加载 lumen_api.js，页面内不会运行 MoonBit")
+        elif consumer in names and names.index("lumen_api.js") > names.index(consumer):
+            errs.append(f"{page}: {consumer} 必须在 lumen_api.js 之后加载，否则 window.lumen_layout 还不存在")
     return names, errs
 
 
@@ -62,3 +63,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

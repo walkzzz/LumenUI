@@ -483,3 +483,28 @@ test "L19 Dialog 标题占位：子内容从标题下方开始" {
   assert_eq(a.y, d.y + 24 + 30)
   assert_eq(d.h, 24 + 30 + 44 + 24)
 }
+
+///|
+/// B13：Dialog 是覆盖层——宽度受 max_width（缺省 320）约束，且在 Stack 内容区居中。
+test "L20 Dialog 覆盖层：宽受 320 约束并居中" {
+  let ns = [
+    mk("Stack", "root", "", []),
+    mk("Column", "bg", "root", []),
+    mk("ListTile", "row1", "bg", [("title", "\"订单 #20261225\"")]),
+    mk("Dialog", "confirm", "root", [("title", "\"确认删除？\""), ("closable", "true")]),
+    mk("Row", "acts", "confirm", [("height", "44")]),
+  ]
+  let bs = layout_screen(ns)
+  let root = find_box(bs, "root")
+  let d = find_box(bs, "confirm")
+  assert_eq(d.w, 320)
+  assert_eq(d.x, root.x + (root.w - d.w) / 2)
+  assert_eq(d.y, root.y + (root.h - d.h) / 2)
+  // 太窄的父级不应把 Dialog 撑出去
+  let ns2 = [
+    mk("Stack", "root", "", []),
+    mk("Dialog", "confirm", "root", [("title", "\"x\""), ("max_width", "600")]),
+  ]
+  let d2 = find_box(layout_screen(ns2), "confirm")
+  assert_eq(d2.w, 360)
+}

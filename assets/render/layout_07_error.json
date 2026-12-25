@@ -1,1 +1,54 @@
-{"screen":"07_error","nodes":4,"boxes":[{"id":"root","kind":"Column","x":0,"y":0,"w":360,"h":159,"depth":0,"label":"","src":"","size":16},{"id":"t","kind":"Text","x":24,"y":24,"w":312,"h":25,"depth":1,"label":"加载失败","src":"","size":18},{"id":"s","kind":"Text","x":24,"y":61,"w":312,"h":18,"depth":1,"label":"网络异常，请稍后重试","src":"","size":13},{"id":"retry","kind":"Button","x":120,"y":91,"w":120,"h":44,"depth":1,"label":"重试","src":"","size":16}]}
+{
+  "screen": "07_error",
+  "nodes": 4,
+  "boxes": [
+    {
+      "id": "root",
+      "kind": "Column",
+      "x": 0,
+      "y": 0,
+      "w": 360,
+      "h": 159,
+      "depth": 0,
+      "label": "",
+      "src": "",
+      "size": 16
+    },
+    {
+      "id": "t",
+      "kind": "Text",
+      "x": 24,
+      "y": 24,
+      "w": 312,
+      "h": 25,
+      "depth": 1,
+      "label": "加载失败",
+      "src": "",
+      "size": 18
+    },
+    {
+      "id": "s",
+      "kind": "Text",
+      "x": 24,
+      "y": 61,
+      "w": 312,
+      "h": 18,
+      "depth": 1,
+      "label": "网络异常，请稍后重试",
+      "src": "",
+      "size": 13
+    },
+    {
+      "id": "retry",
+      "kind": "Button",
+      "x": 120,
+      "y": 91,
+      "w": 120,
+      "h": 44,
+      "depth": 1,
+      "label": "重试",
+      "src": "",
+      "size": 16
+    }
+  ]
+}

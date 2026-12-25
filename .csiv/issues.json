@@ -224,9 +224,10 @@
       "source": "issues.jsonl",
       "target": "assets/render/live.html",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-25T15:10:06Z"
+      "status": "closed",
+      "resolution": "M1-A 已给布局核装上导出符号：cmd/api 以 foreign_library + options(link js iife) 导出 lumen_layout/lumen_check/lumen_corpus，页面改调 window.lumen_layout(source)；门禁 tools/check_api.mjs 自动判 8/8 逐字段一致 + 62/63 逐行闸门",
+      "at": "2026-12-25T15:10:06Z",
+      "closed_at": "2026-12-25T15:15:44Z"
     },
     {
       "id": "ISS-issuesjsonl-b60502d2",
@@ -237,9 +238,10 @@
       "source": "issues.jsonl",
       "target": "probe/lumen-moon/layout.mbt",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-25T15:10:06Z"
+      "status": "closed",
+      "resolution": "CR-002/B13：Dialog 宽=min(父宽,max_width 缺省 320)，在 Stack 内水平+竖直居中；L20 用例钉住（含窄父级反向）；05 屏由 360x122@(0,0) 改为 320x122@(20,7)，moon test 42/42",
+      "at": "2026-12-25T15:10:06Z",
+      "closed_at": "2026-12-25T15:19:09Z"
     }
   ]
 }

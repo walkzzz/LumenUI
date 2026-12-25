@@ -1,29 +1,31 @@
-// 在线路径（M0-D）：MoonBit 代码在本页面内运行，布局现算。
-// moon_live.js 是 cmd/web 的 js 产物；它加载时会执行 main()，把每屏一行打到 console.log。
-// 这里在它之前劫持 console.log 收行，之后交给 LumenCanvas 画。
+// 在线路径（M1-A）：通过 MoonBit 的 iife 导出函数现算布局。
+// 与 M0-D 的差别：不再劫持 console.log 去猜输出，而是直接调用
+//   window.lumen_corpus() -> [{"name","source"}]
+//   window.lumen_layout(source) -> 盒表 JSON
 (function () {
   const mount = () => {
-    const docs = (window.__LUMEN_LINES || [])
-      .filter(l => typeof l === 'string' && l.startsWith('SCREEN|'))
-      .map(l => {
-        const [, screen, n, payload] = l.split('|');
-        return { screen, nodes: Number(n), boxes: JSON.parse(payload) };
-      });
-    if (!docs.length) {
+    if (typeof window.lumen_layout !== 'function') {
       document.getElementById('stats').textContent =
-        'MoonBit 没有产出任何行——检查 moon_live.js 是否加载成功（应为 cmd/web 的 js 产物）。';
-      document.title = 'Lumen LIVE 失败';
+        'lumen_api.js 没有加载成功：window.lumen_layout 不存在（检查文件是否已构建并拷入）';
       return;
     }
+    const t0 = performance.now();
+    const corpus = JSON.parse(window.lumen_corpus());
+    const docs = corpus.map((c) => ({
+      screen: c.name,
+      boxes: JSON.parse(window.lumen_layout(c.source)),
+    }));
+    const layoutMs = performance.now() - t0;
+
     const r = window.LumenCanvas.mount(docs);
     const b = window.LumenCanvas.bench(docs, 200);
-    // 只报「绘制调用」的 CPU 时间：不含光栅化上屏与合成，故不换算成 fps（换算会骗人）
     const line = b.quantized
       ? `绘制 200 次共 ${b.total.toFixed(1)}ms（低于时钟精度，不可当帧率）`
       : `绘制 200 次共 ${b.total.toFixed(1)}ms ≈ ${b.perScreen.toFixed(3)}ms/屏（未含上屏合成）`;
     document.getElementById('stats').textContent +=
-      ` · 布局来源 MoonBit(js 产物在页面内运行) · 绘制 Canvas2D · 越界 ${r.over} · ${line}`;
-    document.title = `Lumen LIVE ${r.screens} 屏 · 越界 ${r.over} · ${b.perScreen.toFixed(2)}ms/屏`;
+      ` · 布局来源 MoonBit(iife 导出函数 lumen_layout) · MoonBit 现算 8 屏 ${layoutMs.toFixed(1)}ms` +
+      ` · 绘制 Canvas2D · 越界 ${r.over} · ${line}`;
+    document.title = `Lumen LIVE ${r.screens} 屏 · 越界 ${r.over} · 布局 ${layoutMs.toFixed(1)}ms`;
   };
   mount();
 })();

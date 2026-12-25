@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Lumen Playground · 输一段 DSL，MoonBit 现算布局</title>
+<style>
+  :root { --ink:#111827; --line:#cbd5e1; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:#f1f5f9; color:var(--ink);
+         font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  p.sub { margin:0 0 16px; font-size:13px; color:#475569; }
+  .wrap { display:flex; gap:20px; align-items:flex-start; }
+  .left { width:460px; flex:0 0 460px; }
+  textarea { width:100%; height:340px; padding:10px; font:12px/1.6 Consolas,monospace;
+             border:1px solid var(--line); border-radius:8px; resize:vertical; background:#fff; }
+  .bar { display:flex; gap:8px; margin:10px 0; }
+  button { padding:8px 14px; border:0; border-radius:8px; background:#2563eb; color:#fff;
+           font-size:13px; cursor:pointer; }
+  button.ghost { background:#e2e8f0; color:#1f2937; }
+  #diag { font:12px/1.7 Consolas,monospace; background:#fff; border:1px solid var(--line);
+          border-radius:8px; padding:10px; min-height:70px; white-space:pre-wrap; }
+  #diag .bad { color:#b91c1c; }
+  figure { margin:0; }
+  figcaption { font-size:12px; color:#334155; margin-bottom:6px; }
+  canvas { display:block; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  #stats { margin-top:14px; font-size:12px; color:#334155; }
+</style>
+</head>
+<body>
+  <h1>Lumen Playground</h1>
+  <p class="sub">左边是 Lumen DSL 源码，右边是布局结果。<b>解析、闸门、布局全在 MoonBit 里算</b>（<code>lumen_check</code> / <code>lumen_layout</code>），页面只作画。</p>
+  <div class="wrap">
+    <div class="left">
+      <textarea id="src" spellcheck="false"></textarea>
+      <div class="bar">
+        <button id="run">布局</button>
+        <button id="prev" class="ghost">上一屏</button>
+        <button id="next" class="ghost">下一屏</button>
+        <button id="reset" class="ghost">复位</button>
+      </div>
+      <div id="diag">（诊断会显示在这里）</div>
+    </div>
+    <div>
+      <div id="grid"></div>
+      <div id="stats"></div>
+    </div>
+  </div>
+  <script src="lumen_api.js"></script>
+  <script src="lumen_canvas.js"></script>
+  <script src="play.js"></script>
+</body>
+</html>

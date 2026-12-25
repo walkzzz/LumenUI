@@ -274,7 +274,11 @@ fn sizeof(
   let w = match dim(node.fields, "width", avail_w) {
     Some(v) => v
     None =>
-      if is_container(node.kind) {
+      if node.kind == "Dialog" {
+        // B13 Dialog 是覆盖层：宽度受 max_width（缺省 320）约束，不撑满父级
+        let cap = int_field(node.fields, "max_width", 320)
+        if avail_w < cap { avail_w } else { cap }
+      } else if is_container(node.kind) {
         avail_w
       } else {
         leaf_w(node.kind, node.fields, inner_avail_w)
@@ -443,7 +447,16 @@ fn emit(
       }
     } else if node.kind == "Stack" {
       for c in cs {
-        place(nodes, c, cx, cy, cw, ch, depth + 1, out) |> ignore
+        if c.kind == "Dialog" {
+          // B13 覆盖层居中：水平与竖直都在父内容区居中，而不是贴左上角
+          let (dwd, dhd) = sizeof(nodes, c, cw, ch)
+          let dx = cx + (cw - dwd) / 2
+          let dy0 = cy + (ch - dhd) / 2
+          let dy = if dy0 < cy { cy } else { dy0 }
+          emit(nodes, c, dx, dy, dwd, dhd, depth + 1, out) |> ignore
+        } else {
+          place(nodes, c, cx, cy, cw, ch, depth + 1, out) |> ignore
+        }
       }
     } else {
       let mut cursor = cy

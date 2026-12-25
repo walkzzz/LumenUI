@@ -1,0 +1,103 @@
+# 规格卡 · M1-A 导出函数（把布局核变成可调用的库）
+
+日期：2026-12-25 ｜ 依赖：M0-D（`docs\规格卡-M0-D-页面内运行.md`）
+
+## 一、为什么这件事必须做
+
+M0-D 证明了「MoonBit 代码能在页面里跑」，但那是**跑一遍 main**：产物没有导出符号，
+页面只能劫持 `console.log` 去猜它打印了什么。这有三个硬伤：
+
+1. 不能「传一段源码进去拿一屏」，只能吃内置语料；
+2. 宿主与产物的耦合点是 `println` 的实现细节，随时会断；
+3. 没有任何类型契约，JS 侧拿到的是字符串，出错只能在运行时炸。
+
+M1-A 的目标只有一个：**给布局核装上导出符号**，让「一段 DSL 文本 → 一屏盒表」变成一次函数调用。
+
+## 二、试错记录（先说错的，再说对的）
+
+| # | 写法 | 结果 |
+|---|---|---|
+| 1 | `link(js, exports=[...])` | [E4192] unexpected token `,` —— `link(` 认，参数得是命名对象 |
+| 2 | `link(js: { exports: [...] })` | [E4192] unexpected token exports |
+| 3 | `link(js: { "exports": [...] })` | [E4192] Unexpected key 'link' |
+| 4 | `options(link: { "js": { "exports": [...] } })` | **通过**（但警告：`link.js.exports` 已废弃，建议用 `#export_name`） |
+| 5 | `pkgtype(kind: "foreign_library")` + `options(link: {...})` | **通过且无废弃警告的替代路径**；本卡采用「foreign_library + options(link)」组合 |
+
+关键点：配置要包在 `options(...)` 里；`exports` 只能导出**本包内** `pub fn`
+（文档原话：依赖包的导出不会传到下游产物，要暴露就给依赖写一层包装函数）。
+
+## 三、产出与契约
+
+`cmd\api`（`pkgtype(kind: "foreign_library")`）导出三个函数，构建自动生成 `api.d.ts`：
+
+```
+export function lumen_corpus(): MoonBit.String;                 // [{"name","source"}]
+export function lumen_check(source: MoonBit.String): MoonBit.String;   // {mounted,rejected,deferred,diags[]}
+export function lumen_layout(source: MoonBit.String): MoonBit.String;  // [{"id","kind","x","y","w","h","depth","label",...}]
+```
+
+实现要点（都在 `cmd\api\api.mbt`）：
+- `lumen_layout` 走 `mount_nodes(split_lines(src))` → `layout_screen` → `layout_json`，
+  与 native 后端**同一套代码**，所以两端可比（不是两份实现互相对照）。
+- `split_lines` 是新增能力：此前 `mount_nodes` 只吃 `Array[String]`，JS 传进来的是整段文本。
+  实测 `String::split` 产出 `StringView`，要 `part.to_string()` 才能入 `Array[String]`（踩过）。
+- `jesc` 自己写，不引 JSON 库：只处理 `" \ \n \r \t`，字符遍历用 `for c in s` 拿 `Char` 再 `c.to_int()`。
+
+## 四、格式选型：esm 还是 iife（这条决定页面能不能双击打开）
+
+| 格式 | 产物尾部 | `file://` 直接打开 | 结论 |
+|---|---|---|---|
+| `esm`（默认） | `export { ... as lumen_layout }` | **不行**：Chrome 对 `file://` 的模块脚本做 CORS 拦截（origin null） | 留给打包器/HTTP 场景 |
+| `iife` | `globalThis.lumen_layout = ...` | **可以**：普通脚本，双击即开 | **采用** |
+
+代价是污染 `globalThis`（三个函数名）。在「本地探针 + 手工验证」这个阶段，
+双击能打开比命名空间干净更重要；将来接打包器再切回 esm。
+
+## 五、判据与实测
+
+| 编号 | 判据 | 阈值 | 实测 |
+|---|---|---|---|
+| A1 | 有导出符号 | `api.js` 尾部出现 `globalThis.lumen_layout` | PASS |
+| A2 | 与 native 逐字段一致 | 8/8 屏、每盒 id/kind/x/y/w/h/depth/label 全等 | **PASS（62 盒）** |
+| A3 | 闸门仍有效 | 未知组件 E1c、不闭合 E0 均 `rejected>0` | PASS |
+| A4 | 与 P8 口径对齐 | 63 行逐行判定后 62 通过 1 失败 | PASS |
+| A5 | 页面真调用 | `live.html` 统计行写明「iife 导出函数 lumen_layout」 | PASS（8 屏 / 62 盒 / 越界 0，MoonBit 现算 17.9ms） |
+| A6 | 能算任意源码 | `play.html` 打开 `#07_error` 得 4 盒、诊断 mounted 4 | PASS |
+
+门禁脚本：`node tools\check_api.mjs`（A2–A4 全自动，`rc=0` 才算过）。
+它同时是定律 7 要求的「沉淀」：把「导出符号是否真被调用」从人工核对变成可复跑的判定。
+
+## 六、页面改造
+
+| 文件 | 变化 |
+|---|---|
+| `assets\render\live.html` / `live.js` | 去掉劫持 `console.log`；改为 `window.lumen_corpus()` + `window.lumen_layout(source)` |
+| `assets\render\play.html` / `play.js` | **新增**：左源码右布局，带诊断面板；支持 `#屏名` 直达 |
+| `assets\render\lumen_api.js` | `cmd/api` 的 iife 产物副本（9.94 MB，构建物，已 gitignore） |
+| `tools\check_pages.py` | 规则从「必须加载 moon_live.js」改为「必须加载 lumen_api.js 且消费脚本在其后」 |
+
+`moon_live.js`（cmd/web 的 console 版产物）保留但页面不再依赖，作为 M0-D 的历史路径。
+
+## 七、已知缺口
+
+1. **布局仍只在 JS 后端可调用**：native 侧没有等价 C ABI，跨界一致性靠 `check_api.mjs` 比对落盘 JSON 维持。
+2. **`lumen_layout` 不收错误码**：源码有错时它返回「能布局的部分」，错误只从 `lumen_check` 拿；
+   宿主必须两次调用。合并成一次调用（返回 `{boxes, diags}`）是 M1-B 的事。
+3. **`globalThis` 污染**：iife 的代价，接打包器时改 esm。
+4. **无版本协商**：`api.d.ts` 有类型但没版本号，宿主无法判断产物新旧。
+
+## 八、复现
+
+```powershell
+cd probe\lumen-moon
+moon build --target js --release
+Copy-Item "_build\js\release\build\cmd\api\api.js" ..\..\assets\render\lumen_api.js -Force
+cd ..\..
+node tools\check_api.mjs        # A2–A4，必须 RESULT OK
+python tools\check_pages.py     # 页面装载顺序，必须 errors=0
+# 截图
+& $chrome --headless=new --force-device-scale-factor=2 --window-size=1560,1520 `
+  --screenshot="$PWD\assets\render\canvas_live.png" "file:///D:/forMoonbit365/LumenUI/assets/render/live.html"
+& $chrome --headless=new --force-device-scale-factor=2 --window-size=1400,900 `
+  --screenshot="$PWD\assets\render\canvas_play.png" "file:///D:/forMoonbit365/LumenUI/assets/render/play.html#07_error"
+```

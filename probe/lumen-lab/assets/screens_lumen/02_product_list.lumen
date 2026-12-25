@@ -1,0 +1,9 @@
+Column { id: "root", ..DEFAULT_COLUMN, spacing: 0 }
+Row { id: "hdr", parent_id: "root", spacing: 8, padding: 16, align: CenterLeft }
+Text { id: "hdr_title", parent_id: "hdr", text: "为你推荐", size: 18, weight: 600 }
+Button { id: "hdr_more", parent_id: "hdr", label: "全部", variant: Ghost, on_tap: "open_all" }
+Divider { id: "d1", parent_id: "root", thickness: 1 }
+Image { id: "hero", parent_id: "root", src: "https://cdn.example.com/a.jpg", fit: Cover, radius: 12, height: Px(180) }
+ListTile { id: "p1", parent_id: "root", title: "手冲咖啡壶", subtitle: "¥ 189", trailing: "库存 12", on_tap: "open_p1" }
+ListTile { id: "p2", parent_id: "root", title: "陶瓷滤杯", subtitle: "¥ 69", trailing: "库存 3", on_tap: "open_p2" }
+ListTile { id: "p3", parent_id: "root", title: "滤纸 100 张", subtitle: "¥ 25", on_tap: "open_p3" }

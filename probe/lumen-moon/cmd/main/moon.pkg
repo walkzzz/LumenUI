@@ -1,0 +1,5 @@
+import {
+  "walkzzz/lumen-moon" @lib,
+  "moonbitlang/core/env" @env,
+}
+pkgtype(kind: "executable")

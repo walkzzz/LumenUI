@@ -1,0 +1,10 @@
+Column { id: "root", spacing: 12, padding: 16 }
+Image { id: "hero", parent_id: "root", src: "https://cdn.example.com/p1.jpg", fit: Cover, radius: 16, height: Px(240) }
+Row { id: "title_row", parent_id: "root", spacing: 8, align: CenterLeft }
+Text { id: "name", parent_id: "title_row", text: "手冲咖啡壶 500ml", size: 20, weight: 600 }
+Button { id: "fav", parent_id: "title_row", label: "收藏", variant: Ghost, on_tap: "toggle_fav" }
+Text { id: "desc", parent_id: "root", text: "硼硅玻璃壶身，耐高温，配木质手柄。", size: 14, max_lines: 3 }
+Divider { id: "d", parent_id: "root", thickness: 1, inset: 8 }
+Row { id: "buy_row", parent_id: "root", spacing: 12, align: CenterRight }
+Text { id: "price", parent_id: "buy_row", text: "¥ 189", size: 22, weight: 700, color: Rgb(214, 48, 49) }
+Button { id: "buy", parent_id: "buy_row", label: "立即购买", variant: Primary, on_tap: "buy_now" }

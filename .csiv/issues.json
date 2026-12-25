@@ -1,0 +1,76 @@
+{
+  "task_id": "M0-A",
+  "level": "M",
+  "project": "D:\\forMoonbit365\\LumenUI",
+  "finished_at": "2026-12-25T14:50:48Z",
+  "counts": {
+    "blocker": 0,
+    "major": 1,
+    "minor": 0,
+    "nit": 0
+  },
+  "total": 1,
+  "closed": 3,
+  "closed_counts": {
+    "blocker": 0,
+    "major": 0,
+    "minor": 3,
+    "nit": 0
+  },
+  "total_all": 4,
+  "blocking": true,
+  "issues": [
+    {
+      "id": "ISS-issuesjsonl-5adbc597",
+      "severity": "major",
+      "stage": "METRICS",
+      "summary": "项目未纳入 git，cΔ 无变更集可算，H 结构上不可达",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "open",
+      "resolution": "",
+      "at": "2026-12-25T14:50:48Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-bb3610cb",
+      "severity": "minor",
+      "stage": "SCHEMA",
+      "summary": "schema 源用 JSON 而非立项书写明的 YAML，无法写注释",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "已处置：规格卡-M0-A §三 ADR-001 记录选型依据（JSON 零依赖）与复评条件；不是缺陷而是决策",
+      "at": "2026-12-25T14:50:48Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-980eecf4",
+      "severity": "minor",
+      "stage": "TEST",
+      "summary": "FK 未派生 Eq/Debug，assert_eq 编译失败导致首轮红灯不是行为红灯",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "已修：给 FK 加 #derive(Eq, Debug)；由 T02（断言 id.k == KStr）钉住，编译期缺派生即红",
+      "at": "2026-12-25T14:50:48Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-3bc4d505",
+      "severity": "minor",
+      "stage": "LEX",
+      "summary": "MoonBit String[i] 返回 UInt16 而非 Char，词法层全部改写为码点比较",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "已修：词法层全部改码点比较（is_space/is_word/is_digit 按 32/97/48 判定），由 T05/T06/T15/T16 等解析用例集体钉住；README 与阶段0附录A.7 记录踩坑",
+      "at": "2026-12-25T14:50:48Z"
+    }
+  ]
+}

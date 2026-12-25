@@ -1,0 +1,4 @@
+Column { id: "root", spacing: 12, padding: 24, align: Center }
+Text { id: "t", parent_id: "root", text: "加载失败", size: 18, weight: 600, alignment: Center }
+Text { id: "s", parent_id: "root", text: "网络异常，请稍后重试", size: 13, color: Named("error"), alignment: Center }
+Button { id: "retry", parent_id: "root", label: "重试", variant: Primary, on_tap: "reload", enter: FadeIn }

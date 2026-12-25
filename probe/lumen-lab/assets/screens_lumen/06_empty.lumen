@@ -1,0 +1,6 @@
+Stack { id: "root" }
+Column { id: "center", parent_id: "root", spacing: 12, alignment: Center, padding: 24 }
+Image { id: "illus", parent_id: "center", src: "asset://empty.png", width: Px(120), height: Px(120), alignment: Center }
+Text { id: "t", parent_id: "center", text: "还没有收藏", size: 16, weight: 500, alignment: Center }
+Text { id: "s", parent_id: "center", text: "看到喜欢的商品点收藏，就会出现在这里", size: 13, color: Named("on_surface_variant"), alignment: Center }
+Button { id: "go", parent_id: "center", label: "去逛逛", variant: Primary, on_tap: "go_home" }

@@ -1,0 +1,103 @@
+///|
+/// 语料：与 Rust 原型 lumen-lab 相同的 8 屏 63 行（编译期内嵌，避免 fs 依赖）
+pub fn corpus() -> Array[(String, Array[String])] {
+  [
+    ("01_login", [
+      "Column { id: \"root\", spacing: 16, padding: 24, width: Pct(100) }",
+      "Image { id: \"logo\", parent_id: \"root\", src: \"asset://logo.png\", width: Px(64), height: Px(64), alignment: Center }",
+      "Text { id: \"title\", parent_id: \"root\", text: \"欢迎回来\", size: 24, weight: 600, alignment: Center }",
+      "ListTile { id: \"phone\", parent_id: \"root\", title: \"手机号\", subtitle: \"请输入 11 位手机号\", on_tap: \"focus_phone\" }",
+      "ListTile { id: \"pwd\", parent_id: \"root\", title: \"密码\", subtitle: \"至少 8 位\", on_tap: \"focus_pwd\" }",
+      "Button { id: \"submit\", parent_id: \"root\", label: \"登录\", variant: Primary, on_tap: \"do_login\", enter: FadeIn }",
+      "Text { id: \"hint\", parent_id: \"root\", text: \"未注册手机号将自动创建账号\", size: 12, color: Named(\"on_surface_variant\"), alignment: Center }",
+    ]),
+    ("02_product_list", [
+      "Column { id: \"root\", ..DEFAULT_COLUMN, spacing: 0 }",
+      "Row { id: \"hdr\", parent_id: \"root\", spacing: 8, padding: 16, align: CenterLeft }",
+      "Text { id: \"hdr_title\", parent_id: \"hdr\", text: \"为你推荐\", size: 18, weight: 600 }",
+      "Button { id: \"hdr_more\", parent_id: \"hdr\", label: \"全部\", variant: Ghost, on_tap: \"open_all\" }",
+      "Divider { id: \"d1\", parent_id: \"root\", thickness: 1 }",
+      "Image { id: \"hero\", parent_id: \"root\", src: \"https://cdn.example.com/a.jpg\", fit: Cover, radius: 12, height: Px(180) }",
+      "ListTile { id: \"p1\", parent_id: \"root\", title: \"手冲咖啡壶\", subtitle: \"¥ 189\", trailing: \"库存 12\", on_tap: \"open_p1\" }",
+      "ListTile { id: \"p2\", parent_id: \"root\", title: \"陶瓷滤杯\", subtitle: \"¥ 69\", trailing: \"库存 3\", on_tap: \"open_p2\" }",
+      "ListTile { id: \"p3\", parent_id: \"root\", title: \"滤纸 100 张\", subtitle: \"¥ 25\", on_tap: \"open_p3\" }",
+    ]),
+    ("03_detail", [
+      "Column { id: \"root\", spacing: 12, padding: 16 }",
+      "Image { id: \"hero\", parent_id: \"root\", src: \"https://cdn.example.com/p1.jpg\", fit: Cover, radius: 16, height: Px(240) }",
+      "Row { id: \"title_row\", parent_id: \"root\", spacing: 8, align: CenterLeft }",
+      "Text { id: \"name\", parent_id: \"title_row\", text: \"手冲咖啡壶 500ml\", size: 20, weight: 600 }",
+      "Button { id: \"fav\", parent_id: \"title_row\", label: \"收藏\", variant: Ghost, on_tap: \"toggle_fav\" }",
+      "Text { id: \"desc\", parent_id: \"root\", text: \"硼硅玻璃壶身，耐高温，配木质手柄。\", size: 14, max_lines: 3 }",
+      "Divider { id: \"d\", parent_id: \"root\", thickness: 1, inset: 8 }",
+      "Row { id: \"buy_row\", parent_id: \"root\", spacing: 12, align: CenterRight }",
+      "Text { id: \"price\", parent_id: \"buy_row\", text: \"¥ 189\", size: 22, weight: 700, color: Rgb(214, 48, 49) }",
+      "Button { id: \"buy\", parent_id: \"buy_row\", label: \"立即购买\", variant: Primary, on_tap: \"buy_now\" }",
+    ]),
+    ("04_settings", [
+      "ScrollView { id: \"root\", direction: Vertical, scrollbar: Auto, bounce: true }",
+      "Column { id: \"body\", parent_id: \"root\", spacing: 0 }",
+      "Text { id: \"sec1\", parent_id: \"body\", text: \"账户\", size: 12, color: Named(\"on_surface_variant\"), padding: 16 }",
+      "ListTile { id: \"it_profile\", parent_id: \"body\", title: \"个人资料\", trailing: \">\", on_tap: \"go_profile\" }",
+      "ListTile { id: \"it_security\", parent_id: \"body\", title: \"账号安全\", trailing: \">\", on_tap: \"go_security\" }",
+      "Divider { id: \"d1\", parent_id: \"body\" }",
+      "ListTile { id: \"it_notify\", parent_id: \"body\", title: \"通知设置\", trailing: \">\", on_tap: \"go_notify\" }",
+      "ListTile { id: \"it_about\", parent_id: \"body\", title: \"关于\", trailing: \"v1.6.0\", on_tap: \"go_about\" }",
+    ]),
+    ("05_dialog", [
+      "Stack { id: \"root\", padding: 0 }",
+      "Column { id: \"bg\", parent_id: \"root\", spacing: 8, padding: 16 }",
+      "ListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }",
+      "ListTile { id: \"row2\", parent_id: \"bg\", title: \"已支付\", trailing: \"¥ 189\" }",
+      "Dialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\", closable: true, mask: true, on_close: \"close_confirm\", enter: ZoomIn }",
+      "Row { id: \"acts\", parent_id: \"confirm\", spacing: 12, align: CenterRight }",
+      "Button { id: \"cancel\", parent_id: \"acts\", label: \"取消\", variant: Secondary, on_tap: \"close_confirm\" }",
+      "Button { id: \"ok\", parent_id: \"acts\", label: \"删除\", variant: Danger, on_tap: \"do_delete\" }",
+    ]),
+    ("06_empty", [
+      "Stack { id: \"root\" }",
+      "Column { id: \"center\", parent_id: \"root\", spacing: 12, alignment: Center, padding: 24 }",
+      "Image { id: \"illus\", parent_id: \"center\", src: \"asset://empty.png\", width: Px(120), height: Px(120), alignment: Center }",
+      "Text { id: \"t\", parent_id: \"center\", text: \"还没有收藏\", size: 16, weight: 500, alignment: Center }",
+      "Text { id: \"s\", parent_id: \"center\", text: \"看到喜欢的商品点收藏，就会出现在这里\", size: 13, color: Named(\"on_surface_variant\"), alignment: Center }",
+      "Button { id: \"go\", parent_id: \"center\", label: \"去逛逛\", variant: Primary, on_tap: \"go_home\" }",
+    ]),
+    ("07_error", [
+      "Column { id: \"root\", spacing: 12, padding: 24, align: Center }",
+      "Text { id: \"t\", parent_id: \"root\", text: \"加载失败\", size: 18, weight: 600, alignment: Center }",
+      "Text { id: \"s\", parent_id: \"root\", text: \"网络异常，请稍后重试\", size: 13, color: Named(\"error\"), alignment: Center }",
+      "Button { id: \"retry\", parent_id: \"root\", label: \"重试\", variant: Primary, on_tap: \"reload\", enter: FadeIn }",
+    ]),
+    ("08_profile", [
+      "Column { id: \"root\", spacing: 16, padding: 24 }",
+      "Stack { id: \"avatar_box\", parent_id: \"root\", width: Px(96), height: Px(96), alignment: Center }",
+      "Image { id: \"avatar\", parent_id: \"avatar_box\", src: \"https://cdn.example.com/u.jpg\", fit: Cover, radius: 48, width: Px(96), height: Px(96) }",
+      "Text { id: \"name\", parent_id: \"root\", text: \"张伟\", size: 20, weight: 600, alignment: Center }",
+      "Text { id: \"bio\", parent_id: \"root\", text: \"咖啡爱好者\", size: 13, color: Named(\"on_surface_variant\"), alignment: Center }",
+      "Divider { id: \"d\", parent_id: \"root\", thickness: 1 }",
+      "Row { id: \"stats\", parent_id: \"root\", spacing: 24, align: Center }",
+      "Text { id: \"s1\", parent_id: \"stats\", text: \"关注 12\", size: 14 }",
+      "Text { id: \"s2\", parent_id: \"stats\", text: \"粉丝 340\", size: 14 }",
+      "Text { id: \"s3\", parent_id: \"stats\", text: \"获赞 1.2k\", size: 14 }",
+      "ListTile { id: \"edit\", parent_id: \"root\", title: \"编辑资料\", trailing: \">\", on_tap: \"edit_profile\" }",
+    ]),
+  ]
+}
+
+///|
+pub fn isolation() -> Array[String] {
+  [
+    "Column { id: \"root\", spacing: 12 }",
+    "Text { id: \"t1\", parent_id: \"root\", text: \"第一行\" }",
+    "@@@ 这是垃圾行 ###",
+    "Text { id: \"t2\", parent_id: \"root\", text: \"第三行\" }",
+    "Text { id: \"t3\", parent_id: \"root\", text: \"",
+    "Button { id: \"b1\", parent_id: \"root\", label: \"按钮\" }",
+    "ListTile { id: \"l1\", parent_id: \"root\", title: \"项目\" }",
+    "Divider { id: \"d1\", parent_id: \"nonexistent_parent\" }",
+    "Image { id: \"i1\", parent_id: \"root\", src: \"a.png\" }",
+    "Text { id: \"t9\", parent_id: \"root\", text: \"坏行之后的合法行\", size: 999 }",
+    "Row { id: \"r1\", parent_id: \"root\", spacing: 4 }",
+    "Text { id: \"t10\", parent_id: \"r1\", text: \"收尾\" }",
+  ]
+}

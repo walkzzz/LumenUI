@@ -1,0 +1,7 @@
+Column { id: "root", spacing: 16, padding: 24, width: Pct(100) }
+Image { id: "logo", parent_id: "root", src: "asset://logo.png", width: Px(64), height: Px(64), alignment: Center }
+Text { id: "title", parent_id: "root", text: "欢迎回来", size: 24, weight: 600, alignment: Center }
+ListTile { id: "phone", parent_id: "root", title: "手机号", subtitle: "请输入 11 位手机号", on_tap: "focus_phone" }
+ListTile { id: "pwd", parent_id: "root", title: "密码", subtitle: "至少 8 位", on_tap: "focus_pwd" }
+Button { id: "submit", parent_id: "root", label: "登录", variant: Primary, on_tap: "do_login", enter: FadeIn }
+Text { id: "hint", parent_id: "root", text: "未注册手机号将自动创建账号", size: 12, color: Named("on_surface_variant"), alignment: Center }

@@ -1,0 +1,12 @@
+[package]
+name = "lumen-probe"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+syn = { version = "3", features = ["full", "extra-traits", "parsing", "printing"] }
+serde_json = "1"
+egui = "0.38.1"
+
+[profile.release]
+debug = false

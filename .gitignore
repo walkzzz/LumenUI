@@ -1,0 +1,25 @@
+# 构建产物
+probe/lumen-moon/_build/
+probe/lumen-lab/target/
+probe/lumen-lab/**/target/
+target/
+*.exe
+*.wasm
+*.pdb
+
+# Python
+__pycache__/
+*.pyc
+
+# CSIV 变更/备份
+.csiv/*.bak
+.csiv/*.tmp
+.csiv/runs/
+
+# 编辑器
+.vscode/
+.idea/
+*~
+
+# 会话/工具产物
+.openseek/

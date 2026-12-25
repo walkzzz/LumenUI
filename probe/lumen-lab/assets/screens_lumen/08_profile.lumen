@@ -1,0 +1,11 @@
+Column { id: "root", spacing: 16, padding: 24 }
+Stack { id: "avatar_box", parent_id: "root", width: Px(96), height: Px(96), alignment: Center }
+Image { id: "avatar", parent_id: "avatar_box", src: "https://cdn.example.com/u.jpg", fit: Cover, radius: 48, width: Px(96), height: Px(96) }
+Text { id: "name", parent_id: "root", text: "张伟", size: 20, weight: 600, alignment: Center }
+Text { id: "bio", parent_id: "root", text: "咖啡爱好者", size: 13, color: Named("on_surface_variant"), alignment: Center }
+Divider { id: "d", parent_id: "root", thickness: 1 }
+Row { id: "stats", parent_id: "root", spacing: 24, align: Center }
+Text { id: "s1", parent_id: "stats", text: "关注 12", size: 14 }
+Text { id: "s2", parent_id: "stats", text: "粉丝 340", size: 14 }
+Text { id: "s3", parent_id: "stats", text: "获赞 1.2k", size: 14 }
+ListTile { id: "edit", parent_id: "root", title: "编辑资料", trailing: ">", on_tap: "edit_profile" }

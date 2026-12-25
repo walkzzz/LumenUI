@@ -1,0 +1,47 @@
+# lumen-moon（Lumen 的 MoonBit 侧实验原型）
+
+阶段 0 实验：验证官方 `moonbitlang/parser@0.4.11` 是否能承载 Lumen 行级解析，并测首过率、延迟、坏行隔离、跨目标一致性。
+
+## 复现
+
+```powershell
+moon run cmd/main --target native -- check          # 首过校验：61/63
+moon run cmd/main --target native -- iso            # 坏行隔离：12 行 → 9 挂载 / 3 拒 / 0 级联
+moon run cmd/main --target native --release -- bench 50000   # 延迟：p50 15.3µs / p95 23.4µs
+moon run cmd/main --target wasm-gc --release -- check        # wasm 结果应与 native 逐行一致
+moon run cmd/main --target wasm-gc --release -- bench 20000
+```
+
+## 结构
+
+| 文件 | 职责 |
+| :--- | :--- |
+| `schema.mbt` | 10 组件字段契约（与 Rust 原型 `../lumen-lab/src/schema.rs` 同源） |
+| `parse.mbt` | 归一化 `Type {` → `Type::{` + `@parser` 语法闸门 + 字段切分 |
+| `check.mbt` | L1–L5 校验（E0/E1a/E1b/E1c/E2） |
+| `corpus.mbt` | 内嵌 8 屏 63 行语料 + 隔离语料（与 Rust 侧完全相同） |
+| `report.mbt` | check / iso / bench 驱动 |
+| `cmd/main` | CLI 入口 |
+
+## 已实测的语言摩擦（踩过，别重踩）
+
+1. 裸 `Type { ... }` 不被 MoonBit parser 接受，必须 `Type::{ ... }` 且包在 `let` 里。
+2. 展开基必须**小写**：`..DEFAULT_COLUMN` 直接报 `Unexpected token '..'`。
+3. AST 字段全是 labelled，模式必须写 `TopLetDef(expr=Record(type_name=Some(tn), ..), ..)`，位置匹配报 `requires 0 positional arguments`。
+4. `String[i]` 返回 `UInt16` 代码单元，不是 `Char`；`c >= 'a'` 会类型错误，写 `c >= 97`。
+5. `Char` 插值输出码点数字，拼字符串用 `StringView` 切片 `v[a:b].to_owned()`。
+6. `@debug.render` 只吃 `Repr`，需 `@debug.render(Debug::to_repr(x))`。
+
+数据与结论见 `../Lumen UI 阶段 0 实验报告与决断.md` 附录 A。
+
+## 工程化（M0-A）
+
+字段契约已改为单一来源：`../../schema/lumen-schema.json` → `tools/gen_schema.py` → `schema_gen.mbt`。
+
+```powershell
+python tools\gen_schema.py     # 重新生成（幂等：同输入两次产物字节相同）
+moon test                      # 22 条用例：T01–T22，覆盖 E0/E1a/E1b/E1c/E2 与 P1/P4
+```
+
+当前 20 组件 / 288 字段；首过 61/63 = 96.8%；p95 28.2 µs；隔离 mounted 9/12。
+新增组件的唯一正确姿势：改 JSON → 重跑生成器 → `moon test` 必须仍全绿。

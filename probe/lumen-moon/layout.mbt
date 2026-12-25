@@ -1,0 +1,561 @@
+///|
+/// M0-B 布局核：把校验通过的组件表按盒模型算成绝对矩形。
+/// 规则与判据见 docs/规格卡-M0-B-布局核.md；本文件是唯一实现，纯函数、不碰 IO。
+/// 坐标系：屏幕左上为原点，单位 px，整数；父矩形恒包含子矩形（除显式 offset 外）。
+
+///|
+pub struct Box {
+  id : String
+  kind : String
+  x : Int
+  y : Int
+  w : Int
+  h : Int
+  depth : Int
+  label : String
+  src : String
+  size : Int
+}
+
+///|
+fn field_raw(fields : Array[(String, String)], key : String) -> String? {
+  for p in fields {
+    if p.0 == key {
+      return Some(p.1)
+    }
+  }
+  None
+}
+
+///|
+fn paren_int(raw : String) -> Int? {
+  match raw.find("(") {
+    None => None
+    Some(i) => {
+      match raw.find(")") {
+        None => None
+        Some(j) => {
+          if j > i + 1 {
+            to_int(raw[i + 1:j].to_owned())
+          } else {
+            None
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+/// 取长度值：裸整数按 px；Px(n) 按 px；Pct(n) 按可用宽的百分比。
+fn dim(fields : Array[(String, String)], key : String, avail : Int) -> Int? {
+  match field_raw(fields, key) {
+    None => None
+    Some(raw) => {
+      let v = unquote(raw)
+      match to_int(v) {
+        Some(n) =>
+          if n < 0 {
+            Some(0)
+          } else {
+            Some(n)
+          }
+        None =>
+          match call_name(v) {
+            None => None
+            Some(name) =>
+              if name == "Px" {
+                paren_int(v)
+              } else if name == "Pct" {
+                match paren_int(v) {
+                  None => None
+                  Some(p) => Some(avail * p / 100)
+                }
+              } else {
+                None
+              }
+          }
+      }
+    }
+  }
+}
+
+///|
+fn int_field(fields : Array[(String, String)], key : String, dflt : Int) -> Int {
+  match field_raw(fields, key) {
+    None => dflt
+    Some(raw) =>
+      match to_int(unquote(raw)) {
+        None => dflt
+        Some(n) => n
+      }
+  }
+}
+
+///|
+fn str_field(fields : Array[(String, String)], key : String) -> String {
+  match field_raw(fields, key) {
+    None => ""
+    Some(raw) => unquote(raw)
+  }
+}
+
+///|
+/// 内边距缺省值：Card 16、Dialog 24，其余 0（与 L07 对齐）
+fn pad_default(kind : String) -> Int {
+  if kind == "Card" {
+    16
+  } else if kind == "Dialog" {
+    24
+  } else {
+    0
+  }
+}
+
+///|
+fn pad_of(kind : String, fields : Array[(String, String)]) -> Int {
+  int_field(fields, "padding", pad_default(kind))
+}
+
+///|
+fn spacing_of(fields : Array[(String, String)]) -> Int {
+  int_field(fields, "spacing", 0)
+}
+
+///|
+fn label_of(fields : Array[(String, String)]) -> String {
+  let keys = ["text", "label", "title", "name"]
+  for k in keys {
+    let v = str_field(fields, k)
+    if v.length() > 0 {
+      return v
+    }
+  }
+  ""
+}
+
+///|
+/// 叶子默认宽度（无 width 字段时）
+fn leaf_w(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
+  if kind == "Button" {
+    120
+  } else if kind == "Image" {
+    96
+  } else if kind == "Badge" {
+    24
+  } else if kind == "Avatar" {
+    int_field(fields, "size", 40)
+  } else if kind == "Icon" {
+    int_field(fields, "size", 24)
+  } else if kind == "Checkbox" || kind == "Switch" {
+    140
+  } else if kind == "Toast" {
+    160
+  } else {
+    avail
+  }
+}
+
+///|
+/// 叶子默认高度（无 height 字段时）
+fn leaf_h(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
+  if kind == "Text" {
+    let size = int_field(fields, "size", 16)
+    let lines = int_field(fields, "max_lines", 1)
+    let n = if lines < 1 {
+      1
+    } else {
+      lines
+    }
+    size * 14 / 10 * n
+  } else if kind == "Button" {
+    44
+  } else if kind == "Image" {
+    96
+  } else if kind == "Divider" {
+    int_field(fields, "thickness", 1)
+  } else if kind == "ListTile" {
+    48
+  } else if kind == "Badge" {
+    18
+  } else if kind == "Avatar" {
+    int_field(fields, "size", 40)
+  } else if kind == "Icon" {
+    int_field(fields, "size", 24)
+  } else if kind == "Checkbox" || kind == "Switch" {
+    32
+  } else if kind == "Slider" || kind == "ProgressBar" {
+    32
+  } else if kind == "Tabs" {
+    40
+  } else if kind == "Toast" {
+    40
+  } else {
+    avail
+  }
+}
+
+///|
+/// Text 的内在宽度：按字数 × 字号估算（CJK 按 1 em 取上界，宁宽不窄），夹在 [20, 可用宽]。
+/// 只在 Row 里生效——纵向容器里 Text 是块级，占满内容区宽。
+fn intrinsic_text_w(fields : Array[(String, String)], avail : Int) -> Int {
+  let n = label_of(fields).length()
+  let size = int_field(fields, "size", 16)
+  let w = n * size
+  if w < 20 {
+    20
+  } else if w > avail {
+    avail
+  } else {
+    w
+  }
+}
+
+///|
+fn row_child_size(
+  nodes : Array[Node],
+  c : Node,
+  avail_w : Int,
+  avail_h : Int,
+) -> (Int, Int) {
+  let (w, h) = sizeof(nodes, c, avail_w, avail_h)
+  if c.kind == "Text" {
+    (intrinsic_text_w(c.fields, avail_w), h)
+  } else {
+    (w, h)
+  }
+}
+
+///|
+fn kids_of(nodes : Array[Node], pid : String) -> Array[Node] {
+  let out : Array[Node] = []
+  for n in nodes {
+    if n.parent == pid {
+      out.push(n)
+    }
+  }
+  out
+}
+
+///|
+fn has_id(nodes : Array[Node], id : String) -> Bool {
+  for n in nodes {
+    if n.id == id {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// 量尺寸：显式 width/height 优先，否则按容器/叶子规则推断（容器递归 sizeof）
+fn sizeof(
+  nodes : Array[Node],
+  node : Node,
+  avail_w : Int,
+  avail_h : Int,
+) -> (Int, Int) {
+  let pad = pad_of(node.kind, node.fields)
+  let inner_avail_w = if avail_w - 2 * pad > 0 {
+    avail_w - 2 * pad
+  } else {
+    0
+  }
+  let w = match dim(node.fields, "width", avail_w) {
+    Some(v) => v
+    None =>
+      if is_container(node.kind) {
+        avail_w
+      } else {
+        leaf_w(node.kind, node.fields, inner_avail_w)
+      }
+  }
+  let h = match dim(node.fields, "height", avail_h) {
+    Some(v) => v
+    None =>
+      if !is_container(node.kind) {
+        leaf_h(node.kind, node.fields, avail_h)
+      } else {
+        let cs = kids_of(nodes, node.id)
+        let inner_w = if w - 2 * pad > 0 {
+          w - 2 * pad
+        } else {
+          0
+        }
+        let sp = spacing_of(node.fields)
+        if node.kind == "Row" {
+          let mut acc = 0
+          for c in cs {
+            let (cw, _) = row_child_size(nodes, c, inner_w, avail_h)
+            acc = acc + cw
+          }
+          if cs.length() > 1 {
+            acc = acc + sp * (cs.length() - 1)
+          }
+          acc + 2 * pad
+        } else if node.kind == "Stack" {
+          let mut m = 0
+          for c in cs {
+            let (_, ch) = sizeof(nodes, c, inner_w, avail_h)
+            if ch > m {
+              m = ch
+            }
+          }
+          m + 2 * pad
+        } else {
+          let mut acc = 0
+          for c in cs {
+            let (_, ch) = sizeof(nodes, c, inner_w, avail_h)
+            acc = acc + ch
+          }
+          if cs.length() > 1 {
+            acc = acc + sp * (cs.length() - 1)
+          }
+          acc + 2 * pad
+        }
+      }
+  }
+  (w, h)
+}
+
+///|
+/// 交叉轴判定：0=靠前(Start/Left/Top) 1=居中 2=靠后(End/Right/Bottom)
+fn cross_x(a : String) -> Int {
+  if a.contains("Right") || a.contains("End") {
+    2
+  } else if a.contains("Left") {
+    0
+  } else if a.contains("Center") {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+fn cross_y(a : String) -> Int {
+  if a.contains("Bottom") {
+    2
+  } else if a.contains("Top") {
+    0
+  } else if a.contains("Center") {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+/// 入表：给定已定尺寸 (w,h)，把节点与子孙放进绘制序列。
+/// 单独拆出来是因为 Row 的子节点尺寸要按内在宽度定，不能再用 sizeof 覆写。
+fn emit(
+  nodes : Array[Node],
+  node : Node,
+  x : Int,
+  y : Int,
+  w : Int,
+  h : Int,
+  depth : Int,
+  out : Array[Box],
+) -> Int {
+  let ox = int_field(node.fields, "offset_x", 0)
+  let oy = int_field(node.fields, "offset_y", 0)
+  let fx = x + ox
+  let fy = y + oy
+  out.push({
+    id: node.id,
+    kind: node.kind,
+    x: fx,
+    y: fy,
+    w,
+    h,
+    depth,
+    label: label_of(node.fields),
+    src: str_field(node.fields, "src"),
+    size: int_field(node.fields, "size", 16),
+  })
+  if is_container(node.kind) {
+    let pad = pad_of(node.kind, node.fields)
+    let cw = if w - 2 * pad > 0 {
+      w - 2 * pad
+    } else {
+      0
+    }
+    let ch = if h - 2 * pad > 0 {
+      h - 2 * pad
+    } else {
+      0
+    }
+    let cx = fx + pad
+    let cy = fy + pad
+    let cs = kids_of(nodes, node.id)
+    let sp = spacing_of(node.fields)
+    let al = str_field(node.fields, "align")
+    if node.kind == "Row" {
+      let mut cursor = cx
+      for c in cs {
+        let (cwd, chd) = row_child_size(nodes, c, cw, ch)
+        let own_y = str_field(c.fields, "alignment")
+        let eff_y = if own_y.length() > 0 {
+          own_y
+        } else {
+          al
+        }
+        let cyy = if cross_y(eff_y) == 1 {
+          cy + (ch - chd) / 2
+        } else if cross_y(eff_y) == 2 {
+          cy + ch - chd
+        } else {
+          cy
+        }
+        emit(nodes, c, cursor, cyy, cwd, chd, depth + 1, out) |> ignore
+        cursor = cursor + cwd + sp
+      }
+    } else if node.kind == "Stack" {
+      for c in cs {
+        place(nodes, c, cx, cy, cw, ch, depth + 1, out) |> ignore
+      }
+    } else {
+      let mut cursor = cy
+      for c in cs {
+        let (cwd, chd) = sizeof(nodes, c, cw, ch)
+        // 子节点自己的 alignment 优先于容器 align（协议 N3：就近原则）
+        let own = str_field(c.fields, "alignment")
+        let eff = if own.length() > 0 {
+          own
+        } else {
+          al
+        }
+        let cxx = if cross_x(eff) == 1 {
+          cx + (cw - cwd) / 2
+        } else if cross_x(eff) == 2 {
+          cx + cw - cwd
+        } else {
+          cx
+        }
+        emit(nodes, c, cxx, cursor, cwd, chd, depth + 1, out) |> ignore
+        cursor = cursor + chd + sp
+      }
+    }
+  }
+  h
+}
+
+///|
+/// 摆放：先量尺寸，再入表
+fn place(
+  nodes : Array[Node],
+  node : Node,
+  x : Int,
+  y : Int,
+  avail_w : Int,
+  avail_h : Int,
+  depth : Int,
+  out : Array[Box],
+) -> Int {
+  let (w, h) = sizeof(nodes, node, avail_w, avail_h)
+  emit(nodes, node, x, y, w, h, depth, out)
+}
+
+///|
+/// 入口：把组件表算成绘制序列（父先于子，按 depth 递增）
+pub fn layout_screen(nodes : Array[Node]) -> Array[Box] {
+  let out : Array[Box] = []
+  // 根只有一个来源：显式无父。父级不存在的节点属 E2 延迟挂载，等父到达再上屏，
+  // 不能在这种状态下当成根画出来（否则坏输入会画出一堆散块）。
+  let roots : Array[Node] = []
+  for n in nodes {
+    if n.parent == "" {
+      roots.push(n)
+    }
+  }
+  for r in roots {
+    place(nodes, r, 0, 0, 360, 640, 0, out) |> ignore
+  }
+  out
+}
+
+///|
+fn esc(s : String) -> String {
+  let mut out = ""
+  let mut i = 0
+  while i < s.length() {
+    let c = s[i]
+    if c == 34 {
+      out = out + "\\\""
+    } else if c == 92 {
+      out = out + "\\\\"
+    } else if c == 10 || c == 13 {
+      out = out + " "
+    } else {
+      out = out + s[i:i + 1].to_owned()
+    }
+    i = i + 1
+  }
+  out
+}
+
+///|
+/// 序列化为绘制用 JSON：字段顺序固定，整数不带小数点
+pub fn layout_json(boxes : Array[Box]) -> String {
+  let mut s = "["
+  let mut first = true
+  for b in boxes {
+    if !first {
+      s = s + ","
+    }
+    first = false
+    s = s +
+      "{\"id\":\"" +
+      esc(b.id) +
+      "\",\"kind\":\"" +
+      esc(b.kind) +
+      "\",\"x\":" +
+      b.x.to_string() +
+      ",\"y\":" +
+      b.y.to_string() +
+      ",\"w\":" +
+      b.w.to_string() +
+      ",\"h\":" +
+      b.h.to_string() +
+      ",\"depth\":" +
+      b.depth.to_string() +
+      ",\"label\":\"" +
+      esc(b.label) +
+      "\",\"src\":\"" +
+      esc(b.src) +
+      "\",\"size\":" +
+      b.size.to_string() +
+      "}"
+  }
+  s + "]"
+}
+
+///|
+/// 从协议文本挂出组件表（坏行整行丢弃，与 check_file 的 fatal 口径一致）
+pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
+  let ids : Array[String] = []
+  let out : Array[Node] = []
+  let mut ln = 1
+  for raw in lines {
+    let (node, ds) = check_line(raw, ln, ids, [])
+    let mut fatal = false
+    for d in ds {
+      if d.code == "E0" || d.code == "E1a" || d.code == "E1b" || d.code == "E1c" {
+        fatal = true
+      }
+    }
+    match node {
+      Some(n) =>
+        if !fatal {
+          out.push(n)
+          ids.push(n.id)
+        }
+      None => ()
+    }
+    ln = ln + 1
+  }
+  out
+}
+
+

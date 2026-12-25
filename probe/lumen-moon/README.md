@@ -45,3 +45,17 @@ moon test                      # 22 条用例：T01–T22，覆盖 E0/E1a/E1b/E1
 
 当前 20 组件 / 288 字段；首过 61/63 = 96.8%；p95 28.2 µs；隔离 mounted 9/12。
 新增组件的唯一正确姿势：改 JSON → 重跑生成器 → `moon test` 必须仍全绿。
+
+## M0-B 布局核 + 可见证据
+
+```powershell
+moon test                                   # 37 用例（T01–T22 + L01–L15）
+moon run cmd/main --target native -- layout 3   # 第 3 屏 → 布局 JSON
+python tools\paint_layout.py assets\render\layout_*.json --sheet assets\render\contact_sheet.png
+```
+
+实测（2026-12-25）：8 屏全 PASS（7/9/10/7/8/6/4/11 盒），首过 62/63 = 98.4%，
+`cΔ = 0.7402`、`d = 1.66`、`H = null`（缺 e/τ/tfb/f）。
+
+协议变更 CR-001（N4）：`..BASE` 进语法闸门前剥除，语义 = 用 schema 默认值补齐。
+原因是 `..DEFAULT_COLUMN` 按旧口径报 E0 会让 02 屏整屏无根、画不出东西。

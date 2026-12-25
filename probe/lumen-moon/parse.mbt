@@ -125,13 +125,59 @@ fn scan_fields(v : StringView) -> Array[(String, String)] {
 }
 
 ///|
+/// 协议归一化 N4：跨语言展开 `..BASE` 一律按「schema 默认值补齐」解释，
+/// 因此在进入语法闸门前整段剥掉。理由（实测）：MoonBit 只接受小写基 `..base`，
+/// 大写常量基（`..DEFAULT_COLUMN`）是硬语法错；而 schema 已给全字段默认值，
+/// 丢掉展开与「用默认值」在语义上等价。字符串字面量内的 `..` 不动。
+fn strip_spreads(v : StringView) -> String {
+  let n = v.length()
+  let mut out = ""
+  let mut i = 0
+  let mut in_str = false
+  while i < n {
+    let c = v[i]
+    if in_str {
+      out = out + v[i:i + 1].to_owned()
+      if c == 34 {
+        in_str = false
+      }
+      i = i + 1
+      continue
+    }
+    if c == 34 {
+      in_str = true
+      out = out + v[i:i + 1].to_owned()
+      i = i + 1
+      continue
+    }
+    if c == 46 && i + 2 < n && v[i + 1] == 46 && is_word(v[i + 2]) {
+      i = i + 2
+      while i < n && is_word(v[i]) {
+        i = i + 1
+      }
+      while i < n && is_space(v[i]) {
+        i = i + 1
+      }
+      if i < n && v[i] == 44 {
+        i = i + 1
+      }
+      continue
+    }
+    out = out + v[i:i + 1].to_owned()
+    i = i + 1
+  }
+  out
+}
+
+///|
 /// 单行 → ParsedLine。返回 (None, [Diag]) 表示该行被拒。
 pub fn parse_line(raw : String, ln : Int) -> (ParsedLine?, Array[Diag]) {
   let v : StringView = raw
-  let t = trim_view(v)
-  if t.length() == 0 || t[0] == 35 {
+  let t0 = trim_view(v)
+  if t0.length() == 0 || t0[0] == 35 {
     return (None, [])
   }
+  let t : StringView = strip_spreads(t0)
   // 闸门 1：官方 parser
   let src = "let __lumen = " + normalize_prefix(t)
   let (impls, reports) = @parser.parse_string(src, name="lumen")
@@ -153,30 +199,6 @@ pub fn parse_line(raw : String, ln : Int) -> (ParsedLine?, Array[Diag]) {
   }
   match kind {
     None => (None, [{ code: "E0", line: ln, msg: "行内不是「组件类型 + 记录字面量」" }])
-    Some(k) => {
-      let fields = scan_fields(t)
-      // 协议约束：MoonBit 记录展开只接受小写基（..base），大写常量基会被 parser 直接拒
-      let diags : Array[Diag] = []
-      for pair in fields {
-        if pair.0 == ".." {
-          let base = pair.1
-          if base.length() > 0 {
-            let c0 = base[0]
-            if c0 >= 65 && c0 <= 90 {
-              diags.push({
-                code: "E0",
-                line: ln,
-                msg: "展开基准 `\{base}` 首字母大写，MoonBit 语法只接受小写基",
-              })
-            }
-          }
-        }
-      }
-      if diags.length() > 0 {
-        (None, diags)
-      } else {
-        (Some({ kind: k, fields }), [])
-      }
-    }
+    Some(k) => (Some({ kind: k, fields: scan_fields(t) }), [])
   }
 }

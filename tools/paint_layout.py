@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""把 MoonBit 侧算出的布局 JSON 画成 PNG（M0-B 绘制替身）。
+
+口径：本脚本不参与布局，只做「几何 -> 像素」。同一份 JSON 换成 Canvas 实现即可上浏览器，
+所以它不是渲染目标，而是布局核的**可见性证据**：布局算错，这里画出来就是错的。
+
+用法：
+  python tools/paint_layout.py assets/render/layout_01.json -o assets/render/01_login.png
+  python tools/paint_layout.py assets/render/*.json --sheet assets/render/contact_sheet.png
+"""
+import io
+import json
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+FONT = "C:/Windows/Fonts/msyh.ttc"
+PAGE = (248, 250, 252)
+INK = (17, 24, 39)
+MUTED = (229, 231, 235)
+BORDER = (209, 213, 219)
+PRIMARY = (37, 99, 235)
+WHITE = (255, 255, 255)
+SCALE = 2  # 2x 超采样，便于看字
+
+
+def font(px):
+    return ImageFont.truetype(FONT, max(8, int(px)))
+
+
+def rounded(draw, box, r, fill=None, outline=None, width=1):
+    draw.rounded_rectangle(box, radius=max(0, int(r)), fill=fill, outline=outline, width=width)
+
+
+def draw_box(d, b):
+    k = b["kind"]
+    x, y, w, h = (b["x"] * SCALE, b["y"] * SCALE, b["w"] * SCALE, b["h"] * SCALE)
+    r = (x, y, x + w, y + h)
+    label = b.get("label") or ""
+    if k in ("Column", "Row", "Stack", "ScrollView"):
+        return
+    if k == "Card":
+        rounded(d, r, 12 * SCALE, fill=WHITE, outline=BORDER)
+        return
+    if k == "Dialog":
+        rounded(d, r, 16 * SCALE, fill=WHITE, outline=BORDER, width=2)
+        if label:
+            d.text((x + 16 * SCALE, y + 14 * SCALE), label, font=font(15 * SCALE), fill=INK)
+        return
+    if k == "Text":
+        if label:
+            d.text((x, y + 2 * SCALE), label, font=font(min(b.get("size", 16), 32) * SCALE), fill=INK)
+        return
+    if k == "Button":
+        rounded(d, r, 8 * SCALE, fill=PRIMARY)
+        f = font(14 * SCALE)
+        tw = d.textlength(label, font=f)
+        d.text((x + (w - tw) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
+        return
+    if k == "Image":
+        rounded(d, r, 10 * SCALE, fill=MUTED)
+        f = font(11 * SCALE)
+        tag = "IMG"
+        d.text((x + (w - d.textlength(tag, font=f)) / 2, y + (h - 14 * SCALE) / 2), tag, font=f, fill=(107, 114, 128))
+        return
+    if k == "Divider":
+        d.rectangle(r, fill=BORDER)
+        return
+    if k == "ListTile":
+        d.rectangle(r, fill=WHITE)
+        d.line([x, y + h - 1, x + w, y + h - 1], fill=MUTED)
+        f = font(14 * SCALE)
+        d.text((x + 2 * SCALE, y + 6 * SCALE), label, font=f, fill=INK)
+        if b.get("src"):
+            d.text((x + 2 * SCALE, y + 26 * SCALE), b["src"], font=font(11 * SCALE), fill=(107, 114, 128))
+        return
+    if k == "Avatar":
+        d.ellipse(r, fill=MUTED)
+        return
+    if k == "Icon":
+        rounded(d, r, 6 * SCALE, fill=MUTED)
+        return
+    if k == "Badge":
+        rounded(d, r, 9 * SCALE, fill=(239, 68, 68))
+        return
+    if k == "Checkbox":
+        s = 16 * SCALE
+        d.rectangle((x, y + (h - s) / 2, x + s, y + (h + s) / 2), outline=BORDER, width=2)
+        if label:
+            d.text((x + 22 * SCALE, y + (h - 16 * SCALE) / 2), label, font=font(14 * SCALE), fill=INK)
+        return
+    if k == "Switch":
+        cy = y + h / 2
+        rounded(d, (x, cy - 12 * SCALE, x + 40 * SCALE, cy + 12 * SCALE), 12 * SCALE, fill=PRIMARY)
+        d.ellipse((x + 18 * SCALE, cy - 10 * SCALE, x + 38 * SCALE, cy + 10 * SCALE), fill=WHITE)
+        if label:
+            d.text((x + 48 * SCALE, cy - 8 * SCALE), label, font=font(14 * SCALE), fill=INK)
+        return
+    if k == "Slider":
+        d.line([x, y + h / 2, x + w, y + h / 2], fill=MUTED, width=4 * SCALE)
+        d.ellipse((x + w / 2 - 8 * SCALE, y + h / 2 - 8 * SCALE, x + w / 2 + 8 * SCALE, y + h / 2 + 8 * SCALE), fill=PRIMARY)
+        return
+    if k == "Tabs":
+        d.rectangle(r, fill=WHITE)
+        d.line([x, y + h - 2 * SCALE, x + w, y + h - 2 * SCALE], fill=MUTED, width=2 * SCALE)
+        return
+    if k == "ProgressBar":
+        rounded(d, r, h / 2, fill=MUTED)
+        rounded(d, (x, y, x + w * 0.4, y + h), h / 2, fill=PRIMARY)
+        return
+    if k == "Toast":
+        rounded(d, r, 8 * SCALE, fill=(31, 41, 55))
+        if label:
+            d.text((x + 10 * SCALE, y + (h - 16 * SCALE) / 2), label, font=font(13 * SCALE), fill=WHITE)
+        return
+    rounded(d, r, 6 * SCALE, fill=MUTED)
+
+
+def render(doc):
+    boxes = doc["boxes"]
+    W = max((b["x"] + b["w"] for b in boxes), default=0)
+    H = max((b["y"] + b["h"] for b in boxes), default=0)
+    W = max(W, 1) * SCALE
+    H = max(H, 1) * SCALE
+    img = Image.new("RGB", (W, H), PAGE)
+    d = ImageDraw.Draw(img)
+    for b in boxes:
+        draw_box(d, b)
+    return img
+
+
+def verify(doc):
+    """几何自检：所有盒必须落在画布内（offset 已在布局里叠加），不能有负尺寸。"""
+    boxes = doc["boxes"]
+    if not boxes:
+        return False, "空布局"
+    W = max(b["x"] + b["w"] for b in boxes)
+    H = max(b["y"] + b["h"] for b in boxes)
+    bad = []
+    for b in boxes:
+        if b["w"] < 0 or b["h"] < 0:
+            bad.append(f"{b['id']} 负尺寸")
+        if b["x"] < 0 or b["y"] < 0:
+            bad.append(f"{b['id']} 越出左上原点")
+        if b["x"] + b["w"] > W + 1 or b["y"] + b["h"] > H + 1:
+            bad.append(f"{b['id']} 越出画布")
+    return (not bad), "几何越界：" + "; ".join(bad) if bad else f"{len(boxes)} 盒全部在 {W}x{H} 画布内"
+
+
+def main(argv):
+    paths = [a for a in argv[1:] if not a.startswith("-") and a.endswith(".json")]
+    out = None
+    sheet = None
+    i = 1
+    while i < len(argv):
+        if argv[i] == "-o":
+            out = argv[i + 1]
+            i += 2
+        elif argv[i] == "--sheet":
+            sheet = argv[i + 1]
+            i += 2
+        else:
+            i += 1
+    if not paths:
+        print("用法: paint_layout.py <layout.json>... [-o out.png | --sheet sheet.png]")
+        return 2
+    imgs, names, fails = [], [], 0
+    for p in paths:
+        with open(p, encoding="utf-8") as f:
+            doc = json.load(f)
+        ok, msg = verify(doc)
+        print(f"[{'PASS' if ok else 'FAIL'}] {doc.get('screen', p)}: nodes={doc.get('nodes')} · {msg}")
+        if not ok:
+            fails += 1
+        img = render(doc)
+        names.append(doc.get("screen", p))
+        imgs.append(img)
+        if out:
+            img.save(out)
+    if sheet and imgs:
+        pad, label_h = 16 * SCALE, 26 * SCALE
+        cols = 4
+        rows = (len(imgs) + cols - 1) // cols
+        cw = max(i.width for i in imgs)
+        ch = max(i.height for i in imgs)
+        sw = cols * (cw + pad) + pad
+        sh = rows * (ch + pad + label_h) + pad
+        canvas = Image.new("RGB", (sw, sh), (241, 245, 249))
+        d = ImageDraw.Draw(canvas)
+        for idx, img in enumerate(imgs):
+            c, r = idx % cols, idx // cols
+            ox = pad + c * (cw + pad)
+            oy = pad + r * (ch + pad + label_h)
+            d.text((ox, oy), names[idx], font=font(13 * SCALE), fill=INK)
+            canvas.paste(img, (ox, oy + label_h))
+            d.rectangle((ox, oy + label_h, ox + img.width, oy + label_h + img.height), outline=(203, 213, 225))
+        canvas.save(sheet)
+        print(f"sheet -> {sheet}")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

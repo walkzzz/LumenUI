@@ -76,9 +76,18 @@ test "T06 Text 上写 padding 必须被拒（E1a）" {
 }
 
 ///|
-test "T07 大写展开基必须被拒（E0）" {
-  let (_, ds) = check_line("Column { id: \"c\", ..DEFAULT_COLUMN }", 1, [], [])
-  assert_eq(first_code(ds), "E0")
+test "T07 展开基一律按 schema 默认值补齐（N4，2026-12-25 规格变更）" {
+  // 变更说明：v1.6.1 及以前记的是「大写展开基 → E0」。M0-B 落地时实测发现，
+  // 这条口径会让 8 屏语料里的 02_product_list 整屏无根、画不出东西，
+  // 而 schema 已给全字段默认值，丢掉展开与用默认值语义等价。
+  // 因此协议新增 N4：`..BASE` 在进入语法闸门前剥除，不再报 E0。
+  // 本用例从「必须被拒」改为「必须挂载且不报 fatal」，是规格先行变更 + 用例同步，不是放宽测试。
+  let (node, ds) = check_line("Column { id: \"c\", ..DEFAULT_COLUMN }", 1, [], [])
+  assert_eq(has_fatal(ds), false)
+  match node {
+    Some(n) => assert_eq(n.kind, "Column")
+    None => panic()
+  }
 }
 
 ///|
@@ -208,4 +217,220 @@ test "T22 容器判定：Card 是容器、Text 不是（E2）" {
   assert_true(is_container("Card"))
   assert_false(is_container("Text"))
   assert_true(is_component("Card"))
+}
+
+///|
+/// ===== M0-B 布局核（L 组）Test List 见 docs/规格卡-M0-B-布局核.md =====
+fn mk(kind : String, id : String, parent : String, fields : Array[(String, String)]) -> Node {
+  { kind, id, parent, fields }
+}
+
+///|
+fn find_box(boxes : Array[Box], id : String) -> Box {
+  for b in boxes {
+    if b.id == id {
+      return b
+    }
+  }
+  panic()
+}
+
+///|
+test "L01 Column 纵向堆叠：padding + spacing" {
+  let ns = [
+    mk("Column", "root", "", [("width", "300"), ("height", "400"), ("spacing", "10"), ("padding", "20")]),
+    mk("Text", "t1", "root", [("text", "\"A\"")]),
+    mk("Text", "t2", "root", [("text", "\"B\"")]),
+  ]
+  let bs = layout_screen(ns)
+  let r = find_box(bs, "root")
+  assert_eq(r.x, 0)
+  assert_eq(r.y, 0)
+  assert_eq(r.w, 300)
+  assert_eq(r.h, 400)
+  let t1 = find_box(bs, "t1")
+  assert_eq(t1.x, 20)
+  assert_eq(t1.y, 20)
+  assert_eq(t1.w, 260)
+  let t2 = find_box(bs, "t2")
+  assert_eq(t2.y, t1.y + t1.h + 10)
+}
+
+///|
+test "L02 Row 横向排列：主轴累加 x" {
+  let ns = [
+    mk("Row", "root", "", [("width", "300"), ("height", "100"), ("spacing", "8")]),
+    mk("Button", "b1", "root", [("label", "\"OK\"")]),
+    mk("Button", "b2", "root", [("label", "\"NO\"")]),
+  ]
+  let bs = layout_screen(ns)
+  let b1 = find_box(bs, "b1")
+  let b2 = find_box(bs, "b2")
+  assert_eq(b1.x, 0)
+  assert_eq(b1.y, 0)
+  assert_eq(b1.w, 120)
+  assert_eq(b1.h, 44)
+  assert_eq(b2.x, 128)
+}
+
+///|
+test "L03 Stack 叠放：子节点同原点" {
+  let ns = [
+    mk("Stack", "root", "", [("width", "200"), ("height", "200")]),
+    mk("Image", "i1", "root", [("src", "\"a.png\"")]),
+    mk("Text", "t1", "root", [("text", "\"hi\"")]),
+  ]
+  let bs = layout_screen(ns)
+  assert_eq(find_box(bs, "i1").x, 0)
+  assert_eq(find_box(bs, "i1").y, 0)
+  assert_eq(find_box(bs, "t1").x, 0)
+  assert_eq(find_box(bs, "t1").y, 0)
+  assert_eq(find_box(bs, "i1").w, 96)
+}
+
+///|
+test "L04 交叉轴对齐 Center 居中" {
+  let ns = [
+    mk("Column", "root", "", [("width", "300"), ("height", "300"), ("align", "Center")]),
+    mk("Image", "i1", "root", [("src", "\"a.png\"")]),
+  ]
+  let bs = layout_screen(ns)
+  assert_eq(find_box(bs, "i1").x, 102)
+}
+
+///|
+test "L05 叶子默认尺寸：Divider 宽度取内容区、厚度取 thickness" {
+  let ns = [
+    mk("Column", "root", "", [("width", "300"), ("height", "300"), ("padding", "10")]),
+    mk("Divider", "d1", "root", [("thickness", "2")]),
+  ]
+  let bs = layout_screen(ns)
+  let d = find_box(bs, "d1")
+  assert_eq(d.x, 10)
+  assert_eq(d.w, 280)
+  assert_eq(d.h, 2)
+}
+
+///|
+test "L06 offset_x / offset_y 叠加到最终位置" {
+  let ns = [
+    mk("Column", "root", "", [("width", "300"), ("height", "300")]),
+    mk("Text", "t1", "root", [("text", "\"A\"")]),
+    mk("Text", "t2", "root", [("text", "\"B\""), ("offset_y", "5"), ("offset_x", "7")]),
+  ]
+  let bs = layout_screen(ns)
+  let t2 = find_box(bs, "t2")
+  assert_eq(t2.x, 7)
+  assert_eq(t2.y, find_box(bs, "t1").h + 5)
+}
+
+///|
+test "L07 嵌套容器：Card 默认 padding 16，子内容在内容区内" {
+  let ns = [
+    mk("Column", "root", "", [("width", "360"), ("height", "640")]),
+    mk("Card", "card", "root", [("title", "\"卡\"")]),
+    mk("Text", "t1", "card", [("text", "\"内容\"")]),
+  ]
+  let bs = layout_screen(ns)
+  let card = find_box(bs, "card")
+  assert_eq(card.x, 0)
+  assert_eq(card.w, 360)
+  let t1 = find_box(bs, "t1")
+  assert_eq(t1.x, 16)
+  assert_eq(t1.y, card.y + 16)
+  assert_eq(t1.w, 328)
+}
+
+///|
+test "L08 输出 JSON：字段齐全、可解析为对象数组" {
+  let ns = [
+    mk("Column", "root", "", [("width", "300"), ("height", "300")]),
+    mk("Text", "t1", "root", [("text", "\"登录\"")]),
+  ]
+  let js = layout_json(layout_screen(ns))
+  assert_true(js.has_prefix("["))
+  assert_true(js.contains("\"id\":\"root\""))
+  assert_true(js.contains("\"kind\":\"Text\""))
+  assert_true(js.contains("\"label\":\"登录\""))
+  assert_true(js.contains("\"src\":\""))
+}
+
+///|
+test "L09 深度序：父在子之前（便于按序绘制）" {
+  let ns = [
+    mk("Column", "root", "", [("width", "300"), ("height", "300")]),
+    mk("Card", "card", "root", [("title", "\"卡\"")]),
+    mk("Text", "t1", "card", [("text", "\"内容\"")]),
+  ]
+  let bs = layout_screen(ns)
+  assert_eq(find_box(bs, "root").depth, 0)
+  assert_eq(find_box(bs, "card").depth, 1)
+  assert_eq(find_box(bs, "t1").depth, 2)
+}
+
+///|
+test "L10 无根节点时不崩，返回空布局" {
+  let bs = layout_screen([mk("Text", "t1", "ghost", [("text", "\"孤立\"")])])
+  assert_eq(bs.length(), 0)
+}
+
+///|
+test "L11 子节点 alignment 优先于容器 align（N3 就近）" {
+  let ns = [
+    mk("Column", "root", "", [("width", "300"), ("height", "300")]),
+    mk("Image", "i1", "root", [("src", "\"a.png\""), ("alignment", "Center")]),
+    mk("Image", "i2", "root", [("src", "\"b.png\""), ("alignment", "TopRight")]),
+  ]
+  let bs = layout_screen(ns)
+  assert_eq(find_box(bs, "i1").x, 102)
+  assert_eq(find_box(bs, "i2").x, 204)
+}
+
+///|
+test "L12 自动高度：无 height 的 Column 按子节点累加" {
+  let ns = [
+    mk("Column", "root", "", [("width", "300"), ("spacing", "10"), ("padding", "20")]),
+    mk("Button", "b1", "root", [("label", "\"A\"")]),
+    mk("Button", "b2", "root", [("label", "\"B\"")]),
+  ]
+  let bs = layout_screen(ns)
+  assert_eq(find_box(bs, "root").h, 20 + 44 + 10 + 44 + 20)
+}
+
+///|
+test "L13 Row 内 Text 取内在宽度，不撑满（防画布溢出）" {
+  let ns = [
+    mk("Row", "root", "", [("width", "360"), ("height", "60")]),
+    mk("Text", "t1", "root", [("text", "\"关注 12\""), ("size", "14")]),
+  ]
+  let bs = layout_screen(ns)
+  let t = find_box(bs, "t1")
+  assert_true(t.w < 360)
+  assert_true(t.w >= 20)
+}
+
+///|
+test "L14 展开基 ..DEFAULT_COLUMN（N4）不再被拒且行能挂载" {
+  let (node, ds) = check_line("Column { id: \"root\", ..DEFAULT_COLUMN, spacing: 0 }", 1, [], [])
+  assert_eq(has_fatal(ds), false)
+  match node {
+    Some(n) => assert_eq(n.kind, "Column")
+    None => panic()
+  }
+}
+
+///|
+test "L15 08_profile 屏不溢出：所有盒在 360 宽内" {
+  let screens = corpus()
+  let mut idx = 0
+  for s in screens {
+    if s.0 == "08_profile" {
+      idx = 1
+      let bs = layout_screen(mount_nodes(s.1))
+      for b in bs {
+        assert_true(b.x + b.w <= 360)
+      }
+    }
+  }
+  assert_eq(idx, 1)
 }

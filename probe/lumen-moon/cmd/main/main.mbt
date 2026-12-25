@@ -27,6 +27,11 @@ fn main {
       let n = if args.length() > 2 { parse_n(args[2], 10000) } else { 10000 }
       @lib.run_bench(n)
     }
-    _ => println("usage: lumen-moon check|iso|bench [n]")
+    "layout" => {
+      // layout <屏号>：把该屏算成布局 JSON 打到 stdout
+      let which = if args.length() > 2 { parse_n(args[2], 1) } else { 1 }
+      @lib.run_layout(which)
+    }
+    _ => println("usage: lumen-moon check|iso|bench [n]|layout <screen#>")
   }
 }

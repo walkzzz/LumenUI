@@ -106,3 +106,15 @@ python tools\check_pages.py  # 必须 errors=0
 这样 `file://` 双击也能用；esm 会被 CORS 拦）。页面 `live.html` 改成真调用，
 `play.html` 是 playground：左源码右布局，改一行就能立刻看到几何变化。
 门禁 `tools\check_api.mjs` 把「8/8 屏逐字段与 native 一致 + 62/63 逐行闸门 + E1c/E0 负例」变成可复跑判定。
+
+## M1-B 单次调用与版本协商
+
+```powershell
+node tools\check_api.mjs     # PASS 版本协商通过（1.1.0）… RESULT OK
+python tools\check_tests.py  # 47/47（cmd/api 5 个，需 -p 才收集）
+```
+
+新增 `lumen_version()` 与 `lumen_render(source)`，后者一次回包给齐
+`{version, mounted, rejected, deferred, boxes, diags}`；`lumen_layout` / `lumen_check` 保留不破。
+版本号与 `schema\api-contract.json` 绑定：契约改号而产物没跟，门禁直接 `rc=2`，页面统计行也会打印 `API 1.1.0` 供肉眼核对。
+页面 `live.js` / `play.js` 已全部改走单次调用，不再两次跨界。详见 `docs\规格卡-M1-B-单次调用与版本.md`。

@@ -63,3 +63,21 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
   let direct = @lib.layout_json(@lib.layout_screen(@lib.mount_nodes(s.1)))
   assert_eq(via_api, direct)
 }
+
+///|
+/// M1-B：一次调用拿齐几何+诊断+版本，且与两条老路径的盒数一致。
+test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+  let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
+  let one = lumen_render(src)
+  assert_eq(lumen_version(), "1.1.0")
+  assert_true(count_of(one, "\"version\":\"1.1.0\"") == 1)
+  assert_eq(count_of(one, "\"boxes\":["), 1)
+  assert_eq(count_of(one, "\"diags\":["), 1)
+  assert_eq(count_of(one, "\"id\":"), count_of(lumen_layout(src), "\"id\":"))
+  assert_eq(count_of(one, "\"id\":"), 2)
+  // 坏源码：一次调用里就要同时带出 0 盒与 E1c，宿主不必再问一遍
+  let bad = lumen_render("Frobnicate { id: \"x\" }")
+  assert_eq(count_of(bad, "\"id\":"), 0)
+  assert_eq(count_of(bad, "\"E1c\""), 1)
+  assert_eq(count_of(bad, "\"rejected\":1"), 1)
+}

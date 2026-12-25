@@ -1,10 +1,15 @@
-/// M1-A 调用面：把布局核包成可被 JavaScript 直接调用的函数。
+/// M1-A/M1-B 调用面：把布局核包成可被 JavaScript 直接调用的函数。
 /// M0-D 的 `console.log` 通道是临时办法；有导出符号才算库。
 ///
-/// 三个导出函数的契约（构建会生成 `api.d.ts`）：
-///   lumen_layout(source) -> 盒表 JSON 数组
-///   lumen_check(source)  -> {"mounted":n,"rejected":n,"deferred":n,"diags":[...]}
+/// 导出契约（构建会生成 `api.d.ts`；版本号与 `schema/api-contract.json` 对齐）：
+///   lumen_version()      -> "1.1.0"
+///   lumen_render(source) -> {version, mounted, rejected, deferred, boxes:[...], diags:[...]}
+///   lumen_layout(source) -> 盒表 JSON 数组（保留给只需要几何的宿主）
+///   lumen_check(source)  -> {mounted, rejected, deferred, diags:[...]}
 ///   lumen_corpus()       -> [{"name":"01_login","source":"...\n..."}]
+
+/// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+const API_VERSION : String = "1.1.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -37,7 +42,41 @@ fn jesc(s : String) -> String {
   out
 }
 
-/// 传一段 Lumen 源码（多行），返回盒表 JSON。
+/// 诊断数组的 JSON 片段（空数组给 `[]`，不省略字段）
+fn diags_json(diags : Array[@lib.Diag]) -> String {
+  let mut out = ""
+  let mut first = true
+  for d in diags {
+    if !first {
+      out = out + ","
+    }
+    first = false
+    out = out +
+      "{\"code\":\"" + jesc(d.code) + "\",\"line\":" + d.line.to_string() +
+      ",\"msg\":\"" + jesc(d.msg) + "\"}"
+  }
+  "[" + out + "]"
+}
+
+/// 版本号：宿主先问一次，比对 `schema/api-contract.json` 再决定是否使用。
+pub fn lumen_version() -> String {
+  API_VERSION
+}
+
+/// M1-B 的主调用：一次拿齐「几何 + 诊断 + 版本」，省掉宿主两次跨界。
+/// 注意内部仍然解析两遍（check_file 一遍、mount_nodes 一遍），代价见规格卡实测。
+pub fn lumen_render(source : String) -> String {
+  let lines = split_lines(source)
+  let r = @lib.check_file(lines)
+  let nodes = @lib.mount_nodes(lines)
+  let boxes = @lib.layout_screen(nodes)
+  "{\"version\":\"" + API_VERSION + "\",\"mounted\":" + r.mounted.to_string() +
+  ",\"rejected\":" + r.rejected.to_string() + ",\"deferred\":" +
+  r.deferred.to_string() + ",\"boxes\":" + @lib.layout_json(boxes) +
+  ",\"diags\":" + diags_json(r.diags) + "}"
+}
+
+/// 传一段 Lumen 源码（多行），返回盒表 JSON（只要几何的宿主用这个）。
 pub fn lumen_layout(source : String) -> String {
   let nodes = @lib.mount_nodes(split_lines(source))
   let boxes = @lib.layout_screen(nodes)
@@ -47,20 +86,9 @@ pub fn lumen_layout(source : String) -> String {
 /// 传一段源码，返回语法闸门的判定（不布局）。
 pub fn lumen_check(source : String) -> String {
   let r = @lib.check_file(split_lines(source))
-  let mut diags = ""
-  let mut first = true
-  for d in r.diags {
-    if !first {
-      diags = diags + ","
-    }
-    first = false
-    diags = diags +
-      "{\"code\":\"" + jesc(d.code) + "\",\"line\":" + d.line.to_string() +
-      ",\"msg\":\"" + jesc(d.msg) + "\"}"
-  }
   "{\"mounted\":" + r.mounted.to_string() + ",\"rejected\":" +
   r.rejected.to_string() + ",\"deferred\":" + r.deferred.to_string() +
-  ",\"diags\":[" + diags + "]}"
+  ",\"diags\":" + diags_json(r.diags) + "}"
 }
 
 /// 内置 8 屏语料原文，宿主页面不必重复抄用例。
@@ -85,4 +113,3 @@ pub fn lumen_corpus() -> String {
   }
   out + "]"
 }
-

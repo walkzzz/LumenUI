@@ -1,8 +1,10 @@
-// M1-A 门禁：验证 `cmd/api` 的 js 导出是真调用面，而不是「跑一遍就完」。
-// 三件事必须成立：
-//   1. lumen_corpus() 能给出 8 屏原文；
-//   2. lumen_layout(src) 的结果与 native 后端落的 layout_*.json 逐字段一致（不是「看着差不多」）；
-//   3. lumen_check 对坏源码必须报出 rejected>0（否则闸门形同虚设）。
+// M1-A/B 门禁：验证 `cmd/api` 的 js 导出是真调用面，而不是「跑一遍就完」。
+// 必须成立：
+//   1. 版本协商：lumen_version() 与 schema/api-contract.json 一致（不一致即拒用）；
+//   2. lumen_corpus() 给出 8 屏原文；
+//   3. lumen_render(src) 一次拿齐 boxes+diags，且与 lumen_layout/lumen_check 两条老路径等价；
+//   4. 8 屏盒表与 native 落盘 layout_*.json 逐字段一致（不是「看着差不多」）；
+//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63。
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -12,33 +14,57 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const apiPath = join(root, 'probe', 'lumen-moon', '_build', 'js', 'release', 'build', 'cmd', 'api', 'api.js');
 const renderDir = join(root, 'assets', 'render');
+const contract = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
 
-// 产物是 iife 格式（format=iife，导出挂 globalThis），所以不能用 import()：
-// 在 node 里按「普通脚本」执行它，然后从 globalThis 取函数——这与浏览器的加载方式一致。
+// 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
+// 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
 vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
-const { lumen_corpus, lumen_layout, lumen_check } = globalThis;
-if (typeof lumen_corpus !== 'function' || typeof lumen_layout !== 'function' || typeof lumen_check !== 'function') {
-  console.log('FAIL api.js 没有导出 lumen_corpus/lumen_layout/lumen_check（检查 moon.pkg 的 exports 或 format）');
+const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version } = globalThis;
+const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version };
+const missing = Object.entries(need).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
+if (missing.length) {
+  console.log(`FAIL 缺导出函数：${missing.join(', ')}（检查 moon.pkg 的 exports 或 format）`);
   process.exit(3);
 }
-console.log('PASS 导出符号齐全（iife → globalThis）');
 
 let fail = 0;
 const ok = (m) => console.log('PASS ' + m);
 const bad = (m) => { fail++; console.log('FAIL ' + m); };
 
-// 1) 语料
+// 1) 版本协商
+const v = lumen_version();
+if (v !== contract.apiVersion) {
+  bad(`版本不一致：产物 ${v} vs 契约 ${contract.apiVersion}（拒绝使用，改写契约或重编产物）`);
+} else {
+  ok(`版本协商通过（${v}）`);
+}
+
+// 2) 语料
 const corpus = JSON.parse(lumen_corpus());
 corpus.length === 8 ? ok(`corpus 8 屏`) : bad(`corpus 期望 8 屏，实得 ${corpus.length}`);
 
-// 2) 逐屏与 native 落盘结果对齐
+// 3) 单次调用与两条老路径等价
+{
+  const src = corpus[0].source;
+  const one = JSON.parse(lumen_render(src));
+  const boxes = JSON.parse(lumen_layout(src));
+  const chk = JSON.parse(lumen_check(src));
+  const shapeOk = one.version === v &&
+    one.mounted === chk.mounted && one.rejected === chk.rejected && one.deferred === chk.deferred &&
+    JSON.stringify(one.boxes) === JSON.stringify(boxes) &&
+    JSON.stringify(one.diags) === JSON.stringify(chk.diags);
+  shapeOk ? ok(`lumen_render 一次调用 == layout+check（${one.boxes.length} 盒 / ${one.diags.length} 诊断）`)
+          : bad(`lumen_render 与分流调用不等价：${JSON.stringify(one).slice(0, 160)}`);
+}
+
+// 4) 逐屏与 native 落盘结果对齐（走 lumen_render，不再走旧路径）
 const nativeFiles = readdirSync(renderDir).filter((f) => /^layout_\d+_.*\.json$/.test(f)).sort();
 let boxesTotal = 0;
 for (const f of nativeFiles) {
   const native = JSON.parse(readFileSync(join(renderDir, f), 'utf8'));
   const hit = corpus.find((c) => c.name === native.screen || f.includes(c.name));
   if (!hit) { bad(`${f}: 语料里找不到对应屏`); continue; }
-  const got = JSON.parse(lumen_layout(hit.source));
+  const got = JSON.parse(lumen_render(hit.source)).boxes;
   boxesTotal += got.length;
   const same = got.length === native.boxes.length && got.every((b, i) => {
     const n = native.boxes[i];
@@ -50,34 +76,33 @@ for (const f of nativeFiles) {
 }
 console.log(`TOTAL 屏=${nativeFiles.length} 盒=${boxesTotal}`);
 
-// 3) 坏源码必须被闸门拦住（用真正会红的两类：未知组件 E1c、括号不闭合 E0）
-const unknownType = JSON.parse(lumen_check('Frobnicate { id: "x", parent_id: "root" }'));
-unknownType.rejected > 0 && unknownType.diags.some((d) => d.code === 'E1c')
-  ? ok(`未知组件被拒（E1c）`)
-  : bad(`未知组件没有被拒：${JSON.stringify(unknownType)}`);
+// 5) 坏源码必须被拦住
+const unknownType = JSON.parse(lumen_render('Frobnicate { id: "x", parent_id: "root" }'));
+unknownType.rejected > 0 && unknownType.diags.some((d) => d.code === 'E1c') && unknownType.boxes.length === 0
+  ? ok('未知组件被拒（E1c，0 盒）')
+  : bad(`未知组件没有被拒：${JSON.stringify(unknownType).slice(0, 160)}`);
 
 const unterminated = JSON.parse(lumen_check('Text { id: "x", parent_id: "root"'));
 unterminated.rejected > 0 && unterminated.diags.some((d) => d.code === 'E0')
-  ? ok(`括号不闭合被拒（E0）`)
+  ? ok('括号不闭合被拒（E0）')
   : bad(`不闭合源码没有被拒：${JSON.stringify(unterminated)}`);
 
 const good1 = JSON.parse(lumen_check(corpus[0].source));
 good1.rejected === 0 ? ok(`好源码零拒绝（mounted=${good1.mounted}）`)
                      : bad(`好源码被误拒（rejected=${good1.rejected}）`);
 
-// 4) 逐行闸门统计必须对上 P8 的口径（62/63）
-let lines = 0, passed = 0, failed = 0;
+// 6) 逐行闸门统计必须对上 P8（62/63）
+let lines = 0, passed = 0;
 for (const c of corpus) {
   for (const line of c.source.split('\n')) {
     if (!line) continue;
     lines++;
-    const r = JSON.parse(lumen_check(line));
-    r.rejected === 0 ? passed++ : failed++;
+    if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
   }
 }
-(lines === 63 && passed === 62 && failed === 1)
+(lines === 63 && passed === 62)
   ? ok(`逐行闸门 62/63（行数 ${lines}）与 P8 一致`)
-  : bad(`逐行闸门期望 62/63 共 63 行，实得 ${passed}/${lines} 行通过`);
+  : bad(`逐行闸门期望 62/63 共 63 行，实得 ${passed}/${lines}`);
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);

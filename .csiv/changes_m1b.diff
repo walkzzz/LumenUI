@@ -1,0 +1,341 @@
+diff --git "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md" "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
+index b801e12..5396db3 100644
+--- "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
++++ "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
+@@ -50 +50 @@
+-| E6 | 布局用例覆盖 | L01–L20 全绿 | `moon test`（当前 42/42） |
++| E6 | 布局用例覆盖 | L01–L20 全绿 | `moon test`（当前 47/47） |
+@@ -70 +70,8 @@
+-| E11 | 测试必须真跑 | `python tools\check_tests.py` 输出 `rc=0` 且用例数 ≥46 | 反向验证：摘掉 `api_wbtest.mbt` 须 `rc=2` |
++| E11 | 测试必须真跑 | `python tools\check_tests.py` 输出 `rc=0` 且用例数 ≥47 | 反向验证：摘掉 `api_wbtest.mbt` 须 `rc=2` |
++| E12 | 接口版本协商 | `node tools\check_api.mjs` 输出 `PASS 版本协商通过（1.1.0）`，且契约改号后 `rc=2` | 反向验证：契约改 9.9.9 → `RESULT FAIL errors=1`、`rc=2`；`lumen_render` 一次调用须与 `lumen_layout`+`lumen_check` 等价 |
++| E13 | 反向验证必须真红 | 每条「门禁能抓」的声明都要贴出实测非零退出码（如 `rc=2`），且先用 Out-String 或重定向收完输出再取退出码 | 反面教材：`node …` 管道到 `Select-Object -First 2` 会掐断上游进程 → 读到假 `rc=0`；本项目反向验证已按此口径复测 |
++
++
++
++
++
+diff --git "a/docs/\350\247\204\346\240\274\345\215\241-M1-B-\345\215\225\346\254\241\350\260\203\347\224\250\344\270\216\347\211\210\346\234\254.md" "b/docs/\350\247\204\346\240\274\345\215\241-M1-B-\345\215\225\346\254\241\350\260\203\347\224\250\344\270\216\347\211\210\346\234\254.md"
+new file mode 100644
+index 0000000..27708d6
+--- /dev/null
++++ "b/docs/\350\247\204\346\240\274\345\215\241-M1-B-\345\215\225\346\254\241\350\260\203\347\224\250\344\270\216\347\211\210\346\234\254.md"
+@@ -0,0 +1,72 @@
++# 规格卡 · M1-B 单次调用与版本协商
++
++日期：2026-12-25 ｜ 依赖：`docs\规格卡-M1-A-导出函数.md`
++
++## 一、M1-A 留下的两个硬伤
++
++1. **两次跨界**：宿主先用 `lumen_layout` 拿几何、再用 `lumen_check` 拿诊断，两次都重新解析同一段源码。
++   更要紧的是**两次结果可能来自不同版本**（热更新、缓存、产物替换），宿主没有任何手段发现。
++2. **没有版本号**：`api.d.ts` 有类型但无版本，代码改了、页面拿到旧产物，只会安静地画出错的几何。
++
++M1-B 只做两件事：**合并成一次调用**、**加版本协商**。
++
++## 二、接口
++
++`cmd\api` 新增两个导出（`schema\api-contract.json` 是契约的机器可读副本）：
++
++```
++lumen_version()      -> "1.1.0"
++lumen_render(source) -> {version, mounted, rejected, deferred, boxes:[...], diags:[...]}
++```
++
++`lumen_layout` / `lumen_check` / `lumen_corpus` 保留（老宿主不破），但页面与门禁已全部改走 `lumen_render`。
++
++契约文件 `schema\api-contract.json` 同时登记导出名单与 `renderShape` 字段表，避免「文档说 A、产物给 B」。
++
++## 三、版本协商怎么落地（不是写个常量就算）
++
++| 环节 | 做法 |
++|---|---|
++| 产物 | `const API_VERSION = "1.1.0"`，`lumen_render` 回包与 `lumen_version()` 同源 |
++| 契约 | `schema\api-contract.json` 的 `apiVersion` |
++| 门禁 | `tools\check_api.mjs` 先比对两者，不一致直接 `FAIL` 并 `exit 2`，后续断言不再跑 |
++| 页面 | 统计行显式打印 `API 1.1.0`，肉眼可核 |
++
++**这不是"文档纪律"，有反向验证**：把契约改成 `9.9.9` 再跑门禁 →
++
++```
++FAIL 版本不一致：产物 1.1.0 vs 契约 9.9.9（拒绝使用，改写契约或重编产物）
++RESULT FAIL errors=1     rc=2
++```
++
++（顺带记住一个 PowerShell 坑：`node ... | Select-Object -First 2` 会提前掐断上游进程，
++`$LASTEXITCODE` 读到 0，看起来像"没失败"。要判退出码必须先 `| Out-String` 收完。）
++
++## 四、判据与实测
++
++| 编号 | 判据 | 阈值 | 实测 |
++|---|---|---|---|
++| B1 | 单次调用与分流调用等价 | `render.boxes == layout`、`render.diags == check`、计数三项全等 | PASS（7 盒 / 0 诊断） |
++| B2 | 版本回包一致 | `render.version == lumen_version() == 契约` | PASS（1.1.0） |
++| B3 | 版本不一致必须拒用 | 改契约后门禁 `rc=2` | PASS |
++| B4 | 与 native 逐字段一致 | 8/8 屏、62 盒 | PASS |
++| B5 | 坏源码一次说清 | `Frobnicate` → `boxes=0` 且带 `E1c` | PASS（A05 + 门禁） |
++| B6 | 页面真用单次调用 | 统计行含 `API 1.1.0 · 布局来源 MoonBit(lumen_render 一次调用)` | PASS（8 屏 / 62 盒 / 越界 0 / 现算 20.7ms / 拒绝行 1） |
++
++## 五、代价（说实话）
++
++- `lumen_render` 内部仍解析两遍（`check_file` 一遍、`mount_nodes` 一遍），只为省掉**跨界**与**版本不一致窗口**。
++  真省 CPU 要把 check 与 mount 合成一趟解析，属 M1-C；现在先保证语义正确，不假装优化。
++- 一次调用的耗时可测：页面 8 屏合计 20.7 ms（含 JSON 解析与盒子生成），单屏约 2.6 ms。
++
++## 六、复现
++
++```powershell
++cd probe\lumen-moon
++moon build --target js --release
++Copy-Item "_build\js\release\build\cmd\api\api.js" ..\..\assets\render\lumen_api.js -Force
++cd ..\..
++node tools\check_api.mjs        # 版本协商 + 单次调用等价 + 8/8 + 62/63 → RESULT OK
++python tools\check_tests.py     # 47/47（含 cmd/api 5 个）
++python tools\check_pages.py     # errors=0
++```
+diff --git a/probe/lumen-moon/README.md b/probe/lumen-moon/README.md
+index 12fab17..aab9ebd 100644
+--- a/probe/lumen-moon/README.md
++++ b/probe/lumen-moon/README.md
+@@ -108,0 +109,12 @@ python tools\check_pages.py  # 必须 errors=0
++
++## M1-B 单次调用与版本协商
++
++```powershell
++node tools\check_api.mjs     # PASS 版本协商通过（1.1.0）… RESULT OK
++python tools\check_tests.py  # 47/47（cmd/api 5 个，需 -p 才收集）
++```
++
++新增 `lumen_version()` 与 `lumen_render(source)`，后者一次回包给齐
++`{version, mounted, rejected, deferred, boxes, diags}`；`lumen_layout` / `lumen_check` 保留不破。
++版本号与 `schema\api-contract.json` 绑定：契约改号而产物没跟，门禁直接 `rc=2`，页面统计行也会打印 `API 1.1.0` 供肉眼核对。
++页面 `live.js` / `play.js` 已全部改走单次调用，不再两次跨界。详见 `docs\规格卡-M1-B-单次调用与版本.md`。
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 8e57e25..e151a0c 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -1 +1 @@
+-/// M1-A 调用面：把布局核包成可被 JavaScript 直接调用的函数。
++/// M1-A/M1-B 调用面：把布局核包成可被 JavaScript 直接调用的函数。
+@@ -4,3 +4,5 @@
+-/// 三个导出函数的契约（构建会生成 `api.d.ts`）：
+-///   lumen_layout(source) -> 盒表 JSON 数组
+-///   lumen_check(source)  -> {"mounted":n,"rejected":n,"deferred":n,"diags":[...]}
++/// 导出契约（构建会生成 `api.d.ts`；版本号与 `schema/api-contract.json` 对齐）：
++///   lumen_version()      -> "1.1.0"
++///   lumen_render(source) -> {version, mounted, rejected, deferred, boxes:[...], diags:[...]}
++///   lumen_layout(source) -> 盒表 JSON 数组（保留给只需要几何的宿主）
++///   lumen_check(source)  -> {mounted, rejected, deferred, diags:[...]}
+@@ -8,0 +11,3 @@
++/// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
++const API_VERSION : String = "1.1.0"
++
+@@ -40 +45,35 @@ fn jesc(s : String) -> String {
+-/// 传一段 Lumen 源码（多行），返回盒表 JSON。
++/// 诊断数组的 JSON 片段（空数组给 `[]`，不省略字段）
++fn diags_json(diags : Array[@lib.Diag]) -> String {
++  let mut out = ""
++  let mut first = true
++  for d in diags {
++    if !first {
++      out = out + ","
++    }
++    first = false
++    out = out +
++      "{\"code\":\"" + jesc(d.code) + "\",\"line\":" + d.line.to_string() +
++      ",\"msg\":\"" + jesc(d.msg) + "\"}"
++  }
++  "[" + out + "]"
++}
++
++/// 版本号：宿主先问一次，比对 `schema/api-contract.json` 再决定是否使用。
++pub fn lumen_version() -> String {
++  API_VERSION
++}
++
++/// M1-B 的主调用：一次拿齐「几何 + 诊断 + 版本」，省掉宿主两次跨界。
++/// 注意内部仍然解析两遍（check_file 一遍、mount_nodes 一遍），代价见规格卡实测。
++pub fn lumen_render(source : String) -> String {
++  let lines = split_lines(source)
++  let r = @lib.check_file(lines)
++  let nodes = @lib.mount_nodes(lines)
++  let boxes = @lib.layout_screen(nodes)
++  "{\"version\":\"" + API_VERSION + "\",\"mounted\":" + r.mounted.to_string() +
++  ",\"rejected\":" + r.rejected.to_string() + ",\"deferred\":" +
++  r.deferred.to_string() + ",\"boxes\":" + @lib.layout_json(boxes) +
++  ",\"diags\":" + diags_json(r.diags) + "}"
++}
++
++/// 传一段 Lumen 源码（多行），返回盒表 JSON（只要几何的宿主用这个）。
+@@ -50,11 +88,0 @@ pub fn lumen_check(source : String) -> String {
+-  let mut diags = ""
+-  let mut first = true
+-  for d in r.diags {
+-    if !first {
+-      diags = diags + ","
+-    }
+-    first = false
+-    diags = diags +
+-      "{\"code\":\"" + jesc(d.code) + "\",\"line\":" + d.line.to_string() +
+-      ",\"msg\":\"" + jesc(d.msg) + "\"}"
+-  }
+@@ -63 +91 @@ pub fn lumen_check(source : String) -> String {
+-  ",\"diags\":[" + diags + "]}"
++  ",\"diags\":" + diags_json(r.diags) + "}"
+@@ -88 +115,0 @@ pub fn lumen_corpus() -> String {
+-
+diff --git a/probe/lumen-moon/cmd/api/api_wbtest.mbt b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+index dcc7e69..1ce2ead 100644
+--- a/probe/lumen-moon/cmd/api/api_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+@@ -65,0 +66,18 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
++
++///|
++/// M1-B：一次调用拿齐几何+诊断+版本，且与两条老路径的盒数一致。
++test "A05 lumen_render 一次调用 == layout + check，并带版本" {
++  let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
++  let one = lumen_render(src)
++  assert_eq(lumen_version(), "1.1.0")
++  assert_true(count_of(one, "\"version\":\"1.1.0\"") == 1)
++  assert_eq(count_of(one, "\"boxes\":["), 1)
++  assert_eq(count_of(one, "\"diags\":["), 1)
++  assert_eq(count_of(one, "\"id\":"), count_of(lumen_layout(src), "\"id\":"))
++  assert_eq(count_of(one, "\"id\":"), 2)
++  // 坏源码：一次调用里就要同时带出 0 盒与 E1c，宿主不必再问一遍
++  let bad = lumen_render("Frobnicate { id: \"x\" }")
++  assert_eq(count_of(bad, "\"id\":"), 0)
++  assert_eq(count_of(bad, "\"E1c\""), 1)
++  assert_eq(count_of(bad, "\"rejected\":1"), 1)
++}
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+new file mode 100644
+index 0000000..6fda4c1
+--- /dev/null
++++ b/schema/api-contract.json
+@@ -0,0 +1,19 @@
++{
++  "apiVersion": "1.1.0",
++  "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
++  "exports": [
++    "lumen_version",
++    "lumen_render",
++    "lumen_layout",
++    "lumen_check",
++    "lumen_corpus"
++  ],
++  "renderShape": {
++    "version": "string",
++    "mounted": "int",
++    "rejected": "int",
++    "deferred": "int",
++    "boxes": "array<{id,kind,x,y,w,h,depth,label,src,size}>",
++    "diags": "array<{code,line,msg}>"
++  }
++}
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 172f3cb..d8039ec 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -1,5 +1,7 @@
+-// M1-A 门禁：验证 `cmd/api` 的 js 导出是真调用面，而不是「跑一遍就完」。
+-// 三件事必须成立：
+-//   1. lumen_corpus() 能给出 8 屏原文；
+-//   2. lumen_layout(src) 的结果与 native 后端落的 layout_*.json 逐字段一致（不是「看着差不多」）；
+-//   3. lumen_check 对坏源码必须报出 rejected>0（否则闸门形同虚设）。
++// M1-A/B 门禁：验证 `cmd/api` 的 js 导出是真调用面，而不是「跑一遍就完」。
++// 必须成立：
++//   1. 版本协商：lumen_version() 与 schema/api-contract.json 一致（不一致即拒用）；
++//   2. lumen_corpus() 给出 8 屏原文；
++//   3. lumen_render(src) 一次拿齐 boxes+diags，且与 lumen_layout/lumen_check 两条老路径等价；
++//   4. 8 屏盒表与 native 落盘 layout_*.json 逐字段一致（不是「看着差不多」）；
++//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63。
+@@ -14,0 +17 @@ const renderDir = join(root, 'assets', 'render');
++const contract = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+@@ -16,2 +19,2 @@ const renderDir = join(root, 'assets', 'render');
+-// 产物是 iife 格式（format=iife，导出挂 globalThis），所以不能用 import()：
+-// 在 node 里按「普通脚本」执行它，然后从 globalThis 取函数——这与浏览器的加载方式一致。
++// 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
++// 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
+@@ -19,3 +22,5 @@ vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
+-const { lumen_corpus, lumen_layout, lumen_check } = globalThis;
+-if (typeof lumen_corpus !== 'function' || typeof lumen_layout !== 'function' || typeof lumen_check !== 'function') {
+-  console.log('FAIL api.js 没有导出 lumen_corpus/lumen_layout/lumen_check（检查 moon.pkg 的 exports 或 format）');
++const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version } = globalThis;
++const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version };
++const missing = Object.entries(need).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
++if (missing.length) {
++  console.log(`FAIL 缺导出函数：${missing.join(', ')}（检查 moon.pkg 的 exports 或 format）`);
+@@ -24 +28,0 @@ if (typeof lumen_corpus !== 'function' || typeof lumen_layout !== 'function' ||
+-console.log('PASS 导出符号齐全（iife → globalThis）');
+@@ -30 +34,9 @@ const bad = (m) => { fail++; console.log('FAIL ' + m); };
+-// 1) 语料
++// 1) 版本协商
++const v = lumen_version();
++if (v !== contract.apiVersion) {
++  bad(`版本不一致：产物 ${v} vs 契约 ${contract.apiVersion}（拒绝使用，改写契约或重编产物）`);
++} else {
++  ok(`版本协商通过（${v}）`);
++}
++
++// 2) 语料
+@@ -34 +46,15 @@ corpus.length === 8 ? ok(`corpus 8 屏`) : bad(`corpus 期望 8 屏，实得 ${c
+-// 2) 逐屏与 native 落盘结果对齐
++// 3) 单次调用与两条老路径等价
++{
++  const src = corpus[0].source;
++  const one = JSON.parse(lumen_render(src));
++  const boxes = JSON.parse(lumen_layout(src));
++  const chk = JSON.parse(lumen_check(src));
++  const shapeOk = one.version === v &&
++    one.mounted === chk.mounted && one.rejected === chk.rejected && one.deferred === chk.deferred &&
++    JSON.stringify(one.boxes) === JSON.stringify(boxes) &&
++    JSON.stringify(one.diags) === JSON.stringify(chk.diags);
++  shapeOk ? ok(`lumen_render 一次调用 == layout+check（${one.boxes.length} 盒 / ${one.diags.length} 诊断）`)
++          : bad(`lumen_render 与分流调用不等价：${JSON.stringify(one).slice(0, 160)}`);
++}
++
++// 4) 逐屏与 native 落盘结果对齐（走 lumen_render，不再走旧路径）
+@@ -41 +67 @@ for (const f of nativeFiles) {
+-  const got = JSON.parse(lumen_layout(hit.source));
++  const got = JSON.parse(lumen_render(hit.source)).boxes;
+@@ -53,5 +79,5 @@ console.log(`TOTAL 屏=${nativeFiles.length} 盒=${boxesTotal}`);
+-// 3) 坏源码必须被闸门拦住（用真正会红的两类：未知组件 E1c、括号不闭合 E0）
+-const unknownType = JSON.parse(lumen_check('Frobnicate { id: "x", parent_id: "root" }'));
+-unknownType.rejected > 0 && unknownType.diags.some((d) => d.code === 'E1c')
+-  ? ok(`未知组件被拒（E1c）`)
+-  : bad(`未知组件没有被拒：${JSON.stringify(unknownType)}`);
++// 5) 坏源码必须被拦住
++const unknownType = JSON.parse(lumen_render('Frobnicate { id: "x", parent_id: "root" }'));
++unknownType.rejected > 0 && unknownType.diags.some((d) => d.code === 'E1c') && unknownType.boxes.length === 0
++  ? ok('未知组件被拒（E1c，0 盒）')
++  : bad(`未知组件没有被拒：${JSON.stringify(unknownType).slice(0, 160)}`);
+@@ -61 +87 @@ unterminated.rejected > 0 && unterminated.diags.some((d) => d.code === 'E0')
+-  ? ok(`括号不闭合被拒（E0）`)
++  ? ok('括号不闭合被拒（E0）')
+@@ -68,2 +94,2 @@ good1.rejected === 0 ? ok(`好源码零拒绝（mounted=${good1.mounted}）`)
+-// 4) 逐行闸门统计必须对上 P8 的口径（62/63）
+-let lines = 0, passed = 0, failed = 0;
++// 6) 逐行闸门统计必须对上 P8（62/63）
++let lines = 0, passed = 0;
+@@ -74,2 +100 @@ for (const c of corpus) {
+-    const r = JSON.parse(lumen_check(line));
+-    r.rejected === 0 ? passed++ : failed++;
++    if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
+@@ -78 +103 @@ for (const c of corpus) {
+-(lines === 63 && passed === 62 && failed === 1)
++(lines === 63 && passed === 62)
+@@ -80 +105 @@ for (const c of corpus) {
+-  : bad(`逐行闸门期望 62/63 共 63 行，实得 ${passed}/${lines} 行通过`);
++  : bad(`逐行闸门期望 62/63 共 63 行，实得 ${passed}/${lines}`);
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index 8275e32..b83fcea 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -22 +22 @@ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 4,
++    "walkzzz/lumen-moon/cmd/api": 5,
+@@ -24 +24 @@ FORCED_PACKAGES = {
+-DEFAULT_MIN_TESTS = 46
++DEFAULT_MIN_TESTS = 47
+@@ -97,0 +98 @@ if __name__ == "__main__":
++

@@ -1,0 +1,1 @@
+{"p": 1.0, "note": "M1-C: 49/49 tests (api 7); check 62/63; 8/8 屏 62 盒一致; hittest 8 屏最深盒中心全中且 path 自洽; 点空/屏外 hit=false; API 1.2.0"}

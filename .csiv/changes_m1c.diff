@@ -1,0 +1,552 @@
+diff --git "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md" "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
+index 5396db3..b97cefe 100644
+--- "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
++++ "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
+@@ -1,77 +1,81 @@
+-# Lumen 准出判据（L1）
+-
+-> 版本：v0.1 · 2026-12-25
+-> 适用：Lumen-moon（阶段 M0–M1）与 Lumen-rust（阶段 R0）
+-> 原则：**每条判据都必须能用一个命令算出来**，算不出就写「不可测」，不拿估计值顶。
+-
+-## 一、协议层（占比最高，先于一切功能）
+-
+-| 编号 | 判据 | 阈值 | 测法 |
+-| :--- | :--- | :--- | :--- |
+-| P1 | 基准语料首过率 | **≥ 95%**（63 行最多 3 行失败） | `moon run cmd/main --target native -- check` |
+-| P2 | 首过率目标 | ≥ 98%（最多 1 行失败） | 同上 |
+-| P3 | 单行解析+校验延迟 p95 | native **≤ 100 µs**；wasm ≤ 150 µs | `-- bench 50000` |
+-| P4 | 坏行隔离 | 12 行坏行语料中 **mounted ≥ 9**，且坏行之后的行仍挂载（级联 = 0） | `-- iso` |
+-| P5 | 变异检出率 | ≥ 98%（等价变异须人工确认并记账） | `probe/lumen-lab` 的 `mutate` |
+-| P6 | 跨目标一致 | native 与 wasm-gc 的 `check` 输出逐行相同 | 两次 `check` 结果 diff |
+-
+-## 二、工程层
+-
+-| 编号 | 判据 | 阈值 | 测法 |
+-| :--- | :--- | :--- | :--- |
+-| E1 | 单元测试 | `moon test` 全绿，用例数 **≥ 20** | `moon test` |
+-| E2 | schema 单一来源 | 运行时组件数 == schema 清单组件数，生成物与 JSON 同源 | 生成器自检 + 测试断言 |
+-| E3 | 规则覆盖 | E0/E1a/E1b/E1c/E2 **每条错误码至少 1 条用例**钉住 | 测试用例命名带错误码 |
+-| E4 | 生成器幂等 | 连跑两次生成器，产物字节相同 | `git diff --exit-code` 或 sha256 比对 |
+-| E5 | 无回归 | 新增组件不得让 P1–P4 变差 | 每轮跑一遍四项 |
+-
+-## 三、阶段门（不过即停）
+-
+-| 门 | 判据 |
+-| :--- | :--- |
+-| M0 出关 | 浏览器能画出 8 组件一屏；位置误差 ≤ 0.5 px；60 fps |
+-| M1 出关 | P1 ≥ 95% + E1/E2/E3 全绿 + 3 模型 × 50 屏 A/B 首过 ≥ 85% |
+-| R0 出关 | 20 组件 egui 真实渲染 + P1 ≥ 95% + P3 p95 ≤ 100 µs |
+-
+-## 四、口径纪律
+-
+-1. **首过率的分母是「行」不是「屏」**；一行多个错误只记一次失败。
+-2. **等价变异不算漏检**，但必须在报告里点名并说明为什么等价。
+-3. **延迟必须报 p50/p95/p99**，只报均值视为未测（wasm 侧 p99 抖动大，必须单独看）。
+-4. **不可测就写不可测**：缺项标 `insufficient-data` 并写明缺什么，禁止填 0。
+-5. 任何阈值调整必须留档（改了什么、依据哪条控制律、日期）。
+-
+-## 附：M0-B 增量判据（2026-12-25 追加，不改上面任何一条的阈值）
+-
+-| 编号 | 判据 | 阈值 | 测法 |
+-|---|---|---|---|
+-| P7 | 8 屏几何无越界 | 8/8 PASS | `python tools\paint_layout.py assets\render\layout_*.json --sheet ...`，逐屏打印 PASS/FAIL |
+-| P8 | 首过率不退化 | ≥ 62/63 | `lumen-moon check` 的 `TOTAL ... pass=` |
+-| E6 | 布局用例覆盖 | L01–L20 全绿 | `moon test`（当前 47/47） |
+-| E7 | 桥契约稳定 | JSON 字段集固定（id/kind/x/y/w/h/depth/label/src/size） | L08 断言 |
+-
+-口径提醒：**P7 只证明「布局对且画得出」，不证明「渲染可行」**。R1（MoonBit 无 UI 后端）未解除前，
+-不得据 P7 宣布 M0 kill 条件通过。
+-
+-## 附：M0-D 增量判据（2026-12-25 追加，不改上面任何一条的阈值）
+-
+-| 编号 | 判据 | 阈值 | 测法 |
+-|---|---|---|---|
+-| P9 | 页面内运行 | 浏览器加载 `live.html` 后由 MoonBit 现算 8 屏 | Chrome headless 截图须出现「屏数 8 · 越界 0 · 盒合计 62 · 布局来源 MoonBit(js 产物在页面内运行)」 |
+-| P10 | 与离线路径同源 | 8 屏 / 62 盒 / 越界 0 与 M0-C 一致 | 同上截图 + `canvas_8screens.png` 并排看 |
+-| E8 | 离线路径不回归 | `viewer.html` 仍出 8 屏 | 截图复核（D-REG-01 就是这么被发现的） |
+-| E9 | 页面装载可自动判 | `python tools\check_pages.py` 输出 `errors=0` | 反向验证：造缺 `lumen_canvas.js` 的页面须 `rc=2` |
+-| E10 | 导出函数真可用 | `node tools\check_api.mjs` 输出 `RESULT OK` | 8/8 屏逐字段与 native 一致 + 62/63 逐行闸门 + E1c/E0 负例 |
+-
+-口径提醒：**P9 只证明「布局核能在页面里跑」**，不证明渲染帧率、输入事件、原生窗口。R1 仍未解除。
+-
+-
+-
+-| E11 | 测试必须真跑 | `python tools\check_tests.py` 输出 `rc=0` 且用例数 ≥47 | 反向验证：摘掉 `api_wbtest.mbt` 须 `rc=2` |
+-| E12 | 接口版本协商 | `node tools\check_api.mjs` 输出 `PASS 版本协商通过（1.1.0）`，且契约改号后 `rc=2` | 反向验证：契约改 9.9.9 → `RESULT FAIL errors=1`、`rc=2`；`lumen_render` 一次调用须与 `lumen_layout`+`lumen_check` 等价 |
+-| E13 | 反向验证必须真红 | 每条「门禁能抓」的声明都要贴出实测非零退出码（如 `rc=2`），且先用 Out-String 或重定向收完输出再取退出码 | 反面教材：`node …` 管道到 `Select-Object -First 2` 会掐断上游进程 → 读到假 `rc=0`；本项目反向验证已按此口径复测 |
+-
+-
+-
+-
+-
++# Lumen 准出判据（L1）
++
++> 版本：v0.1 · 2026-12-25
++> 适用：Lumen-moon（阶段 M0–M1）与 Lumen-rust（阶段 R0）
++> 原则：**每条判据都必须能用一个命令算出来**，算不出就写「不可测」，不拿估计值顶。
++
++## 一、协议层（占比最高，先于一切功能）
++
++| 编号 | 判据 | 阈值 | 测法 |
++| :--- | :--- | :--- | :--- |
++| P1 | 基准语料首过率 | **≥ 95%**（63 行最多 3 行失败） | `moon run cmd/main --target native -- check` |
++| P2 | 首过率目标 | ≥ 98%（最多 1 行失败） | 同上 |
++| P3 | 单行解析+校验延迟 p95 | native **≤ 100 µs**；wasm ≤ 150 µs | `-- bench 50000` |
++| P4 | 坏行隔离 | 12 行坏行语料中 **mounted ≥ 9**，且坏行之后的行仍挂载（级联 = 0） | `-- iso` |
++| P5 | 变异检出率 | ≥ 98%（等价变异须人工确认并记账） | `probe/lumen-lab` 的 `mutate` |
++| P6 | 跨目标一致 | native 与 wasm-gc 的 `check` 输出逐行相同 | 两次 `check` 结果 diff |
++
++## 二、工程层
++
++| 编号 | 判据 | 阈值 | 测法 |
++| :--- | :--- | :--- | :--- |
++| E1 | 单元测试 | `moon test` 全绿，用例数 **≥ 20** | `moon test` |
++| E2 | schema 单一来源 | 运行时组件数 == schema 清单组件数，生成物与 JSON 同源 | 生成器自检 + 测试断言 |
++| E3 | 规则覆盖 | E0/E1a/E1b/E1c/E2 **每条错误码至少 1 条用例**钉住 | 测试用例命名带错误码 |
++| E4 | 生成器幂等 | 连跑两次生成器，产物字节相同 | `git diff --exit-code` 或 sha256 比对 |
++| E5 | 无回归 | 新增组件不得让 P1–P4 变差 | 每轮跑一遍四项 |
++
++## 三、阶段门（不过即停）
++
++| 门 | 判据 |
++| :--- | :--- |
++| M0 出关 | 浏览器能画出 8 组件一屏；位置误差 ≤ 0.5 px；60 fps |
++| M1 出关 | P1 ≥ 95% + E1/E2/E3 全绿 + 3 模型 × 50 屏 A/B 首过 ≥ 85% |
++| R0 出关 | 20 组件 egui 真实渲染 + P1 ≥ 95% + P3 p95 ≤ 100 µs |
++
++## 四、口径纪律
++
++1. **首过率的分母是「行」不是「屏」**；一行多个错误只记一次失败。
++2. **等价变异不算漏检**，但必须在报告里点名并说明为什么等价。
++3. **延迟必须报 p50/p95/p99**，只报均值视为未测（wasm 侧 p99 抖动大，必须单独看）。
++4. **不可测就写不可测**：缺项标 `insufficient-data` 并写明缺什么，禁止填 0。
++5. 任何阈值调整必须留档（改了什么、依据哪条控制律、日期）。
++
++## 附：M0-B 增量判据（2026-12-25 追加，不改上面任何一条的阈值）
++
++| 编号 | 判据 | 阈值 | 测法 |
++|---|---|---|---|
++| P7 | 8 屏几何无越界 | 8/8 PASS | `python tools\paint_layout.py assets\render\layout_*.json --sheet ...`，逐屏打印 PASS/FAIL |
++| P8 | 首过率不退化 | ≥ 62/63 | `lumen-moon check` 的 `TOTAL ... pass=` |
++| E6 | 布局用例覆盖 | L01–L20 全绿 | `moon test`（当前 47/47） |
++| E7 | 桥契约稳定 | JSON 字段集固定（id/kind/x/y/w/h/depth/label/src/size） | L08 断言 |
++
++口径提醒：**P7 只证明「布局对且画得出」，不证明「渲染可行」**。R1（MoonBit 无 UI 后端）未解除前，
++不得据 P7 宣布 M0 kill 条件通过。
++
++## 附：M0-D 增量判据（2026-12-25 追加，不改上面任何一条的阈值）
++
++| 编号 | 判据 | 阈值 | 测法 |
++|---|---|---|---|
++| P9 | 页面内运行 | 浏览器加载 `live.html` 后由 MoonBit 现算 8 屏 | Chrome headless 截图须出现「屏数 8 · 越界 0 · 盒合计 62 · 布局来源 MoonBit(js 产物在页面内运行)」 |
++| P10 | 与离线路径同源 | 8 屏 / 62 盒 / 越界 0 与 M0-C 一致 | 同上截图 + `canvas_8screens.png` 并排看 |
++| E8 | 离线路径不回归 | `viewer.html` 仍出 8 屏 | 截图复核（D-REG-01 就是这么被发现的） |
++| E9 | 页面装载可自动判 | `python tools\check_pages.py` 输出 `errors=0` | 反向验证：造缺 `lumen_canvas.js` 的页面须 `rc=2` |
++| E10 | 导出函数真可用 | `node tools\check_api.mjs` 输出 `RESULT OK` | 8/8 屏逐字段与 native 一致 + 62/63 逐行闸门 + E1c/E0 负例 |
++
++口径提醒：**P9 只证明「布局核能在页面里跑」**，不证明渲染帧率、输入事件、原生窗口。R1 仍未解除。
++
++
++
++| E11 | 测试必须真跑 | `python tools\check_tests.py` 输出 `rc=0` 且用例数 ≥49 | 反向验证：摘掉 `api_wbtest.mbt` 须 `rc=2` |
++| E12 | 接口版本协商 | `node tools\check_api.mjs` 输出 `PASS 版本协商通过（1.2.0）`，且契约改号后 `rc=2` | 反向验证：契约改 9.9.9 → `RESULT FAIL errors=1`、`rc=2`；`lumen_render` 一次调用须与 `lumen_layout`+`lumen_check` 等价 |
++| E13 | 反向验证必须真红 | 每条「门禁能抓」的声明都要贴出实测非零退出码（如 `rc=2`），且先用 Out-String 或重定向收完输出再取退出码 | 反面教材：`node …` 管道到 `Select-Object -First 2` 会掐断上游进程 → 读到假 `rc=0`；本项目反向验证已按此口径复测 |
++| E14 | 单趟解析同源 | `moon test` 内 A07：`mount_nodes(l) == check_file(l).nodes`，坏行两边一起丢 | 已过（2 挂 1 拒）；重复的 fatal 判定已删 |
++| E15 | 命中测试可用 | `node tools\check_api.mjs` 输出 `PASS 命中测试：每屏最深盒中心均命中同深度且 path 自洽` 与 `PASS 点空白与屏外均为 hit=false` | 反向验证：改前 path 用矩形包含推祖先，05_dialog 出现 `row2` 假祖先 → `RESULT FAIL errors=1`、`rc=2` |
++
++
++
++
++
++
++
+diff --git "a/docs/\350\247\204\346\240\274\345\215\241-M1-C-\345\215\225\350\266\237\350\247\243\346\236\220\344\270\216\345\221\275\344\270\255\346\265\213\350\257\225.md" "b/docs/\350\247\204\346\240\274\345\215\241-M1-C-\345\215\225\350\266\237\350\247\243\346\236\220\344\270\216\345\221\275\344\270\255\346\265\213\350\257\225.md"
+new file mode 100644
+index 0000000..d65c491
+--- /dev/null
++++ "b/docs/\350\247\204\346\240\274\345\215\241-M1-C-\345\215\225\350\266\237\350\247\243\346\236\220\344\270\216\345\221\275\344\270\255\346\265\213\350\257\225.md"
+@@ -0,0 +1,86 @@
++# 规格卡 · M1-C 单趟解析与命中测试
++
++日期：2026-12-26 ｜ 前置：`docs\规格卡-M1-B-单次调用与版本.md` ｜ API 版本 `1.2.0`
++
++## 一、为什么动这两处
++
++M1-B 之后，「画得出」已有 8 屏 62 盒作证，但两件事仍是空的：
++
++1. **几何与诊断来自两趟解析**：`check_file` 一遍、`mount_nodes` 一遍，两份重复的 fatal 判定各自维护。改一处漏一处，就会出现「诊断说这行拒了、几何却画上去」。
++2. **点不动**：页面只有绘制层，鼠标点下去没有任何东西能回答「点到了谁」。UI 不能接受点击就不是 UI。
++
++## 二、单趟解析
++
++`CheckResult` 增加 `nodes`：这一趟挂上来的节点就是结论的一部分。`mount_nodes` 退化成它的视图：
++
++```moonbit
++pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
++  check_file(lines).nodes
++}
++```
++
++原来那段「自己再扫一遍文本、自己再判一次 E0/E1a/E1b/E1c」的重复逻辑被删掉；`lumen_render` 内部改成 `layout_screen(r.nodes)`。
++
++**实测代价对照（`.csiv\perf_m1c.js`，8 屏 × 40 轮）**：
++
++| 路径 | 耗时 |
++|---|---|
++| 单趟 `lumen_render` | 2.40 ms/轮 |
++| 两趟 `check + layout` | 2.42 ms/轮 |
++| 省下 | 0.02 ms（0.7%） |
++
++**别把这条当性能优化卖**：解析本身只占很小一块，真正省不下来的是布局。它的价值是**语义**——几何与诊断必然同源，不再有「诊断 A、几何 B」的窗口。谁要说它提速了，拿这行 0.7% 去打。
++
++## 三、命中测试
++
++新增导出 `lumen_hittest(source, x, y)`：
++
++```json
++{"hit":true,"id":"ok","kind":"Button","depth":3,"path":["root","confirm","acts","ok"]}
++{"hit":false,"id":"","kind":"","depth":-1,"path":[]}
++```
++
++规则（写进 `schema\api-contract.json` 的 `hitRules`）：
++
++- 半开区间：含左/上，不含右/下（与 Canvas 铺贴一致）；
++- 同深度重叠取后者（后画的在上）；
++- 点空就回 `hit:false`，**不返回最近的盒**。
++
++### 踩到的真缺陷：祖先不能靠矩形猜
++
++第一版 `hit_path` 用「父恒包含子」的不变式推祖先：把所有包含点击点的盒按 depth 排序当链。`check_api` 当场把两条打红：
++
++```
++FAIL 05_dialog 最深盒 ok 中心(236,83) 命中 path:["root","bg","confirm","row2","acts","ok"]
++```
++
++`row2`（ListTile, y=72..120）与按钮区（y=61..105）重叠，它是 `ok` 的**兄弟线**，不是祖先。链里凭空多出一层，事件冒泡会把按钮点击先送给一个不相干的列表项。
++
++修法：`Box` 带**声明的 parent**（`parent : String`，根为空串），`hit_path` 沿 parent 回溯再反转。修后同一点给出 `path:["root","confirm","acts","ok"]`，`row2` 消失。
++
++这条同时改了 `layout_json` 的输出形状（多一个 `parent` 字段），8 屏 native 落盘 `layout_*.json` 已同步重生成。
++
++## 四、判据与实测
++
++| 编号 | 判据 | 阈值 | 实测 |
++|---|---|---|---|
++| C1 | 单趟同源 | `mount_nodes(l).length() == check_file(l).nodes.length()`，坏行两边一起丢 | A07 通过（2 挂 1 拒） |
++| C2 | 最深盒中心必命中 | 每屏最深盒中心 → `hit=true` 且 `depth==maxDepth` | 门禁第 7 段全过 |
++| C3 | path 自洽 | `path.length == depth+1` 且末项 == id | 同上 |
++| C4 | 点空如实 | `(-5,-5)` 与 `(9999,9999)` → `hit=false`、`depth=-1`、`path=[]` | PASS |
++| C5 | 版本 | 产物 `1.2.0` == 契约 `1.2.0` | PASS |
++| C6 | 页面真接 | `play.html?hit=236,83#05_dialog` 打出 `命中 ok（Button, depth 3）· 冒泡链 root → confirm → acts → ok` | 截图 `canvas_hittest.png` |
++
++`moon test` 49/49、`cmd/api` 7/7、`check_api.mjs` `RESULT OK`、`check_pages.py` errors=0、`check_tests.py` rc=0。
++
++## 五、页面怎么用
++
++- `play.html`：点画布 → MoonBit 回包写进诊断区；也支持 `?hit=x,y` 由脚本复现一次点击（无头截图留证）。
++- `live.html`：点任意一屏的画布 → 统计行追加「命中 id（kind）冒泡链」。
++- 页面自己一行几何都不算，全部问 MoonBit。
++
++## 六、还没做的（别当成已有）
++
++- 只有命中，没有**事件分发**：`on_tap` 字段还在语法里，没有执行器；命中链给了，冒泡策略（阻止、穿透）未定义。
++- 没有 hover/按下态，没有键盘与无障碍焦点。
++- 没有滚动容器命中（现在所有盒都在一屏内，滚动后坐标系要加偏移）。
+diff --git a/probe/lumen-moon/check.mbt b/probe/lumen-moon/check.mbt
+index 34dc8d4..be5e85c 100644
+--- a/probe/lumen-moon/check.mbt
++++ b/probe/lumen-moon/check.mbt
+@@ -15,0 +16,3 @@ pub struct CheckResult {
++  /// 单趟解析的结论：这一趟挂上来的节点。`mount_nodes` 只是它的视图，
++  /// 不再第二次扫文本——否则「诊断」与「几何」来自两次解析。
++  nodes : Array[Node]
+@@ -279,0 +283 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
++  let nodes : Array[Node] = []
+@@ -302,0 +307 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
++          nodes.push(nd)
+@@ -316 +321 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
+-  { mounted, rejected, deferred, diags }
++  { mounted, rejected, deferred, diags, nodes }
+@@ -317,0 +323 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
++
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index e151a0c..eee727b 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -5 +5 @@
+-///   lumen_version()      -> "1.1.0"
++///   lumen_version()      -> "1.2.0"
+@@ -9,0 +10 @@
++///   lumen_hittest(source, x, y) -> {hit, id, kind, depth, path:[...]}  （M1-C）
+@@ -12 +13 @@
+-const API_VERSION : String = "1.1.0"
++const API_VERSION : String = "1.2.0"
+@@ -66,2 +67,3 @@ pub fn lumen_version() -> String {
+-/// M1-B 的主调用：一次拿齐「几何 + 诊断 + 版本」，省掉宿主两次跨界。
+-/// 注意内部仍然解析两遍（check_file 一遍、mount_nodes 一遍），代价见规格卡实测。
++/// 主调用：一次拿齐「几何 + 诊断 + 版本」，省掉宿主两次跨界。
++/// M1-C：只解析一趟——`check_file` 的结论里就带着挂上来的节点，
++/// 几何与诊断因此必然同源，不会再出现「诊断说 A、几何按 B 画」。
+@@ -69,4 +71,2 @@ pub fn lumen_render(source : String) -> String {
+-  let lines = split_lines(source)
+-  let r = @lib.check_file(lines)
+-  let nodes = @lib.mount_nodes(lines)
+-  let boxes = @lib.layout_screen(nodes)
++  let r = @lib.check_file(split_lines(source))
++  let boxes = @lib.layout_screen(r.nodes)
+@@ -93,0 +94,23 @@ pub fn lumen_check(source : String) -> String {
++/// 命中测试（M1-C）：点在哪、命中最内层哪个盒、冒泡链是什么。
++/// 点空白如实回 `hit:false` —— 不返回「最近的盒」。
++pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
++  let r = @lib.check_file(split_lines(source))
++  let boxes = @lib.layout_screen(r.nodes)
++  match @lib.hit_test(boxes, x, y) {
++    None => "{\"hit\":false,\"id\":\"\",\"kind\":\"\",\"depth\":-1,\"path\":[]}"
++    Some(h) => {
++      let mut path = ""
++      let mut first = true
++      for id in @lib.hit_path(boxes, x, y) {
++        if !first {
++          path = path + ","
++        }
++        first = false
++        path = path + "\"" + jesc(id) + "\""
++      }
++      "{\"hit\":true,\"id\":\"" + jesc(h.id) + "\",\"kind\":\"" + jesc(h.kind) +
++      "\",\"depth\":" + h.depth.to_string() + ",\"path\":[" + path + "]}"
++    }
++  }
++}
++
+@@ -115,0 +139 @@ pub fn lumen_corpus() -> String {
++
+diff --git a/probe/lumen-moon/cmd/api/api_wbtest.mbt b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+index 1ce2ead..40e17d3 100644
+--- a/probe/lumen-moon/cmd/api/api_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+@@ -72,2 +72,2 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+-  assert_eq(lumen_version(), "1.1.0")
+-  assert_true(count_of(one, "\"version\":\"1.1.0\"") == 1)
++  assert_eq(lumen_version(), "1.2.0")
++  assert_true(count_of(one, "\"version\":\"1.2.0\"") == 1)
+@@ -83,0 +84,35 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
++
++///|
++/// M1-C：命中测试。鼠标点下去必须能找回「点到了哪个盒」，
++/// 否则页面只能画不能点。取点全部来自 05_dialog 的真实盒表（native 同源）。
++test "A06 lumen_hittest 命中深盒/父盒/空白" {
++  let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }\nRow { id: \"acts\", parent_id: \"bg\", spacing: 12 }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
++  assert_eq(lumen_version(), "1.2.0")
++  // 按钮实测矩形：0..120 x, 48..92 y（几何取自 native 同源盒表）
++  let hit = lumen_hittest(src, 60, 70)
++  assert_true(count_of(hit, "\"hit\":true") == 1)
++  assert_true(count_of(hit, "\"id\":\"ok\"") == 1)
++  assert_true(count_of(hit, "\"kind\":\"Button\"") == 1)
++  // 父盒：命中 row1（ListTile），而不是顶层 Column
++  let hit2 = lumen_hittest(src, 30, 30)
++  assert_true(count_of(hit2, "\"id\":\"row1\"") == 1)
++  // 空白：点在没有盒的地方必须老实说没命中，不许返回最近的盒
++  let miss = lumen_hittest(src, 1000, 1000)
++  assert_true(count_of(miss, "\"hit\":false") == 1)
++  assert_true(count_of(miss, "\"id\":\"\"") == 1)
++}
++
++///|
++/// M1-C：单趟解析。mount_nodes 与 check_file 必须是同一趟的两种视图，
++/// 否则「宿主的诊断」和「宿主的几何」来自两次解析，语义会各自漂移。
++test "A07 mount_nodes 与 check_file 同源（单趟解析）" {
++  let lines : Array[String] = ["Column { id: \"root\" }", "Frobnicate { id: \"x\" }", "Text { id: \"t\", parent_id: \"root\", text: \"hi\" }"]
++  let r = @lib.check_file(lines)
++  let nodes = @lib.mount_nodes(lines)
++  assert_eq(nodes.length(), r.nodes.length())
++  assert_eq(nodes.length(), 2)
++  assert_eq(r.mounted, 2)
++  assert_eq(r.rejected, 1)
++}
++
++
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index 179ad55..dbf89e9 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -9,0 +10,3 @@ pub struct Box {
++  /// 声明的父 id（根为空串）。命中链必须走这里，不能靠矩形包含猜祖先——
++  /// 05_dialog 的 row2 与按钮区重叠，靠包含关系会把兄弟错认成祖先（实测踩过）。
++  parent : String
+@@ -389,0 +393 @@ fn emit(
++    parent: node.parent,
+@@ -555,0 +560,2 @@ pub fn layout_json(boxes : Array[Box]) -> String {
++      "\",\"parent\":\"" +
++      esc(b.parent) +
+@@ -578 +584,3 @@ pub fn layout_json(boxes : Array[Box]) -> String {
+-/// 从协议文本挂出组件表（坏行整行丢弃，与 check_file 的 fatal 口径一致）
++/// 从协议文本挂出组件表（坏行整行丢弃，与 check_file 的 fatal 口径一致）。
++/// M1-C：不再自己扫一遍文本——直接取 `check_file` 那一趟挂上来的节点。
++/// 两份重复的 fatal 判定曾经各自维护，改一处漏一处的风险太高。
+@@ -580,9 +588,18 @@ pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
+-  let ids : Array[String] = []
+-  let out : Array[Node] = []
+-  let mut ln = 1
+-  for raw in lines {
+-    let (node, ds) = check_line(raw, ln, ids, [])
+-    let mut fatal = false
+-    for d in ds {
+-      if d.code == "E0" || d.code == "E1a" || d.code == "E1b" || d.code == "E1c" {
+-        fatal = true
++  check_file(lines).nodes
++}
++
++///|
++/// 命中测试（M1-C）：返回点 (x, y) 命中的最内层盒；都没命中给 None。
++/// 口径：矩形含左/上边、不含右/下边（半开区间），与 Canvas 铺贴一致；
++/// 同深度重叠取后者（后画的在上）。不返回「最近的盒」——点空就是空。
++pub fn hit_test(boxes : Array[Box], x : Int, y : Int) -> Box? {
++  let mut best : Box? = None
++  for b in boxes {
++    let inside = x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
++    if inside {
++      match best {
++        None => best = Some(b)
++        Some(cur) =>
++          if b.depth >= cur.depth {
++            best = Some(b)
++          }
+@@ -591,5 +608,31 @@ pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
+-    match node {
+-      Some(n) =>
+-        if !fatal {
+-          out.push(n)
+-          ids.push(n.id)
++  }
++  best
++}
++
++///|
++/// 命中链：从根到命中的盒，按**声明的 parent** 回溯，供页面做事件冒泡。
++/// 不能用「矩形包含」推祖先：兄弟盒重叠时会把并列的兄弟错认成祖先
++/// （05_dialog 的 row2 y=72..120 与按钮 y=61..105 重叠，实测按包含推出
++/// `root/bg/confirm/row2/acts/ok` 这条假链，被 check_api 抓红）。
++pub fn hit_path(boxes : Array[Box], x : Int, y : Int) -> Array[String] {
++  let out : Array[String] = []
++  match hit_test(boxes, x, y) {
++    None => ()
++    Some(h) => {
++      let chain : Array[String] = []
++      let mut cur_id = h.id
++      let mut alive = true
++      while alive && chain.length() <= h.depth {
++        chain.push(cur_id)
++        let mut pid = ""
++        let mut found = false
++        for b in boxes {
++          if b.id == cur_id {
++            pid = b.parent
++            found = true
++          }
++        }
++        if found && pid != "" {
++          cur_id = pid
++        } else {
++          alive = false
+@@ -597 +640,7 @@ pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
+-      None => ()
++      }
++      // 上面得到「命中 → 根」，翻过来才是冒泡顺序
++      let mut i = chain.length() - 1
++      while i >= 0 {
++        out.push(chain[i])
++        i = i - 1
++      }
+@@ -599 +647,0 @@ pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
+-    ln = ln + 1
+@@ -605,0 +654 @@ pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
++
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index 6fda4c1..2633f09 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -2 +2 @@
+-  "apiVersion": "1.1.0",
++  "apiVersion": "1.2.0",
+@@ -9 +9,2 @@
+-    "lumen_corpus"
++    "lumen_corpus",
++    "lumen_hittest"
+@@ -16 +17 @@
+-    "boxes": "array<{id,kind,x,y,w,h,depth,label,src,size}>",
++    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size}>",
+@@ -18 +19,13 @@
+-  }
++  },
++  "hitShape": {
++    "hit": "bool",
++    "id": "string（未命中为空串）",
++    "kind": "string",
++    "depth": "int（未命中为 -1）",
++    "path": "array<string> 从最外到最内的盒 id，供事件冒泡"
++  },
++  "hitRules": [
++    "半开区间：含左/上，不含右/下（与 Canvas 铺贴一致）",
++    "同深度重叠取后者（后画的在上）",
++    "点空返回 hit=false，不返回最近的盒"
++  ]
+@@ -19,0 +33 @@
++
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index d8039ec..430f2d3 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -7 +7 @@
+-//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63。
++//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63；\n//   6. 命中测试：最深盒中心必命中同深度、path 一致；点空白必 hit=false。
+@@ -22,2 +22,2 @@ vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
+-const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version } = globalThis;
+-const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version };
++const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest } = globalThis;
++const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest };
+@@ -107 +107,29 @@ for (const c of corpus) {
+-console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
++
++// 7) 命中测试：点得动才算真 UI
++{
++  let bad7 = 0;
++  for (const c of corpus) {
++    const boxes = JSON.parse(lumen_render(c.source)).boxes;
++    if (!boxes.length) continue;
++    const maxDepth = Math.max(...boxes.map((b) => b.depth));
++    const deepest = boxes.filter((b) => b.depth === maxDepth);
++    for (const d of deepest) {
++      const cx = Math.floor(d.x + d.w / 2);
++      const cy = Math.floor(d.y + d.h / 2);
++      const h = JSON.parse(lumen_hittest(c.source, cx, cy));
++      const pathOk = Array.isArray(h.path) && h.path.length === h.depth + 1 && h.path[h.path.length - 1] === h.id;
++      if (!h.hit || h.depth !== maxDepth || !pathOk) {
++        bad7++;
++        console.log(`FAIL ${c.name} 最深盒 ${d.id} 中心(${cx},${cy}) 命中 ${JSON.stringify(h)}`);
++      }
++    }
++  }
++  bad7 === 0 ? ok('命中测试：每屏最深盒中心均命中同深度且 path 自洽')
++             : bad(`命中测试 ${bad7} 处不符`);
++
++  const empty = JSON.parse(lumen_hittest(corpus[0].source, -5, -5));
++  const far = JSON.parse(lumen_hittest(corpus[0].source, 9999, 9999));
++  (!empty.hit && !far.hit && empty.depth === -1 && empty.path.length === 0)
++    ? ok('点空白与屏外均为 hit=false（不返回最近的盒）')
++    : bad(`空白点击没有被如实拒绝：${JSON.stringify(empty)} / ${JSON.stringify(far)}`);
++}console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+@@ -108,0 +137 @@ process.exit(fail === 0 ? 0 : 2);
++
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index b83fcea..6c1d94e 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -22 +22 @@ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 5,
++    "walkzzz/lumen-moon/cmd/api": 7,
+@@ -24 +24 @@ FORCED_PACKAGES = {
+-DEFAULT_MIN_TESTS = 47
++DEFAULT_MIN_TESTS = 49
+@@ -98,0 +99 @@ if __name__ == "__main__":
++

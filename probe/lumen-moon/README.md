@@ -199,9 +199,9 @@ CR-005：`ScrollView` 原来没有 `padding` 字段，`padding: 0` 会被 E1a �
 ## M2-C 受控输入（API 1.6.0）
 
 ```powershell
-moon test                                        # 91/91
-moon test -p walkzzz/lumen-moon/cmd/api          # 38/38
-node tools\check_api.mjs                         # 11 段 · 11 屏 97 盒 · RESULT OK
+moon test                                        # 96/96
+moon test -p walkzzz/lumen-moon/cmd/api          # 41/41
+node tools\check_api.mjs                         # 12 段 · 11 屏 100 盒 · RESULT OK
 pwsh -NoProfile -File tools\regen_layouts.ps1                   # 11 屏（屏数自适应，别再写死 1..10）
 python tools\check_pages.py                      # pages=3 errors=0
 ```
@@ -238,4 +238,33 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\form_type
 要读真堆栈得 `python -m http.server` 起本地 http；`play.html` 现在把 `error` 事件直接贴进诊断框，白板不再无解释。
 `regen_layouts.ps1` 原来写死 `1..10`，加屏后静默少落一份——改成「`layout <n>` 回 `error` 才停」。
 
+## M2-D 首屏真输入（API 版本不动）
 
+```powershell
+moon test                                        # 96/96
+moon test -p walkzzz/lumen-moon/cmd/api          # 41/41
+node tools\check_api.mjs                         # 12 段 · 11 屏 100 盒 · RESULT OK
+python tools\check_tests.py                      # 96 / cmd-api 41
+python tools\check_pages.py                      # pages=3 errors=0
+```
+
+M2-C 把受控输入做出来了，但只有一个「为验证而造」的第 11 屏在用。`01_login` 的「手机号/密码」
+仍然是 `ListTile` + `on_tap: focus_phone`（未知动词 → `handled=false`）——看着像输入框，点了一点反应都没有。
+这一段就干一件事：把首屏换成真框。
+
+- `phone` / `pwd` 改 `TextField`（`max_chars` 11 / 32），加一行 `Row { "账号：" + Text(text_from: phone) }` 回显。
+- `submit` 的 `on_tap` 从 `do_login`（未知动词）换成 `hide:hint`：首屏点得动，状态可回读，**这不是登录实现**。
+- **API 版本仍是 1.6.0**：没有新导出、新字段、新动词，宿主代码一行都不用改。改语料就升版本号，
+  等于逼宿主做一次无意义的重协商。
+- 语料 98 → 101 行，盒 97 → 100（`01_login` 7 → 10）。
+
+```powershell
+# 证据：首屏初始态 vs 输入后（脚本打一次字）
+chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_initial.png `
+  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html#01_login"
+chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_typed.png `
+  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html?type=phone:13800138000#01_login"
+```
+
+坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget=6000` 有时只截到第一屏（28KB 那张），
+要 15000–20000 才稳；判据是图里能看到 11 个 `figcaption`（或 stats 行写「屏数 11 · 盒合计 100」）。

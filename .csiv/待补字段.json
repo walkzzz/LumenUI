@@ -1,0 +1,222 @@
+{
+  "schema": 2,
+  "_hint": "只填你真知道的值。时间形如 2026-12-24T15:00:00+08:00；found_phase 只能是 pre-release 或 post-release。不知道就保持 null —— null 会继续算「未标注」，而编一个值会让 e/τ 从此不可信。不要写 derivedFrom/inferred/source 之类的来源标记，写了整份会被拒绝。",
+  "fills": {
+    "ISS-issuesjsonl-5adbc597": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "项目未纳入 git，cΔ 无变更集可算，H 结构上不可达"
+    },
+    "ISS-issuesjsonl-122326a0": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "关闭问题.py 关闭时不写 closed_at，MTTR τ 结构性不可测"
+    },
+    "ISS-issuesjsonl-dc8b3ac2": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "旧口径把 ..DEFAULT_COLUMN 判 E0，导致 02_product_list 整屏无根、画不出"
+    },
+    "ISS-issuesjsonl-3917f6bd": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "Row 的自动高度算成了子宽累加，03_detail 被撑到 360x968"
+    },
+    "ISS-issuesjsonl-5f43658f": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "moon test 默认不收集 foreign_library 包的测试，cmd/api 的 A01-A04 静默漏跑"
+    },
+    "ISS-issuesjsonl-d62e6269": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "宿主用 lumen_layout+lumen_check 两次跨界取数，且接口无版本号：产物与页面版本错配时只会安静画出"
+    },
+    "ISS-issuesjsonl-ae392105": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "度量.py 在 H 不可测（status=insufficient-data）时拒绝 --write：metrics.j"
+    },
+    "ISS-issuesjsonl-2238bb04": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "hit_path 用「矩形包含」推祖先：重叠兄弟被当成祖先，05_dialog 给出 root/bg/confirm/r"
+    },
+    "ISS-issuesjsonl-e7b2ad68": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "on_tap 原只挂在 Button/ListTile 上，容器一律 E1a 拒绝：冒泡这条路在真实 schema 下走"
+    },
+    "ISS-issuesjsonl-54812219": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "两段式采集覆盖率会读陈旧计数，静默产出残缺 coverage.xml（event.mbt 整类缺失，cΔ 假低 0.67"
+    },
+    "ISS-issuesjsonl-b1561401": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "ScrollView 在 schema 里没有 padding 字段，语料写 padding:0 被 E1a 拒导致整屏"
+    },
+    "ISS-issuesjsonl-47ebcea0": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "hit_test 没按 clip 求交，滚出视口的半行压住下面的兄弟盒；lumen_hittest 还漏过一次 appl"
+    },
+    "ISS-issuesjsonl-1f85a9cb": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "契约 20 个组件里没有任何输入类，01_login 的手机号/密码是 ListTile 假装的"
+    },
+    "ISS-issuesjsonl-75973b29": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "lumen_input 写进 pub fn 但漏进 moon.pkg exports，js 产物里没有该导出"
+    },
+    "ISS-issuesjsonl-7dcfef6a": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "play.js 的 ?type= 读取写在 const params 之前（TDZ），整页白板且 file:// 只报 "
+    },
+    "ISS-issuesjsonl-bb3610cb": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "schema 源用 JSON 而非立项书写明的 YAML，无法写注释"
+    },
+    "ISS-issuesjsonl-980eecf4": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "FK 未派生 Eq/Debug，assert_eq 编译失败导致首轮红灯不是行为红灯"
+    },
+    "ISS-issuesjsonl-3bc4d505": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "MoonBit String[i] 返回 UInt16 而非 Char，词法层全部改写为码点比较"
+    },
+    "ISS-issuesjsonl-b5f153d4": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "sync_publish --mode audit 的 AUD-7 未过：理论覆盖 47/48，GATEEFFECT 未"
+    },
+    "ISS-issuesjsonl-584f8cd9": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "Row 内 Text 默认撑满可用宽，08_profile 画布溢出到 1008x1303"
+    },
+    "ISS-issuesjsonl-692c84bf": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "cobertura 里是 basename，git diff 是仓库相对路径，cΔ 直接算成不可测"
+    },
+    "ISS-issuesjsonl-3f564314": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "MoonBit 没有 Array<T> 写法，必须 Array[T]，否则 [3002]"
+    },
+    "ISS-issuesjsonl-66384786": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "moon test -enable-coverage 被拒，必须双横线 --enable-coverage"
+    },
+    "ISS-issuesjsonl-d0c5240b": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "Dialog 子内容从内容区顶部开始，按钮压住标题文字"
+    },
+    "ISS-issuesjsonl-8ac14729": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "内置浏览器标签页 viewport=0x0，screenshot 报 BUA page viewport unavail"
+    },
+    "ISS-issuesjsonl-91c7d198": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "抽出 lumen_canvas.js 后 viewer.html 漏引该脚本，离线页白屏"
+    },
+    "ISS-issuesjsonl-39e440dd": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "页面内运行靠劫持 console.log 取结果，非稳定接口"
+    },
+    "ISS-issuesjsonl-b60502d2": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "Dialog 覆盖层尺寸未定：宽撑满全屏、高与画布差 14px"
+    },
+    "ISS-issuesjsonl-a431bf8e": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "js 导出默认 esm 格式在 file:// 下被 CORS 拦，页面无法双击打开"
+    },
+    "ISS-issuesjsonl-f557bdfe": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "PowerShell 里 node ... | Select-Object -First N 会提前掐断上游进程，$LA"
+    },
+    "ISS-issuesjsonl-5c29fff0": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "台账 21 条历史记录无 found_phase，逃逸率 e 只能给 ePartial 不许驱动 H（本轮新增 2 条已"
+    },
+    "ISS-issuesjsonl-12e26fa9": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "单趟解析只省 0.7% 时间（2.42→2.40 ms/8 屏），不值当性能卖点"
+    },
+    "ISS-issuesjsonl-3e705938": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "A11 首版用例让按钮 toggle 自己：点一次按钮消失，第二次无处可点，往返用例前提就错了"
+    },
+    "ISS-issuesjsonl-017727af": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "语料 09_tabs 首版把面板平铺成兄弟，隐藏标题文本后列表行仍留在屏幕上"
+    },
+    "ISS-issuesjsonl-11e830a9": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "regen_layouts.ps1 把屏数写死 1..10，加第 11 屏后静默少落一份"
+    },
+    "ISS-issuesjsonl-a3cb1611": {
+      "found_at": null,
+      "closed_at": null,
+      "found_phase": null,
+      "_summary": "11g 门禁用例拿 max_chars=10 的 bio 测 13 码点串，被合法截断判成失败"
+    }
+  }
+}

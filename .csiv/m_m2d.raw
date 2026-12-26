@@ -1,0 +1,10 @@
+usage: 度量.py [-h] [--input INPUT] [--write] [--report]
+             [--risk {b2b,financial,internal}] [--week WEEK]
+             [--intervention INTERVENTION] [--derive-e] [--derive-c]
+             [--coverage COVERAGE] [--diff DIFF] [--diff-base DIFF_BASE]
+             [--derive-d] [--derive-tau] [--derive-tfb] [--tfb-file TFB_FILE]
+             [--window-days WINDOW_DAYS]
+             [--min-severity {blocker,critical,major,minor,trivial}]
+             [--verify-history]
+             project
+度量.py: error: unrecognized arguments: --json

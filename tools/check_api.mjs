@@ -101,9 +101,9 @@ for (const c of corpus) {
     if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
   }
 }
-(lines === 98 && passed === 97)
-  ? ok(`逐行闸门 97/98（行数 ${lines}）与 P8 一致`)
-  : bad(`逐行闸门期望 97/98 共 98 行，实得 ${passed}/${lines}`);
+(lines === 101 && passed === 100)
+  ? ok(`逐行闸门 100/101（行数 ${lines}）与 P8 一致`)
+  : bad(`逐行闸门期望 100/101 共 101 行，实得 ${passed}/${lines}`);
 
 
 // 7) 命中测试：点得动才算真 UI
@@ -380,9 +380,44 @@ for (const c of corpus) {
     ? ok('值随状态保留：点按钮后 state 与 label 都还在')
     : bad(`值在 dispatch 里丢了：${JSON.stringify([t0.state, after.state])}`);
 }
+
+// 12) M2-D 首屏真输入：01_login 的两个框必须是 TextField，且输入在首屏就看得见
+{
+  const login = corpus.find((c) => c.name === '01_login');
+  const base = JSON.parse(lumen_render(login.source)).boxes;
+  const by = (id) => base.find((b) => b.id === id);
+
+  // 12a 首屏不再假装：两个框 kind 是 TextField、初始显示占位符、回显是空串
+  (by('phone').kind === 'TextField' && by('pwd').kind === 'TextField' &&
+   by('phone').ph === true && by('pwd').ph === true &&
+   by('echo_phone').label === '')
+    ? ok(`首屏真输入框：phone/pwd 是 TextField（占位符 ${JSON.stringify(by('phone').label)}），回显为空`)
+    : bad(`首屏仍是假输入框：${JSON.stringify([by('phone'), by('pwd'), by('echo_phone')]).slice(0, 260)}`);
+
+  // 12b 输入在首屏可见：值进 state、进框、进回显，其余盒几何一格不动
+  const typed = JSON.parse(lumen_input(login.source, '', 'phone', '13800138000'));
+  const geomSame = ['root', 'logo', 'title', 'phone', 'pwd', 'submit', 'hint'].every((id) => {
+    const a = by(id), b = typed.boxes.find((x) => x.id === id);
+    return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+  });
+  const echoAfter = typed.boxes.find((b) => b.id === 'echo_phone');
+  (typed.state === 'value=phone:13800138000' &&
+   typed.boxes.find((b) => b.id === 'phone').label === '13800138000' &&
+   echoAfter.label === '13800138000' && echoAfter.w > by('echo_phone').w && geomSame)
+    ? ok(`首屏输入可见：回显 ${by('echo_phone').w}→${echoAfter.w}px，其余 7 盒几何未变`)
+    : bad(`首屏输入没生效或震动了布局：${JSON.stringify([typed.state, echoAfter]).slice(0, 260)}`);
+
+  // 12c 首屏按钮可执行：点「登录」→ hidden=hint、10 盒变 9 盒、再点一次仍是 9
+  const sb = by('submit');
+  const r1 = JSON.parse(lumen_dispatch(login.source, '', Math.floor(sb.x + sb.w / 2), Math.floor(sb.y + sb.h / 2)));
+  const r2 = JSON.parse(lumen_dispatch(login.source, 'hidden=hint', Math.floor(sb.x + sb.w / 2), Math.floor(sb.y + sb.h / 2)));
+  (r1.handled === true && r1.state === 'hidden=hint' && r1.boxes.length === 9 &&
+   r2.state === 'hidden=hint' && r2.boxes.length === 9)
+    ? ok('首屏登录按钮：handled=true、10→9 盒、重复点仍是 9（幂等）')
+    : bad(`首屏按钮不对劲：${JSON.stringify([r1.handled, r1.state, r1.boxes.length, r2.boxes.length])}`);
+}
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
-
 
 
 

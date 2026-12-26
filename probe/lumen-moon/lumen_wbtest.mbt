@@ -97,7 +97,7 @@ test "T08 size 越界必须被拒（E1b）" {
 }
 
 ///|
-test "T09 98 行语料失败行 <= 4（P1 ≥ 95%）" {
+test "T09 101 行语料失败行 <= 4（P1 ≥ 95%）" {
   let files = corpus()
   let mut total = 0
   let mut bad = 0
@@ -112,8 +112,8 @@ test "T09 98 行语料失败行 <= 4（P1 ≥ 95%）" {
     // 每屏至少要挂上 root 之后的第一个子节点
     assert_true(res.mounted > 0)
   }
-  assert_eq(total, 98)
-  // 新增的 09_tabs / 10_feed / 11_form 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
+  assert_eq(total, 101)
+  // 09_tabs / 10_feed / 11_form / 01_login 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
   assert_true(bad <= 4)
 }
 

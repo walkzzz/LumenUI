@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-S Text.weight 与 Text.color 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1150px; }
+  #grid { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  b.hot { color: #b91c1c; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-S · <code>Text</code> 的字重与颜色真的进了盒、也真的画出来了</h1>
+<p class="sub">同一句话，只改 <code>weight</code> / <code>color</code>。关键不是「看起来变了」，而是<b>变的是盒里的事实</b>：第 ② 格 <code>ink=#dc2626</code>（<code>Named("error")</code> 已在<b>库侧</b>解析成具体值，E87），第 ④ 格写 <code>Rgb(214, 48, 49)</code> 得 <code>ink=#d63031</code>——<b>两个值并不相等</b>，画面上几乎同色，盒里能分辨：语义名不等于语料里那个 RGB 字面。第 ⑥ 格写 <code>weight: 400</code>，画面与第 ① 格一样，但盒里是 <code>wt=400</code> 而非 <code>0</code>（<code>400</code> 是「写常规」，<code>0</code> 是「没写」，绘制层都按常规画，E86）。八格的 <code>w/h</code> 全相同：字重与颜色不改几何。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const doc = (extra) => [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Text { id: "cap", parent_id: "root", text: "Text", size: 13 }',
+    'Text { id: "t", parent_id: "root", text: "示例文字 Aa 123", size: 18' + extra + ' }',
+  ].join('\n');
+
+  // [标题, 额外字段]
+  const cases = [
+    ['① 不写（对照：默认墨色 + 常规）', ''],
+    ['② color: Named("error")', ', color: Named("error")'],
+    ['③ color: Named("on_surface_variant")', ', color: Named("on_surface_variant")'],
+    ['④ color: Rgb(214, 48, 49)', ', color: Rgb(214, 48, 49)'],
+    ['⑤ weight: 700（粗）', ', weight: 700'],
+    ['⑥ weight: 400（画面同 ①，盒里 wt=400）', ', weight: 400'],
+    ['⑦ 红 + 粗（色与重同时）', ', color: Rgb(214, 48, 49), weight: 700'],
+    ['⑧ 真实语料 03_detail · price', ', color: Rgb(214, 48, 49), weight: 700'],
+  ];
+
+  const screens = [], lines = [], seen = [];
+  let boxes = 0, over = 0;
+  for (const [name, extra] of cases) {
+    const src = doc(extra);
+    const r = JSON.parse(window.lumen_render(src));
+    const t = r.boxes.find((b) => b.id === 't') || {};
+    boxes += r.boxes.length;
+    if (t.x < 0 || t.x + t.w > 360) over += 1;
+    seen.push(JSON.stringify([t.wt, t.ink]));
+    screens.push({ screen: name, boxes: r.boxes });
+    lines.push(
+      name.padEnd(38) + ' wt=' + String(t.wt).padEnd(4) + ' ink=' + JSON.stringify(t.ink) +
+      ' w=' + t.w + ' h=' + t.h
+    );
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.push('');
+  lines.push('屏数 ' + cases.length + ' · 越界 ' + over + ' · 盒合计 ' + boxes + ' · API ' + window.lumen_version());
+  lines.push('哨兵：没写 → wt=0 / ink=""；写 400 → wt=400。① 与 ⑥ 盒里 wt 不同，画面必须一样（400 ≡ 常规，E86）');
+  lines.push('分辨力：② 的 ink=#dc2626 与 ④ 的 ink=#d63031 是两个不同的具体值；盒里都只有 #rrggbb，不出现声明名（E87）');
+  lines.push('不变性：八格的 w/h 全相同 —— 字重与颜色不改几何（27j）');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

@@ -29,9 +29,12 @@
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = S; ctx.stroke(); }
   }
 
-  function text(ctx, str, x, y, px, color, align) {
+  // M2-S：`weight` 是盒字段 `wt`（0 = 没写）。渲染只有两档——浏览器那边只有 `bold`
+  // 关键字可用，没有真正的可变字重；把 700 说成「比 600 更粗」是做不到的承诺（同 D27）。
+  function text(ctx, str, x, y, px, color, align, weight) {
     if (!str) return;
-    ctx.font = `${px * S}px ${FONT}`;
+    const bold = weight && weight >= 600 ? 'bold ' : '';
+    ctx.font = `${bold}${px * S}px ${FONT}`;
     ctx.fillStyle = color;
     ctx.textBaseline = 'top';
     ctx.textAlign = align || 'left';
@@ -51,7 +54,10 @@
         ctx.lineWidth = 2 * S; ctx.stroke();
         text(ctx, label, x + 16 * S, y + 12 * S, 15, INK); return;
       case 'Text':
-        text(ctx, label, x, y + 2 * S, Math.min(b.size || 16, 32), INK); return;
+        // M2-S：`ink` 已是库侧解析好的 `#rrggbb`（E87），绘制层不认识 named 名；
+        // 空串回落墨色。字重读 `wt`（0 = 没写 → 常规）。
+        text(ctx, label, x, y + 2 * S, Math.min(b.size || 16, 32), b.ink || INK, null, b.wt);
+        return;
       case 'Button': {
         // M2-J：禁用优先于色调。`en == false` 时不再分 primary/danger——
         // 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。规则与 Pillow 替身同表。

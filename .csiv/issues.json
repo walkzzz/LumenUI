@@ -1,8 +1,8 @@
 {
-  "task_id": "M2R",
+  "task_id": "M2S",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T11:38:01Z",
+  "finished_at": "2026-12-26T11:58:35Z",
   "counts": {
     "blocker": 0,
     "major": 5,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 7,
-  "closed": 77,
+  "closed": 78,
   "closed_counts": {
     "blocker": 0,
-    "major": 40,
+    "major": 41,
     "minor": 37,
     "nit": 0
   },
-  "total_all": 84,
+  "total_all": 85,
   "blocking": true,
   "issues": [
     {
@@ -1006,6 +1006,18 @@
       "status": "closed",
       "resolution": "check_paint 的 ink_band 容差收到 tol=6 且带区挪到 36..50（避开尾随字上半），门禁成对断言（有副行 ≥30 / 无副行 ≤4）；MUT-6 副行改墨色由 MISS 转 CAUGHT",
       "closed_at": "2026-12-26T11:37:43Z"
+    },
+    {
+      "severity": "major",
+      "stage": "VERIFY",
+      "summary": "M2-S 变异 MUT-7 绑错门：canvas 侧读了 wt 但不用，门禁全绿（靶门选了只渲 Pillow 的 check_paint，且 27i 只断言源码出现过 b.wt）",
+      "target": "project",
+      "found_at": "2026-12-26T11:58:10Z",
+      "found_phase": "pre-release",
+      "detail": "M2-S：canvas 侧「读了但不用」的变异在门禁上完全静默（MUT-7 首跑 MISS）。\n\n【现象】\nMUT-7 把 `Text` 分支的 `text(..., null, b.wt)` 改成 `text(..., null, b.wt * 0)`——\n语义上等于「拿到字重但永远按常规画」，canvas 侧渲染结果与不带 weight 完全一样。\n门禁**全绿**。\n\n【两层原因】\n1. **靶门绑错**：第一版把 MUT-7 挂在 `check_paint` 上。而 `check_paint` 只渲染\n   **Pillow 替身**，根本不经过 `lumen_canvas.js`——这道门永远看不见这条变异。\n   与 M2-Q MUT-7（判据通道绑错）是同一型错：变异与门之间没有因果关系。\n2. **判据太弱**：`27i` 原本只断言「剥注释后的源码里出现过 `b.wt`」。\n   `b.wt * 0` 里 `b.wt` 还在，断言照样绿 —— 典型的「看起来在管，其实不管」（E83）。\n\n【为什么这次不能用像素判据兜住】\ncanvas 侧**从来没有像素级判据**（从 M2-H 起一直记为债）：`tone`/`prog`/`frac`/`sub`/`tr`\n在 canvas 侧全部只有源码审计。所以「canvas 少画一笔」这类变异，目前只有源码层能看。\n\n【处置】\n1. `27i` 增加 `wtPass`：在 `case 'Text'` 的块体里断言 `b.wt` **原样作为 `text()` 的末参**\n   （正则 `/,\\s*b\\.wt\\)/`）。`b.wt * 0` 不匹配 → MUT-7 转 CAUGHT。\n2. 变异脚本把 MUT-7 的靶门从 `check_paint` 改成 `check_api`，并注明理由。\n3. 遗留债（未在本段解决）：canvas 侧仍无像素判据。要做就得在门禁里跑 headless Chrome\n   取像素，代价与稳定性都要先量（`check_pages` 目前只做静态自洽检查）。\n   已登记为长期项，不假装本段解决了它。\n\n判据增量：**E88 —— 变异必须挂在「真的执行到被改代码」的那道门上**。\nE83 管的是「判据能不能区分」，E88 管的是「这道门有没有跑到这段代码」；\n两者缺一，变异检验都会给出「MISS 但其实是绑错」的假信号。\n",
+      "status": "closed",
+      "resolution": "检查器修复：check_api 第 27 段 27i 增加 wtPass 断言（Text 分支体内 b.wt 必须原样作为 text() 末参，正则 /,\\s*b\\.wt\\)/，b.wt*0 即不匹配），变异脚本把 MUT-7 靶门由 check_paint 改为 check_api 并注明理由；回归证据 mut_m2s.py 全量 10/10 CAUGHT、gate.py 8 道全绿、check_api 149 项 RESULT OK；沉淀物 .csiv/detail_m2s_mut7.md 与判据 E88",
+      "closed_at": "2026-12-26T11:58:14Z"
     }
   ]
 }

@@ -70,6 +70,11 @@ SRC = "\n".join([
     # 改为「在副行 y 带里数到足够多的次级灰像素」——写死一行的实现数不到。
     'ListTile { id: "lt_two", parent_id: "root", title: "主行", subtitle: "副行", trailing: "尾" }',
     'ListTile { id: "lt_one", parent_id: "root", title: "主行", trailing: "¥ 189" }',
+    # M2-S：同样是「文字」，一份红字、一份常规墨色、一份加粗墨色 —— 三份对照才能同时钉住
+    # 「色变了」和「只是色变了」，以及「粗字真的是粗的」（笔画更多）而不是「颜色深了一点」。
+    'Text { id: "tx_red", parent_id: "root", text: "红字价签", size: 22, weight: 700, color: Rgb(214, 48, 49) }',
+    'Text { id: "tx_plain", parent_id: "root", text: "红字价签", size: 22 }',
+    'Text { id: "tx_bold", parent_id: "root", text: "红字价签", size: 22, weight: 700 }',
 ])
 
 DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
@@ -88,6 +93,8 @@ TONE = {
 WHITE = (255, 255, 255)
 # M2-R：次级文本色（ListTile 副行 / 尾随），与 paint_layout.py 的 MUTED_INK 同值。
 MUTED_INK = (107, 114, 128)
+# M2-S：缺省墨色（Text 不写 color 时），与 paint_layout.py 的 INK 同值。
+INK = (17, 24, 39)
 
 NEAR_TOL = 26
 
@@ -228,6 +235,16 @@ def main():
         ("ListTile 没副行的同一带几乎全白", ink_band("lt_one", 36, 50, MUTED_INK) <= 4),
         ("ListTile 尾随在右端（右 60px 内有灰）",
          ink_band("lt_two", 6, 34, MUTED_INK, x0=by["lt_two"]["w"] - 60) >= 4),
+        # M2-S：文字色与字重（E84 的像素侧）。
+        #  ① 红字那张，带里有足够的 (214,48,49) 主体像素；
+        #  ② 同样的字不写 color，同一带里几乎没有红 —— 证明 ① 的红不是从别处飘来的；
+        #  ③ 同样的字写 weight:700，墨色像素明显多于常规那张 —— 证明「粗」真的落在像素上，
+        #     而不是「盒里有个 700、画出来一样」。阈值用相对比较（≥1.15 倍），
+        #     因为绝对像素数会随字形变（换一句文案就全红）。
+        ("Text 红字带里有红", ink_band("tx_red", 4, 34, (214, 48, 49)) >= 30),
+        ("Text 没写 color 的同一带几乎没有红", ink_band("tx_plain", 4, 34, (214, 48, 49)) <= 2),
+        ("Text 加粗比常规笔画更多",
+         ink_band("tx_bold", 4, 34, INK) >= ink_band("tx_plain", 4, 34, INK) * 1.15),
     ]
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:

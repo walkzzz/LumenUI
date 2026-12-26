@@ -23,6 +23,17 @@ pub struct Box {
   tr : String
   src : String
   size : Int
+  /// M2-S：字重（100..900）。**`0` 表示「没写」**，不是「字重 0」——绘制层按
+  /// `wt == 0 ? 400 : wt` 取值（E86）。为什么不直接缺省 400：那会给全部既有盒多插一个
+  /// `wt:400`，「补一个字段」就动了 96 盒的逐字节形态，像素回归断言全部失效。
+  /// 渲染只有两档（`>= 600` 算粗），因为两侧都没有真正的可变字重字体——写「支持 9 档」
+  /// 是做不到的承诺（同 D27）。
+  wt : Int
+  /// M2-S：文字颜色，规范化成 `#rrggbb`；空串 = 没写（绘制层回落缺省墨色）。
+  /// **存的是具体值，不是声明原文**（E87）：`Named("error")` → `#dc2626` 这一步发生在库侧，
+  /// 绘制层不许持有「声明枚举 → 颜色」的映射，否则每个宿主一份色表、两份必然漂移。
+  /// 显式 `ink` 覆盖 `tone`（角色由绘制层定，用户指定的色由用户定）。
+  ink : String
   /// M2-A 选中态：几何与布局无关，所以不在 emit 里判，由 mark_selected 事后标。
   sel : Bool
   /// M2-B 可见性：完全滚出滚动视口时为 false，但盒仍在表里（滚回来要能恢复）。
@@ -334,6 +345,126 @@ fn str_field(fields : Array[(String, String)], key : String) -> String {
   match field_raw(fields, key) {
     None => ""
     Some(raw) => unquote(raw)
+  }
+}
+
+///|
+/// M2-S：字重。`0` = 没写（见 `Box.wt` 的注释）。
+fn wt_of(fields : Array[(String, String)]) -> Int {
+  int_field(fields, "weight", 0)
+}
+
+///|
+/// M2-S：`color` 的原始文本 → `#rrggbb`。解不出来一律空串（回落缺省墨色），
+/// 不猜、不编一个颜色出来。
+fn ink_of(fields : Array[(String, String)]) -> String {
+  match field_raw(fields, "color") {
+    None => ""
+    Some(raw) => ink_of_raw(raw)
+  }
+}
+
+///|
+fn ink_of_raw(raw : String) -> String {
+  let t = raw.trim().to_owned()
+  if t.length() == 0 {
+    return ""
+  }
+  if str_starts(t, "Named") {
+    match first_quoted(t) {
+      Some(name) => named_ink(name)
+      None => ""
+    }
+  } else if str_starts(t, "Rgb(") || str_starts(t, "Rgba(") {
+    rgb_ink(t)
+  } else if is_quoted(t) {
+    let v = unquote(t)
+    if v.length() == 7 && str_starts(v, "#") {
+      v
+    } else {
+      ""
+    }
+  } else {
+    ""
+  }
+}
+
+///|
+/// 色表**只有这一份**（E87）。加一个 named 只改这里，两侧绘制都自动跟随。
+/// 值对齐绘制层既有常量：`on_surface_variant` = `MUTED_INK`、`error` = `DANGER`。
+///
+/// 只收**语料里真的出现过**的两个名字。M2-S 的第一版还写了 primary/on_surface/outline/surface
+/// 四条「以后大概会用到」的映射——那四行变更覆盖率实测为 0，即**没有任何路径能执行到**。
+/// 「永不执行的分支就是永远没被检验的代码」：删掉，等语料真的用到再补（那时会带上用例）。
+fn named_ink(name : String) -> String {
+  if name == "on_surface_variant" {
+    "#6b7280"
+  } else if name == "error" {
+    "#dc2626"
+  } else {
+    ""
+  }
+}
+
+///|
+fn hex2(n : Int) -> String {
+  let dg : Array[String] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f",
+  ]
+  let i = if n < 0 {
+    0
+  } else if n > 255 {
+    255
+  } else {
+    n
+  }
+  dg[i / 16] + dg[i % 16]
+}
+
+///|
+fn str_starts(s : String, p : String) -> Bool {
+  s.has_prefix(p)
+}
+
+///|
+/// 取第一对双引号之间的内容（`Named("error")` → `error`）。
+fn first_quoted(s : String) -> String? {
+  let mut out = ""
+  let mut opened = false
+  for c in s {
+    if c == '"' {
+      if opened {
+        return Some(out)
+      }
+      opened = true
+    } else if opened {
+      out = out + c.to_string()
+    }
+  }
+  None
+}
+
+///|
+/// `Rgb(214, 48, 49)` / `Rgba(214, 48, 49, 0.5)` → `#d63031`（取前三通道）。
+fn rgb_ink(s : String) -> String {
+  let mut inner = ""
+  let mut opened = false
+  for c in s {
+    if c == '(' {
+      opened = true
+    } else if c == ')' {
+      break
+    } else if opened {
+      inner = inner + c.to_string()
+    }
+  }
+  let parts : Array[String] = inner.split(",").map(fn(p) { p.to_owned().trim().to_owned() }).collect()
+  if parts.length() < 3 {
+    return ""
+  }
+  match (to_int(parts[0]), to_int(parts[1]), to_int(parts[2])) {
+    (Some(r), Some(g), Some(b)) => "#" + hex2(r) + hex2(g) + hex2(b)
+    _ => ""
   }
 }
 
@@ -678,6 +809,8 @@ fn emit(
     frac: frac_of(node),
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
+    wt: wt_of(node.fields),
+    ink: ink_of(node.fields),
     sel: false,
     vis: true,
     clip: "",
@@ -861,7 +994,11 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       esc(b.src) +
       "\",\"size\":" +
       b.size.to_string() +
-      ",\"sel\":" +
+      ",\"wt\":" +
+      b.wt.to_string() +
+      ",\"ink\":\"" +
+      esc(b.ink) +
+      "\",\"sel\":" +
       (if b.sel { "true" } else { "false" }) +
       ",\"vis\":" +
       (if b.vis { "true" } else { "false" }) +
@@ -1035,6 +1172,8 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       tr: b.tr,
       src: b.src,
       size: b.size,
+      wt: b.wt,
+      ink: b.ink,
       sel: b.sel,
       vis: b.vis,
       clip: b.clip,
@@ -1081,6 +1220,8 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       tr: b.tr,
       src: b.src,
       size: b.size,
+      wt: b.wt,
+      ink: b.ink,
       sel: b.sel,
       vis: b.vis,
       clip: b.clip,
@@ -1132,6 +1273,8 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       tr: b.tr,
       src: b.src,
       size: b.size,
+      wt: b.wt,
+      ink: b.ink,
       sel: hit,
       vis: b.vis,
       clip: b.clip,

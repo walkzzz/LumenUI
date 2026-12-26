@@ -55,6 +55,28 @@ def font(px):
     return ImageFont.truetype(FONT, max(8, int(px)))
 
 
+def rgb_of(hexstr, dflt):
+    """M2-S：盒里的 `ink` 是 `#rrggbb`（库侧解析好的具体值，E87）。
+
+    绘制层不认识 `Named("error")` 这类声明名——两份色表必然漂移，而漂移只在
+    「某个 named 改了值」时才看得见，那时已经上线了。解不出来一律回落缺省墨色。
+    """
+    if not hexstr or len(hexstr) != 7 or hexstr[0] != "#":
+        return dflt
+    try:
+        return (int(hexstr[1:3], 16), int(hexstr[3:5], 16), int(hexstr[5:7], 16))
+    except ValueError:
+        return dflt
+
+
+def wt_bold(wt):
+    """M2-S：`wt` 为 0 表示「没写」（→ 常规）。渲染只有两档（见规格卡 §3.5）。"""
+    try:
+        return int(wt or 0) >= 600
+    except (TypeError, ValueError):
+        return False
+
+
 def rounded(draw, box, r, fill=None, outline=None, width=1):
     draw.rounded_rectangle(box, radius=max(0, int(r)), fill=fill, outline=outline, width=width)
 
@@ -76,7 +98,13 @@ def draw_box(d, b):
         return
     if k == "Text":
         if label:
-            d.text((x, y + 2 * SCALE), label, font=font(min(b.get("size", 16), 32) * SCALE), fill=INK)
+            # M2-S：色与字重都来自盒（`ink` / `wt`）。Pillow 只有单字重字体，
+            # 加粗用 `stroke_width=1` 描边模拟——笔画真的更粗，像素可判（同 E84 的像素侧）。
+            _ink = rgb_of(b.get("ink"), INK)
+            _bold = wt_bold(b.get("wt"))
+            d.text((x, y + 2 * SCALE), label,
+                   font=font(min(b.get("size", 16), 32) * SCALE), fill=_ink,
+                   stroke_width=(1 * SCALE if _bold else 0), stroke_fill=_ink)
         return
     if k == "Button":
         # M2-J：禁用优先于色调。en == false 时不再分 primary/danger——

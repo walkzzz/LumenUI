@@ -33,6 +33,10 @@ pub struct Box {
   /// 声明侧是 `variant: Primary` 这类枚举，绘制层不该理解组件的声明枚举，所以中间过一层朴素值
   /// （与 ADR-008 同一条思路：声明归声明、绘制归绘制）。`tone` 不参与布局。
   tone : String
+  /// M2-J：能不能点。只有 Button 读 `enabled`，其它组件恒 `true`。
+  /// 语义（不只是视觉）：`en == false` 的盒会**吞掉**点击、且不冒泡给祖先——
+  /// 否则「卡片可点 + 卡片里一个禁用的删除按钮」就是误触即删。
+  en : Bool
 }
 
 ///|
@@ -45,10 +49,25 @@ pub struct Box {
 ///    节点根本不进盒表 —— 所以这里收不到大小写变体，**不做大小写归一化**。
 ///    （M2-H 一开始照规格卡写了 `to_lower()`，实测 `variant: GHOST` → rejected=1，
 ///    说明那层归一化是永不执行的空话；已删除并把规格卡改成实情，见规格卡 §8、D27。）
+///|
+/// M2-J：`enabled` → `en`。只有 Button 有这个字段（它不在 `common` 里，写在 `Text` 上会被 E1a 拒，
+/// 实测 `E1a:Text 无字段 enabled`），所以非 Button 一律 `true`——**「没有这个字段」与
+/// 「这个字段为真」在这里被压成同一个值**，绘制层不许因为 `en == true` 就以为「这个组件支持禁用」，
+/// 那要先看 `kind`。
+///
+/// 闸门（KBool）保证 raw 只可能是 `"true"` / `"false"` / 空（写 `"no"` → E1b 整行拒），
+/// 这里只做翻译，不做校验。
+fn enabled_of(node : Node) -> Bool {
+  if node.kind != "Button" {
+    return true
+  }
+  str_field(node.fields, "enabled") != "false"
+}
+
+///|
 fn tone_of(node : Node) -> String {
   if node.kind != "Button" {
-    return ""
-  }
+    return ""  }
   let raw = str_field(node.fields, "variant")
   if raw == "Secondary" {
     "secondary"
@@ -491,6 +510,7 @@ fn emit(
     ph: node.kind == "TextField" && field_text(node.fields).1,
     sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
     tone: tone_of(node),
+    en: enabled_of(node),
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
     sel: false,
@@ -683,6 +703,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       ",\"sec\":" +
       (if b.sec { "true" } else { "false" }) +
       ",\"tone\":\"" + esc(b.tone) + "\"" +
+      ",\"en\":" +
+      (if b.en { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -820,6 +842,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       ph: b.ph,
       sec: b.sec,
     tone: b.tone,
+    en: b.en,
     })
   }
   out

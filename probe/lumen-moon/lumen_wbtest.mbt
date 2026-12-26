@@ -97,7 +97,7 @@ test "T08 size 越界必须被拒（E1b）" {
 }
 
 ///|
-test "T09 101 行语料失败行 <= 4（P1 ≥ 95%）" {
+test "T09 102 行语料 0 拒绝行（P1 = 100%）" {
   let files = corpus()
   let mut total = 0
   let mut bad = 0
@@ -112,9 +112,11 @@ test "T09 101 行语料失败行 <= 4（P1 ≥ 95%）" {
     // 每屏至少要挂上 root 之后的第一个子节点
     assert_true(res.mounted > 0)
   }
-  assert_eq(total, 101)
-  // 09_tabs / 10_feed / 11_form / 01_login 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
-  assert_true(bad <= 4)
+  assert_eq(total, 102)
+  // M2-J 之前这里是 `total == 101` + `bad <= 4`，注释写着「失败行数仍应停在 1
+  // （E1a Text 无 padding）」——把 04_settings 天天掉的一行当成了设计（D33）。
+  // 修完语料后必须 0 拒绝：任何一行被拒都要让本用例红。
+  assert_eq(bad, 0)
 }
 
 ///|

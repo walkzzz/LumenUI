@@ -6,7 +6,11 @@
 3. **匹配不上就不写**——按 summary 全等匹配（实测 52/52 命中、无重复）；有一条对不上就整体拒绝并报数，
    绝不按顺序猜（顺序一变就张冠李戴，等于给 RCA 造一条假时间线）。
 
-用法：python tools/repair_ledger.py [--dry-run]
+用法：python tools/repair_ledger.py [--dry-run] [--rebuild]
+
+`--rebuild`：jsonl 里新增了条目时用。json 是按行数对账的派生视图，只补缺会让
+「jsonl 58 条 / json 55 条」一直红下去（2026-12-26 M2-J 就撞上了）。重建规则同铁律：
+以 jsonl 为骨架（顺序、条数、status 全听它），json 只提供 jsonl 里缺的字段。
 """
 
 import json
@@ -21,11 +25,44 @@ JSON = CSIV / "issues.json"
 CARRY = ("found_at", "found_phase", "closed_at", "resolution", "fix_hint", "detail")
 
 
+def rebuild(jl, js, doc, dry):
+    idx = {}
+    for r in js:
+        idx.setdefault((r.get("summary") or "").strip(), []).append(r)
+    rows = []
+    added = 0
+    for r in jl:
+        row = dict(r)
+        cand = idx.get((row.get("summary") or "").strip())
+        if cand and len(cand) == 1:
+            for f in CARRY:
+                if not row.get(f) and cand[0].get(f):
+                    row[f] = cand[0][f]
+        elif cand is None:
+            added += 1
+        rows.append(row)
+    print(f"按 jsonl 重建：jsonl {len(jl)} 条、json 原 {len(js)} 条、jsonl 独有 {added} 条")
+    if dry:
+        print("dry-run：未写盘")
+        return 0
+    if isinstance(doc, dict) and "issues" in doc:
+        doc["issues"] = rows
+        out = doc
+    else:
+        out = rows
+    JSON.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"已写回 {JSON}")
+    return 0
+
+
 def main():
     dry = "--dry-run" in sys.argv
     jl = [json.loads(x) for x in JSONL.read_text(encoding="utf-8").splitlines() if x.strip()]
     doc = json.loads(JSON.read_text(encoding="utf-8"))
     js = doc["issues"] if isinstance(doc, dict) and "issues" in doc else doc
+
+    if "--rebuild" in sys.argv:
+        return rebuild(jl, js, doc, dry)
 
     idx = {}
     for r in jl:

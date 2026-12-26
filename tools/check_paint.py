@@ -1,0 +1,102 @@
+"""绘制层两侧同表（M2-J 新增，门禁第 7 道）。
+
+为什么需要它：`assets/render/lumen_canvas.js`（真渲染）与 `tools/paint_layout.py`
+（Pillow 替身）是两份独立实现、同一张色表。历史上它们靠「看着差不多」对齐，
+而本段新增的禁用态是**优先级判断**（`en === false` 早返回，压在 tone 分派之前）——
+这种判断只要一侧漏改，就会静默漂移：JS 灰了、Pillow 还红着，而两边各自的
+单元用例都是绿的（它们只测自己那一侧）。
+
+所以这里不看代码、看**像素**：同一份盒表，两侧都必须给出同一个颜色。
+  1. 用 lumen_render 生成含「可用的 Danger / 禁用的 Danger」的盒表
+  2. Pillow 画出来，读像素断言底色
+  3. 禁用优先于色调：禁用的 Danger 必须是灰（241,245,249），不许还是红
+
+退出码：0 = 同表；3 = 漂移（并点名是哪一侧的哪个盒）
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+CSIV = ROOT / ".csiv"
+BOXJSON = CSIV / "en_tones_boxes.json"
+PNG = ROOT / "assets" / "render" / "enabled_pillow.png"
+
+DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
+DANGER = (220, 38, 38)
+PRIMARY = (37, 99, 235)
+
+SRC = "\n".join([
+    'Column { id: "root", spacing: 10, padding: 16 }',
+    'Row { id: "r_dan", parent_id: "root", spacing: 8 }',
+    'Button { id: "dan_on", parent_id: "r_dan", label: "删除", variant: Danger }',
+    'Button { id: "dan_off", parent_id: "r_dan", label: "删除·禁用", variant: Danger, enabled: false }',
+    'Row { id: "r_pri", parent_id: "root", spacing: 8 }',
+    'Button { id: "pri_on", parent_id: "r_pri", label: "提交" }',
+    'Button { id: "pri_off", parent_id: "r_pri", label: "提交·禁用", enabled: false }',
+])
+
+NEAR_TOL = 26
+
+
+def near(c, want, tol=NEAR_TOL):
+    return all(abs(c[i] - want[i]) <= tol for i in range(3))
+
+
+def main():
+    runner = CSIV / "_en_boxes.cjs"
+    runner.parent.mkdir(parents=True, exist_ok=True)
+    runner.write_text(
+        "const fs = require('fs');\n"
+        "const code = fs.readFileSync('assets/render/lumen_api.js','utf8');\n"
+        "const api = new Function(code + '; return {lumen_render};')();\n"
+        f"const r = JSON.parse(api.lumen_render({json.dumps(SRC)}));\n"
+        f"fs.writeFileSync({json.dumps(str(BOXJSON).replace(chr(92), '/'))},\n"
+        "  JSON.stringify({screen:'M2-J 禁用灰化（Pillow 侧）', nodes:r.boxes.length, boxes:r.boxes}, null, 1));\n",
+        encoding="utf-8")
+
+    r = subprocess.run(["node", str(runner.relative_to(ROOT))], cwd=str(ROOT),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        print(f"[FAIL] 取盒表失败：{(r.stderr or '')[-200:]}")
+        return 3
+
+    p = subprocess.run([sys.executable, "tools/paint_layout.py", str(BOXJSON), "-o", str(PNG)],
+                       cwd=str(ROOT), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    if p.returncode != 0:
+        print(f"[FAIL] Pillow 画布失败：{(p.stderr or p.stdout)[-300:]}")
+        return 3
+
+    im = Image.open(PNG).convert("RGB")
+    doc = json.loads(BOXJSON.read_text(encoding="utf-8"))
+    by = {b["id"]: b for b in doc["boxes"]}
+    for need in ("dan_on", "dan_off", "pri_on", "pri_off"):
+        if need not in by:
+            print(f"[FAIL] 盒表里没有 {need}")
+            return 3
+
+    def px(box_id, dx=6, dy=6):
+        b = by[box_id]
+        return im.getpixel((int((b["x"] + dx) * 2), int((b["y"] + dy) * 2)))
+
+    checks = [
+        ("可用 Danger 仍是红底", near(px("dan_on"), DANGER)),
+        ("禁用 Danger 是灰底", near(px("dan_off"), DIS_BG)),
+        ("禁用 Danger 不再是红", not near(px("dan_off"), DANGER, 60)),
+        ("可用 Primary 仍是蓝底", near(px("pri_on"), PRIMARY)),
+        ("禁用 Primary 是灰底", near(px("pri_off"), DIS_BG)),
+    ]
+    bad = [n for n, ok in checks if not ok]
+    for n, ok in checks:
+        print(f"[{'PASS' if ok else 'FAIL'}] {n}")
+    print(f"TOTAL {len(checks)} 项，红 {len(bad)}；dan_off 底色={px('dan_off')} pri_off 底色={px('pri_off')}")
+    return 0 if not bad else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

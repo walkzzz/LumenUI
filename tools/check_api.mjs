@@ -93,6 +93,9 @@ good1.rejected === 0 ? ok(`好源码零拒绝（mounted=${good1.mounted}）`)
                      : bad(`好源码被误拒（rejected=${good1.rejected}）`);
 
 // 6) 逐行闸门统计必须对上 P8（62/63）
+//    M2-J 修 04_settings 之前这里是 100/101——那个「1 拒」不是设计，是 04_settings 的
+//    `Text{... padding: 16}` 每天被 E1a 掉一行，被当成了「预期内的 1 条拒绝」写进基线（D33）。
+//    修完语料后必须 102/102：任何一行被拒都要让本段红。
 let lines = 0, passed = 0;
 for (const c of corpus) {
   for (const line of c.source.split('\n')) {
@@ -101,9 +104,9 @@ for (const c of corpus) {
     if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
   }
 }
-(lines === 101 && passed === 100)
-  ? ok(`逐行闸门 100/101（行数 ${lines}）与 P8 一致`)
-  : bad(`逐行闸门期望 100/101 共 101 行，实得 ${passed}/${lines}`);
+(lines === 102 && passed === 102)
+  ? ok(`逐行闸门 ${passed}/${lines}（全过，与 P8 一致）`)
+  : bad(`逐行闸门期望 102/102，实得 ${passed}/${lines}（有行被拒→去看 diags）`);
 
 
 // 7) 命中测试：点得动才算真 UI
@@ -681,6 +684,87 @@ for (const c of corpus) {
   (tabsNow.rejected === 0 && !tabsNow.diags.some((d) => d.code === 'E-SELGROUP') && tabsNow.boxes.length === 9)
     ? ok(`真语料无副作用：09_tabs 仍 9 盒、0 拒绝、无 E-SELGROUP`)
     : bad(`新规则误伤真语料：${JSON.stringify([tabsNow.rejected, tabsNow.boxes.length, tabsNow.diags]).slice(0, 240)}`);
+
+  // 第 18 段 M2-J：`Button.enabled` 必须真的挡得住（声明一个没人执行的字段等于没声明）
+  //     来历：`.csiv/exp_m2j.mjs` 实测——禁用按钮照样 handled=true、盒表零痕迹、
+  //     且 handler 冒泡到父容器把父动作执行了（误触即删）。
+  //     这一段只碰 JSON 字段，不做字符串匹配，故不受 E55 影响。
+
+  // 18a 禁用按钮不执行自己的动作
+  const dis1 = JSON.parse(lumen_render([
+    'Column { id: "root", spacing: 0 }',
+    'Button { id: "sub", parent_id: "root", label: "提交", enabled: false, on_tap: "hide:tip" }',
+    'Text { id: "tip", parent_id: "root", text: "结果" }',
+  ].join('\n')));
+  const subB = dis1.boxes.find((b) => b.id === 'sub');
+  const dis1r = JSON.parse(lumen_dispatch(
+    ['Column { id: "root", spacing: 0 }',
+     'Button { id: "sub", parent_id: "root", label: "提交", enabled: false, on_tap: "hide:tip" }',
+     'Text { id: "tip", parent_id: "root", text: "结果" }'].join('\n'),
+    dis1.state, Math.floor(subB.x + subB.w / 2), Math.floor(subB.y + subB.h / 2)));
+  (dis1r.hit === true && dis1r.id === 'sub' && dis1r.handled === false &&
+   dis1r.blocked === true && dis1r.handler === '' && dis1r.state === dis1.state &&
+   dis1r.state.indexOf('hidden=') === -1 && subB.en === false)
+    ? ok(`18a 禁用不执行：点 sub → hit=true blocked=true handled=false，state 原样未变`)
+    : bad(`18a 禁用没挡住：${JSON.stringify([dis1r.hit, dis1r.id, dis1r.handled, dis1r.blocked, dis1r.handler, dis1r.state, subB.en]).slice(0, 300)}`);
+
+  // 18b 挡「收过头」：不写 enabled 与 enabled:true 必须等价可用
+  const eqSrc = (en) => [
+    'Column { id: "root", spacing: 0 }',
+    `Button { id: "go", parent_id: "root", label: "去",${en} on_tap: "hide:tip" }`,
+    'Text { id: "tip", parent_id: "root", text: "结果" }',
+  ].join('\n');
+  const runEq = (en) => {
+    const src = eqSrc(en);
+    const st0 = JSON.parse(lumen_render(src));
+    const go = st0.boxes.find((b) => b.id === 'go');
+    const r = JSON.parse(lumen_dispatch(src, st0.state,
+      Math.floor(go.x + go.w / 2), Math.floor(go.y + go.h / 2)));
+    return { r, en: go.en };
+  };
+  const noField = runEq(''), withTrue = runEq(' enabled: true,');
+  (noField.r.handled === true && noField.r.blocked === false && noField.r.handler === 'go' &&
+   noField.r.state === 'hidden=tip' && noField.en === true &&
+   withTrue.r.handled === true && withTrue.r.blocked === false && withTrue.r.state === 'hidden=tip' &&
+   withTrue.en === true)
+    ? ok(`18b 不写 ≡ true：两者都 handled=true/blocked=false/state=hidden=tip，盒 en 都 true`)
+    : bad(`18b 误伤可用按钮：${JSON.stringify([noField, withTrue]).slice(0, 320)}`);
+
+  // 18c 不冒泡（对应变异 MUT-2「跳过禁用节点继续往上找」——那是本段最危险的一种）
+  const bubSrc = [
+    'Column { id: "root", spacing: 0 }',
+    'Card { id: "card", parent_id: "root", on_tap: "hide:cardtip" }',
+    'Button { id: "del", parent_id: "card", label: "删除", enabled: false, variant: Danger }',
+    'Text { id: "cardtip", parent_id: "card", text: "卡片" }',
+  ].join('\n');
+  const bub0 = JSON.parse(lumen_render(bubSrc));
+  const delB = bub0.boxes.find((b) => b.id === 'del');
+  const bub1 = JSON.parse(lumen_dispatch(bubSrc, bub0.state,
+    Math.floor(delB.x + delB.w / 2), Math.floor(delB.y + delB.h / 2)));
+  (bub1.id === 'del' && bub1.blocked === true && bub1.handled === false &&
+   bub1.handler === '' && bub1.state === bub0.state && bub1.state.indexOf('hidden=') === -1)
+    ? ok(`18c 不冒泡：点禁用 del（父 card 有 on_tap）→ blocked@del，父 card 动作未执行`)
+    : bad(`18c 禁用元素把事件漏给了父容器：${JSON.stringify([bub1.id, bub1.blocked, bub1.handled, bub1.handler, bub1.state]).slice(0, 300)}`);
+
+  // 18d `en` 只对 Button 有意义：非 Button 恒 true，且 dispatch 回包与 render 同口径
+  (dis1.boxes.find((b) => b.id === 'root').en === true &&
+   dis1.boxes.find((b) => b.id === 'tip').en === true &&
+   dis1r.boxes.every((b) => b.en === true || b.id === 'sub') &&
+   dis1r.boxes.find((b) => b.id === 'sub').en === false)
+    ? ok(`18d en 口径：Column/Text 恒 true，Button 才读 enabled，回包 boxes 同步带 en`)
+    : bad(`18d en 口径不一致：${JSON.stringify(dis1r.boxes.map((b) => [b.id, b.en])).slice(0, 300)}`);
+
+  // 18e 真语料无副作用：11 屏 0 拒绝、96 盒、全部 en=true（语料内 0 处 enabled）
+  let cBad = 0, cBoxes = 0, cDis = [];
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    cBoxes += r.boxes.length;
+    if (r.rejected !== 0) cBad += 1;
+    for (const b of r.boxes) if (b.en !== true) cDis.push(`${c.name}:${b.id}`);
+  }
+  (cBad === 0 && cBoxes === 96 && cDis.length === 0)
+    ? ok(`18e 真语料无副作用：11 屏 0 拒绝、合计 ${cBoxes} 盒、无一个 en=false`)
+    : bad(`18e 误伤真语料：rejectedScreens=${cBad} boxes=${cBoxes} 禁用=${JSON.stringify(cDis).slice(0, 200)}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

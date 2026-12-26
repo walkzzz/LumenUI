@@ -4,7 +4,9 @@
   const S = 2;
   const INK = '#111827', MUTED = '#e5e7eb', LINE = '#cbd5e1',
         PRIMARY = '#2563eb', DANGER = '#dc2626', SECOND_BG = '#eef2ff',
-        WHITE = '#ffffff', SEL = '#4f46e5';
+        WHITE = '#ffffff', SEL = '#4f46e5',
+        // M2-J 禁用态：三种灰度，不看 tone
+        DIS_BG = '#f1f5f9', DIS_INK = '#94a3b8', DIS_LINE = '#cbd5e1';
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   function rr(ctx, x, y, w, h, r, fill, stroke) {
@@ -44,6 +46,13 @@
       case 'Text':
         text(ctx, label, x, y + 2 * S, Math.min(b.size || 16, 32), INK); return;
       case 'Button': {
+        // M2-J：禁用优先于色调。`en == false` 时不再分 primary/danger——
+        // 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。规则与 Pillow 替身同表。
+        if (b.en === false) {
+          rr(ctx, x, y, w, h, 8 * S, DIS_BG, DIS_LINE);
+          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, DIS_INK, 'center');
+          return;
+        }
         // M2-H：按 tone 取色（与 Pillow 替身同表）。声明侧的 variant 到这里已被库翻成绘制语汇。
         const tone = b.tone || 'primary';
         if (tone === 'danger') {

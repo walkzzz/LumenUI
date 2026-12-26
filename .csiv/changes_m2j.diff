@@ -1,0 +1,525 @@
+diff --git a/assets/render/lumen_canvas.js b/assets/render/lumen_canvas.js
+index a83edd0..9d2e9e3 100644
+--- a/assets/render/lumen_canvas.js
++++ b/assets/render/lumen_canvas.js
+@@ -4,7 +4,9 @@
+   const S = 2;
+   const INK = '#111827', MUTED = '#e5e7eb', LINE = '#cbd5e1',
+         PRIMARY = '#2563eb', DANGER = '#dc2626', SECOND_BG = '#eef2ff',
+-        WHITE = '#ffffff', SEL = '#4f46e5';
++        WHITE = '#ffffff', SEL = '#4f46e5',
++        // M2-J 禁用态：三种灰度，不看 tone
++        DIS_BG = '#f1f5f9', DIS_INK = '#94a3b8', DIS_LINE = '#cbd5e1';
+   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
+ 
+   function rr(ctx, x, y, w, h, r, fill, stroke) {
+@@ -44,6 +46,13 @@
+       case 'Text':
+         text(ctx, label, x, y + 2 * S, Math.min(b.size || 16, 32), INK); return;
+       case 'Button': {
++        // M2-J：禁用优先于色调。`en == false` 时不再分 primary/danger——
++        // 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。规则与 Pillow 替身同表。
++        if (b.en === false) {
++          rr(ctx, x, y, w, h, 8 * S, DIS_BG, DIS_LINE);
++          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, DIS_INK, 'center');
++          return;
++        }
+         // M2-H：按 tone 取色（与 Pillow 替身同表）。声明侧的 variant 到这里已被库翻成绘制语汇。
+         const tone = b.tone || 'primary';
+         if (tone === 'danger') {
+diff --git a/probe/lumen-lab/assets/screens_lumen/04_settings.lumen b/probe/lumen-lab/assets/screens_lumen/04_settings.lumen
+index 6160f59..8db654b 100644
+--- a/probe/lumen-lab/assets/screens_lumen/04_settings.lumen
++++ b/probe/lumen-lab/assets/screens_lumen/04_settings.lumen
+@@ -1,6 +1,7 @@
+ ScrollView { id: "root", direction: Vertical, scrollbar: Auto, bounce: true }
+ Column { id: "body", parent_id: "root", spacing: 0 }
+-Text { id: "sec1", parent_id: "body", text: "账户", size: 12, color: Named("on_surface_variant"), padding: 16 }
++Row { id: "sec1_row", parent_id: "body", padding: 16 }
++Text { id: "sec1", parent_id: "sec1_row", text: "账户", size: 12, color: Named("on_surface_variant") }
+ ListTile { id: "it_profile", parent_id: "body", title: "个人资料", trailing: ">", on_tap: "go_profile" }
+ ListTile { id: "it_security", parent_id: "body", title: "账号安全", trailing: ">", on_tap: "go_security" }
+ Divider { id: "d1", parent_id: "body" }
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 7690680..ff5ccbc 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -8,11 +8,11 @@
+ ///   lumen_check(source)  -> {mounted, rejected, deferred, diags:[...]}
+ ///   lumen_corpus()       -> [{"name":"01_login","source":"...\n..."}]
+ ///   lumen_hittest(source, x, y) -> {hit, id, kind, depth, path:[...]}  （M1-C）
+-///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,state,boxes:[...]}（M1-D）
++///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,blocked,state,boxes:[...]}（M1-D；M2-J 加 blocked）
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.11.0"
++const API_VERSION : String = "1.12.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+@@ -136,6 +136,7 @@ pub fn lumen_dispatch(source : String, state : String, x : Int, y : Int) -> Stri
+   ",\"id\":\"" + jesc(d.id) + "\",\"kind\":\"" + jesc(d.kind) +
+   "\",\"handler\":\"" + jesc(d.handler) + "\",\"action\":\"" + jesc(d.action) +
+   "\",\"handled\":" + (if d.handled { "true" } else { "false" }) +
++  ",\"blocked\":" + (if d.blocked { "true" } else { "false" }) +
+   ",\"state\":\"" + jesc(d.state) + "\",\"boxes\":" + @lib.layout_json(d.boxes) + "}"
+ }
+ 
+diff --git a/probe/lumen-moon/corpus.mbt b/probe/lumen-moon/corpus.mbt
+index 4fc7e82..571dae6 100644
+--- a/probe/lumen-moon/corpus.mbt
++++ b/probe/lumen-moon/corpus.mbt
+@@ -40,7 +40,8 @@ pub fn corpus() -> Array[(String, Array[String])] {
+     ("04_settings", [
+       "ScrollView { id: \"root\", direction: Vertical, scrollbar: Auto, bounce: true }",
+       "Column { id: \"body\", parent_id: \"root\", spacing: 0 }",
+-      "Text { id: \"sec1\", parent_id: \"body\", text: \"账户\", size: 12, color: Named(\"on_surface_variant\"), padding: 16 }",
++      "Row { id: \"sec1_row\", parent_id: \"body\", padding: 16 }",
++      "Text { id: \"sec1\", parent_id: \"sec1_row\", text: \"账户\", size: 12, color: Named(\"on_surface_variant\") }",
+       "ListTile { id: \"it_profile\", parent_id: \"body\", title: \"个人资料\", trailing: \">\", on_tap: \"go_profile\" }",
+       "ListTile { id: \"it_security\", parent_id: \"body\", title: \"账号安全\", trailing: \">\", on_tap: \"go_security\" }",
+       "Divider { id: \"d1\", parent_id: \"body\" }",
+diff --git a/probe/lumen-moon/event.mbt b/probe/lumen-moon/event.mbt
+index 0d9ccc5..f21b37a 100644
+--- a/probe/lumen-moon/event.mbt
++++ b/probe/lumen-moon/event.mbt
+@@ -518,6 +518,9 @@ pub struct Dispatch {
+   handler : String
+   action : String
+   handled : Bool
++  /// M2-J：命中了、但被 `en == false` 的盒拦下（吞掉点击、不冒泡给祖先）。
++  /// 与「命中但没有动作的组件」区分：那种情况 `blocked=false`、`handler=""`。
++  blocked : Bool
+   state : String
+   boxes : Array[Box]
+ }
+@@ -582,6 +585,7 @@ pub fn dispatch(
+         handler: "",
+         action: "",
+         handled: false,
++        blocked: false,
+         state: encode_state(st),
+         boxes,
+       }
+@@ -589,6 +593,43 @@ pub fn dispatch(
+     }
+     Some(h) => {
+       let path = hit_path(boxes, x, y)
++      // M2-J：命中链上（叶到根）遇到第一个 `en == false` 的盒就**吞掉这次点击**。
++      // 为什么是吞掉而不是跳过继续往上找：`hit_path` 是根→叶，从末尾往前走。
++      // 若这里「跳过禁用节点继续找」，父容器的 on_tap 就会被执行——
++      // 这正是实验的第四条事实（卡片可点 + 卡里一个禁用的删除按钮 = 误触即删）。
++      // 所以顺序是「先看有没有人被禁用，再谈谁接这个点击」。
++      let mut blocker = ""
++      let mut bi = path.length() - 1
++      while bi >= 0 && blocker == "" {
++        let pid = path[bi]
++        for b in boxes {
++          if b.id == pid && !b.en {
++            blocker = pid
++          }
++        }
++        bi = bi - 1
++      }
++      if blocker != "" {
++        let mut bkind = ""
++        for b in boxes {
++          if b.id == blocker {
++            bkind = b.kind
++          }
++        }
++        // 没执行就是没执行：handler/action 一律空串，状态一个字不动，boxes 用当前这版。
++        let out : Dispatch = {
++          hit: true,
++          id: blocker,
++          kind: bkind,
++          handler: "",
++          action: "",
++          handled: false,
++          blocked: true,
++          state: encode_state(st),
++          boxes,
++        }
++        return out
++      }
+       let (handler, action) = find_handler(visible, path)
+       let (handled, next_raw) = if handler == "" {
+         (false, st)
+@@ -611,6 +652,7 @@ pub fn dispatch(
+         handler,
+         action,
+         handled,
++        blocked: false,
+         state: encode_state(next),
+         boxes: mark_selected(apply_scroll(base2, next.scroll), next.selected),
+       }
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index a141fd4..622013f 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -33,6 +33,10 @@ pub struct Box {
+   /// 声明侧是 `variant: Primary` 这类枚举，绘制层不该理解组件的声明枚举，所以中间过一层朴素值
+   /// （与 ADR-008 同一条思路：声明归声明、绘制归绘制）。`tone` 不参与布局。
+   tone : String
++  /// M2-J：能不能点。只有 Button 读 `enabled`，其它组件恒 `true`。
++  /// 语义（不只是视觉）：`en == false` 的盒会**吞掉**点击、且不冒泡给祖先——
++  /// 否则「卡片可点 + 卡片里一个禁用的删除按钮」就是误触即删。
++  en : Bool
+ }
+ 
+ ///|
+@@ -45,10 +49,25 @@ pub struct Box {
+ ///    节点根本不进盒表 —— 所以这里收不到大小写变体，**不做大小写归一化**。
+ ///    （M2-H 一开始照规格卡写了 `to_lower()`，实测 `variant: GHOST` → rejected=1，
+ ///    说明那层归一化是永不执行的空话；已删除并把规格卡改成实情，见规格卡 §8、D27。）
+-fn tone_of(node : Node) -> String {
++///|
++/// M2-J：`enabled` → `en`。只有 Button 有这个字段（它不在 `common` 里，写在 `Text` 上会被 E1a 拒，
++/// 实测 `E1a:Text 无字段 enabled`），所以非 Button 一律 `true`——**「没有这个字段」与
++/// 「这个字段为真」在这里被压成同一个值**，绘制层不许因为 `en == true` 就以为「这个组件支持禁用」，
++/// 那要先看 `kind`。
++///
++/// 闸门（KBool）保证 raw 只可能是 `"true"` / `"false"` / 空（写 `"no"` → E1b 整行拒），
++/// 这里只做翻译，不做校验。
++fn enabled_of(node : Node) -> Bool {
+   if node.kind != "Button" {
+-    return ""
++    return true
+   }
++  str_field(node.fields, "enabled") != "false"
++}
++
++///|
++fn tone_of(node : Node) -> String {
++  if node.kind != "Button" {
++    return ""  }
+   let raw = str_field(node.fields, "variant")
+   if raw == "Secondary" {
+     "secondary"
+@@ -491,6 +510,7 @@ fn emit(
+     ph: node.kind == "TextField" && field_text(node.fields).1,
+     sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
+     tone: tone_of(node),
++    en: enabled_of(node),
+     src: str_field(node.fields, "src"),
+     size: int_field(node.fields, "size", 16),
+     sel: false,
+@@ -683,6 +703,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
+       ",\"sec\":" +
+       (if b.sec { "true" } else { "false" }) +
+       ",\"tone\":\"" + esc(b.tone) + "\"" +
++      ",\"en\":" +
++      (if b.en { "true" } else { "false" }) +
+       "}"
+   }
+   s + "]"
+@@ -820,6 +842,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
+       ph: b.ph,
+       sec: b.sec,
+     tone: b.tone,
++    en: b.en,
+     })
+   }
+   out
+diff --git a/probe/lumen-moon/lumen_wbtest.mbt b/probe/lumen-moon/lumen_wbtest.mbt
+index 63be35c..ef63371 100644
+--- a/probe/lumen-moon/lumen_wbtest.mbt
++++ b/probe/lumen-moon/lumen_wbtest.mbt
+@@ -97,7 +97,7 @@ test "T08 size 越界必须被拒（E1b）" {
+ }
+ 
+ ///|
+-test "T09 101 行语料失败行 <= 4（P1 ≥ 95%）" {
++test "T09 102 行语料 0 拒绝行（P1 = 100%）" {
+   let files = corpus()
+   let mut total = 0
+   let mut bad = 0
+@@ -112,9 +112,11 @@ test "T09 101 行语料失败行 <= 4（P1 ≥ 95%）" {
+     // 每屏至少要挂上 root 之后的第一个子节点
+     assert_true(res.mounted > 0)
+   }
+-  assert_eq(total, 101)
+-  // 09_tabs / 10_feed / 11_form / 01_login 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
+-  assert_true(bad <= 4)
++  assert_eq(total, 102)
++  // M2-J 之前这里是 `total == 101` + `bad <= 4`，注释写着「失败行数仍应停在 1
++  // （E1a Text 无 padding）」——把 04_settings 天天掉的一行当成了设计（D33）。
++  // 修完语料后必须 0 拒绝：任何一行被拒都要让本用例红。
++  assert_eq(bad, 0)
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/scroll.mbt b/probe/lumen-moon/scroll.mbt
+index 8f20b81..6c96865 100644
+--- a/probe/lumen-moon/scroll.mbt
++++ b/probe/lumen-moon/scroll.mbt
+@@ -156,6 +156,7 @@ fn copy_box(b : Box, y : Int) -> Box {
+     ph: b.ph,
+     sec: b.sec,
+     tone: b.tone,
++      en: b.en,
+   }
+ }
+ 
+@@ -179,6 +180,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
+     ph: b.ph,
+     sec: b.sec,
+     tone: b.tone,
++      en: b.en,
+   }
+ }
+ 
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index 03d8e63..18fbc40 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -1,6 +1,6 @@
+ {
+-  "apiVersion": "1.11.0",
+-  "note": "1.11.0 起 `rejected` 包含语义冲突（E-SELGROUP），不只是语法错误；宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
++  "apiVersion": "1.12.0",
++  "note": "1.12.0 起：① `boxes` 多 `en`；② `dispatch` 多 `blocked`；③ `enabled: false` 的按钮会**吞掉点击**（不执行、不冒泡）——这三条都是宿主可观察的行为变化。宿主必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
+   "exports": [
+     "lumen_version",
+     "lumen_render",
+@@ -17,7 +17,7 @@
+     "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
+     "deferred": "int",
+     "state": "string 这一帧使用的初态（`\"\"` 或 `hidden=a,b`）。来自源码里的 `visible: false`；宿主必须把它递回 lumen_dispatch，否则首次点击会把初始不可见的节点全放出来",
+-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone}>",
++    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind",
+     "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
+   },
+   "hitShape": {
+@@ -40,6 +40,7 @@
+     "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
+     "action": "string on_tap 原文（已剥引号）",
+     "handled": "bool 动作是否被真正执行",
++    "blocked": "bool 命中了、但被 `en == false` 的盒拦下：动作不执行、且**不冒泡给祖先**。此时 handler/action 均空串、state 与入参逐字节相同。`blocked=false` 且有 hit 表示「命中了但没人接这个点击」",
+     "state": "string 紧凑状态串 v4，如 hidden=panel_b;selected=tab_a;scroll=feed:68;value=mail:a~4b.c；无状态为空串。段序固定 hidden→selected→scroll→value",
+     "boxes": "array 执行后的新几何（每个盒带 sel/vis/clip，偏移已钳位、已平移）"
+   },
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 3ca7e92..5625599 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -93,6 +93,9 @@ good1.rejected === 0 ? ok(`好源码零拒绝（mounted=${good1.mounted}）`)
+                      : bad(`好源码被误拒（rejected=${good1.rejected}）`);
+ 
+ // 6) 逐行闸门统计必须对上 P8（62/63）
++//    M2-J 修 04_settings 之前这里是 100/101——那个「1 拒」不是设计，是 04_settings 的
++//    `Text{... padding: 16}` 每天被 E1a 掉一行，被当成了「预期内的 1 条拒绝」写进基线（D33）。
++//    修完语料后必须 102/102：任何一行被拒都要让本段红。
+ let lines = 0, passed = 0;
+ for (const c of corpus) {
+   for (const line of c.source.split('\n')) {
+@@ -101,9 +104,9 @@ for (const c of corpus) {
+     if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
+   }
+ }
+-(lines === 101 && passed === 100)
+-  ? ok(`逐行闸门 100/101（行数 ${lines}）与 P8 一致`)
+-  : bad(`逐行闸门期望 100/101 共 101 行，实得 ${passed}/${lines}`);
++(lines === 102 && passed === 102)
++  ? ok(`逐行闸门 ${passed}/${lines}（全过，与 P8 一致）`)
++  : bad(`逐行闸门期望 102/102，实得 ${passed}/${lines}（有行被拒→去看 diags）`);
+ 
+ 
+ // 7) 命中测试：点得动才算真 UI
+@@ -681,6 +684,87 @@ for (const c of corpus) {
+   (tabsNow.rejected === 0 && !tabsNow.diags.some((d) => d.code === 'E-SELGROUP') && tabsNow.boxes.length === 9)
+     ? ok(`真语料无副作用：09_tabs 仍 9 盒、0 拒绝、无 E-SELGROUP`)
+     : bad(`新规则误伤真语料：${JSON.stringify([tabsNow.rejected, tabsNow.boxes.length, tabsNow.diags]).slice(0, 240)}`);
++
++  // 第 18 段 M2-J：`Button.enabled` 必须真的挡得住（声明一个没人执行的字段等于没声明）
++  //     来历：`.csiv/exp_m2j.mjs` 实测——禁用按钮照样 handled=true、盒表零痕迹、
++  //     且 handler 冒泡到父容器把父动作执行了（误触即删）。
++  //     这一段只碰 JSON 字段，不做字符串匹配，故不受 E55 影响。
++
++  // 18a 禁用按钮不执行自己的动作
++  const dis1 = JSON.parse(lumen_render([
++    'Column { id: "root", spacing: 0 }',
++    'Button { id: "sub", parent_id: "root", label: "提交", enabled: false, on_tap: "hide:tip" }',
++    'Text { id: "tip", parent_id: "root", text: "结果" }',
++  ].join('\n')));
++  const subB = dis1.boxes.find((b) => b.id === 'sub');
++  const dis1r = JSON.parse(lumen_dispatch(
++    ['Column { id: "root", spacing: 0 }',
++     'Button { id: "sub", parent_id: "root", label: "提交", enabled: false, on_tap: "hide:tip" }',
++     'Text { id: "tip", parent_id: "root", text: "结果" }'].join('\n'),
++    dis1.state, Math.floor(subB.x + subB.w / 2), Math.floor(subB.y + subB.h / 2)));
++  (dis1r.hit === true && dis1r.id === 'sub' && dis1r.handled === false &&
++   dis1r.blocked === true && dis1r.handler === '' && dis1r.state === dis1.state &&
++   dis1r.state.indexOf('hidden=') === -1 && subB.en === false)
++    ? ok(`18a 禁用不执行：点 sub → hit=true blocked=true handled=false，state 原样未变`)
++    : bad(`18a 禁用没挡住：${JSON.stringify([dis1r.hit, dis1r.id, dis1r.handled, dis1r.blocked, dis1r.handler, dis1r.state, subB.en]).slice(0, 300)}`);
++
++  // 18b 挡「收过头」：不写 enabled 与 enabled:true 必须等价可用
++  const eqSrc = (en) => [
++    'Column { id: "root", spacing: 0 }',
++    `Button { id: "go", parent_id: "root", label: "去",${en} on_tap: "hide:tip" }`,
++    'Text { id: "tip", parent_id: "root", text: "结果" }',
++  ].join('\n');
++  const runEq = (en) => {
++    const src = eqSrc(en);
++    const st0 = JSON.parse(lumen_render(src));
++    const go = st0.boxes.find((b) => b.id === 'go');
++    const r = JSON.parse(lumen_dispatch(src, st0.state,
++      Math.floor(go.x + go.w / 2), Math.floor(go.y + go.h / 2)));
++    return { r, en: go.en };
++  };
++  const noField = runEq(''), withTrue = runEq(' enabled: true,');
++  (noField.r.handled === true && noField.r.blocked === false && noField.r.handler === 'go' &&
++   noField.r.state === 'hidden=tip' && noField.en === true &&
++   withTrue.r.handled === true && withTrue.r.blocked === false && withTrue.r.state === 'hidden=tip' &&
++   withTrue.en === true)
++    ? ok(`18b 不写 ≡ true：两者都 handled=true/blocked=false/state=hidden=tip，盒 en 都 true`)
++    : bad(`18b 误伤可用按钮：${JSON.stringify([noField, withTrue]).slice(0, 320)}`);
++
++  // 18c 不冒泡（对应变异 MUT-2「跳过禁用节点继续往上找」——那是本段最危险的一种）
++  const bubSrc = [
++    'Column { id: "root", spacing: 0 }',
++    'Card { id: "card", parent_id: "root", on_tap: "hide:cardtip" }',
++    'Button { id: "del", parent_id: "card", label: "删除", enabled: false, variant: Danger }',
++    'Text { id: "cardtip", parent_id: "card", text: "卡片" }',
++  ].join('\n');
++  const bub0 = JSON.parse(lumen_render(bubSrc));
++  const delB = bub0.boxes.find((b) => b.id === 'del');
++  const bub1 = JSON.parse(lumen_dispatch(bubSrc, bub0.state,
++    Math.floor(delB.x + delB.w / 2), Math.floor(delB.y + delB.h / 2)));
++  (bub1.id === 'del' && bub1.blocked === true && bub1.handled === false &&
++   bub1.handler === '' && bub1.state === bub0.state && bub1.state.indexOf('hidden=') === -1)
++    ? ok(`18c 不冒泡：点禁用 del（父 card 有 on_tap）→ blocked@del，父 card 动作未执行`)
++    : bad(`18c 禁用元素把事件漏给了父容器：${JSON.stringify([bub1.id, bub1.blocked, bub1.handled, bub1.handler, bub1.state]).slice(0, 300)}`);
++
++  // 18d `en` 只对 Button 有意义：非 Button 恒 true，且 dispatch 回包与 render 同口径
++  (dis1.boxes.find((b) => b.id === 'root').en === true &&
++   dis1.boxes.find((b) => b.id === 'tip').en === true &&
++   dis1r.boxes.every((b) => b.en === true || b.id === 'sub') &&
++   dis1r.boxes.find((b) => b.id === 'sub').en === false)
++    ? ok(`18d en 口径：Column/Text 恒 true，Button 才读 enabled，回包 boxes 同步带 en`)
++    : bad(`18d en 口径不一致：${JSON.stringify(dis1r.boxes.map((b) => [b.id, b.en])).slice(0, 300)}`);
++
++  // 18e 真语料无副作用：11 屏 0 拒绝、96 盒、全部 en=true（语料内 0 处 enabled）
++  let cBad = 0, cBoxes = 0, cDis = [];
++  for (const c of corpus) {
++    const r = JSON.parse(lumen_render(c.source));
++    cBoxes += r.boxes.length;
++    if (r.rejected !== 0) cBad += 1;
++    for (const b of r.boxes) if (b.en !== true) cDis.push(`${c.name}:${b.id}`);
++  }
++  (cBad === 0 && cBoxes === 96 && cDis.length === 0)
++    ? ok(`18e 真语料无副作用：11 屏 0 拒绝、合计 ${cBoxes} 盒、无一个 en=false`)
++    : bad(`18e 误伤真语料：rejectedScreens=${cBad} boxes=${cBoxes} 禁用=${JSON.stringify(cDis).slice(0, 200)}`);
+ }
+ 
+ console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index 35bf9d1..bccf26d 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
+ 
+ # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
+ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 49,
++    "walkzzz/lumen-moon/cmd/api": 51,
+ }
+-DEFAULT_MIN_TESTS = 115
++DEFAULT_MIN_TESTS = 122
+ 
+ TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
+ 
+diff --git a/tools/paint_layout.py b/tools/paint_layout.py
+index ffdbfe7..900d383 100644
+--- a/tools/paint_layout.py
++++ b/tools/paint_layout.py
+@@ -25,6 +25,10 @@ BORDER = (209, 213, 219)
+ PRIMARY = (37, 99, 235)
+ DANGER = (220, 38, 38)
+ SECOND_BG = (238, 242, 255)
++# M2-J 禁用态：三种灰度，不看 tone（与 lumen_canvas.js 同表）
++DIS_BG = (241, 245, 249)
++DIS_INK = (148, 163, 184)
++DIS_LINE = (203, 213, 225)
+ SEL = (79, 70, 229)
+ SEL_BG = (238, 238, 253)
+ WHITE = (255, 255, 255)
+@@ -59,6 +63,13 @@ def draw_box(d, b):
+             d.text((x, y + 2 * SCALE), label, font=font(min(b.get("size", 16), 32) * SCALE), fill=INK)
+         return
+     if k == "Button":
++        # M2-J：禁用优先于色调。en == false 时不再分 primary/danger——
++        # 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。与 Canvas 后端同表。
++        if b.get("en") is False:
++            f = font(14 * SCALE)
++            rounded(d, r, 8 * SCALE, fill=DIS_BG, outline=DIS_LINE, width=1 * SCALE)
++            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=DIS_INK)
++            return
+         # M2-H：按 tone 取色。声明侧的 variant（Primary/Secondary/Ghost/Danger）到这里已经
+         # 被库翻成绘制语汇，绘制层不理解组件枚举——四个值必须各有可辨差异。
+         tone = b.get("tone") or "primary"
+diff --git a/tools/repair_ledger.py b/tools/repair_ledger.py
+index 1261eb9..32606d3 100644
+--- a/tools/repair_ledger.py
++++ b/tools/repair_ledger.py
+@@ -6,7 +6,11 @@
+ 3. **匹配不上就不写**——按 summary 全等匹配（实测 52/52 命中、无重复）；有一条对不上就整体拒绝并报数，
+    绝不按顺序猜（顺序一变就张冠李戴，等于给 RCA 造一条假时间线）。
+ 
+-用法：python tools/repair_ledger.py [--dry-run]
++用法：python tools/repair_ledger.py [--dry-run] [--rebuild]
++
++`--rebuild`：jsonl 里新增了条目时用。json 是按行数对账的派生视图，只补缺会让
++「jsonl 58 条 / json 55 条」一直红下去（2026-12-26 M2-J 就撞上了）。重建规则同铁律：
++以 jsonl 为骨架（顺序、条数、status 全听它），json 只提供 jsonl 里缺的字段。
+ """
+ 
+ import json
+@@ -21,12 +25,45 @@ JSON = CSIV / "issues.json"
+ CARRY = ("found_at", "found_phase", "closed_at", "resolution", "fix_hint", "detail")
+ 
+ 
++def rebuild(jl, js, doc, dry):
++    idx = {}
++    for r in js:
++        idx.setdefault((r.get("summary") or "").strip(), []).append(r)
++    rows = []
++    added = 0
++    for r in jl:
++        row = dict(r)
++        cand = idx.get((row.get("summary") or "").strip())
++        if cand and len(cand) == 1:
++            for f in CARRY:
++                if not row.get(f) and cand[0].get(f):
++                    row[f] = cand[0][f]
++        elif cand is None:
++            added += 1
++        rows.append(row)
++    print(f"按 jsonl 重建：jsonl {len(jl)} 条、json 原 {len(js)} 条、jsonl 独有 {added} 条")
++    if dry:
++        print("dry-run：未写盘")
++        return 0
++    if isinstance(doc, dict) and "issues" in doc:
++        doc["issues"] = rows
++        out = doc
++    else:
++        out = rows
++    JSON.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
++    print(f"已写回 {JSON}")
++    return 0
++
++
+ def main():
+     dry = "--dry-run" in sys.argv
+     jl = [json.loads(x) for x in JSONL.read_text(encoding="utf-8").splitlines() if x.strip()]
+     doc = json.loads(JSON.read_text(encoding="utf-8"))
+     js = doc["issues"] if isinstance(doc, dict) and "issues" in doc else doc
+ 
++    if "--rebuild" in sys.argv:
++        return rebuild(jl, js, doc, dry)
++
+     idx = {}
+     for r in jl:
+         k = (r.get("summary") or "").strip()

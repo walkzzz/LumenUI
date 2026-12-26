@@ -1,0 +1,3 @@
+Text 写 enabled → rejected=1 diags=["E1a:Text 无字段 `enabled`"]
+enabled: "no" → rejected=1 diags=["E1b"]
+往 Button 里挂子 → rejected=0 diags=[]

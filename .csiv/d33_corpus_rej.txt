@@ -1,0 +1,52 @@
+# D33 证据：04_settings 长期掉一行，且被门禁与用例写成了「基线」
+
+## 一、M2-J 第 18e 段上线首日抓到（修复前）
+
+    $ node .csiv/exp_corpus_rej.mjs
+    ### 04_settings  rejected=1 boxes=7
+        {"code":"E1a","line":3,"msg":"Text 无字段 `padding`"}
+    screens=11 boxes=94 rejectedScreens=1
+
+即：整个大盘 11 屏里有一屏、每天、每次渲染，都在静默丢掉「账户」这个分组标题。
+
+## 二、三处口径都把这个缺陷写成了期望（修复前原文）
+
+tools/check_api.mjs:104（逐行闸门）
+
+    (lines === 101 && passed === 100)
+      ? ok(`逐行闸门 100/101（行数 ${lines}）与 P8 一致`)
+
+probe/lumen-moon/lumen_wbtest.mbt:100/116/117（T09）
+
+    test "T09 101 行语料失败行 <= 4（P1 ≥ 95%）" {
+      ...
+      assert_eq(total, 101)
+      // 09_tabs / 10_feed / 11_form / 01_login 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
+      assert_true(bad <= 4)
+
+第 4 段（逐屏 js/native 对齐）也不会红：两边都用同一份语料，都少了同一行，一致得完美。
+
+## 三、根因与修法
+
+`schema/lumen-schema.json`：`padding` 只属于 Column / Row / Card，Text 没有这个字段。
+语料却把它写在了 `Text` 上，E1a 整行拒。修法不是放宽闸门，是把 padding 交给容器：
+
+    Row { id: "sec1_row", parent_id: "body", padding: 16 }
+    Text { id: "sec1", parent_id: "sec1_row", text: "账户", size: 12, color: Named("on_surface_variant") }
+
+语料是**双份**：`probe/lumen-moon/corpus.mbt` 硬编码一份、`probe/lumen-lab/assets/screens_lumen/*.lumen`
+一份。两份必须同改，否则 native 与 js 会各持一套事实。
+
+## 四、修后实测
+
+    screens=11 boxes=96 rejectedScreens=0
+    逐行闸门 102/102（全过，与 P8 一致）
+    T09 102 行语料 0 拒绝行（P1 = 100%）
+
+盒数 94 → 96：补回被丢的 Text（+1）+ 新增承载 padding 的 Row（+1）。
+
+## 五、判据教训
+
+「数字对得上」不等于「没缺陷」：100/101 这个数字本身就含着一条缺陷，而它被当成
+「与 P8 一致」的证据引用了很久。新判据必须是**方向相反**的：不是「失败行数不超过 N」，
+而是「失败行数为 0」。总数为 0 的判据没法被缺陷驯化。

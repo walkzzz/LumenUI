@@ -1,0 +1,5 @@
+{
+  "p": 0.75,
+  "tau": 0.0221,
+  "note": "M2-J（Button.enabled）：本轮新增判据 12 条（用例 S23/S23b/S24/S24b/S24c/A21/A22 + 门禁 18a/18b/18c/18d/18e），首轮走过红灯 3 条 = 9/12 = 0.75，明细：① A21 数回包里 \"en\":false 出现 2 次 != 1（用例自己写错，回包合法地同时含派发结果与盒表，E55 第四次）；② 18c 语料把声明侧字段写成 tone（内部画法字段），被 E1a 整行拒——与 M2-I 的 S22 同一坑第二次；③ 18e 首日抓出真缺陷 04_settings 长期掉一行（Text 无 padding），这一条不是我的错，但按「判据红过就算红」的纪律也计入 p，不挑肥拣瘦。收尾：moon test 122/122、cmd/api 51/51、check_tests 基线升到 122（cmd/api 51）、check_api 18 段 RESULT OK、11 屏 96 盒（几何 94→96：04_settings 补回被丢的 Text + 新增承载 padding 的 Row）、pages=3 errors=0、check_ledger RESULT OK（58 条 / 51 闭）。API 1.12.0（boxes 末位加 en、dispatchShape 加 blocked）。变异检验 .csiv/mut_m2j.py 四处全被抓，其中 MUT-2「遇禁用不挡、继续往上冒泡」是最危险那种，用 .csiv/verify_mut2.py 单点复验：18c 报出 handler=card、state=hidden=cardtip，证明它确实被「不冒泡」判据抓住，而不是只靠 S24 一起红。本段最值钱的发现是 D33：真语料 04_settings 第 3 行长期被 E1a 拒，而门禁逐行统计 100/101 与 T09 的 bad<=4 把它写成了基线——缺陷被驯化成期望活了很久；第 18e 段「11 屏全盘 rejected===0」这条方向相反的判据上线第一天就抓到。tau=0.0221h 由 tools/mttr.py 按 found_at->closed_at 算出（21 个 major+ 样本，跳过低于 major 32 条、仍开着 5 条），只代表 agent 连续作业下发现→修复的墙钟间隔，不当团队 MTTR、不与人天基线比。"
+}

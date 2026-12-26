@@ -25,6 +25,10 @@ BORDER = (209, 213, 219)
 PRIMARY = (37, 99, 235)
 DANGER = (220, 38, 38)
 SECOND_BG = (238, 242, 255)
+# M2-J 禁用态：三种灰度，不看 tone（与 lumen_canvas.js 同表）
+DIS_BG = (241, 245, 249)
+DIS_INK = (148, 163, 184)
+DIS_LINE = (203, 213, 225)
 SEL = (79, 70, 229)
 SEL_BG = (238, 238, 253)
 WHITE = (255, 255, 255)
@@ -59,6 +63,13 @@ def draw_box(d, b):
             d.text((x, y + 2 * SCALE), label, font=font(min(b.get("size", 16), 32) * SCALE), fill=INK)
         return
     if k == "Button":
+        # M2-J：禁用优先于色调。en == false 时不再分 primary/danger——
+        # 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。与 Canvas 后端同表。
+        if b.get("en") is False:
+            f = font(14 * SCALE)
+            rounded(d, r, 8 * SCALE, fill=DIS_BG, outline=DIS_LINE, width=1 * SCALE)
+            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=DIS_INK)
+            return
         # M2-H：按 tone 取色。声明侧的 variant（Primary/Secondary/Ghost/Danger）到这里已经
         # 被库翻成绘制语汇，绘制层不理解组件枚举——四个值必须各有可辨差异。
         tone = b.get("tone") or "primary"

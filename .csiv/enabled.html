@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-J Button.enabled 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 18px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 12px; }
+  #grid { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 10px; color: #334155; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 10px 0 0; white-space: pre-wrap; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>M2-J · <code>Button.enabled</code> 真的挡得住</h1>
+<p class="sub">左：四种 tone 各一对（上可用、下禁用）——禁用一律灰化、不看 tone。右：卡片可点 + 卡里一个禁用的「删除」——点它必须什么都不发生，不许冒泡执行卡片的动作。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const tonesSrc = [
+    'Column { id: "root", spacing: 10, padding: 16 }',
+    'Row { id: "r_pri", parent_id: "root", spacing: 8 }',
+    'Button { id: "pri_on", parent_id: "r_pri", label: "主要" }',
+    'Button { id: "pri_off", parent_id: "r_pri", label: "主要·禁用", enabled: false }',
+    'Row { id: "r_sec", parent_id: "root", spacing: 8 }',
+    'Button { id: "sec_on", parent_id: "r_sec", label: "次要", variant: Secondary }',
+    'Button { id: "sec_off", parent_id: "r_sec", label: "次要·禁用", variant: Secondary, enabled: false }',
+    'Row { id: "r_gho", parent_id: "root", spacing: 8 }',
+    'Button { id: "gho_on", parent_id: "r_gho", label: "幽灵", variant: Ghost }',
+    'Button { id: "gho_off", parent_id: "r_gho", label: "幽灵·禁用", variant: Ghost, enabled: false }',
+    'Row { id: "r_dan", parent_id: "root", spacing: 8 }',
+    'Button { id: "dan_on", parent_id: "r_dan", label: "删除", variant: Danger }',
+    'Button { id: "dan_off", parent_id: "r_dan", label: "删除·禁用", variant: Danger, enabled: false }',
+  ].join('\n');
+
+  const cardSrc = [
+    'Column { id: "root", spacing: 10, padding: 16 }',
+    'Card { id: "card", parent_id: "root", title: "订单 #1024", padding: 16 }',
+    'Button { id: "del", parent_id: "card", label: "删除订单", variant: Danger, enabled: false }',
+    'Text { id: "hint", parent_id: "card", text: "上传中，暂不可删除" }',
+    'Text { id: "tip", parent_id: "root", text: "卡片本身可点" }',
+  ].join('\n');
+
+  const a = JSON.parse(window.lumen_render(tonesSrc));
+  const b = JSON.parse(window.lumen_render(cardSrc));
+
+  window.LumenCanvas.mount(
+    [{ screen: '四种 tone × 可用/禁用', boxes: a.boxes },
+     { screen: '卡内禁用按钮（点它不该删）', boxes: b.boxes }],
+    'grid', 'stats');
+
+  // 点卡片里的禁用按钮：必须 handled=false / blocked=true / handler 空
+  const del = b.boxes.find((x) => x.id === 'del');
+  const hit = JSON.parse(window.lumen_dispatch(
+    cardSrc, b.state,
+    Math.floor(del.x + del.w / 2), Math.floor(del.y + del.h / 2)));
+
+  const enCount = a.boxes.filter((x) => x.en === false).length;
+  const line = (tag, r) => `${tag}  state=${JSON.stringify(r.state)}  rejected=${r.rejected}  mounted=${r.mounted}`;
+  document.getElementById('out').textContent =
+    line('[tone 表]', a) + `\n    禁用盒数量=${enCount}（应为 4）\n` +
+    line('[卡片]', b) + '\n' +
+    `[点禁用删除] hit=${hit.hit} id=${hit.id} blocked=${hit.blocked} handled=${hit.handled} ` +
+    `handler=${JSON.stringify(hit.handler)} action=${JSON.stringify(hit.action)} state=${JSON.stringify(hit.state)}` +
+    `\n版本 API=${a.version}`;
+})();
+</script>
+</body>
+</html>

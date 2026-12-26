@@ -1,6 +1,6 @@
 {
-  "apiVersion": "1.11.0",
-  "note": "1.11.0 起 `rejected` 包含语义冲突（E-SELGROUP），不只是语法错误；宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
+  "apiVersion": "1.12.0",
+  "note": "1.12.0 起：① `boxes` 多 `en`；② `dispatch` 多 `blocked`；③ `enabled: false` 的按钮会**吞掉点击**（不执行、不冒泡）——这三条都是宿主可观察的行为变化。宿主必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
   "exports": [
     "lumen_version",
     "lumen_render",
@@ -17,7 +17,7 @@
     "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
     "deferred": "int",
     "state": "string 这一帧使用的初态（`\"\"` 或 `hidden=a,b`）。来自源码里的 `visible: false`；宿主必须把它递回 lumen_dispatch，否则首次点击会把初始不可见的节点全放出来",
-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone}>",
+    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind",
     "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
   },
   "hitShape": {
@@ -40,6 +40,7 @@
     "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
     "action": "string on_tap 原文（已剥引号）",
     "handled": "bool 动作是否被真正执行",
+    "blocked": "bool 命中了、但被 `en == false` 的盒拦下：动作不执行、且**不冒泡给祖先**。此时 handler/action 均空串、state 与入参逐字节相同。`blocked=false` 且有 hit 表示「命中了但没人接这个点击」",
     "state": "string 紧凑状态串 v4，如 hidden=panel_b;selected=tab_a;scroll=feed:68;value=mail:a~4b.c；无状态为空串。段序固定 hidden→selected→scroll→value",
     "boxes": "array 执行后的新几何（每个盒带 sel/vis/clip，偏移已钳位、已平移）"
   },

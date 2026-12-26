@@ -518,6 +518,9 @@ pub struct Dispatch {
   handler : String
   action : String
   handled : Bool
+  /// M2-J：命中了、但被 `en == false` 的盒拦下（吞掉点击、不冒泡给祖先）。
+  /// 与「命中但没有动作的组件」区分：那种情况 `blocked=false`、`handler=""`。
+  blocked : Bool
   state : String
   boxes : Array[Box]
 }
@@ -582,6 +585,7 @@ pub fn dispatch(
         handler: "",
         action: "",
         handled: false,
+        blocked: false,
         state: encode_state(st),
         boxes,
       }
@@ -589,6 +593,43 @@ pub fn dispatch(
     }
     Some(h) => {
       let path = hit_path(boxes, x, y)
+      // M2-J：命中链上（叶到根）遇到第一个 `en == false` 的盒就**吞掉这次点击**。
+      // 为什么是吞掉而不是跳过继续往上找：`hit_path` 是根→叶，从末尾往前走。
+      // 若这里「跳过禁用节点继续找」，父容器的 on_tap 就会被执行——
+      // 这正是实验的第四条事实（卡片可点 + 卡里一个禁用的删除按钮 = 误触即删）。
+      // 所以顺序是「先看有没有人被禁用，再谈谁接这个点击」。
+      let mut blocker = ""
+      let mut bi = path.length() - 1
+      while bi >= 0 && blocker == "" {
+        let pid = path[bi]
+        for b in boxes {
+          if b.id == pid && !b.en {
+            blocker = pid
+          }
+        }
+        bi = bi - 1
+      }
+      if blocker != "" {
+        let mut bkind = ""
+        for b in boxes {
+          if b.id == blocker {
+            bkind = b.kind
+          }
+        }
+        // 没执行就是没执行：handler/action 一律空串，状态一个字不动，boxes 用当前这版。
+        let out : Dispatch = {
+          hit: true,
+          id: blocker,
+          kind: bkind,
+          handler: "",
+          action: "",
+          handled: false,
+          blocked: true,
+          state: encode_state(st),
+          boxes,
+        }
+        return out
+      }
       let (handler, action) = find_handler(visible, path)
       let (handled, next_raw) = if handler == "" {
         (false, st)
@@ -611,6 +652,7 @@ pub fn dispatch(
         handler,
         action,
         handled,
+        blocked: false,
         state: encode_state(next),
         boxes: mark_selected(apply_scroll(base2, next.scroll), next.selected),
       }

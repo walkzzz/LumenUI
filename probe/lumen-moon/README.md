@@ -388,11 +388,18 @@ moon test -p walkzzz/lumen-moon/cmd/api          # 47/47
 ```
 1 moon test          真用例数
 2 check_tests.py     用例数基线（防用例被删/包漏收集）
-3 check_api.mjs      API 契约 17 段
+3 check_api.mjs      API 契约 18 段
 4 build_viewer.py    11 屏双后端盒数一致
 5 check_pages.py     页面脚本顺序
 6 check_ledger.py    台账派生视图不许比真相源少字段
+7 check_paint.py     绘制层两侧同表（像素级：Canvas 与 Pillow 的禁用色必须一致）
 ```
+
+第 7 道是 M2-J 加的。理由值得记：`lumen_canvas.js` 与 `paint_layout.py` 是两份独立实现、同一张色表，
+历史上靠「看着差不多」对齐。禁用态是个**优先级判断**（`en === false` 早返回，压在 tone 分派之前），
+只改一侧就静默漂移：JS 灰了、Pillow 还红着，而两侧各自的用例都是绿的（它们只测自己那一侧）。
+所以它不看代码、看像素：同一份盒表，Pillow 画出来读底色，禁用的 Danger 必须是
+`(241,245,249)`、不能还是 `(220,38,38)`。
 
 ### 台账的派生视图会丢字段（D29，已加门禁）
 
@@ -458,5 +465,71 @@ Button{b, tabs, selected:true}
 - 判 state 里有没有某个 id：用分隔符边界正则 `(^|[,=;])id(,|;|$)`；
 - 判 diag 有没有点名某个 id：用不会出现在上下文里的**完整 token**（`tab_first`），并加一条
   「反向 id 不许出现」（`!msg.includes('tab_second')`）。
+
+## M2-J `Button.enabled` 必须真的挡得住，且挡住时不许冒泡（API 1.12.0）
+
+```powershell
+python tools\gate.py                             # 7 道全绿
+node tools\check_api.mjs                         # 18 段 · RESULT OK
+moon test                                        # 122/122
+moon test -p walkzzz/lumen-moon/cmd/api          # 51/51
+python .csiv\mut_m2j.py                          # 四处变异全 CAUGHT
+python .csiv\verify_mut2.py                      # 单点复验 MUT-2
+python tools\check_paint.py                      # 像素级两侧同表
+```
+
+动机不是「有人写了没人搬」，而是更糟的一种：`Button` 声明了四个字段（`label/variant/enabled/loading`），
+`enabled` 是 `KBool`、闸门会校验，但**整个语料 0 处使用**——声明了、收了、一个使用者都没有。
+而它的危害是**行为安全**级别：禁用态本是「提交中 / 无权限 / 前置条件不满足」，一旦可点就是真提交、真删除。
+
+实验（`.csiv/exp_m2j.mjs`）四条事实，第 4 条最严重：
+
+```
+enabled: false  点中=true handler="" handled=false  state=""       ← 已修
+enabled: true   点中=true handler="del" handled=true  state="hidden=tip"
+盒的全部字段： id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en
+四、父节点有 on_tap 时，点禁用子元素会去哪
+   点禁用按钮 → handler="" handled=false                             ← 修前是 handler="card"
+```
+
+修前它**冒泡了**：`Card{on_tap}` 里放一个禁用按钮，点它会把卡片的动作执行——「误触即删」的结构。
+
+| 落地 | 说明 |
+| --- | --- |
+| `enabled_of(node)` | 只有 `Button` 读 `enabled`，`!= "false"` 即 true；非 Button 恒 true |
+| `Box.en` | 盒表末位多一个 `en`；`copy_box`/`with_view`/`mark_selected` 三处重建都要带上，漏一处滚动后就丢 |
+| `Dispatch.blocked` | 回包多一个 `blocked` |
+| `dispatch` 的 blocker 扫描 | 在 `find_handler` **之前**，命中链（叶到根）扫第一个 `!b.en`；命中就地吞掉：`blocked=true`、`handled=false`、`handler`/`action` 空串、`state` 一字不动 |
+| 顺序为什么关键 | 「先看有没有人被禁用，再谈谁接这个点击」。若写成「跳过禁用节点继续往上找」，父容器的 `on_tap` 就会替它执行 |
+| 绘制层 | 禁用优先于色调：`en === false` 早返回，四种 tone 一律灰（`#f1f5f9`/`#94a3b8`/`#cbd5e1`）。灰化要回答「点不了」，不能是「点不了的危险按钮」 |
+
+### 判据口径必须是「为 0」，不是「不超过 N」（D33，本段最值钱）
+
+第 18e 段「11 屏全盘 `rejected === 0`」上线第一天就抓到一条活了很久的缺陷：
+`04_settings` 第 3 行的 `Text{…, padding: 16}` 每天被 E1a 拒（`padding` 只属于 Column/Row/Card），
+而**三处口径都把它当成了基线**：
+
+- 第 4 段逐屏比 js/native 一致 —— 两边都少同一行，一致得完美；
+- 逐行统计写的是 `100/101`「与 P8 一致」；
+- T09 的注释直接写「失败行数仍应停在 1（E1a Text 无 padding）」。
+
+缺陷就这样被驯化成了期望。修法是修语料（padding 交给 `Row` 承载、双份语料同改），
+并把三处判据全部改成「为 0」（`102/102`、`bad == 0`、`rejectedScreens == 0`）。盒数 94 → 96。
+
+**教训一句话：`≤ N` 的判据会被缺陷驯化，`== 0` 的不会。**
+
+### MUT-1 与 MUT-2 输出相同，才必须单点复验
+
+`mut_m2j.py` 四处全 CAUGHT，但 MUT-1（去掉 `!b.en`）与 MUT-2（不挡、继续往上冒泡）的失败输出
+**一模一样**——都是 A21/S24 红。只看那张表分不清「18c 真的在拦冒泡」还是「18c 被 S24 带着红」。
+所以另写 `.csiv\verify_mut2.py` 只注入 MUT-2 并跑 `check_api`：
+
+```
+FAIL 18a 禁用没挡住：[true,"sub",true,false,"sub","hidden=tip",false]
+FAIL 18c 禁用元素把事件漏给了父容器：["del",false,true,"card","hidden=cardtip"]
+```
+
+`handler=card`、`state=hidden=cardtip`——父容器的动作真的执行了，18c 自己会红、且红得精确到是哪个父动作。
+
 
 

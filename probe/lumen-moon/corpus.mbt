@@ -40,7 +40,8 @@ pub fn corpus() -> Array[(String, Array[String])] {
     ("04_settings", [
       "ScrollView { id: \"root\", direction: Vertical, scrollbar: Auto, bounce: true }",
       "Column { id: \"body\", parent_id: \"root\", spacing: 0 }",
-      "Text { id: \"sec1\", parent_id: \"body\", text: \"账户\", size: 12, color: Named(\"on_surface_variant\"), padding: 16 }",
+      "Row { id: \"sec1_row\", parent_id: \"body\", padding: 16 }",
+      "Text { id: \"sec1\", parent_id: \"sec1_row\", text: \"账户\", size: 12, color: Named(\"on_surface_variant\") }",
       "ListTile { id: \"it_profile\", parent_id: \"body\", title: \"个人资料\", trailing: \">\", on_tap: \"go_profile\" }",
       "ListTile { id: \"it_security\", parent_id: \"body\", title: \"账号安全\", trailing: \">\", on_tap: \"go_security\" }",
       "Divider { id: \"d1\", parent_id: \"body\" }",

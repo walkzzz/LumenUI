@@ -13,7 +13,7 @@ echo "rc=$?"
 
 echo "=== 2/3 回填 ==="
 cd "$ROOT" || exit 1
-python tools/repair_ledger.py
+python tools/repair_ledger.py --rebuild
 echo "rc=$?"
 
 echo "=== 3/3 自检 ==="

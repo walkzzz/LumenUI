@@ -1,0 +1,26 @@
+M2-L checked 段与点击翻转（state 第五段 + 未知段保留，API 1.14.0）
+
+病：点 Checkbox/Switch 不出声。实测（.csiv/exp_m2l.mjs）三条事实——hit=true 但 handled=false；
+state="checked=cb" 被规范化静默吞掉且 rejected=0；声明 checked:true 与 state 不同源。
+=M2-K 只让控件"首帧有状态"，运行态无处落脚。
+
+落点：
+- UiState 加 checked（排在 selected 之后）+ unknown（第六段）；encode 段序 hidden;selected;checked;scroll;value
+- init_checked(nodes) 把声明折成初值；mark_view(boxes,sel,checked) 成为视图位唯一收口，
+  mark_checked 覆盖 on_of（仅 Checkbox/Switch，非开关恒 false）
+- 动词 check: / uncheck: / togglecheck:（幂等/翻转），target 不存在或非开关 → handled=false
+- 顺序 blocker → toggle → on_tap：enabled:false 仍先吞点击，翻转不绕 blocker
+- 未知段原样保留、不报错（保留≠校验，强诊断留给 dispatchShape.diags）
+
+门禁：第 20 段 20a 控制变量 / 20b state 覆盖声明 / 20c 两跳往返 / 20d 只开关翻转 /
+      20e 未知段保留 / 20f 脏 state 归一幂等。moon test 140/140（根包 83、cmd/api 57）。
+
+本段两起事故（已记台账、E67）：
+1. gate.py 没有构建步骤 → check_api 读上次构建的 assets/render/lumen_api.js，
+   把 mark_checked 改成恒 false 仍 RESULT OK。已补第 0 道 build_js，现 8 道全绿。
+2. 变异脚本中断/并发会把源码留在变异态（layout.mbt 停在 on=false、.bak 遗留；
+   两进程同跑时文件在 in_list_of/false/true 间反复跳）。改为隔离副本 D:\temp\lumen-mut +
+   内存原文恢复，CAUGHT 6/6。
+
+文档：规格卡 §8 实测结果、准出判据 E63–E67、设计概要 13I、复盘报告-M2L-0cd1c03e.md。
+度量：cΔ 本段记为 insufficient-data（未重采覆盖率），d=5.8（66 条）。

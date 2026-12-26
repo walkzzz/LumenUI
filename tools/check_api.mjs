@@ -453,6 +453,54 @@ for (const c of corpus) {
     ? ok('secure 只作用于声明它的框，且先截断（9 码点 + max_chars 4 → 4 个点）')
     : bad(`secure 作用域或截断顺序错：${JSON.stringify([oa && oa.label, oa && oa.sec, ob && ob.sec, o.state])}`);
 }
+// 14) M2-F 显隐语义：show 不许「静默成功」——目标不存在要 false，被祖先挡住要连带显示
+{
+  // 语料纪律（M2-F 用三次假缺陷换来的）：子节点必须写 parent_id，否则成顶层兄弟全叠 y=0；
+  // 子不许挂在叶子下（check 会拒整行）；点击坐标必须按**当前 state** 的几何取。
+  const src = [
+    'Column { id: "root", spacing: 8, width: Pct(100) }',
+    'Card { id: "card", parent_id: "root", height: 80 }',
+    'Text { id: "title", parent_id: "card", text: "标题" }',
+    'Text { id: "body", parent_id: "card", text: "正文" }',
+    'Text { id: "other", parent_id: "root", text: "别的" }',
+    'Button { id: "hideCard", parent_id: "root", height: 40, label: "藏卡", on_tap: "hide:card" }',
+    'Button { id: "showBody", parent_id: "root", height: 40, label: "显正文", on_tap: "show:body" }',
+    'Button { id: "showNowhere", parent_id: "root", height: 40, label: "显幽灵", on_tap: "show:nowhere" }',
+  ].join('\n');
+  const boxIn = (state, id) => JSON.parse(lumen_dispatch(src, state, -1, -9)).boxes.find((b) => b.id === id);
+  const click = (state, id) => {
+    const b = boxIn(state, id);
+    return JSON.parse(lumen_dispatch(src, state, Math.floor(b.x + b.w / 2), Math.floor(b.y + b.h / 2)));
+  };
+
+  // 14a 目标不存在：handled=false、状态原样（M1-D 的原子性纪律，show 不许装成功）
+  const ghost = click('hidden=card', 'showNowhere');
+  (ghost.handled === false && ghost.state === 'hidden=card' && !ghost.boxes.some((b) => b.id === 'title'))
+    ? ok('show 不存在的目标：handled=false，状态原样')
+    : bad(`show 对不存在的目标装成功：${JSON.stringify([ghost.handled, ghost.state]).slice(0, 200)}`);
+
+  // 14b 被祖先挡住：连带清挡路的祖先，整棵子树真的回来（这是 M2-F 的动机用例）
+  const unblock = click('hidden=card', 'showBody');
+  (unblock.handled === true && unblock.state === '' &&
+   ['card', 'title', 'body'].every((id) => unblock.boxes.some((b) => b.id === id)))
+    ? ok('show 被祖先挡住：连带显示祖先，card/title/body 全回来、state 清空')
+    : bad(`show 仍是静默成功：${JSON.stringify([unblock.handled, unblock.state, unblock.boxes.map((b) => b.id)]).slice(0, 260)}`);
+
+  // 14c 不越界：只清挡路的那一个，别的 hidden 条目仍藏（否则就是「清空 hidden」冒充「显示它」）
+  const s2 = 'hidden=card,other';
+  const b2 = boxIn(s2, 'showBody');
+  const partial = JSON.parse(lumen_dispatch(src, s2, Math.floor(b2.x + b2.w / 2), Math.floor(b2.y + b2.h / 2)));
+  const otherStillHidden = !partial.boxes.some((b) => b.id === 'other') &&
+    partial.boxes.some((b) => b.id === 'body');
+  (partial.state === 'hidden=other' && otherStillHidden)
+    ? ok(`show 不越界：other 仍藏、body 可见，state=${JSON.stringify(partial.state)}`)
+    : bad(`show 连坐或漏显：${JSON.stringify([partial.state, partial.boxes.map((b) => b.id)]).slice(0, 260)}`);
+
+  // 14d 版本自证：语义变了必须升版，宿主能读到
+  (lumen_version() === '1.8.0')
+    ? ok('API 1.8.0（show 语义变更）')
+    : bad(`版本没跟上语义变更：${lumen_version()}`);
+}
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
 

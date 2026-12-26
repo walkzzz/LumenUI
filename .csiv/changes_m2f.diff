@@ -1,0 +1,266 @@
+diff --git a/probe/lumen-moon/README.md b/probe/lumen-moon/README.md
+index 72c8b60..1e01d09 100644
+--- a/probe/lumen-moon/README.md
++++ b/probe/lumen-moon/README.md
+@@ -293,3 +293,30 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_typ
+ 
+ 坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget` 给 15000 仍可能只截到第一屏（28KB 那张就是），
+ 给 20000–25000 才稳；判据是图里 stats 行写「屏数 11 · 盒合计 100」。
++
++## M2-F 显隐语义：`show` 不许静默成功（API 1.8.0）
++
++```powershell
++moon test                                        # 104/104
++moon test -p walkzzz/lumen-moon/cmd/api          # 45/45
++node tools\check_api.mjs                         # 14 段 · 11 屏 100 盒 · RESULT OK
++```
++
++`show` 原来的实现是「把 target 从 `hidden` 数组里删掉」。这带来两种撒谎：
++
++| 情况 | 旧行为 | 现行为 |
++| --- | --- | --- |
++| 祖先仍 hidden，`show:<子>` | `handled=true`，盒表与状态一字未变（**点了没反应**） | 连带把挡路的祖先从 `hidden` 去掉，`handled=true`，目标真的可见 |
++| `show:<不存在的 id>` | `handled=true` | `handled=false`，整串不执行（原子性） |
++
++- 语义是「让目标真的可见」，与 `hide` 的「连带整棵子树」**对称**——这是它比照抄浏览器 `display=''` 更适合本项目的理由。
++- 连带只清**挡路**的祖先，不清整个 `hidden`：`hidden=card,other` + `show:body` → 恰为 `hidden=other`。
++- `apiVersion` 1.7.0 → **1.8.0**（形状未变，但行为可观察），`dispatchRules` 19 → 21 条。
++- 判定必须做在**完整 AST** 上：`dispatch` 原来把 `filter_hidden` 之后的可见树传给 `apply_action`，
++  被藏的节点正好全被摘掉，`show` 在它上面什么也问不出来。
++
++### 写实验语料的纪律（这条是三条假缺陷换来的）
++
++1. 每个子节点都要写 `parent_id`，否则变顶层兄弟、全部 `y=0` 叠放，命中永远落在 z-order 最后那个盒上。
++2. 子不能挂在叶子（`Text` 等）下，`check` 会拒整行，盒表里从初始就没有它。
++3. 点击坐标必须按**当前 state** 渲染出的盒取（见门禁 14 段的 `boxIn(state,id)` / `click(state,id)`），用旧状态坐标必偏。
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 5b69c30..42401ff 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.7.0"
++const API_VERSION : String = "1.8.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/probe/lumen-moon/cmd/api/api_wbtest.mbt b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+index 7dbb705..3c250a7 100644
+--- a/probe/lumen-moon/cmd/api/api_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+@@ -72,7 +72,7 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
+ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+   let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
+   let one = lumen_render(src)
+-  assert_eq(lumen_version(), "1.7.0")
++  assert_eq(lumen_version(), "1.8.0")
+   assert_true(count_of(one, "\"version\":\"" + lumen_version() + "\"") == 1)
+   assert_eq(count_of(one, "\"boxes\":["), 1)
+   assert_eq(count_of(one, "\"diags\":["), 1)
+@@ -90,7 +90,7 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+ /// 否则页面只能画不能点。取点全部来自 05_dialog 的真实盒表（native 同源）。
+ test "A06 lumen_hittest 命中深盒/父盒/空白" {
+   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }\nRow { id: \"acts\", parent_id: \"bg\", spacing: 12 }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
+-  assert_eq(lumen_version(), "1.7.0")
++  assert_eq(lumen_version(), "1.8.0")
+   // 按钮实测矩形：0..120 x, 48..92 y（几何取自 native 同源盒表）
+   let hit = lumen_hittest(src, 60, 70)
+   assert_true(count_of(hit, "\"hit\":true") == 1)
+@@ -125,7 +125,7 @@ test "A07 mount_nodes 与 check_file 同源（单趟解析）" {
+ /// 05_dialog 的「删除」按钮 `on_tap: "hide:confirm"`（隐藏对话框 = 关闭它）。
+ test "A08 lumen_dispatch 命中并执行 hide:confirm" {
+   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nDialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\" }\nRow { id: \"acts\", parent_id: \"confirm\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\", on_tap: \"hide:confirm\" }"
+-  assert_eq(lumen_version(), "1.7.0")
++  assert_eq(lumen_version(), "1.8.0")
+   let r = lumen_dispatch(src, "", 60, 70)
+   assert_true(count_of(r, "\"handled\":true") == 1)
+   assert_true(count_of(r, "\"handler\":\"ok\"") == 1)
+@@ -227,7 +227,7 @@ test "A14 lumen_dispatch select 写入选中态" {
+   let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1\" }"
+   let (x, y) = center_of(src, "b1")
+   let r = lumen_dispatch(src, "", x, y)
+-  assert_eq(lumen_version(), "1.7.0")
++  assert_eq(lumen_version(), "1.8.0")
+   assert_true(count_of(r, "\"handled\":true") == 1)
+   assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
+   // root + b1 两个盒，只有 b1 被选中
+diff --git a/probe/lumen-moon/event.mbt b/probe/lumen-moon/event.mbt
+index 4d4a856..3098e26 100644
+--- a/probe/lumen-moon/event.mbt
++++ b/probe/lumen-moon/event.mbt
+@@ -278,6 +278,45 @@ fn drop_selected(st : UiState, target : String) -> UiState {
+   { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value }
+ }
+ 
++///|
++/// M2-F：AST 里有没有这个 id。`show` 用它区分「目标不存在」（走不通）与「目标存在但被藏」。
++fn has_node(nodes : Array[Node], id : String) -> Bool {
++  for n in nodes {
++    if n.id == id {
++      return true
++    }
++  }
++  false
++}
++
++///|
++/// M2-F：从 target 往上走，收集**真正挡路**的祖先（在 hidden 里的那些）。
++/// 只收挡路的，不是把整个 hidden 清空——否则 `show:body` 会顺手放出别的面板（S15 钉这条）。
++fn blocking_ancestors(nodes : Array[Node], target : String, hidden : Array[String]) -> Array[String] {
++  let out : Array[String] = []
++  let mut cur = target
++  let mut steps = 0
++  while steps <= nodes.length() {
++    let mut pid = ""
++    let mut found = false
++    for n in nodes {
++      if n.id == cur {
++        pid = n.parent
++        found = true
++      }
++    }
++    if !found || pid == "" {
++      return out
++    }
++    if in_list(hidden, pid) {
++      out.push(pid)
++    }
++    cur = pid
++    steps = steps + 1
++  }
++  out
++}
++
+ ///|
+ /// 单个动词。只认下面 6 个，不认识的**不执行**，由调用方如实报 handled=false。
+ /// 未知目标也不报错：隐藏一个不存在的 id 是空操作，不是错误（页面可能在数据到达前就点了）。
+@@ -304,9 +343,18 @@ fn apply_step(
+     return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value })
+   }
+   if verb == "show" {
++    // M2-F：`show` 的语义从「删掉 hidden 里的这个 id」改成「让它真的可见」。
++    // 两种情况必须区分开，否则 handled 会给「什么也没发生」发绿卡（实验实测过）：
++    //   1) 目标不在 AST 里 → 走不通，整串失败（原子性照旧），不许装成功；
++    //   2) 目标自己没被藏、但祖先在 hidden 里 → 连带把挡路的祖先从 hidden 去掉
++    //      （对称于 hide 的「连带整棵子树」，见规格卡 §4）。
++    if !has_node(nodes, target) {
++      return (false, st)
++    }
++    let blocked = blocking_ancestors(nodes, target, st.hidden)
+     let kept : Array[String] = []
+     for h in st.hidden {
+-      if h != target {
++      if h != target && !in_list(blocked, h) {
+         kept.push(h)
+       }
+     }
+@@ -486,7 +534,9 @@ pub fn dispatch(
+       let (handled, next_raw) = if handler == "" {
+         (false, st)
+       } else {
+-        apply_action(visible, action, st)
++        // M2-F：传**完整 AST**，不是过滤后的可见树。`show` 要回答两个问题——目标到底存不存在、
++        // 它的祖先里谁被藏着——这两件事在过滤后的树上问不出来（被藏的恰好都被摘掉了）。
++        apply_action(nodes, action, st)
+       }
+       let base2 = layout_screen(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value))
+       let next : UiState = {
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index fa42f0e..d0a770e 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -1,5 +1,5 @@
+ {
+-  "apiVersion": "1.7.0",
++  "apiVersion": "1.8.0",
+   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
+   "exports": [
+     "lumen_version",
+@@ -60,7 +60,9 @@
+     "值是状态不是声明：渲染前 with_values 把值注入 TextField 的 value 字段，布局核与绘制层看不到状态",
+     "文本输入不走 dispatch（它要坐标）：走 lumen_input(source,state,target,text)，text 是输入之后的整串，光标与 IME 归宿主",
+     "max_chars 按码点截断（MoonBit String 是 UTF-16，按码元截会把 emoji 切出半个代理对）；0 = 不限",
+-    "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）"
++    "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）",
++    "show 让目标真的可见：目标自身被藏就去掉它；目标没被藏但祖先在 hidden 里，连带把挡路的祖先一并去掉（对称于 hide 的连带子树）。目标在 AST 里不存在 → 这一步走不通（handled=false，整串不执行）",
++    "hide/show 的判定在完整 AST 上做，不在过滤后的可见树上做：可见树已经把被藏节点摘掉，问不出「目标是否存在」「谁挡着它」"
+   ],
+   "inputShape": {
+     "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 8e9f43c..af08b17 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -453,6 +453,54 @@ for (const c of corpus) {
+     ? ok('secure 只作用于声明它的框，且先截断（9 码点 + max_chars 4 → 4 个点）')
+     : bad(`secure 作用域或截断顺序错：${JSON.stringify([oa && oa.label, oa && oa.sec, ob && ob.sec, o.state])}`);
+ }
++// 14) M2-F 显隐语义：show 不许「静默成功」——目标不存在要 false，被祖先挡住要连带显示
++{
++  // 语料纪律（M2-F 用三次假缺陷换来的）：子节点必须写 parent_id，否则成顶层兄弟全叠 y=0；
++  // 子不许挂在叶子下（check 会拒整行）；点击坐标必须按**当前 state** 的几何取。
++  const src = [
++    'Column { id: "root", spacing: 8, width: Pct(100) }',
++    'Card { id: "card", parent_id: "root", height: 80 }',
++    'Text { id: "title", parent_id: "card", text: "标题" }',
++    'Text { id: "body", parent_id: "card", text: "正文" }',
++    'Text { id: "other", parent_id: "root", text: "别的" }',
++    'Button { id: "hideCard", parent_id: "root", height: 40, label: "藏卡", on_tap: "hide:card" }',
++    'Button { id: "showBody", parent_id: "root", height: 40, label: "显正文", on_tap: "show:body" }',
++    'Button { id: "showNowhere", parent_id: "root", height: 40, label: "显幽灵", on_tap: "show:nowhere" }',
++  ].join('\n');
++  const boxIn = (state, id) => JSON.parse(lumen_dispatch(src, state, -1, -9)).boxes.find((b) => b.id === id);
++  const click = (state, id) => {
++    const b = boxIn(state, id);
++    return JSON.parse(lumen_dispatch(src, state, Math.floor(b.x + b.w / 2), Math.floor(b.y + b.h / 2)));
++  };
++
++  // 14a 目标不存在：handled=false、状态原样（M1-D 的原子性纪律，show 不许装成功）
++  const ghost = click('hidden=card', 'showNowhere');
++  (ghost.handled === false && ghost.state === 'hidden=card' && !ghost.boxes.some((b) => b.id === 'title'))
++    ? ok('show 不存在的目标：handled=false，状态原样')
++    : bad(`show 对不存在的目标装成功：${JSON.stringify([ghost.handled, ghost.state]).slice(0, 200)}`);
++
++  // 14b 被祖先挡住：连带清挡路的祖先，整棵子树真的回来（这是 M2-F 的动机用例）
++  const unblock = click('hidden=card', 'showBody');
++  (unblock.handled === true && unblock.state === '' &&
++   ['card', 'title', 'body'].every((id) => unblock.boxes.some((b) => b.id === id)))
++    ? ok('show 被祖先挡住：连带显示祖先，card/title/body 全回来、state 清空')
++    : bad(`show 仍是静默成功：${JSON.stringify([unblock.handled, unblock.state, unblock.boxes.map((b) => b.id)]).slice(0, 260)}`);
++
++  // 14c 不越界：只清挡路的那一个，别的 hidden 条目仍藏（否则就是「清空 hidden」冒充「显示它」）
++  const s2 = 'hidden=card,other';
++  const b2 = boxIn(s2, 'showBody');
++  const partial = JSON.parse(lumen_dispatch(src, s2, Math.floor(b2.x + b2.w / 2), Math.floor(b2.y + b2.h / 2)));
++  const otherStillHidden = !partial.boxes.some((b) => b.id === 'other') &&
++    partial.boxes.some((b) => b.id === 'body');
++  (partial.state === 'hidden=other' && otherStillHidden)
++    ? ok(`show 不越界：other 仍藏、body 可见，state=${JSON.stringify(partial.state)}`)
++    : bad(`show 连坐或漏显：${JSON.stringify([partial.state, partial.boxes.map((b) => b.id)]).slice(0, 260)}`);
++
++  // 14d 版本自证：语义变了必须升版，宿主能读到
++  (lumen_version() === '1.8.0')
++    ? ok('API 1.8.0（show 语义变更）')
++    : bad(`版本没跟上语义变更：${lumen_version()}`);
++}
+ console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+ process.exit(fail === 0 ? 0 : 2);
+ 
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index c2b2b6a..7d9710e 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
+ 
+ # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
+ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 43,
++    "walkzzz/lumen-moon/cmd/api": 45,
+ }
+-DEFAULT_MIN_TESTS = 100
++DEFAULT_MIN_TESTS = 104
+ 
+ TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
+ 

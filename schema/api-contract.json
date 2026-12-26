@@ -1,5 +1,5 @@
 {
-  "apiVersion": "1.7.0",
+  "apiVersion": "1.8.0",
   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
   "exports": [
     "lumen_version",
@@ -60,7 +60,9 @@
     "值是状态不是声明：渲染前 with_values 把值注入 TextField 的 value 字段，布局核与绘制层看不到状态",
     "文本输入不走 dispatch（它要坐标）：走 lumen_input(source,state,target,text)，text 是输入之后的整串，光标与 IME 归宿主",
     "max_chars 按码点截断（MoonBit String 是 UTF-16，按码元截会把 emoji 切出半个代理对）；0 = 不限",
-    "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）"
+    "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）",
+    "show 让目标真的可见：目标自身被藏就去掉它；目标没被藏但祖先在 hidden 里，连带把挡路的祖先一并去掉（对称于 hide 的连带子树）。目标在 AST 里不存在 → 这一步走不通（handled=false，整串不执行）",
+    "hide/show 的判定在完整 AST 上做，不在过滤后的可见树上做：可见树已经把被藏节点摘掉，问不出「目标是否存在」「谁挡着它」"
   ],
   "inputShape": {
     "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",

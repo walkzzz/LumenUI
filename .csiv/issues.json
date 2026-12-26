@@ -1,23 +1,23 @@
 {
-  "task_id": "M2E",
+  "task_id": "M2F",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T03:39:06Z",
+  "finished_at": "2026-12-26T06:17:45Z",
   "counts": {
     "blocker": 0,
-    "major": 2,
+    "major": 3,
     "minor": 2,
     "nit": 0
   },
-  "total": 4,
-  "closed": 40,
+  "total": 5,
+  "closed": 43,
   "closed_counts": {
     "blocker": 0,
-    "major": 15,
-    "minor": 25,
+    "major": 16,
+    "minor": 27,
     "nit": 0
   },
-  "total_all": 44,
+  "total_all": 48,
   "blocking": true,
   "issues": [
     {
@@ -31,7 +31,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：D:/forMoonbit365/LumenUI 执行 git init 并做基线提交 d8f17dc（85 文件、工作区干净）；cDelta 采集链（覆盖率报告 + git diff -U0）自下一个变更提交起可产出数值，M0-B 的准出判据 E3 强制 --derive-c 必须给数，给不出即 FAIL",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-122326a0",
@@ -44,7 +44,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-dc8b3ac2",
@@ -57,7 +57,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：parse.mbt 新增 strip_spreads（CR-001/N4），展开按 schema 默认值补齐；由 T07（改写后）与 L14 钉住，02 屏从 0 盒变 9 盒",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-3917f6bd",
@@ -70,7 +70,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：sizeof 的 Row 分支改为 max(child h)+2pad+title_h；由 L18（Row 自动高度取最高子节点）钉住，03_detail 968→466",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-5f43658f",
@@ -83,7 +83,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "新增门禁 tools/check_tests.py：默认包集 0 失败且用例数≥48 基线、cmd/api 必须能被 -p 跑起且≥4、含测试的包全部登记；正反双向验证（临时摘掉 api_wbtest.mbt 时 rc=2，恢复后 rc=0）。覆盖率流程固化为「moon test --enable-coverage + moon test -p cmd/api --enable-coverage」，见 .csiv/cov_m1a3.sh",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-d62e6269",
@@ -96,7 +96,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：cmd/api 增 lumen_version()+lumen_render()（一次回包带 version/mounted/rejected/deferred/boxes/diags），live.js/play.js 全部改单次调用；schema/api-contract.json 绑定版本，tools/check_api.mjs 版本失配即 rc=2（实测契约改 9.9.9 → RESULT FAIL errors=1 rc=2）；用例 A05 钉住「一次调用==layout+check」与坏源码 0 盒+E1c；B1–B6 判据见 docs/规格卡-M1-B-单次调用与版本.md",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-ae392105",
@@ -109,7 +109,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-2238bb04",
@@ -122,7 +122,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：Box 增声明 parent（layout_json 同步输出），hit_path 沿 parent 回溯再反转；A06 断言 (60,70) 命中 ok 且 path 自洽；check_api 第 7 段「每屏最深盒中心均命中同深度且 path 自洽」把 8 屏全量钉住，改前实测 RESULT FAIL errors=1",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-e7b2ad68",
@@ -135,7 +135,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修并沉淀：schema 的 on_tap 进入 common（CR-003），check_api 第 8 段用「容器 on_tap 可执行」的 A10 用例钉住冒泡（handler=acts），逐行闸门 62/63 与 8 屏 62 盒均未回归",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-54812219",
@@ -148,7 +148,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：.csiv/cov_m2a.sh 每段前 rm -f _build/moonbit_coverage_*.txt，两段各出 xml，tools/merge_coverage.py 按行取或并规范化路径；同一份代码 cΔ 由 0.6667 回到 1.00；判据 E23",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-b1561401",
@@ -161,7 +161,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：CR-005 给 ScrollView 补 padding 字段（KInt 0-96，默认 0），fieldsTotal 306→307，schema_gen 重生成；门禁 node tools/check_api.mjs 10 屏 87 盒 RESULT OK 钉住，用例 B01-B06 六条同时转绿",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-47ebcea0",
@@ -174,7 +174,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：hit_test 对带 clip 的盒先与裁剪祖先求交再判包含；lumen_hittest 补 apply_scroll；用例 B07 钉住（tap 60,122 -> go，旧实现为 c），门禁 tools/check_api.mjs 10h PASS 半行不压兄弟，判据 E29 记录反向验证",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-1f85a9cb",
@@ -187,7 +187,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "CR-006 加 TextField（value/placeholder/max_chars/on_change）+ Text.text_from，fieldsTotal 307→324（python tools/gen_schema.py 幂等产出，schema/manifest.json 已核对）；第 11 屏 11_form 专门验输入。沉淀物：api_wbtest I01–I07、lumen_wbtest S04–S07、check_api 第 11 段 11a–11h、准出判据 E30–E34",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-75973b29",
@@ -200,7 +200,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "cmd/api/moon.pkg 的 exports 加 \"lumen_input\"；copy 后浏览器里 globalThis.lumen_input=function（.csiv/probe_api.html 实测 version=1.6.0 screens=11）。沉淀物：check_api.mjs 的 need 表列全 8 个导出，缺一个即 RESULT FAIL",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-7dcfef6a",
@@ -213,7 +213,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "play.js 的 ?type= 读取移到 const params 之后；play.html 加全局 error 监听把异常写进诊断框。实测 form_typed.png 里 bio 由灰占位符变墨色「写代码的人」、state=value=bio:写代码的人。沉淀物：play.html 的 error 兜底（白板不再无解释）+ 规格卡 §11 记下「file:// 读不到真堆栈要用本地 http」",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-2f99128a",
@@ -226,7 +226,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "01_login 迁 TextField（10 行 / 100 盒）+ 回显行 + submit 换 hide:hint；沉淀物：门禁第 12 段 12a-12c（E35-E37，check_api.mjs）+ S10/S11 + A08/A09/A10 + docs/准出判据.md E35-E37",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-094d2137",
@@ -239,7 +239,33 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "CR-007 加 TextField.secure（fieldsTotal 325）+ Box.sec；掩码在库的 field_text 里做（按码点/先截断后掩码/空值走占位符）；API 1.7.0。沉淀物：用例 S12/S13、A11/A12、门禁第 13 段 13a-13c、准出判据 E38-E40",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-e5dcc4df",
+      "severity": "major",
+      "stage": "M2-F",
+      "summary": "09_tabs 初始态三面板同时可见（.csiv/d24_tabs.md）",
+      "detail": "M2-F 收口时重拍 canvas_live.png（API 1.8.0，11 屏 100 盒），看图才发现 09_tabs 初始态三块面板同时可见。\n\n证据：assets/render/canvas_live.png 第 09 格同时画出「全部订单 12 笔 / 已支付 9 笔 / 已取消 3 笔」三块；\ncorpus.mbt 里 09_tabs 只靠每个标签的 on_tap 写 `select:x;show:panel_x;hide:panel_y;hide:panel_z` 来收敛，\n空状态（state=\"\"）没有任何 panel 在 hidden 里，所以 render 出来三块全显。\n\n根因：Lumen 没有「初始状态声明」（corpus 每屏只能给 DSL，不能给初态），初始可见性只能默认全显。\n影响：单屏静态渲染与实际运行首帧不一致；宿主若只用 lumen_render 出首屏，看见的是三块叠着的列表。\n行为：点任一标签后自洽，因此交互测试（A17/A19）全绿，问题只在「首帧」。\n",
+      "source": "issues.jsonl",
+      "target": "probe/lumen-moon/corpus.mbt",
+      "fix_hint": "",
+      "status": "open",
+      "resolution": "",
+      "at": "2026-12-26T06:17:45Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-108dc8d6",
+      "severity": "major",
+      "stage": "EXPLORE",
+      "summary": "M2-F 前 5 轮实验语料自带三处错（漏 parent_id / 子挂叶子 / 用旧态坐标），连出两个假缺陷",
+      "detail": "M2-F 前 5 轮实验语料自带三处错，连出两个假缺陷。\n\n错误 1：子节点漏写 parent_id → 全成顶层兄弟、全部 y=0 叠放，命中永远落在 z-order 最后的盒上，「hide 无效」是假的。\n错误 2：子挂在叶子 Text 下 → check 整行拒绝，子从初始盒表里就没有，「show 丢子树」是假的。\n错误 3：点击坐标取旧 state 的盒 → 版面已变必然点偏，「toggle 不往返」是假的。\n\n代价：5 轮 node 实验全部作废，真实结论（show 静默成功）到 exp_show7.mjs 才拿到。\n\n处置（沉淀物）：\n- 语料纪律三条写进 check_api.mjs 第 14 段注释与 README「M2-F」节：子必须写 parent_id；子不许挂叶子；点击坐标必须按当前 state 取（boxIn/click 两个 helper 就是这可执行的纪律）。\n- m2f_center(src, hidden, id) 把「按给定 hidden 算几何」做成了函数，用例里不再手算。\n",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "实验语料纪律三条 + check_api 14 段的 boxIn/click helper + m2f_center 函数化",
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-bb3610cb",
@@ -252,7 +278,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：规格卡-M0-A §三 ADR-001 记录选型依据（JSON 零依赖）与复评条件；不是缺陷而是决策",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-980eecf4",
@@ -265,7 +291,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：给 FK 加 #derive(Eq, Debug)；由 T02（断言 id.k == KStr）钉住，编译期缺派生即红",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-3bc4d505",
@@ -278,7 +304,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：词法层全部改码点比较（is_space/is_word/is_digit 按 32/97/48 判定），由 T05/T06/T15/T16 等解析用例集体钉住；README 与阶段0附录A.7 记录踩坑",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-b5f153d4",
@@ -291,7 +317,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-584f8cd9",
@@ -304,7 +330,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：Row 内 Text 改取内在宽度（字数×字号，夹 [20,可用宽]），emit 收显式尺寸；由 L13、L15 钉住（08_profile 1008→360 宽）",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-692c84bf",
@@ -317,7 +343,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：在 .csiv/cov.sh 里给 basename 补 probe/lumen-moon/ 前缀后再算 cΔ，产出 c=0.7402；口径写进规格卡 M0-B §六",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-3f564314",
@@ -330,7 +356,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：layout.mbt 全量改 Array[T]；编译错误 [3002] 由 moon test 全绿钉住（37/37）",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-66384786",
@@ -343,7 +369,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：改用 --enable-coverage 双横线，生成 .csiv/coverage.xml 并据此算 cΔ；命令写进 cov.sh 可复现",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-d0c5240b",
@@ -356,7 +382,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：新增 title_h_of，Dialog 有标题时内容区下移 30；由 L19 钉住，05_dialog 标题不再被按钮压住",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-8ac14729",
@@ -369,7 +395,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：取证改用 Chrome --headless=new --screenshot，命令写入 M0-C 段与 README，可复现",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-91c7d198",
@@ -382,7 +408,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "viewer.html 补引 lumen_canvas.js 并置于 viewer.js 之前，canvas_8screens.png 复核 8 屏/62 盒/越界 0",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-39e440dd",
@@ -395,7 +421,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M1-A 已给布局核装上导出符号：cmd/api 以 foreign_library + options(link js iife) 导出 lumen_layout/lumen_check/lumen_corpus，页面改调 window.lumen_layout(source)；门禁 tools/check_api.mjs 自动判 8/8 逐字段一致 + 62/63 逐行闸门",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-b60502d2",
@@ -408,7 +434,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "CR-002/B13：Dialog 宽=min(父宽,max_width 缺省 320)，在 Stack 内水平+竖直居中；L20 用例钉住（含窄父级反向）；05 屏由 360x122@(0,0) 改为 320x122@(20,7)，moon test 42/42",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-a431bf8e",
@@ -421,7 +447,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "cmd/api 改用 format=iife（globalThis 导出），live/play 两页复核可 file:// 直开；check_pages.py 增加 lumen_api.js 加载顺序校验",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-f557bdfe",
@@ -434,7 +460,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已沉淀：docs/规格卡-M1-B-单次调用与版本.md 第三节写明反向验证必须先 | Out-String 再取 $LASTEXITCODE（并附首次误读 rc=0 的实测）；本轮全部反向验证已按此口径取得真实 rc=2",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-5c29fff0",
@@ -447,7 +473,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-12e26fa9",
@@ -460,7 +486,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已沉淀为规则：docs/规格卡-M1-C 第二节给出 2.40 vs 2.42 ms 对照并写明「不许当性能优化卖点，价值是几何与诊断同源」，避免下次有人拿它做提速结论",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-3e705938",
@@ -473,7 +499,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修并沉淀：A11 改为 toggle:panel 的开关往返用例，断言 state 由 hidden=panel 回到空串且 panel 盒回到盒子表；规格卡 M1-D 第三节记录该前提错误",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-017727af",
@@ -486,7 +512,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：09_tabs 每个面板包一层 Column，藏容器即藏子树（盒数 15→8）；判据 E22 + 用例 A17/A19",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-11e830a9",
@@ -499,7 +525,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "tools/regen_layouts.ps1 改成 for(;;) 循环、layout <n> 回 error 才停，并打印 total screens；实测输出 11 屏（layout_11_form.json boxes=10 ph=2）与 total screens: 11。沉淀物：check_api 的屏数/盒数断言（11 屏 97 盒）与 build_viewer 的 11 屏期望",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-a3cb1611",
@@ -512,7 +538,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "用例改用刚好 10 个字且含全部五个分隔符的 a~;b,c:d=e，实测 PASS 值内转义：state=value=bio:a~0~1b~2c~3d~4e，回读 label 一字不差。沉淀物：准出判据 E34 写明「先按码点截断、后转义」；check_api 11g 注释留因",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-f30d55db",
@@ -525,7 +551,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "Chrome 无头预算 6000→20000；沉淀物：README「M2-D 首屏真输入」节的截图坑 + 判据「stats 行必须写 11 屏」，实测 canvas_live.png 172KB/11 屏/盒合计 100",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-7a8ec479",
@@ -538,7 +564,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "基线改 DEFAULT_MIN_TESTS=96 与 cmd/api 41；沉淀物：check_tests.py 自身「所有含测试的包都已登记」+ 本文件 rc=0 输出 96/41（按脚本收集口径复核，不用心算单包数）",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-02c5b7ff",
@@ -551,7 +577,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "改用 boxes_part(r) 只数盒表；沉淀物：cmd/api/m2d_wbtest.mbt 的 A10（41/41 绿）+ 门禁 12c 同口径（数 boxes.length）",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-36819380",
@@ -564,7 +590,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "断言改成 count_of(one, \"\\\"version\\\":\\\"\" + lumen_version() + \"\\\"\")，从产物自证不抄常量。沉淀物：api_wbtest.mbt A05 新写法（旧断言在升版时实测必红，新断言绿）",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-1cbfb640",
@@ -577,7 +603,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "显示层也按 max_chars 钳一次（field_text 内 trunc_chars），对合法输入无影响。沉淀物：用例 S13（emoji 4 码点→4 点、超长注入被钳）+ 门禁 13c（9 码点 + max_chars 4 → 4 个点）",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
     },
     {
       "id": "ISS-issuesjsonl-6c0785e1",
@@ -590,7 +616,33 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "判据改成「相邻非 secure 框一个点都没有」，同时钉作用域与截断顺序。沉淀物：check_api.mjs 第 13 段 13c 现写法（守卫值与断言都在同一段）",
-      "at": "2026-12-26T03:39:06Z"
+      "at": "2026-12-26T06:17:45Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-8f1492f8",
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "apply_action 收的是过滤后的可见树，show 在可见树上问不出「目标是否存在」「谁挡着它」",
+      "detail": "apply_step / apply_action 收到的 nodes 是 filter_hidden 之后的可见树。show 要回答的两个问题——目标到底存不存在、它的祖先里谁被藏着——在可见树上都问不出来，因为被藏的节点正好已经被摘掉了。\n\n后果：M2-F 改完 show 语义后，A12（show 恢复隐藏目标）、A17/A19（09_tabs 切标签）三条既有用例同时红，红的位置都是 handled 而不是几何。\n\n处置（沉淀物）：\n- event.mbt 的 dispatch 改为把完整 AST 传给 apply_action（不再传 visible），并在调用处写注释说明为什么。\n- 契约 dispatchRules 增加第 20 条：「hide/show 的判定在完整 AST 上做，不在过滤后的可见树上做」。\n- 三条既有用例回归绿，作为这条纪律的反向验证。\n",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "dispatch 改传完整 AST + 契约第 20 条 + A12/A17/A19 回归绿",
+      "at": "2026-12-26T06:17:45Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-cd6d4746",
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "A13 首版又用无状态 center_of 取坐标（同一坑第二次），红在 handled 而非语义",
+      "detail": "A13（cmd/api 层）首版用 center_of 取「显正文」按钮坐标。center_of 按无状态布局算几何，而用例要拿 hidden=card 的状态去 dispatch——card 被摘掉后整列上移，坐标必然点偏。\n\n表现：用例红在 assert handled==true，看起来像「show 又失败了」，实际是没点中。\n\n这是本轮 major 条目里「语料纪律第三条」的第二次犯。说明只写纪律不够，必须做成函数。\n\n处置（沉淀物）：\n- cmd/api/m2f_wbtest.mbt 新增 m2f_center(src, hidden, id)：按给定 hidden 过滤后再算盒中心。\n- check_api.mjs 第 14 段用 boxIn(state,id)/click(state,id) 两个 helper，把「按当前态取几何」变成唯一写法。\n",
+      "source": "issues.jsonl",
+      "target": "project",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "m2f_center(src,hidden,id) 函数化 + 门禁 14 段统一 helper",
+      "at": "2026-12-26T06:17:45Z"
     }
   ]
 }

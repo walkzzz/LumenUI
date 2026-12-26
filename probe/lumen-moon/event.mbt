@@ -279,6 +279,45 @@ fn drop_selected(st : UiState, target : String) -> UiState {
 }
 
 ///|
+/// M2-F：AST 里有没有这个 id。`show` 用它区分「目标不存在」（走不通）与「目标存在但被藏」。
+fn has_node(nodes : Array[Node], id : String) -> Bool {
+  for n in nodes {
+    if n.id == id {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// M2-F：从 target 往上走，收集**真正挡路**的祖先（在 hidden 里的那些）。
+/// 只收挡路的，不是把整个 hidden 清空——否则 `show:body` 会顺手放出别的面板（S15 钉这条）。
+fn blocking_ancestors(nodes : Array[Node], target : String, hidden : Array[String]) -> Array[String] {
+  let out : Array[String] = []
+  let mut cur = target
+  let mut steps = 0
+  while steps <= nodes.length() {
+    let mut pid = ""
+    let mut found = false
+    for n in nodes {
+      if n.id == cur {
+        pid = n.parent
+        found = true
+      }
+    }
+    if !found || pid == "" {
+      return out
+    }
+    if in_list(hidden, pid) {
+      out.push(pid)
+    }
+    cur = pid
+    steps = steps + 1
+  }
+  out
+}
+
+///|
 /// 单个动词。只认下面 6 个，不认识的**不执行**，由调用方如实报 handled=false。
 /// 未知目标也不报错：隐藏一个不存在的 id 是空操作，不是错误（页面可能在数据到达前就点了）。
 fn apply_step(
@@ -304,9 +343,18 @@ fn apply_step(
     return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value })
   }
   if verb == "show" {
+    // M2-F：`show` 的语义从「删掉 hidden 里的这个 id」改成「让它真的可见」。
+    // 两种情况必须区分开，否则 handled 会给「什么也没发生」发绿卡（实验实测过）：
+    //   1) 目标不在 AST 里 → 走不通，整串失败（原子性照旧），不许装成功；
+    //   2) 目标自己没被藏、但祖先在 hidden 里 → 连带把挡路的祖先从 hidden 去掉
+    //      （对称于 hide 的「连带整棵子树」，见规格卡 §4）。
+    if !has_node(nodes, target) {
+      return (false, st)
+    }
+    let blocked = blocking_ancestors(nodes, target, st.hidden)
     let kept : Array[String] = []
     for h in st.hidden {
-      if h != target {
+      if h != target && !in_list(blocked, h) {
         kept.push(h)
       }
     }
@@ -486,7 +534,9 @@ pub fn dispatch(
       let (handled, next_raw) = if handler == "" {
         (false, st)
       } else {
-        apply_action(visible, action, st)
+        // M2-F：传**完整 AST**，不是过滤后的可见树。`show` 要回答两个问题——目标到底存不存在、
+        // 它的祖先里谁被藏着——这两件事在过滤后的树上问不出来（被藏的恰好都被摘掉了）。
+        apply_action(nodes, action, st)
       }
       let base2 = layout_screen(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value))
       let next : UiState = {

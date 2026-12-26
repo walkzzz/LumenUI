@@ -12,7 +12,7 @@
     "issues_path": ".csiv/issues.json",
     "counts": {
       "blocker": 0,
-      "major": 2,
+      "major": 3,
       "minor": 2,
       "nit": 0
     }

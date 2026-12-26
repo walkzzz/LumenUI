@@ -293,3 +293,30 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_typ
 
 坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget` 给 15000 仍可能只截到第一屏（28KB 那张就是），
 给 20000–25000 才稳；判据是图里 stats 行写「屏数 11 · 盒合计 100」。
+
+## M2-F 显隐语义：`show` 不许静默成功（API 1.8.0）
+
+```powershell
+moon test                                        # 104/104
+moon test -p walkzzz/lumen-moon/cmd/api          # 45/45
+node tools\check_api.mjs                         # 14 段 · 11 屏 100 盒 · RESULT OK
+```
+
+`show` 原来的实现是「把 target 从 `hidden` 数组里删掉」。这带来两种撒谎：
+
+| 情况 | 旧行为 | 现行为 |
+| --- | --- | --- |
+| 祖先仍 hidden，`show:<子>` | `handled=true`，盒表与状态一字未变（**点了没反应**） | 连带把挡路的祖先从 `hidden` 去掉，`handled=true`，目标真的可见 |
+| `show:<不存在的 id>` | `handled=true` | `handled=false`，整串不执行（原子性） |
+
+- 语义是「让目标真的可见」，与 `hide` 的「连带整棵子树」**对称**——这是它比照抄浏览器 `display=''` 更适合本项目的理由。
+- 连带只清**挡路**的祖先，不清整个 `hidden`：`hidden=card,other` + `show:body` → 恰为 `hidden=other`。
+- `apiVersion` 1.7.0 → **1.8.0**（形状未变，但行为可观察），`dispatchRules` 19 → 21 条。
+- 判定必须做在**完整 AST** 上：`dispatch` 原来把 `filter_hidden` 之后的可见树传给 `apply_action`，
+  被藏的节点正好全被摘掉，`show` 在它上面什么也问不出来。
+
+### 写实验语料的纪律（这条是三条假缺陷换来的）
+
+1. 每个子节点都要写 `parent_id`，否则变顶层兄弟、全部 `y=0` 叠放，命中永远落在 z-order 最后那个盒上。
+2. 子不能挂在叶子（`Text` 等）下，`check` 会拒整行，盒表里从初始就没有它。
+3. 点击坐标必须按**当前 state** 渲染出的盒取（见门禁 14 段的 `boxIn(state,id)` / `click(state,id)`），用旧状态坐标必偏。

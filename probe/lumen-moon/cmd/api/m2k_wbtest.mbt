@@ -14,14 +14,14 @@ test "A23 跨界 on 两态都出现在盒表里" {
   assert_true(out.contains("{\"id\":\"cb\""))
   assert_true(out.contains("\"checked\"") == false)
   // cb 的尾部必须是 on:true
-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true}"))
+  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0}"))
   // sw 的尾部必须是 on:false
-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false}"))
+  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0}"))
   // root 是 Column，恒 false
   assert_true(out.contains("\"id\":\"root\",\"kind\":\"Column\""))
   // 版本断言随契约升：这里钉的是「与 schema/api-contract.json 同步」，
   // 不是历史值——真正防漂移的是 check_api.mjs 的版本一致性那一段（读契约文件比）。
-  assert_true(lumen_version() == "1.15.0")
+  assert_true(lumen_version() == "1.16.0")
 }
 
 ///|
@@ -33,7 +33,7 @@ test "A24 不写 checked/on 时恒 false，且 Switch 不许默认成开" {
   )
   // 两个都没写 → 都是 on:false
   assert_true(out.contains("\"id\":\"c\",\"kind\":\"Checkbox\""))
-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false}"))
+  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0}"))
   // 盒表里不许出现任何 on:true
   assert_true(out.contains("\"on\":true") == false)
 }

@@ -121,9 +121,14 @@
       case 'Tabs':
         ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h);
         ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - 2 * S, w, 2 * S); return;
-      case 'ProgressBar':
+      case 'ProgressBar': {
+        // M2-N：填充比例只来自盒里的 `prog`（千分比），与 Pillow 侧同一个整数。
+        // 原来这里写死 0.4，`value` 谁也没读。
         rr(ctx, x, y, w, h, h / 2, MUTED);
-        rr(ctx, x, y, w * 0.4, h, h / 2, PRIMARY); return;
+        const pw = Math.round(w * (b.prog || 0) / 1000);
+        if (pw > 0) rr(ctx, x, y, pw, h, h / 2, PRIMARY);
+        return;
+      }
       case 'Toast':
         rr(ctx, x, y, w, h, 8 * S, '#1f2937');
         text(ctx, label, x + 10 * S, y + (h - 13 * S) / 2, 13, WHITE); return;

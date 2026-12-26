@@ -39,12 +39,17 @@ SRC = "\n".join([
     'Checkbox { id: "cb_off", parent_id: "root", label: "没勾", checked: false }',
     'Switch { id: "sw_on", parent_id: "root", label: "开着", on: true }',
     'Switch { id: "sw_off", parent_id: "root", label: "关着", on: false }',
+    # M2-N：进度条三态（0% / 40% / 100%）——原来这里写死 4 成，三态画出来一模一样
+    'ProgressBar { id: "pg_0", parent_id: "root", value: 0, total: 100 }',
+    'ProgressBar { id: "pg_40", parent_id: "root", value: 40, total: 100 }',
+    'ProgressBar { id: "pg_100", parent_id: "root", value: 100, total: 100 }',
 ])
 
 DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
 DANGER = (220, 38, 38)
 PRIMARY = (37, 99, 235)
 TRACK_OFF = (203, 213, 225)  # 关态轨道色，与 lumen_canvas.js 的 LINE 同值
+MUTED = (229, 231, 235)         # 进度条空槽色，与 lumen_canvas.js 的 MUTED 同值
 WHITE = (255, 255, 255)
 
 NEAR_TOL = 26
@@ -91,6 +96,11 @@ def main():
         b = by[box_id]
         return im.getpixel((int((b["x"] + dx) * 2), int((b["y"] + dy) * 2)))
 
+    def pxp(box_id, frac):
+        """按槽宽比例取点——进度条的比例断言不能用固定偏移，否则改宽度就失效。"""
+        b = by[box_id]
+        return im.getpixel((int((b["x"] + b["w"] * frac) * 2), int((b["y"] + b["h"] / 2) * 2)))
+
     checks = [
         ("可用 Danger 仍是红底", near(px("dan_on"), DANGER)),
         ("禁用 Danger 是灰底", near(px("dan_off"), DIS_BG)),
@@ -109,6 +119,13 @@ def main():
         # 圆钮位置反过来（开在右、关在左）——这条是「看得出区别」的最终判据
         ("Switch 开着圆钮在右", near(px("sw_on", 28, 16), WHITE, 20)),
         ("Switch 关着圆钮在左", near(px("sw_off", 8, 16), WHITE, 20)),
+        # M2-N：进度条比例真被读——三态必须画成三种宽度。
+        #   采样点按槽宽比例取（0.2 / 0.8 / 0.95），固定偏移会让这条断言随布局失效。
+        ("ProgressBar 0% 全灰", near(pxp("pg_0", 0.5), MUTED)),
+        ("ProgressBar 40% 左段是主色", near(pxp("pg_40", 0.2), PRIMARY)),
+        ("ProgressBar 40% 右段仍是灰", near(pxp("pg_40", 0.8), MUTED)),
+        ("ProgressBar 40% 右段不是主色", not near(pxp("pg_40", 0.8), PRIMARY, 60)),
+        ("ProgressBar 100% 右端是主色", near(pxp("pg_100", 0.95), PRIMARY)),
     ]
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:

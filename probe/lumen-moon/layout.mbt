@@ -43,6 +43,15 @@ pub struct Box {
   /// 默认值不对称是语义决定的，谁把这里写成恒 `true` 等于把所有开关默认打开。
   /// 与 `sel` 也不同：`sel` 是「同父互斥地选一项」，`on` 可以全开。
   on : Bool
+  /// M2-N：进度条的千分比（`0..1000`），**只对 `ProgressBar` 非零，其余恒 `0`**。
+  ///
+  /// 为什么千分而不是百分：`value:1, total:3` 要能表达成 `333`。若只给百分（`33`），
+  /// 绘制层还得再乘再除一次，两侧各自舍入就必然对不齐——「盒表与像素同源」会变成巧合。
+  /// 所以契约是：**这个整数就是真相**，绘制层只许 `w * prog / 1000`，不许自己再算比例。
+  ///
+  /// 为什么 `0` 是安全的默认（与 `on` 恒 `false` 同理）：`0` = 「没有进度」，
+  /// 写成别的默认值等于替页面编造进度。
+  prog : Int
 }
 
 ///|
@@ -95,6 +104,37 @@ fn on_of(node : Node) -> Bool {
     return str_field(node.fields, "on") == "true"
   }
   false
+}
+
+///|
+/// M2-N：进度条的千分比。
+///
+/// 口径（三条都会被门禁钉住）：
+/// 1. `total` **不写** 按 `100`——「只写 value: 60」应当就是 60%，否则最直觉的写法反而画空槽。
+/// 2. `total <= 0` 给 `0`——`total: 0` 表达「没有内容」，这里是除零保护而不是特例。
+/// 3. 结果钳在 `[0, 1000]`——`value > total` 是合法声明（闸门只保证各自在 [0,100]），
+///    但它只能表达「满了」，不许溢出成 `2500` 让绘制层画出槽外。
+///
+/// 非 `ProgressBar` 一律 `0`。**`Slider` 也是 0**：它可交互，值归 state 不归声明，
+/// 现在给它一个 prog 等于说「滑块的声明 value 就是真相」，那是另一段（拖动）才敢说的话。
+fn prog_of(node : Node) -> Int {
+  if node.kind != "ProgressBar" {
+    return 0
+  }
+  let v = int_field(node.fields, "value", 0)
+  let t = int_field(node.fields, "total", 100)
+  if t <= 0 {
+    return 0
+  }
+  let raw = (v * 1000 + t / 2) / t
+  // 只有上界要钳：`value < 0` 到不了这里——`value`/`total` 都是 `[0,100]` 的整数，
+  // 由语法闸门 E1b 保证（`value: -1` 整行拒）。写一个永不执行的分支，
+  // 等于留一块永远没被检验过的代码（覆盖率会永久缺一块，也不会有任何用例能证明它对）。
+  if raw > 1000 {
+    1000
+  } else {
+    raw
+  }
 }
 
 ///|
@@ -545,6 +585,7 @@ fn emit(
     tone: tone_of(node),
     en: enabled_of(node),
     on: on_of(node),
+    prog: prog_of(node),
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
     sel: false,
@@ -741,6 +782,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       (if b.en { "true" } else { "false" }) +
       ",\"on\":" +
       (if b.on { "true" } else { "false" }) +
+      ",\"prog\":" +
+      b.prog.to_string() +
       "}"
   }
   s + "]"
@@ -902,6 +945,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       tone: b.tone,
       en: b.en,
       on,
+      prog: b.prog,
     })
   }
   out
@@ -944,6 +988,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       tone: b.tone,
       en,
       on: b.on,
+      prog: b.prog,
     })
   }
   out
@@ -991,6 +1036,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
     tone: b.tone,
     en: b.en,
     on: b.on,
+    prog: b.prog,
     })
   }
   out

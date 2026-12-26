@@ -31,3 +31,6 @@ assets/render/lumen_api.js
 # MoonBit 生成的包接口文件（构建副产物，不入库）
 *.mbti
 
+
+# check_paint 每次运行的临时盒表脚本（运行时生成，不入库）
+.csiv/_en_boxes.cjs

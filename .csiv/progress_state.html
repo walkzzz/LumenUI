@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-N ProgressBar.value 真参与绘制 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1120px; }
+  #grid { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  b.hot { color: #b91c1c; }
+</style>
+</head>
+<body>
+<h1>M2-N · <code>value</code> 真的画出来了，而且五格来自同一个整数</h1>
+<p class="sub">五格画布是<b>同一份声明</b>（只有一个 <code>ProgressBar</code>），只换 <code>value</code>/<code>total</code>：①0% ②25% ③50%（1/2） ④75% ⑤100%，另加两格边界（<code>total</code> 不写按 100、<code>value&gt;total</code> 钳满）。改之前：<b class="hot">两侧绘制都写死 0.4，value=0 与 value=100 画出来一模一样，盒表里也根本没有比例字段</b>。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const mk = (v, t) => [
+    'Column { id: "root", spacing: 10, padding: 14 }',
+    'Text { id: "cap", parent_id: "root", text: "进度 ' + v + (t === null ? '%' : '/' + t) + '", size: 14 }',
+    'ProgressBar { id: "p", parent_id: "root", value: ' + v + (t === null ? '' : ', total: ' + t) + ' }',
+  ].join('\n');
+
+  const cases = [
+    ['① value:0',         mk(0, 100)],
+    ['② value:25',        mk(25, 100)],
+    ['③ value:1 / 1',     mk(1, 2)],      // 一半：prog=500
+    ['④ value:75',        mk(75, 100)],
+    ['⑤ value:100',       mk(100, 100)],
+    ['⑥ 只写 60（total 缺省 100）', mk(60, null)],
+    ['⑦ value:100 / total:40（钳满）', mk(100, 40)],
+  ];
+
+  const screens = [], lines = [];
+  for (const [name, src] of cases) {
+    const r = JSON.parse(window.lumen_render(src));
+    const p = r.boxes.find((b) => b.id === 'p') || {};
+    screens.push({ screen: name + ' → prog=' + p.prog, boxes: r.boxes });
+    lines.push(name.padEnd(26) + ' prog=' + String(p.prog).padStart(4) + '  占槽宽 ' + (p.prog / 10).toFixed(1) + '%');
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.push('');
+  lines.push('版本 API=' + window.lumen_version() + ' · 千分比口径 (value*1000 + total/2)/total，钳 [0,1000]；total 缺省 100、total<=0 给 0');
+  lines.push('两侧绘制都只做 w*prog/1000：canvas 与 Pillow 用同一个整数，谁都不许自己再算一次比例');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

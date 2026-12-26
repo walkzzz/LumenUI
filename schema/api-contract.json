@@ -1,6 +1,6 @@
 {
-  "apiVersion": "1.15.0",
-  "note": "1.15.0（M2-M）：状态串升 v6——加 `disabled` 段（列出来的就是禁用的，与 `hidden` 同构的集合语义），段序 hidden→selected→checked→disabled→scroll→value，未知段仍接末尾。`boxes[].en` 从此由 state 决定：`mark_enabled` 覆盖声明侧 `enabled_of`，`enabled_of` 只服务 `init_disabled`。**危险的默认**：`disabled` 段缺失 = 没有任何人被禁用 = 全可用；宿主必须把 render 回的 state 原样递回，否则声明 `enabled: false` 不生效（A31 把这个事实显式钉在门禁里）。新增两个动词 `disable:target` / `enable:target`（只对 Button/Checkbox/Switch 有语义，幂等）。新增 `on_change` 执行：Checkbox/Switch 翻转后跑自己声明的那条动作，顺序 blocker→toggle→on_change→on_tap，失败不回滚翻转。schema 侧给 `Checkbox`/`Switch` 补 `enabled` 字段（fieldsTotal 346→348）。",
+  "apiVersion": "1.16.0",
+  "note": "1.16.0（M2-N）：盒表多一个 `prog`——`ProgressBar` 的进度千分比（0..1000），接在盒 JSON 末尾（`on` 之后）。此前 `ProgressBar` 两侧绘制都写死 0.4，`value`/`total` 收了没人读（实验：value=0/40/100 盒表逐字节相同）。口径：`total` 不写按 100；`total <= 0` 给 0（除零保护）；`(value*1000 + total/2)/total` 四舍五入后钳 [0,1000]；非 ProgressBar 恒 0（含 Slider——它可交互，值归 state 不归声明）。**这个整数就是真相**：两侧绘制只许 `w*prog/1000`，不许自己再算比例，否则各自舍入会让「盒表与像素同源」变成巧合。`prog` 不参与布局，不进状态串（它是声明值不是运行态）。",
   "exports": [
     "lumen_version",
     "lumen_render",
@@ -17,7 +17,7 @@
     "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
     "deferred": "int",
     "state": "string 这一帧使用的紧凑状态串 v6（段序 hidden→selected→checked→disabled→scroll→value，未知段接末尾）。首帧由声明折出：`visible:false` → hidden、`selected:true` → selected、`Checkbox.checked`/`Switch.on` → checked、`enabled:false`（Button/Checkbox/Switch）→ disabled。**宿主必须把这一串原样递回 dispatch/input**：`hidden`/`selected`/`checked`/`disabled` 四段的语义都是「列出来的就是处于该状态的」，缺段等于「一个都没有」——包括 `disabled` 缺段等于全可用。",
-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型。",
+    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型；末尾 `prog` 是 ProgressBar 的进度千分比（0..1000，其余恒 0）。",
     "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
   },
   "hitShape": {
@@ -73,7 +73,8 @@
     "disabled 段与 en 的真相：`boxes[].en` 由 state 的 `disabled` 集合覆盖，不在集合里的按钮/开关一律 en=true（**不是**「保持声明值」——否则宿主永远无法把禁用的按钮打开）。声明 `enabled:false` 只是初值，由 init_disabled 折进 disabled 段。代价：宿主不递回 state 时禁用失效（这是契约要求的代价，A31 显式断言）",
     "on_change 执行顺序：blocker → toggle → on_change → on_tap。on_change 看到的是**翻转之后**的状态；失败不回滚翻转（翻转是控件语义，on_change 是附加副作用）；宿主写错 id 时点击仍 handled=true、state 如实反映翻转",
     "disable/enable 动词：只对 Button/Checkbox/Switch 有语义，对其它 kind 或不存在 id 一律 handled=false 且 state 不变；幂等（disable 已禁用的仍 handled=true 且 state 不变）",
-    "disabled 段集合语义：与 hidden 同构——列出来的是禁用的、重复 id 只收一次、空集合不写段；非 Button/Checkbox/Switch 的 id 出现在集合里当没看见（en 恒 true）"
+    "disabled 段集合语义：与 hidden 同构——列出来的是禁用的、重复 id 只收一次、空集合不写段；非 Button/Checkbox/Switch 的 id 出现在集合里当没看见（en 恒 true）",
+    "盒里的 `prog` 是 ProgressBar 的进度千分比（0..1000）：`total` 不写按 100、`total<=0` 给 0、`value>total` 钳 1000、其余组件恒 0；它是声明值，不进状态串，也不影响布局。"
   ],
   "inputShape": {
     "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",
@@ -88,6 +89,7 @@
     "on_change 动作失败 → 整次输入回滚（不允许「字进去了、钩子没跑」）",
     "所有 TextField 都可输入，on_change 不是可输入的前提；它只是输入生效后的额外动作",
     "输入不改几何，除非有节点用 text_from 绑定了该字段——回显会改文本宽度，必须重排",
-    "secure 只改显示文本（按码点掩成 •），不改状态串里的明文，也不改几何"
+    "secure 只改显示文本（按码点掩成 •），不改状态串里的明文，也不改几何",
+    "`input` 回的盒同样带 `prog`，且与同声明的 `render` 逐字节一致（输入不改进度）。"
   ]
 }

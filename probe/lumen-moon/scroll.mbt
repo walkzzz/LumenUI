@@ -158,6 +158,7 @@ fn copy_box(b : Box, y : Int) -> Box {
     tone: b.tone,
       en: b.en,
     on: b.on,
+    prog: b.prog,
   }
 }
 
@@ -183,6 +184,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
     tone: b.tone,
       en: b.en,
     on: b.on,
+    prog: b.prog,
   }
 }
 

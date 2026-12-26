@@ -153,8 +153,13 @@ def draw_box(d, b):
         d.line([x, y + h - 2 * SCALE, x + w, y + h - 2 * SCALE], fill=MUTED, width=2 * SCALE)
         return
     if k == "ProgressBar":
+        # M2-N：填充比例只来自盒里的 `prog`（千分比）。原来这里写死 0.4——
+        # `value: 0` 和 `value: 100` 画出来一模一样，声明等于没写。
+        # 这一侧**不许自己算比例**：一旦自己算，两侧各自的舍入会让「同源」变成巧合。
         rounded(d, r, h / 2, fill=MUTED)
-        rounded(d, (x, y, x + w * 0.4, y + h), h / 2, fill=PRIMARY)
+        pw = round(w * int(b.get("prog") or 0) / 1000)
+        if pw > 0:
+            rounded(d, (x, y, x + pw, y + h), h / 2, fill=PRIMARY)
         return
     if k == "Toast":
         rounded(d, r, 8 * SCALE, fill=(31, 41, 55))

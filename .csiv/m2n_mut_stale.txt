@@ -1,0 +1,32 @@
+变异脚本跨变异产物污染，制造了一次假 CAUGHT（M2-N，major）
+
+现象
+- `python .csiv\mut_m2n.py` 批量跑 8 条：8/8 CAUGHT，全绿。
+- 但单独跑 `python .csiv\mut_m2n.py 7`（canvas 侧把进度比例写死 0.4）：MISS。
+- 同一条变异，批量跑「抓到」、单独跑「抓不到」——矛盾。
+
+根因
+- 变异脚本只在「文件是 .mbt」时才 rebuild 并 copy `lumen_api.js`；
+  非 .mbt 的变异（`assets/render/lumen_canvas.js`、`tools/paint_layout.py`）不重建产物。
+- MUT-6（`prog: prog_of(node)` → `prog: 0`，.mbt）跑完后 `finally` 恢复了源码，
+  但**没有重建**，所以 `assets/render/lumen_api.js` 停在 MUT-6 的变异体（prog 全 0）。
+- 紧接着 MUT-7 改 canvas（不重建）→ `check_paint` 用那份残留产物画 Pillow →
+  Pillow 侧画成 0%，于是「ProgressBar 40% 左段是主色」红。
+- 那条红**与 canvas 无关**。脚本记 CAUGHT，等于把「上一条变异的残留」记成
+  「这一条变异被抓到」——这是最危险的一类假绿：它会让「判据覆盖了 canvas」这个
+  结论凭空成立，而实际上 canvas 侧一个判据都没有（见另一条 GATE 记录）。
+
+为什么原来没暴发
+- M2-M 及以前所有变异都改 .mbt，每条都必经 rebuild，污染窗口不存在。
+- 这是「第一次有非编译产物侧的变异」时才暴露的脚本缺陷。
+
+处置
+1. 变异脚本改为**每条变异前强制重建产物**（不只是变异后），使「源码—产物」在
+   每一次观测时都同源；批量重跑后 8/8 CAUGHT，且 MUT-7 的 CAUGHT 由 22g 点名
+   （红行原文含 `case 'ProgressBar'` 分支体），不再是像素侧的间接红。
+2. MUT-7 的检验器从 `check_paint` 改为 `check_api`（22g 在 check_api 里）。
+
+判据
+- 变异脚本必须在每次观测前重建产物（本次已落进脚本注释，防复发的具体做法）。
+- 「同一条变异批量跑与单独跑结论必须一致」——这是发现本事故的判据形状，
+  以后新增非 .mbt 变异时必须各跑一次比对。

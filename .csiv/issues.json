@@ -1,8 +1,8 @@
 {
-  "task_id": "M2M",
+  "task_id": "M2N",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T09:13:08Z",
+  "finished_at": "2026-12-26T09:27:15Z",
   "counts": {
     "blocker": 0,
     "major": 5,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 7,
-  "closed": 62,
+  "closed": 66,
   "closed_counts": {
     "blocker": 0,
-    "major": 29,
-    "minor": 33,
+    "major": 32,
+    "minor": 34,
     "nit": 0
   },
-  "total_all": 69,
+  "total_all": 73,
   "blocking": true,
   "issues": [
     {
@@ -826,6 +826,54 @@
       "status": "closed",
       "resolution": "21d 改为断言副作用不漂移（第一次 checked=agree;disabled=submit，取消后 disabled=submit 且 en 仍 false）；A29/A30 的 en:true 计数改为 3 并注明 en 对每个盒都存在。规则：判计数前先确认字段定义域，已补进 E55 附注与门禁 21a-21d",
       "closed_at": "2026-12-26T09:12:35Z"
+    },
+    {
+      "severity": "major",
+      "stage": "VERIFY",
+      "summary": "变异脚本跨变异产物污染制造假 CAUGHT（canvas 侧变异读到上一条 .mbt 变异的残留产物）",
+      "target": "project",
+      "found_at": "2026-12-26T09:25:56Z",
+      "found_phase": "pre-release",
+      "detail": "变异脚本跨变异产物污染，制造了一次假 CAUGHT（M2-N，major）\n\n现象\n- `python .csiv\\mut_m2n.py` 批量跑 8 条：8/8 CAUGHT，全绿。\n- 但单独跑 `python .csiv\\mut_m2n.py 7`（canvas 侧把进度比例写死 0.4）：MISS。\n- 同一条变异，批量跑「抓到」、单独跑「抓不到」——矛盾。\n\n根因\n- 变异脚本只在「文件是 .mbt」时才 rebuild 并 copy `lumen_api.js`；\n  非 .mbt 的变异（`assets/render/lumen_canvas.js`、`tools/paint_layout.py`）不重建产物。\n- MUT-6（`prog: prog_of(node)` → `prog: 0`，.mbt）跑完后 `finally` 恢复了源码，\n  但**没有重建**，所以 `assets/render/lumen_api.js` 停在 MUT-6 的变异体（prog 全 0）。\n- 紧接着 MUT-7 改 canvas（不重建）→ `check_paint` 用那份残留产物画 Pillow →\n  Pillow 侧画成 0%，于是「ProgressBar 40% 左段是主色」红。\n- 那条红**与 canvas 无关**。脚本记 CAUGHT，等于把「上一条变异的残留」记成\n  「这一条变异被抓到」——这是最危险的一类假绿：它会让「判据覆盖了 canvas」这个\n  结论凭空成立，而实际上 canvas 侧一个判据都没有（见另一条 GATE 记录）。\n\n为什么原来没暴发\n- M2-M 及以前所有变异都改 .mbt，每条都必经 rebuild，污染窗口不存在。\n- 这是「第一次有非编译产物侧的变异」时才暴露的脚本缺陷。\n\n处置\n1. 变异脚本改为**每条变异前强制重建产物**（不只是变异后），使「源码—产物」在\n   每一次观测时都同源；批量重跑后 8/8 CAUGHT，且 MUT-7 的 CAUGHT 由 22g 点名\n   （红行原文含 `case 'ProgressBar'` 分支体），不再是像素侧的间接红。\n2. MUT-7 的检验器从 `check_paint` 改为 `check_api`（22g 在 check_api 里）。\n\n判据\n- 变异脚本必须在每次观测前重建产物（本次已落进脚本注释，防复发的具体做法）。\n- 「同一条变异批量跑与单独跑结论必须一致」——这是发现本事故的判据形状，\n  以后新增非 .mbt 变异时必须各跑一次比对。\n",
+      "status": "closed",
+      "resolution": "变异脚本每条变异前强制重建产物（源码与产物每次观测同源），已落进脚本注释作为规则；并新增判据「同一变异批量跑与单独跑结论必须一致」，重跑 8 条后 MUT-7 由门禁 22g 点名，红行原文含 ProgressBar 分支体，不再是残留产物的间接红",
+      "closed_at": "2026-12-26T09:26:05Z"
+    },
+    {
+      "severity": "major",
+      "stage": "GATE",
+      "summary": "canvas 侧绘制比例无任何判据：写死 0.4 时 8 道门禁全绿（MUT-7 MISS）",
+      "target": "project",
+      "found_at": "2026-12-26T09:25:56Z",
+      "found_phase": "pre-release",
+      "detail": "canvas 侧绘制比例没有任何判据（M2-N，major）\n\n现象\n- 把 `assets/render/lumen_canvas.js` 的 ProgressBar 分支从 `w * b.prog / 1000`\n  改回写死的 `w * 0.4`，**8 道门禁全绿**。\n- 也就是说：真渲染（浏览器里跑的那份）退回到「value 谁也没读」，没有任何检查会发现。\n\n根因\n- `tools/check_paint.py`（第 7 道门禁）只渲染 Pillow 侧并读像素；\n  canvas 侧从来没有像素级断言，只有 `check_pages` 检查页面能不能加载。\n- 而 Pillow 与 canvas 是**两份独立实现**。M2-J 建 check_paint 就是为了防这种漂移，\n  但它只覆盖了一半：它把 Pillow 钉在真实色值上，却没钉 canvas 与 Pillow 同源。\n- 于是「盒表有 prog、Pillow 画对了」可以同时成立，而 canvas 侧依旧写死——\n  M2-N 的起点事实（两侧都写死 0.4）里，canvas 那一半在本段之前根本没有判据。\n\n为什么这次必须处置\n- 本段的目标就是「value 真的参与绘制」。若只有 Pillow 侧被验证，\n  那么「真渲染读 value」就不是事实，而是没被检验过的假设。\n- MUT-7 实测 MISS 是直接证据（见同段变异记录）。\n\n处置\n1. `tools/check_api.mjs` 加 **22g**：取 `lumen_canvas.js` 里 `case 'ProgressBar'`\n   到下一个 `return` 之间的分支体，要求含 `b.prog`；不含则红并打印分支体前 140 字符。\n2. 明确记录 22g 是**源码审计、弱判据**：改个变量名就能骗过去。\n   它不如像素判据，但它是目前唯一能区分「读 prog」与「写死」的判据，缺了它就是零。\n3. 变异脚本里 MUT-7 的检验器指向 22g，重跑 CAUGHT（红行点名分支体）。\n\n遗留（诚实记下，不加遮掩）\n- canvas 侧的**像素级**判据仍然缺。要做需要 headless Chrome 打开 live.html、\n  在页内读 canvas 像素再传回——本段没做，因为它要新增一条浏览器侧回传通道，\n  成本大于本段收益。它应当与「两侧渲染一致性」这件事一起做，而不是塞进进度条一段。\n",
+      "status": "closed",
+      "resolution": "check_api 新增 22g 检查器（源码审计，明确标注弱判据）：canvas 的 ProgressBar 分支体必须含 b.prog，否则红并打印分支体；MUT-7 检验器从 check_paint 改到 check_api，重跑 CAUGHT",
+      "closed_at": "2026-12-26T09:26:00Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "A33/A34/A35 用盒尾切片数 prog，被 root 干扰（该字段对每个盒都存在）",
+      "target": "project",
+      "found_at": "2026-12-26T09:25:56Z",
+      "found_phase": "pre-release",
+      "detail": "A33/A34/A35 用「盒尾切片」数个数，被 root 干扰（M2-N，minor）\n\n现象\n- 首轮先红是对的（`0 != 1`、`0 != 4`），实现后转红成 `2 != 1`：\n  `count_of(doc, \"\\\"prog\\\":0}\")` 数是 2，因为我以为只有 ProgressBar 才有这个字段。\n- 实测：`prog` 对**每个盒**都存在（Column 恒 0），所以 `p` 为 0 时\n  root 与 p 撞成同一个尾巴切片。\n- A35 里 `assert_true(boxes > 0)` 又因为硬编码屏名里有一个不存在而红\n  （`count_of(doc, \"\\\"kind\\\":\\\"\")` = 0）。\n\n根因\n- 判据用「字符串尾巴」定位字段，而尾巴是**全局**的（任何盒都能有同样的尾巴）。\n- 同类事故在 M2-M 已犯过一次：A29/A30 把 `\"en\":true` 的计数按「按钮数 - 1」写，\n  实测 3 个因为 en 对每个盒都存在。判据形状一样，只是字段换了。\n\n处置\n1. A33/A34 改用 `box_field(doc, \"p\", \"prog\")` 按 id 定位后再取值，\n   并额外断言 root 的 prog 是 0（顺带钉住「不是只有 p 才有这个字段」）。\n2. A35 改为遍历 `@lib.corpus()` 取真实屏名，并断言屏数 == 11，\n   不再硬编码 11 个名字（少一个就会静默通过）。\n3. 口径补进准出判据的判据纪律附注：**判某字段之前先确认它的定义域**\n   （对每个盒都存在 / 只对某组件存在），凡是「对每个盒都存在」的字段，\n   一律按 id 定位，不许数尾巴。\n\n判据\n- 判据纪律附注中「字段定义域」一条（E55 系列）。\n",
+      "status": "closed",
+      "resolution": "A33/A34 改用 box_field 按 id 取值并额外断言 root 的 prog=0；A35 改遍历 @lib.corpus() 与断言屏数==11 的用例，不再硬编码屏名；口径补进 E55 判据纪律「字段定义域」规则一条",
+      "closed_at": "2026-12-26T09:26:05Z"
+    },
+    {
+      "severity": "major",
+      "stage": "RETRO",
+      "summary": "度量项 p 被误用多轮：填的是「首轮走红率」，正确定义是「通过率」，历史 H 系统性低估约 0.05-0.10",
+      "target": "project",
+      "found_at": "2026-12-26T09:27:11Z",
+      "found_phase": "pre-release",
+      "detail": "`p` 的口径被误用多轮：填的是「首轮走红率」，正确定义是「通过率」（M2-N，major）\n\n现象\n- 本段跑 `度量.py` 前核对 `p` 的定义，发现 `度量.py` 的 LABELS 里写明\n  **`\"p\": \"通过率 p\"`**、`rows` 里是「通过 ÷ 执行（跳过不计）」；\n  `sign = +1.0`（正向项，权重 0.15，见 `H=0.15p̂+0.25ĉ-...`）。\n- 而我从 M2-A 起一直把 `p` 填成「本轮新增判据里首轮走红的比例」\n  （M2-M 的 obs note：`\"p\": 0.5`，「首轮走红 9 条 = 9/18」）。\n- 两者不是同一个量，且方向相反：\n  - 走红比例**低**说明先红纪律执行得差（用例是写完实现补的）；\n  - `p` **低**说明有用例过不了（测试是红的）。\n  把前者当后者，等于用指标名覆盖了指标含义。\n\n影响（如实算）\n- `p` 项在 H 里贡献 `0.15 × p̂`。旧口径下 p 常填 0.3~0.5，\n  正确口径下多数段末态是「全绿」→ `p=1.0`，贡献 0.15。\n- 所以历史上每一段的 H 都被**系统性低估约 0.05~0.10**（典型 0.075）。\n- 具体到本段：误填 0.1875 时 H=0.2272，按正统口径 p=1.0 后 H=0.3626。\n  差值 0.1354 里，0.15×(1.0-0.1875)=0.1219 来自 p，其余来自 c 从 0.98→1.0。\n- 也就是说：**历史 H 曲线整体偏低，不能与前段横向比较**，\n  「H 从 0.2737 降到 0.2272」这种读法本身是错的（两个不同口径）。\n\n为什么不回填历史\n- `--verify-history` 的口径是「用当时记录的 evidence 复算」，不是「按新理解重写 evidence」。\n  把历史 p 改成 1.0 等于篡改当时填错的原始观测，会让「历史可复算」这件事失去意义。\n- 保留错误原始值 + 在文档里明确标注口径断层，比把曲线抹平更诚实。\n\n处置\n1. 本段起 `p` 一律填「通过 ÷ 执行」：`moon test` 与 `cmd/api` 的实测通过数，\n   跳过不计；全绿即 1.0。\n2. `设计概要.md` §10 标注：M2-A…M2-M 的 p 为旧口径（首轮走红率），\n   H 系统性偏低、不可与前段比较；M2-N 起为新口径。\n3. 判据（规则）：**填任何度量项前先读 `度量.py` 的 LABELS 与 sign**，\n   不许按「这个名字听起来像什么」理解。这一条适用于全部七项，不只 p。\n\n判据\n- 规则：度量项定义以 `度量.py` 的 LABELS / sign / rows 为准，口头别名不算。\n",
+      "status": "closed",
+      "resolution": "本段起 p 按度量.py 的 LABELS「通过率 = 通过 ÷ 执行（跳过不计）」填（本轮 225/225 → 1.0），H 由 0.2272 纠正为 0.3626；历史条目不回填并在设计概要 §10 标注口径断层与不可横向比较；新增规则「填任何度量项前先读度量.py 的 LABELS 与 sign，口头别名不算」",
+      "closed_at": "2026-12-26T09:27:11Z"
     }
   ]
 }

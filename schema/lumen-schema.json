@@ -542,7 +542,8 @@
           "name": "active",
           "kind": "KInt",
           "lo": 0,
-          "hi": 32
+          "hi": 31,
+          "note": "上界 31 而非 32：合法值须 active < count，而 count <= 32（E3）"
         },
         {
           "name": "count",

@@ -590,6 +590,142 @@ def main():
          peak24 > peak4 * 1.8),
     ]
 
+    # ===== M2-Z：`Tabs.count` / `Tabs.active`（P63–P67）=====
+    # 与 M2-Y 同一个理由：11 屏语料里 **`kind == "Tabs"` 的盒是 0 个**（实测；`09_tabs`
+    # 那屏是 Row + 三个 Ghost Button 手搭的，源码里 `Tabs` 出现 0 次）。所以 `Tabs` 的绘制
+    # 分支从 M0 起没被任何像素判据画过。把 Tabs 塞进语料会新增盒并让既有盒下移（E86），
+    # 这里改用自建屏。
+    #
+    # 判法与 M2-Y 同口径（E95）：canvas 用 `fillRect`、Pillow 用 `rectangle`/`line`，
+    # 两者的抗锯齿与端点包含性不同，所以只判**存在性 / 单调性 / 边界性**，并额外判一条
+    # 只有 Pillow 侧能判的「线簇数 == count-1」（那是结构，不是像素值）。
+    TABS_SRC = lambda extra, width=360: "\n".join([
+        f'Column {{ id: "zroot", padding: 0, spacing: 0, width: {width} }}',
+        f'Tabs {{ id: "zbar", parent_id: "zroot"{extra} }}',
+    ])
+
+    def tabs_paint(tag, extra, width=360):
+        bj4 = CSIV / f"tabs_boxes_{tag}.json"
+        png4 = CSIV / f"tabs_paint_{tag}.png"
+        run5 = CSIV / f"_tabs_boxes_{tag}.cjs"
+        run5.write_text(
+            "const fs = require('fs');\n"
+            "const code = fs.readFileSync('assets/render/lumen_api.js','utf8');\n"
+            "const api = new Function(code + '; return {lumen_render};')();\n"
+            f"const SRC = {json.dumps(TABS_SRC(extra, width))};\n"
+            "const r = JSON.parse(api.lumen_render(SRC));\n"
+            f"fs.writeFileSync({json.dumps(str(bj4).replace(chr(92), '/'))},\n"
+            "  JSON.stringify({screen:'M2-Z tabs', nodes:r.boxes.length, boxes:r.boxes}, null, 1));\n",
+            encoding="utf-8")
+        r5 = subprocess.run(["node", str(run5.relative_to(ROOT))], cwd=str(ROOT),
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r5.returncode != 0:
+            raise RuntimeError(f"取盒表失败({tag})：{(r5.stderr or '')[-200:]}")
+        d4 = json.loads(bj4.read_text(encoding="utf-8"))
+        p5 = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj4), "-o", str(png4)],
+                            cwd=str(ROOT), capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+        if p5.returncode != 0:
+            raise RuntimeError(f"Pillow 画布失败({tag})：{(p5.stderr or p5.stdout)[-300:]}")
+        return Image.open(png4).convert("RGB"), d4
+
+    PRIM = (37, 99, 235)
+    MUT = (229, 231, 235)
+
+    def zbox(doc):
+        return next((b for b in doc["boxes"] if b["kind"] == "Tabs"), None)
+
+    def bar_pixels(im, bx):
+        """指示条带（盒底部 2 逻辑像素）里的主色像素列区间"""
+        lo = (bx["y"] + bx["h"] - 2) * 2
+        hi = (bx["y"] + bx["h"]) * 2
+        cols = [xx for yy in range(lo, hi) for xx in range(bx["x"] * 2, (bx["x"] + bx["w"]) * 2)
+                if im.getpixel((xx, yy)) == PRIM]
+        return (min(cols), max(cols), len(cols)) if cols else None
+
+    def sep_cols(im, bx):
+        """盒中部扫描淡灰竖线，返回每簇线的**最左列**（像素坐标）。
+        为什么返回位置而不只返回数量：累加式等分在 `w` 能被 `n` 整除时条数完全正确、
+        位置也对，在不能整除时条数对、位置逐格右偏——只数数量的判据抓不到那种偏移。"""
+        yy = (bx["y"] + 12) * 2
+        cols = sorted({xx for y2 in (yy, yy + 1)
+                       for xx in range(bx["x"] * 2, (bx["x"] + bx["w"]) * 2)
+                       if im.getpixel((xx, y2)) == MUT})
+        uniq = []
+        for c in cols:
+            if not uniq or c - uniq[-1] > 1:
+                uniq.append(c)
+        return uniq
+
+    def sep_count(im, bx):
+        return len(sep_cols(im, bx))
+
+    im_zn, doc_zn = tabs_paint("none", "")
+    im_z40, doc_z40 = tabs_paint("c4a0", ", count: 4, active: 0")
+    im_z43, doc_z43 = tabs_paint("c4a3", ", count: 4, active: 3")
+    im_z21, doc_z21 = tabs_paint("c2a1", ", count: 2, active: 1")
+    im_z20, doc_z20 = tabs_paint("c2a0", ", count: 2, active: 0")
+    im_zt, doc_zt = tabs_paint("narrow32", ", count: 32", 96)
+    im_zs, doc_zs = tabs_paint("narrow16", ", count: 16", 96)
+
+    zb = zbox(doc_z40)
+    if zb:
+        bar_none = bar_pixels(im_zn, zbox(doc_zn)) if zbox(doc_zn) else None
+        bar40 = bar_pixels(im_z40, zb)
+        bar43 = bar_pixels(im_z43, zbox(doc_z43))
+        bar20 = bar_pixels(im_z20, zbox(doc_z20))
+        bar21 = bar_pixels(im_z21, zbox(doc_z21))
+        sep4 = sep_count(im_z40, zb)
+        # 位置判（E97 的另一半）：每条线的最左列 == (x + w*i/n) * 2
+        sep_pos_ok = True
+        cols4 = sep_cols(im_z40, zb)
+        if len(cols4) != 3:
+            sep_pos_ok = False
+        else:
+            for i in range(1, 4):
+                want = (zb["x"] + (zb["w"] * i) // 4) * 2
+                if abs(cols4[i - 1] - want) > 1:
+                    sep_pos_ok = False
+                    break
+        sep32n = sep_count(im_zt, zbox(doc_zt)) if zbox(doc_zt) else -1
+        sep16n = sep_count(im_zs, zbox(doc_zs)) if zbox(doc_zs) else -1
+        mid = (zb["x"] * 2 + (zb["x"] + zb["w"]) * 2) // 2
+        zt = zbox(doc_z40)
+        geom_same = all(
+            [b["x"], b["y"], b["w"], b["h"]] == [zb["x"], zb["y"], zb["w"], zb["h"]]
+            for b in [zbox(d) for d in (doc_zn, doc_z43)] if b)
+    else:
+        bar_none = bar40 = bar43 = bar20 = bar21 = sep4 = sep32n = sep16n = None
+        mid = 0
+        geom_same = False
+
+    checks += [
+        # P63 存在性（零回归那一半）：不写 count 时一个主色像素都没有——
+        # 1.27.0 的 Tabs 就是「白底 + 灰基线」，这条保证「接通链路」没有偷偷改掉既有外观。
+        (f"M2-Z 未声明槽位：指示条 {0 if bar_none is None else bar_none[2]} 个主色像素（应为 0）",
+         bar_none is None),
+        # P64 结构：count:4 → 3 条分隔线（count-1）。判「线簇数」而不是像素数，
+        # 因为一条线在 2x 下占 2 列（Pillow 实测列 [180,181] 是同一簇）。
+        (f"M2-Z 分隔线数 == count-1（count:4 → {sep4} 条）", sep4 == 3),
+        # P65 单调性/存在性：active 0 与 3 的指示条分别落在左半与右半（互为镜像）。
+        # 不判等值：两端像素分布不同（E95），但「在哪一半」是结构。
+        (f"M2-Z 指示条跟随 active（0→[{(bar40 or (0, 0))[0]},{(bar40 or (0, 0))[1]}] 左半，"
+         f"3→[{(bar43 or (0, 0))[0]},{(bar43 or (0, 0))[1]}] 右半；中线 {mid}）",
+         bar40 is not None and bar43 is not None
+         and bar40[1] < mid < bar43[0]),
+        # P66 边界性：count:2 时指示条不越过中线——active 0 的右界 < 中线+2、active 1 的左界 > 中线-2
+        (f"M2-Z 指示条不越格（c2a0 右界 {(bar20 or (0, 0))[1]} / c2a1 左界 {(bar21 or (0, 0))[0]}，中线 {mid}）",
+         bar20 is not None and bar21 is not None
+         and bar20[1] <= mid + 2 and bar21[0] >= mid - 2),
+        # P67 抽稀：96 宽下 count:32（格宽 6px < 4*S）一条线都不画；count:16（12px）画满 15 条
+        (f"M2-Z 窄格抽稀（96 宽：8 格→{sep16n} 条、32 格→{sep32n} 条）",
+         sep16n == 15 and sep32n == 0),
+        # P68 不改几何（E86）：count/active 全取值下 Tabs 盒四坐标逐项相同
+        ("M2-Z count/active 不改几何（三个变体盒 (x,y,w,h) 相同）", geom_same),
+        # P69 分隔线位置 == 边界式（E97 的另一半）：只数数量抓不到「条数对、位置逐格右偏」
+        (f"M2-Z 分隔线位置对准（count:4 的三条线 == x+w*i/4）", sep_pos_ok),
+    ]
+
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {n}")

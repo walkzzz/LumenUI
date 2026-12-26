@@ -12,9 +12,11 @@
 ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
-/// 1.27.0（M2-Y）：`boxes` 的第 29 字段 `elev`（`Card.elevation`），且 `radius` 开始对
-/// `Card` 有值——两处都是**只加不改**，旧宿主读不到新字段会忽略它，但仍须提升版本告知。
-const API_VERSION : String = "1.27.0"
+/// 1.28.0（M2-Z）：`boxes` 的第 30/31 字段 `tabs` / `tab`（`Tabs.count` / `Tabs.active`），
+/// 且诊断集新增 **`E3`**（跨字段约束，本段只在 `Tabs` 上生效）。
+/// 加错误码比加字段更容易被旧宿主忽略——旧宿主见到不认识的 `code: "E3"` 若只当普通诊断
+/// 打印、却仍把该行挂上去，就会画出一条「active 越界」的 Tabs。所以这条提升不只是例行。
+const API_VERSION : String = "1.28.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

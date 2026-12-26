@@ -202,9 +202,36 @@
         ctx.arc(x + fw, y + h / 2, 8 * S, 0, Math.PI * 2);
         ctx.fillStyle = PRIMARY; ctx.fill(); return;
       }
-      case 'Tabs':
+      case 'Tabs': {
+        // M2-Z：`Tabs.count` / `Tabs.active` 经盒字段 `tabs` / `tab` 到这里。
+        // 1.27.0 这里只有「白底 + 底部 2px 灰线」，两个声明一次都没读过（第十二例）。
+        //
+        // 等分用**边界式**（E97）：`L(i) = x + w*i/n`、`R(i) = x + w*(i+1)/n`。
+        // 不用累加（`L(i+1) = R(i)`）：每格的整数截断会逐格右偏，最后一格的右边界
+        // 到不了 `x + w`，指示条与分隔线一起往左挤，格数越多偏得越明显。
+        //
+        // 三条限制：`tabs < 1` 不进这个分支（像素与 1.27.0 一致）；格宽 < 4*S 不画分隔
+        // （1px 线挤在 2–3px 格里只会糊成一条灰带）；`tab` 不钳位——`E3` 已在声明侧拒掉越界。
         ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - 2 * S, w, 2 * S); return;
+        ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - 2 * S, w, 2 * S);
+        const n0 = b.tabs | 0;
+        if (n0 >= 1) {
+          for (let i = 1; i < n0; i++) {
+            const lx = x + Math.trunc((w * i) / n0);
+            const rx = x + Math.trunc((w * (i + 1)) / n0);
+            if (rx - lx >= 4 * S) {
+              ctx.fillStyle = MUTED;
+              ctx.fillRect(lx, y + 8 * S, S, h - 12 * S);
+            }
+          }
+          const t0 = b.tab | 0;
+          const ax = x + Math.trunc((w * t0) / n0);
+          const bx = x + Math.trunc((w * (t0 + 1)) / n0);
+          ctx.fillStyle = PRIMARY;
+          ctx.fillRect(ax, y + h - 2 * S, bx - ax, 2 * S);
+        }
+        return;
+      }
       case 'ProgressBar': {
         // M2-N：填充比例只来自盒里的 `prog`（千分比），与 Pillow 侧同一个整数。
         // 原来这里写死 0.4，`value` 谁也没读。

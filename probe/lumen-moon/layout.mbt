@@ -106,6 +106,20 @@ pub struct Box {
   /// 不改几何（E86）：`sizeof` 不读它，阴影画在盒外、不撑大盒也不推开兄弟。
   /// 绘制层把它翻译成软阴影；两端机理不同，所以判据只判存在/单调/边界（**E95**）。
   elev : Int
+  /// M2-Z：`Tabs.count`（槽位数）。**没写 → `-1`**；只有 `Tabs` 有值，其余 kind 恒 `-1`。
+  ///
+  /// 为什么哨兵是 `-1`：`count` 的最小合法值是 `1`，而 `tabs == 0` 若被拿来当「没写」，
+  /// 就会与「0 个槽位」混淆——虽然 schema 上 `count` 不吃 0，但盒字段是给绘制层看的，
+  /// 绘制层判断「有没有槽位」必须只看一个值。哨兵落在合法域之外（**E89**）。
+  ///
+  /// 不改几何（E86）：`sizeof` 不读它，`count: 6` 与不写的盒是同一个 `336×40`（起点实测 §5）。
+  tabs : Int
+  /// M2-Z：`Tabs.active`（活动槽位索引）。**只有 `count` 写了才有值**，否则恒 `-1`。
+  ///
+  /// 缺省在这里就被解析掉（`count` 写了、`active` 没写 → `0`），**绘制层不做兜底**——
+  /// 理由同 E87：两侧各写一遍「active 缺省算几」就是给同一个概念两个答案。
+  /// `-1` 因此专指「这一条 Tabs 没有槽位概念」，与 `tabs == -1` 恒同时出现。
+  tab : Int
 }
 
 ///|
@@ -443,6 +457,35 @@ fn elev_of(node : Node) -> Int {
     return -1
   }
   int_field(node.fields, "elevation", -1)
+}
+
+///|
+/// M2-Z：`Tabs.count`（1..32）。**没写 → `-1`**，只在 `Tabs` 上生效。
+/// 其余 kind 恒 `-1`——同 `mask` 只 Dialog 有、`elev` 只 Card 有的口径。
+///
+/// 为什么不给缺省 `1`：`tabs == 1` 是「只有一格」——一条指示条盖满整条。
+/// 那与「没声明槽位」（只有基线）是两张不同的画，缺省必须表达「没说」，不是「说了 1」。
+fn tabs_of(node : Node) -> Int {
+  if node.kind != "Tabs" {
+    return -1
+  }
+  int_field(node.fields, "count", -1)
+}
+
+///|
+/// M2-Z：`Tabs.active`。解析后的最终值，绘制层直接当索引用：
+/// - 没有 `count` → `-1`（整条 Tabs 只有基线，与 1.27.0 像素一致）；
+/// - 有 `count`、没写 `active` → `0`（有槽位就总得有一格亮）；
+/// - 都写了 → 声明值。
+///
+/// `active >= count` 在这里**不再校验**：闸门新增的 `E3` 已经在声明侧拒掉，
+/// 这里写一个钳位分支等于留一块永远不被执行的代码（同 `prog_of` 的口径）。
+fn tab_of(node : Node) -> Int {
+  let n = tabs_of(node)
+  if n < 0 {
+    return -1
+  }
+  int_field(node.fields, "active", 0)
 }
 
 ///|
@@ -933,6 +976,8 @@ fn emit(
     frac: frac_of(node),
     mask: mask_of(node),
     elev: elev_of(node),
+    tabs: tabs_of(node),
+    tab: tab_of(node),
     src: str_field(node.fields, "src"),
     fit: fit_of(node),
     radius: radius_of(node),
@@ -1132,6 +1177,8 @@ fn emit(
           frac: 0,
           mask: false,
           elev: -1,
+          tabs: -1,
+          tab: -1,
         })
       }
     }
@@ -1261,6 +1308,10 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       (if b.mask { "true" } else { "false" }) +
       ",\"elev\":" +
       b.elev.to_string() +
+      ",\"tabs\":" +
+      b.tabs.to_string() +
+      ",\"tab\":" +
+      b.tab.to_string() +
       "}"
   }
   s + "]"
@@ -1435,6 +1486,8 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       frac: b.frac,
       mask: b.mask,
       elev: b.elev,
+      tabs: b.tabs,
+      tab: b.tab,
     })
   }
   out
@@ -1487,6 +1540,8 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       frac: b.frac,
       mask: b.mask,
       elev: b.elev,
+      tabs: b.tabs,
+      tab: b.tab,
     })
   }
   out
@@ -1544,6 +1599,8 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
     frac: b.frac,
       mask: b.mask,
       elev: b.elev,
+      tabs: b.tabs,
+      tab: b.tab,
     })
   }
   out

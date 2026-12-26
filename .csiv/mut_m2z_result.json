@@ -1,0 +1,67 @@
+{
+ "MUT-1": {
+  "status": "CAUGHT",
+  "desc": "tabs_of 不判 kind（任何组件写了 count 都进盒）",
+  "detail": "test:红(───╯)"
+ },
+ "MUT-2": {
+  "status": "CAUGHT",
+  "desc": "tab_of 恒 0（active 声明被忽略）",
+  "detail": "test:红(───╯) ; api:红(RESULT FAIL errors=2)"
+ },
+ "MUT-3": {
+  "status": "CAUGHT",
+  "desc": "tab_of 缺省给 -1（不解析成 0）",
+  "detail": "test:红(───╯)"
+ },
+ "MUT-4": {
+  "status": "CAUGHT",
+  "desc": "canvas 等分改累加式（E97 反例：分隔线与指示条都逐格偏移）",
+  "detail": "api:红(RESULT FAIL errors=2)"
+ },
+ "MUT-5": {
+  "status": "CAUGHT",
+  "desc": "canvas 不画指示条（只画分隔线）",
+  "detail": "api:红(RESULT FAIL errors=3)"
+ },
+ "MUT-6": {
+  "status": "CAUGHT",
+  "desc": "canvas 分隔线多画一条（i <= n0，最后一条压在右边界）",
+  "detail": "api:红(RESULT FAIL errors=3)"
+ },
+ "MUT-7": {
+  "status": "CAUGHT",
+  "desc": "canvas 去掉抽稀阈值（窄格也画线）",
+  "detail": "api:红(RESULT FAIL errors=1)"
+ },
+ "MUT-8": {
+  "status": "CAUGHT",
+  "desc": "canvas 指示条宽写成整盒宽（不是格宽）",
+  "detail": "api:红(RESULT FAIL errors=3)"
+ },
+ "MUT-9": {
+  "status": "CAUGHT",
+  "desc": "E3 越界不拒（放行 count:2 active:5）",
+  "detail": "test:红(───╯)"
+ },
+ "MUT-10": {
+  "status": "CAUGHT",
+  "desc": "E3 把「有 count」也当成缺 count 拒（合法组合被误杀）",
+  "detail": "test:红(───╯)"
+ },
+ "MUT-11": {
+  "status": "CAUGHT",
+  "desc": "Pillow 去掉抽稀阈值",
+  "detail": "paint:红(TOTAL 69 项，红 1；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249))"
+ },
+ "MUT-12": {
+  "status": "CAUGHT",
+  "desc": "Pillow 指示条宽写成整盒宽",
+  "detail": "paint:红(TOTAL 69 项，红 2；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249))"
+ },
+ "MUT-13": {
+  "status": "CAUGHT",
+  "desc": "Pillow 等分改累加式（E97 反例，只偏分隔线）",
+  "detail": "paint:红(TOTAL 69 项，红 3；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249))"
+ }
+}

@@ -2058,11 +2058,15 @@ const RADIUS_KINDS = ['Image', 'Card'];
       const fitBad = b.fit !== '' && b.kind !== 'Image';
       const radBad = b.radius !== -1 && !RADIUS_KINDS.includes(b.kind);
       const elevBad = b.elev !== -1 && b.kind !== 'Card';
-      if (fitBad || radBad || elevBad) bads.push(`${c.name}/${b.id}`);
+      // M2-Z：`tabs`/`tab` 只在 Tabs 上有值；且两者必须**同时**为 -1 或同时为有效值
+      // （`tabs == -1 && tab != -1` 是库侧的错——那表示「没有槽位却有活动索引」）。
+      const tabsBad = (b.tabs !== -1 || b.tab !== -1) && b.kind !== 'Tabs';
+      const pairBad = b.kind === 'Tabs' && ((b.tabs === -1) !== (b.tab === -1));
+      if (fitBad || radBad || elevBad || tabsBad || pairBad) bads.push(`${c.name}/${b.id}`);
     }
   }
   bads.length === 0
-    ? ok(`28f 恒哨兵（${seen} 盒全查：fit⊆Image、radius⊆Image∪Card、elev⊆Card）`)
+    ? ok(`28f 恒哨兵（${seen} 盒全查：fit⊆Image、radius⊆Image∪Card、elev⊆Card、tabs/tab⊆Tabs 且成对）`)
     : bad(`28f 有盒带了不该有的外观字段：${bads.slice(0, 4).join(',')}`);
 }
 
@@ -2839,9 +2843,12 @@ const yBox = (extra, id = 'c') => {
 const yRej = (src) => JSON.parse(lumen_check(src)).diags;
 
 // 33a 契约里 `elev` 是第 29 个、且 `mask` 在它前面（顺序不是审美：`shapeOk` 按序列判等）
-fieldBefore('mask', 'elev') && lastField() === 'elev' && ctrFields.length === 29
-  ? ok(`33a elev 是第 29 字段（排在 mask 之后，共 ${ctrFields.length} 个）`)
-  : bad(`33a elev 的位置不对：last=${lastField()} n=${ctrFields.length}`);
+//     M2-Z 起 `tabs`/`tab` 接在 `elev` 之后成为第 30/31，这条判据伸到链尾（不钉「最后一个是 elev」，
+//     否则每加一个字段都得改一次——那正是 E91「判据不许钉全局计数」的同类问题）。
+fieldBefore('mask', 'elev') && fieldBefore('elev', 'tabs') && fieldBefore('tabs', 'tab') &&
+  fieldBefore('mask', 'tabs') && lastField() === 'tab' && ctrFields.length === 31
+  ? ok(`33a elev/tabs/tab 顺序正确（共 ${ctrFields.length} 字段，elev 第 29、tabs 第 30、tab 第 31）`)
+  : bad(`33a 字段位置不对：last=${lastField()} n=${ctrFields.length}`);
 
 // 33b `elev` 三态可分：`-1` = 没写、`0` = 显式贴平、`12` = 浮起
 {
@@ -2981,6 +2988,170 @@ fieldBefore('mask', 'elev') && lastField() === 'elev' && ctrFields.length === 29
   } catch (e) { threw = true; }
   threw ? bad('33j 越界 elev 让绘制层抛异常')
         : ok('33j 越界 elev 不进绘制层崩塌（999/-7 都画得出）');
+}
+
+// ======================= 第 34 段：M2-Z · Tabs.active / Tabs.count =======================
+// 规格卡 docs/规格卡-M2-Z-tabs.md §4.6；判据 E96（跨字段属闸门职责）、E97（等分用边界式）。
+const zScreen = (extra, width = 360) => 'Column { id: "root", width: ' + width + ', padding: 0, spacing: 0 }\n' +
+  'Tabs { id: "bar", parent_id: "root"' + extra + ' }\n';
+const zTabs = (extra, width = 360) => {
+  const out = JSON.parse(lumen_render(zScreen(extra, width))).boxes;
+  return out.find((b) => b.kind === 'Tabs');
+};
+const zDiag = (extra) => JSON.parse(lumen_check(zScreen(extra))).diags.map((d) => d.code);
+
+// 一个假 ctx：`fillRect` 记账，其余当空操作（同 33g/33h 的范式）
+const zCtx = () => {
+  const got = [];
+  const style = {};
+  const noop = () => {};
+  const base = { fillRect: (x, y, w, h) => got.push({ fill: style.fillStyle, x, y, w, h }),
+                 measureText: () => ({ width: 40 }) };
+  const ctx = new Proxy(base, {
+    get(t, k) { return (k in t) ? t[k] : (k in style ? style[k] : noop); },
+    set(t, k, v) { style[k] = v; return true; },
+  });
+  return { ctx, got };
+};
+const zDraw = (b) => {
+  const fakeWin = {};
+  new Function('window', readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8'))(fakeWin);
+  const { ctx, got } = zCtx();
+  fakeWin.LumenCanvas.drawBox(ctx, b);
+  return got;
+};
+const zClusters = (xs) => {
+  let n = 0, prev = -9;
+  for (const x of [...xs].sort((a, b) => a - b)) { if (x - prev > 1) n += 1; prev = x; }
+  return n;
+};
+const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
+
+// 34a 不写 `count`：`tabs`/`tab` 都是 -1，绘制只有「白底 + 基线」两个矩形，没有主色
+{
+  const b = zTabs('');
+  const rs = zDraw(b);
+  const prim = rs.filter((r) => r.fill === Z_PRIMARY);
+  b.tabs === -1 && b.tab === -1 && rs.length === 2 && prim.length === 0
+    ? ok('34a 不写 count：tabs/tab=-1，绘制 2 个矩形、无主色（与 1.27.0 零回归）')
+    : bad(`34a 不写 count 的形态不对：tabs=${b.tabs} tab=${b.tab} rect=${rs.length} prim=${prim.length}`);
+}
+
+// 34b `count: 4`：3 条竖向分隔（MUTED、宽 ≤ S、高 < 盒高），不画满格宽
+{
+  const b = zTabs(', count: 4');
+  const rs = zDraw(b);
+  const vert = rs.filter((r) => r.fill === Z_MUTED && r.w <= 2 && r.h < b.h * 2);
+  zClusters(vert.map((r) => r.x)) === 3
+    ? ok(`34b count:4 → 3 条分隔（x=${vert.slice(0, 3).map((r) => r.x).join('/')}）`)
+    : bad(`34b 分隔线数不对：${zClusters(vert.map((r) => r.x))} 条`);
+}
+
+// 34c 指示条跟着 `active` 走（成对判，不判单个位置）：active 0 → 第 1 格、3 → 第 4 格
+{
+  const p0 = zDraw(zTabs(', count: 4, active: 0')).filter((r) => r.fill === Z_PRIMARY)[0];
+  const p3 = zDraw(zTabs(', count: 4, active: 3')).filter((r) => r.fill === Z_PRIMARY)[0];
+  p0 && p3 && p0.x === 0 && p3.x === 540 && p0.w === 180 && p3.w === 180
+    ? ok(`34c 指示条随 active 移动（0→x=${p0.x}、3→x=${p3.x}，各宽 ${p0.w}）`)
+    : bad(`34c 指示条没随 active 走：${JSON.stringify([p0, p3])}`);
+}
+
+// 34d 指示条尺寸 == 基线尺寸（高 2*S），宽度 == 格宽（±1）
+//     注意单位：`drawKind` 收到的 `w` 已是**像素**（= 盒宽 × S），期望值也必须乘 S——
+//     第一版漏了这一步，把 90 与 180 比，判据自己错。
+{
+  const b = zTabs(', count: 4, active: 2');
+  const rs = zDraw(b);
+  const p = rs.filter((r) => r.fill === Z_PRIMARY)[0];
+  const wantH = 2 * 2;
+  const wantW = Math.trunc((b.w * 2 * 3) / 4) - Math.trunc((b.w * 2 * 2) / 4);
+  p && p.h === wantH && Math.abs(p.w - wantW) <= 1
+    ? ok(`34d 指示条 ${p.w}×${p.h}（格宽 ${wantW}、高 2*S）`)
+    : bad(`34d 指示条尺寸不对：${JSON.stringify(p)} 期望宽 ${wantW} 高 ${wantH}`);
+}
+
+// 34e E97：最后格的右边界精确等于盒右边界——8 个 count 全查
+{
+  const bads = [];
+  for (const n of [2, 3, 4, 6, 7, 12, 16, 32]) {
+    const b = zTabs(`, count: ${n}, active: ${n - 1}`);
+    const p = zDraw(b).filter((r) => r.fill === Z_PRIMARY)[0];
+    if (!p || p.x + p.w !== (b.x + b.w) * 2) bads.push(`${n}:${p && (p.x + p.w)}≠${(b.x + b.w) * 2}`);
+  }
+  bads.length === 0
+    ? ok('34e 最后格右边界 == 盒右边界（8 个 count 全对，边界式 E97 成立）')
+    : bad(`34e 边界式失效：${bads.slice(0, 3).join(',')}`);
+}
+
+// 34f `active` 缺省在库侧解析成 0（绘制层不兜底）：与显式 `active: 0` 的盒逐字节相同
+{
+  const a = JSON.stringify(zTabs(', count: 4'));
+  const b = JSON.stringify(zTabs(', count: 4, active: 0'));
+  a === b ? ok('34f active 缺省 == 显式 0（库侧解析，绘制层不判）')
+          : bad('34f 缺省 active 与显式 0 的盒不同');
+}
+
+// 34g E96 闸门：跨字段约束真的拒了——`count: 2, active: 5` 与「active 无 count」都要出 E3
+{
+  const a = zDiag(', count: 2, active: 5');
+  const b = zDiag(', active: 2');
+  const c = zDiag(', count: 2, active: 1');
+  a.includes('E3') && b.includes('E3') && !c.includes('E3')
+    ? ok('34g E3 跨字段（越界拒、无 count 拒、合法不拒）')
+    : bad(`34g E3 判定不对：越界=${JSON.stringify(a)} 无count=${JSON.stringify(b)} 合法=${JSON.stringify(c)}`);
+}
+
+// 34h 抽稀：窄屏 count:32（格宽 6px < 4*S）一条分隔都不画；count:16（12px）画 15 条
+{
+  const v32 = zDraw(zTabs(', count: 32', 96)).filter((r) => r.fill === Z_MUTED && r.w <= 2 && r.h < 40 * 2);
+  const v16 = zDraw(zTabs(', count: 16', 96)).filter((r) => r.fill === Z_MUTED && r.w <= 2 && r.h < 40 * 2);
+  zClusters(v32.map((r) => r.x)) === 0 && zClusters(v16.map((r) => r.x)) === 15
+    ? ok('34h 抽稀（96 宽下 32 格 0 条、16 格 15 条）')
+    : bad(`34h 抽稀不对：32格=${zClusters(v32.map((r) => r.x))} 16格=${zClusters(v16.map((r) => r.x))}`);
+}
+
+// 34i 越界直喂（绕过闸门）不崩——闸门保证到不了，这里只判「没有把绘制层拖崩」
+{
+  const b = Object.assign({}, zTabs(''), { tabs: 4, tab: 99 });
+  let threw = false;
+  try { zDraw(b); } catch (e) { threw = true; }
+  threw ? bad('34i 越界 tab 让绘制层抛异常')
+        : ok('34i 越界 tab 不进绘制层崩塌（只判不崩，合法性由 E3 负责）');
+}
+
+// 34j 这两个字段不改几何（E86）：count/active 全部取值下盒 (x,y,w,h) 逐项相同
+{
+  const geo = (o) => JSON.stringify([o.x, o.y, o.w, o.h]);
+  const base = geo(zTabs(''));
+  const same = ['', ', count: 1', ', count: 4', ', count: 32', ', count: 4, active: 3',
+    ', count: 32, active: 31'].every((e) => geo(zTabs(e)) === base);
+  same ? ok(`34j tabs/tab 不改几何（${base}）`)
+       : bad('34j count/active 动了盒几何');
+}
+
+// 34k 分隔线的**位置**必须等于边界式 `x + trunc(w*i/n)`（E97 的另一半）。
+// 为什么单开一条：34b 只数「3 条」，而累加式在 w 能被 n 整除时条数与位置都对，
+// 在 d 不能被整除时条数对、位置逐格右偏——「数数量」的判据抓不到「位置错」。
+// 实测：MUT-4 只改分隔线时 34b/34e 全绿，就是这条缺口。
+{
+  const bads = [];
+  for (const n of [3, 6, 7, 12]) {
+    const b = zTabs(`, count: ${n}`);
+    const rs = zDraw(b);
+    const vert = rs.filter((r) => r.fill === Z_MUTED && r.w <= 2 && r.h < b.h * 2)
+      .map((r) => r.x).sort((a, b2) => a - b2);
+    // 去掉同一簇的重复列：只留每条线的最左列
+    const uniq = [];
+    for (const x of vert) if (!uniq.length || x - uniq[uniq.length - 1] > 1) uniq.push(x);
+    if (uniq.length !== n - 1) { bads.push(`${n}:条数${uniq.length}`); continue; }
+    for (let i = 1; i < n; i++) {
+      const want = Math.trunc((b.w * 2 * i) / n);
+      if (uniq[i - 1] !== want) { bads.push(`${n}#${i}:${uniq[i - 1]}≠${want}`); break; }
+    }
+  }
+  bads.length === 0
+    ? ok('34k 分隔线位置 == x+trunc(w*i/n)（3/6/7/12 逐条对准，累加式会逐格右偏）')
+    : bad(`34k 分隔线位置偏移：${bads.slice(0, 4).join(',')}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

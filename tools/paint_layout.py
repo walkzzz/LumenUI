@@ -290,8 +290,24 @@ def draw_box(d, b):
         d.ellipse((x + fw - 8 * SCALE, y + h / 2 - 8 * SCALE, x + fw + 8 * SCALE, y + h / 2 + 8 * SCALE), fill=PRIMARY)
         return
     if k == "Tabs":
+        # M2-Z：`Tabs.count` / `Tabs.active` 经盒字段 `tabs` / `tab` 到这里。
+        # 1.27.0 这里只有「白底 + 底部 2px 灰线」，两个声明一次都没读过（第十二例）。
+        #
+        # 等分与 canvas 逐字同一套**边界式**（E97）：`L(i) = x + w*i/n`、`R(i) = x + w*(i+1)/n`。
+        # 两侧各写累加版就会各自右偏、且偏得不一样，跨端判据立刻变成「看着差不多」（E95 的反面）。
         d.rectangle(r, fill=WHITE)
         d.line([x, y + h - 2 * SCALE, x + w, y + h - 2 * SCALE], fill=MUTED, width=2 * SCALE)
+        n0 = int(b.get("tabs") or -1)
+        if n0 >= 1:
+            for i in range(1, n0):
+                lx = x + (w * i) // n0
+                rx = x + (w * (i + 1)) // n0
+                if rx - lx >= 4 * SCALE:
+                    d.line([lx, y + 8 * SCALE, lx, y + h - 4 * SCALE], fill=MUTED, width=SCALE)
+            t0 = int(b.get("tab") or 0)
+            ax = x + (w * t0) // n0
+            bx = x + (w * (t0 + 1)) // n0
+            d.rectangle((ax, y + h - 2 * SCALE, bx - 1, y + h - 1), fill=PRIMARY)
         return
     if k == "ProgressBar":
         # M2-N：填充比例只来自盒里的 `prog`（千分比）。原来这里写死 0.4——

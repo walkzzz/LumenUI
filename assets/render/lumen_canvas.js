@@ -88,16 +88,28 @@
       case 'Badge':
         rr(ctx, x, y, w, h, 9 * S, '#ef4444'); return;
       case 'Checkbox': {
-        const s = 16 * S;
-        ctx.strokeStyle = LINE; ctx.lineWidth = 2 * S;
-        ctx.strokeRect(x, y + (h - s) / 2, s, s);
+        // M2-K：`on` 决定勾不勾。原来这里永远画空框——`checked: true` 也是空框。
+        const s = 16 * S, bx = x, by = y + (h - s) / 2;
+        if (b.on === true) {
+          rr(ctx, bx, by, s, s, 3 * S, PRIMARY);
+          ctx.strokeStyle = WHITE; ctx.lineWidth = 2 * S;
+          ctx.beginPath();
+          ctx.moveTo(bx + 3.5 * S, by + 8.5 * S);
+          ctx.lineTo(bx + 6.5 * S, by + 11.5 * S);
+          ctx.lineTo(bx + 12.5 * S, by + 4.5 * S);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = LINE; ctx.lineWidth = 2 * S;
+          ctx.strokeRect(bx, by, s, s);
+        }
         text(ctx, label, x + 22 * S, y + (h - 14 * S) / 2, 14, INK); return;
       }
       case 'Switch': {
-        const cy = y + h / 2;
-        rr(ctx, x, cy - 12 * S, 40 * S, 24 * S, 12 * S, PRIMARY);
-        ctx.beginPath();
-        ctx.arc(x + 28 * S, cy, 10 * S, 0, Math.PI * 2);
+        // M2-K：`on` 决定开关。原来这里**永远画成开**——写 `on: false` 得到的是开。
+        const cy = y + h / 2, on = b.on === true;
+        rr(ctx, x, cy - 12 * S, 40 * S, 24 * S, 12 * S, on ? PRIMARY : LINE);
+        const kx = on ? x + 28 * S : x + 12 * S;
+        ctx.beginPath(); ctx.arc(kx, cy, 10 * S, 0, Math.PI * 2);
         ctx.fillStyle = WHITE; ctx.fill();
         text(ctx, label, x + 48 * S, cy - 7 * S, 14, INK); return;
       }

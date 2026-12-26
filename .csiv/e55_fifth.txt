@@ -1,0 +1,32 @@
+# E55 第五次：首判没做控制变量
+
+## 事实
+
+M2-K 第一版实验 `.csiv/exp_m2k2.mjs` 的语料是：
+
+    Checkbox { id: "cb", label: "勾上", checked: true }
+    Checkbox { id: "cb", label: "没勾", checked: false }
+
+输出：
+
+    Checkbox: true vs false → 盒完全相同？ false
+
+据此我写下「checked 已经生效」——**错的**。两个盒的差异在 `label`：
+`"label":"勾上"` vs `"label":"没勾"`，与 `checked` 毫无关系。
+
+## 为什么是第五次
+
+前四次分别在：state 子串误匹配、diag 点名、dispatch 回包字段、盒表计数。
+每一次都是同一个形状——**判据没有把无关变量钉死，于是任何差异都被当成了目标差异**。
+
+## 修法（已内化为 E55 第五条）
+
+判「两盒差异来自哪个字段」→ **必须控制变量**：同 label、逐字段比对，
+先把「差异键集合」算出来，再断言它 `=== ["on"]`。
+`.csiv/exp_m2k3.mjs` 与门禁 `check_api` 19a 都是这个形状：
+
+    const diffKeys = Object.keys(cbOn).filter((k) => JSON.stringify(cbOn[k]) !== JSON.stringify(cbOff[k]));
+    cbOn.on === true && cbOff.on === false && diffKeys.length === 1 && diffKeys[0] === 'on'
+
+只断言 `a.on != b.on` 是不够的——那还是「有差异就算对」。
+必须同时断言**没有别的差异**，否则 `on` 生效与否都可以靠别的字段蒙过去。

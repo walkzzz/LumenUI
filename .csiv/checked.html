@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-K Checkbox/​Switch 首帧开关态 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 18px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 12px; }
+  #grid { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 10px; color: #334155; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 10px 0 0; white-space: pre-wrap; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>M2-K · <code>Checkbox.checked</code> / <code>Switch.on</code> 真的画得出来</h1>
+<p class="sub">左：勾/没勾、开/关各一对——<b>改之前这两列完全一样</b>（Checkbox 永远空框、Switch 永远画成开）。右：控制变量，两屏只差 <code>checked</code> 一个字，用来证明差异确实来自 <code>on</code> 而不是标签文字。页脚是机读证据。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const statesSrc = [
+    'Column { id: "root", spacing: 12, padding: 16 }',
+    'Checkbox { id: "cb_on", parent_id: "root", label: "已勾选（checked: true）", checked: true }',
+    'Checkbox { id: "cb_off", parent_id: "root", label: "未勾选（checked: false）", checked: false }',
+    'Switch { id: "sw_on", parent_id: "root", label: "已开启（on: true）", on: true }',
+    'Switch { id: "sw_off", parent_id: "root", label: "已关闭（on: false）", on: false }',
+    'Switch { id: "sw_none", parent_id: "root", label: "不写 on（默认关）" }',
+  ].join('\n');
+
+  // 控制变量：同 label，只改 checked
+  const ctrl = (v) => [
+    'Column { id: "root", spacing: 8, padding: 16 }',
+    `Checkbox { id: "cb", parent_id: "root", label: "同一句话", checked: ${v} }`,
+  ].join('\n');
+
+  const a = JSON.parse(window.lumen_render(statesSrc));
+  const t = JSON.parse(window.lumen_render(ctrl('true')));
+  const f = JSON.parse(window.lumen_render(ctrl('false')));
+
+  window.LumenCanvas.mount(
+    [{ screen: '六态：勾/没勾 · 开/关 · 不写', boxes: a.boxes },
+     { screen: '控制变量 checked:true', boxes: t.boxes },
+     { screen: '控制变量 checked:false', boxes: f.boxes }],
+    'grid', 'stats');
+
+  const bt = t.boxes.find((x) => x.id === 'cb');
+  const bf = f.boxes.find((x) => x.id === 'cb');
+  const diffKeys = Object.keys(bt).filter((k) => JSON.stringify(bt[k]) !== JSON.stringify(bf[k]));
+
+  const onTrue = a.boxes.filter((x) => x.on === true).map((x) => x.id).join(',');
+  const swNone = a.boxes.find((x) => x.id === 'sw_none');
+  document.getElementById('out').textContent =
+    `[六态] mounted=${a.mounted} rejected=${a.rejected} boxes=${a.boxes.length}  on=true 的盒=${onTrue}\n` +
+    `      sw_none.on=${swNone.on}（不写就是关，默认开是最危险的默认）\n` +
+    `[控制变量] checked:true vs false → 差异键=${JSON.stringify(diffKeys)}  ` +
+    `on=${bt.on}/${bf.on}  label 都是 ${JSON.stringify(bt.label)}\n` +
+    `版本 API=${a.version}`;
+})();
+</script>
+</body>
+</html>

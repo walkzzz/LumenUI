@@ -37,6 +37,12 @@ pub struct Box {
   /// 语义（不只是视觉）：`en == false` 的盒会**吞掉**点击、且不冒泡给祖先——
   /// 否则「卡片可点 + 卡片里一个禁用的删除按钮」就是误触即删。
   en : Bool
+  /// M2-K：这个组件自己的开关是不是开着。`Checkbox` 读 `checked`、`Switch` 读 `on`，
+  /// **其余组件恒 `false`**。
+  /// 注意方向与 `en` 相反：`en` 恒 `true` 表示「不拦」，`on` 恒 `false` 表示「没开」——
+  /// 默认值不对称是语义决定的，谁把这里写成恒 `true` 等于把所有开关默认打开。
+  /// 与 `sel` 也不同：`sel` 是「同父互斥地选一项」，`on` 可以全开。
+  on : Bool
 }
 
 ///|
@@ -62,6 +68,26 @@ fn enabled_of(node : Node) -> Bool {
     return true
   }
   str_field(node.fields, "enabled") != "false"
+}
+
+///|
+/// M2-K：`on`（组件自己的开关态）的派生。
+/// 口径：
+/// 1. `Checkbox` 读 `checked`、`Switch` 读 `on`；**其余组件恒 `false`**；
+/// 2. 空串（没写）→ `false`：默认是「没开」。「已同意隐私协议」这种默认勾上的东西
+///    不该由库里替人决定，要勾就写 `checked: true`；
+/// 3. 只有 `"true"` 才算开：闸门（KBool）保证 raw 只可能是 `"true"`/`"false"`/空，
+///    所以这里不做校验，只做翻译。
+/// 为什么方向与 `enabled_of` 相反：`en` 是「限制」（默认不限制 → true），
+/// `on` 是「状态」（默认没开 → false）。两者语义不同，默认值不同是对的。
+fn on_of(node : Node) -> Bool {
+  if node.kind == "Checkbox" {
+    return str_field(node.fields, "checked") == "true"
+  }
+  if node.kind == "Switch" {
+    return str_field(node.fields, "on") == "true"
+  }
+  false
 }
 
 ///|
@@ -511,6 +537,7 @@ fn emit(
     sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
     tone: tone_of(node),
     en: enabled_of(node),
+    on: on_of(node),
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
     sel: false,
@@ -705,6 +732,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       ",\"tone\":\"" + esc(b.tone) + "\"" +
       ",\"en\":" +
       (if b.en { "true" } else { "false" }) +
+      ",\"on\":" +
+      (if b.on { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -843,6 +872,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       sec: b.sec,
     tone: b.tone,
     en: b.en,
+    on: b.on,
     })
   }
   out

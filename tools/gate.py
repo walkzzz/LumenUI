@@ -7,7 +7,7 @@
 七道（顺序即依赖顺序，前面的红了后面照跑，以便一次看全）：
   1. moon test          库包 + cmd/api（真用例数）
   2. check_tests.py     用例数基线（防止用例被删/包被漏收集）
-  3. check_api.mjs      API 契约 18 段
+  3. check_api.mjs      API 契约 19 段
   4. build_viewer.py    11 屏双后端盒数一致
   5. check_pages.py     页面脚本顺序与自洽
   6. check_ledger.py    台账派生视图不许比真相源少字段

@@ -1,0 +1,375 @@
+diff --git a/assets/render/lumen_canvas.js b/assets/render/lumen_canvas.js
+index 9d2e9e3..4cc01fb 100644
+--- a/assets/render/lumen_canvas.js
++++ b/assets/render/lumen_canvas.js
+@@ -88,16 +88,28 @@
+       case 'Badge':
+         rr(ctx, x, y, w, h, 9 * S, '#ef4444'); return;
+       case 'Checkbox': {
+-        const s = 16 * S;
+-        ctx.strokeStyle = LINE; ctx.lineWidth = 2 * S;
+-        ctx.strokeRect(x, y + (h - s) / 2, s, s);
++        // M2-K：`on` 决定勾不勾。原来这里永远画空框——`checked: true` 也是空框。
++        const s = 16 * S, bx = x, by = y + (h - s) / 2;
++        if (b.on === true) {
++          rr(ctx, bx, by, s, s, 3 * S, PRIMARY);
++          ctx.strokeStyle = WHITE; ctx.lineWidth = 2 * S;
++          ctx.beginPath();
++          ctx.moveTo(bx + 3.5 * S, by + 8.5 * S);
++          ctx.lineTo(bx + 6.5 * S, by + 11.5 * S);
++          ctx.lineTo(bx + 12.5 * S, by + 4.5 * S);
++          ctx.stroke();
++        } else {
++          ctx.strokeStyle = LINE; ctx.lineWidth = 2 * S;
++          ctx.strokeRect(bx, by, s, s);
++        }
+         text(ctx, label, x + 22 * S, y + (h - 14 * S) / 2, 14, INK); return;
+       }
+       case 'Switch': {
+-        const cy = y + h / 2;
+-        rr(ctx, x, cy - 12 * S, 40 * S, 24 * S, 12 * S, PRIMARY);
+-        ctx.beginPath();
+-        ctx.arc(x + 28 * S, cy, 10 * S, 0, Math.PI * 2);
++        // M2-K：`on` 决定开关。原来这里**永远画成开**——写 `on: false` 得到的是开。
++        const cy = y + h / 2, on = b.on === true;
++        rr(ctx, x, cy - 12 * S, 40 * S, 24 * S, 12 * S, on ? PRIMARY : LINE);
++        const kx = on ? x + 28 * S : x + 12 * S;
++        ctx.beginPath(); ctx.arc(kx, cy, 10 * S, 0, Math.PI * 2);
+         ctx.fillStyle = WHITE; ctx.fill();
+         text(ctx, label, x + 48 * S, cy - 7 * S, 14, INK); return;
+       }
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index ff5ccbc..33679c6 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.12.0"
++const API_VERSION : String = "1.13.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index 622013f..86113c6 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -37,6 +37,12 @@ pub struct Box {
+   /// 语义（不只是视觉）：`en == false` 的盒会**吞掉**点击、且不冒泡给祖先——
+   /// 否则「卡片可点 + 卡片里一个禁用的删除按钮」就是误触即删。
+   en : Bool
++  /// M2-K：这个组件自己的开关是不是开着。`Checkbox` 读 `checked`、`Switch` 读 `on`，
++  /// **其余组件恒 `false`**。
++  /// 注意方向与 `en` 相反：`en` 恒 `true` 表示「不拦」，`on` 恒 `false` 表示「没开」——
++  /// 默认值不对称是语义决定的，谁把这里写成恒 `true` 等于把所有开关默认打开。
++  /// 与 `sel` 也不同：`sel` 是「同父互斥地选一项」，`on` 可以全开。
++  on : Bool
+ }
+ 
+ ///|
+@@ -64,6 +70,26 @@ fn enabled_of(node : Node) -> Bool {
+   str_field(node.fields, "enabled") != "false"
+ }
+ 
++///|
++/// M2-K：`on`（组件自己的开关态）的派生。
++/// 口径：
++/// 1. `Checkbox` 读 `checked`、`Switch` 读 `on`；**其余组件恒 `false`**；
++/// 2. 空串（没写）→ `false`：默认是「没开」。「已同意隐私协议」这种默认勾上的东西
++///    不该由库里替人决定，要勾就写 `checked: true`；
++/// 3. 只有 `"true"` 才算开：闸门（KBool）保证 raw 只可能是 `"true"`/`"false"`/空，
++///    所以这里不做校验，只做翻译。
++/// 为什么方向与 `enabled_of` 相反：`en` 是「限制」（默认不限制 → true），
++/// `on` 是「状态」（默认没开 → false）。两者语义不同，默认值不同是对的。
++fn on_of(node : Node) -> Bool {
++  if node.kind == "Checkbox" {
++    return str_field(node.fields, "checked") == "true"
++  }
++  if node.kind == "Switch" {
++    return str_field(node.fields, "on") == "true"
++  }
++  false
++}
++
+ ///|
+ fn tone_of(node : Node) -> String {
+   if node.kind != "Button" {
+@@ -511,6 +537,7 @@ fn emit(
+     sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
+     tone: tone_of(node),
+     en: enabled_of(node),
++    on: on_of(node),
+     src: str_field(node.fields, "src"),
+     size: int_field(node.fields, "size", 16),
+     sel: false,
+@@ -705,6 +732,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
+       ",\"tone\":\"" + esc(b.tone) + "\"" +
+       ",\"en\":" +
+       (if b.en { "true" } else { "false" }) +
++      ",\"on\":" +
++      (if b.on { "true" } else { "false" }) +
+       "}"
+   }
+   s + "]"
+@@ -843,6 +872,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
+       sec: b.sec,
+     tone: b.tone,
+     en: b.en,
++    on: b.on,
+     })
+   }
+   out
+diff --git a/probe/lumen-moon/scroll.mbt b/probe/lumen-moon/scroll.mbt
+index 6c96865..af086d3 100644
+--- a/probe/lumen-moon/scroll.mbt
++++ b/probe/lumen-moon/scroll.mbt
+@@ -157,6 +157,7 @@ fn copy_box(b : Box, y : Int) -> Box {
+     sec: b.sec,
+     tone: b.tone,
+       en: b.en,
++    on: b.on,
+   }
+ }
+ 
+@@ -181,6 +182,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
+     sec: b.sec,
+     tone: b.tone,
+       en: b.en,
++    on: b.on,
+   }
+ }
+ 
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index 18fbc40..72a3fb2 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -1,6 +1,6 @@
+ {
+-  "apiVersion": "1.12.0",
+-  "note": "1.12.0 起：① `boxes` 多 `en`；② `dispatch` 多 `blocked`；③ `enabled: false` 的按钮会**吞掉点击**（不执行、不冒泡）——这三条都是宿主可观察的行为变化。宿主必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
++  "apiVersion": "1.13.0",
++  "note": "1.13.0（M2-K）：`boxes` 末位再加一个 `on`——「这个组件自己的开关是不是开着」。`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（方向与 `en` 相反：`en` 恒 true 表示「不拦」，`on` 恒 false 表示「没开」）。`on` 与 `sel` 是两件事：`sel` 同父互斥地选一项，`on` 可以全开。本版只做**声明侧初态 + 首帧画对**；点一下翻转要等 M2-L（新增 state 段与动词）。上一版 1.12.0（M2-J）：`boxes` 末位加 `en`（只有 Button 读 `enabled`）、`dispatchShape` 的 `handled` 后加 `blocked`（命中链上遇到 `en==false` 就地吞掉点击，不冒泡）。",
+   "exports": [
+     "lumen_version",
+     "lumen_render",
+@@ -17,7 +17,7 @@
+     "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
+     "deferred": "int",
+     "state": "string 这一帧使用的初态（`\"\"` 或 `hidden=a,b`）。来自源码里的 `visible: false`；宿主必须把它递回 lumen_dispatch，否则首次点击会把初始不可见的节点全放出来",
+-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind",
++    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型。",
+     "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
+   },
+   "hitShape": {
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 5625599..cb66ae9 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -765,6 +765,75 @@ for (const c of corpus) {
+   (cBad === 0 && cBoxes === 96 && cDis.length === 0)
+     ? ok(`18e 真语料无副作用：11 屏 0 拒绝、合计 ${cBoxes} 盒、无一个 en=false`)
+     : bad(`18e 误伤真语料：rejectedScreens=${cBad} boxes=${cBoxes} 禁用=${JSON.stringify(cDis).slice(0, 200)}`);
++
++  // 第 19 段 M2-K：`Checkbox.checked` / `Switch.on` 的首帧开关态
++  //     来历：`.csiv/exp_m2k3.mjs` 控制变量实测——同一 label 下 checked:true 与 false 的盒
++  //     **逐字节相同**，且绘制层把 Switch 永远画成「开着」。错误看不出来，因为看不出区别。
++  //     这一段只碰 JSON 字段与盒子自身，不做字符串计数（E55）。
++
++  // 19a 控制变量：只改 checked，两盒差异必须**只在** on
++  const m2kBoxes = (v) => JSON.parse(lumen_render([
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    `Checkbox { id: "cb", parent_id: "root", label: "同一句话", checked: ${v} }`,
++  ].join('\n'))).boxes.find((b) => b.id === 'cb');
++  const cbOn = m2kBoxes('true'), cbOff = m2kBoxes('false');
++  const diffKeys = Object.keys(cbOn).filter((k) => JSON.stringify(cbOn[k]) !== JSON.stringify(cbOff[k]));
++  (cbOn.on === true && cbOff.on === false && diffKeys.length === 1 && diffKeys[0] === 'on')
++    ? ok(`19a 控制变量：勾上/没勾的两个盒只有 on 不同（差异键=${diffKeys.join(',')}）`)
++    : bad(`19a 差异不止 on 或 on 没生效：${JSON.stringify([cbOn.on, cbOff.on, diffKeys]).slice(0, 260)}`);
++
++  // 19b Switch 的开关必须可辨，且不写时是「关」（默认开是最危险的默认）
++  const swBoxes = (v) => JSON.parse(lumen_render([
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    `Switch { id: "sw", parent_id: "root", label: "同一句话"${v} }`,
++  ].join('\n'))).boxes.find((b) => b.id === 'sw');
++  const swOn = swBoxes(', on: true'), swOff = swBoxes(', on: false'), swNone = swBoxes('');
++  (swOn.on === true && swOff.on === false && swNone.on === false)
++    ? ok(`19b Switch 三态：on:true → true、on:false → false、不写 → false（默认关）`)
++    : bad(`19b Switch 开关态有误：${JSON.stringify([swOn.on, swOff.on, swNone.on])}`);
++
++  // 19c 非 Checkbox/Switch 恒 false（方向与 en 相反：en 恒 true 是「不拦」，on 恒 false 是「没开」）
++  const plainSrc = [
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    'Text { id: "t", parent_id: "root", text: "文字" }',
++    'Button { id: "b", parent_id: "root", label: "按钮", enabled: true }',
++    'ListTile { id: "l", parent_id: "root", title: "行" }',
++  ].join('\n');
++  const plainBoxes = JSON.parse(lumen_render(plainSrc)).boxes;
++  const badOn = plainBoxes.filter((b) => b.kind !== 'Checkbox' && b.kind !== 'Switch' && b.on !== false);
++  (badOn.length === 0 && plainBoxes.length === 4)
++    ? ok(`19c on 口径：非 Checkbox/Switch 恒 false（${plainBoxes.length} 盒都 false）`)
++    : bad(`19c on 对非开关组件不是 false：${JSON.stringify(badOn.map((b) => [b.id, b.on])).slice(0, 200)}`);
++
++  // 19d 两个 checked 同时成立合法（开关可以全开，不许被 selected 的同父互斥误伤）
++  const bothSrc = [
++    'Column { id: "root", spacing: 8 }',
++    'Checkbox { id: "a", parent_id: "root", label: "A", checked: true }',
++    'Checkbox { id: "b", parent_id: "root", label: "B", checked: true }',
++  ].join('\n');
++  const both = JSON.parse(lumen_render(bothSrc));
++  (both.rejected === 0 && both.boxes.filter((b) => b.id === 'a' || b.id === 'b').every((b) => b.on === true))
++    ? ok(`19d 两个 checked 同时成立：rejected=0，a/b 都 on=true（不被 selected 分组误伤）`)
++    : bad(`19d checked 被误伤：${JSON.stringify([both.rejected, both.diags, both.boxes.map((b) => [b.id, b.on])]).slice(0, 240)}`);
++
++  // 19e 真语料零副作用：11 屏仍 0 拒绝、96 盒、全部 on=false（语料零 checked/on）
++  let kBad = 0, kBoxes = 0, kOn = [];
++  for (const c of corpus) {
++    const r = JSON.parse(lumen_render(c.source));
++    kBoxes += r.boxes.length;
++    if (r.rejected !== 0) kBad += 1;
++    for (const b of r.boxes) if (b.on !== false) kOn.push(`${c.name}:${b.id}`);
++  }
++  (kBad === 0 && kBoxes === 96 && kOn.length === 0)
++    ? ok(`19e 真语料无副作用：11 屏 0 拒绝、合计 ${kBoxes} 盒、无一个 on=true`)
++    : bad(`19e 误伤真语料：rejectedScreens=${kBad} boxes=${kBoxes} on=${JSON.stringify(kOn).slice(0, 160)}`);
++
++  // 19f 版本必须对得上契约（防止「改了形状没升版本」）
++  const contract = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
++  const verNow = JSON.parse(lumen_render('Column { id: "r" }')).version;
++  (verNow === contract.apiVersion)
++    ? ok(`19f 版本一致：render 回包 ${verNow} == 契约 ${contract.apiVersion}`)
++    : bad(`19f 版本不一致：render=${verNow} 契约=${contract.apiVersion}`);
+ }
+ 
+ console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+diff --git a/tools/check_paint.py b/tools/check_paint.py
+index 4f742af..100c3f3 100644
+--- a/tools/check_paint.py
++++ b/tools/check_paint.py
+@@ -26,10 +26,6 @@ CSIV = ROOT / ".csiv"
+ BOXJSON = CSIV / "en_tones_boxes.json"
+ PNG = ROOT / "assets" / "render" / "enabled_pillow.png"
+ 
+-DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
+-DANGER = (220, 38, 38)
+-PRIMARY = (37, 99, 235)
+-
+ SRC = "\n".join([
+     'Column { id: "root", spacing: 10, padding: 16 }',
+     'Row { id: "r_dan", parent_id: "root", spacing: 8 }',
+@@ -38,8 +34,19 @@ SRC = "\n".join([
+     'Row { id: "r_pri", parent_id: "root", spacing: 8 }',
+     'Button { id: "pri_on", parent_id: "r_pri", label: "提交" }',
+     'Button { id: "pri_off", parent_id: "r_pri", label: "提交·禁用", enabled: false }',
++    # M2-K：开关态四态（Checkbox 勾/空 × Switch 开/关）
++    'Checkbox { id: "cb_on", parent_id: "root", label: "勾上", checked: true }',
++    'Checkbox { id: "cb_off", parent_id: "root", label: "没勾", checked: false }',
++    'Switch { id: "sw_on", parent_id: "root", label: "开着", on: true }',
++    'Switch { id: "sw_off", parent_id: "root", label: "关着", on: false }',
+ ])
+ 
++DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
++DANGER = (220, 38, 38)
++PRIMARY = (37, 99, 235)
++TRACK_OFF = (203, 213, 225)  # 关态轨道色，与 lumen_canvas.js 的 LINE 同值
++WHITE = (255, 255, 255)
++
+ NEAR_TOL = 26
+ 
+ 
+@@ -90,6 +97,18 @@ def main():
+         ("禁用 Danger 不再是红", not near(px("dan_off"), DANGER, 60)),
+         ("可用 Primary 仍是蓝底", near(px("pri_on"), PRIMARY)),
+         ("禁用 Primary 是灰底", near(px("pri_off"), DIS_BG)),
++        # M2-K：Checkbox 方框 —— 勾上时主色填充，没勾时白底（不是主色）
++        #     取左上角内侧 (3,12)：避开白勾（勾线在相对 y 4.5~11.5、x 3.5~12.5 那一带）
++        ("Checkbox 勾上是主色填充", near(px("cb_on", 3, 12), PRIMARY)),
++        ("Checkbox 没勾不是主色", not near(px("cb_off", 8, 16), PRIMARY, 60)),
++        # M2-K：Switch 轨道 —— 开是主色，关是灰。
++        #     关态圆钮在左(x+2..x+22)，所以灰轨道要取右端 x+36；开态反之取左端 x+4。
++        ("Switch 开着是主色轨道", near(px("sw_on", 4, 16), PRIMARY)),
++        ("Switch 关着是灰轨道", near(px("sw_off", 36, 16), TRACK_OFF)),
++        ("Switch 关着不是主色", not near(px("sw_off", 36, 16), PRIMARY, 60)),
++        # 圆钮位置反过来（开在右、关在左）——这条是「看得出区别」的最终判据
++        ("Switch 开着圆钮在右", near(px("sw_on", 28, 16), WHITE, 20)),
++        ("Switch 关着圆钮在左", near(px("sw_off", 8, 16), WHITE, 20)),
+     ]
+     bad = [n for n, ok in checks if not ok]
+     for n, ok in checks:
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index bccf26d..4c34fb3 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
+ 
+ # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
+ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 51,
++    "walkzzz/lumen-moon/cmd/api": 53,
+ }
+-DEFAULT_MIN_TESTS = 122
++DEFAULT_MIN_TESTS = 126
+ 
+ TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
+ 
+diff --git a/tools/gate.py b/tools/gate.py
+index 148c8b0..87c9e83 100644
+--- a/tools/gate.py
++++ b/tools/gate.py
+@@ -7,7 +7,7 @@
+ 七道（顺序即依赖顺序，前面的红了后面照跑，以便一次看全）：
+   1. moon test          库包 + cmd/api（真用例数）
+   2. check_tests.py     用例数基线（防止用例被删/包被漏收集）
+-  3. check_api.mjs      API 契约 18 段
++  3. check_api.mjs      API 契约 19 段
+   4. build_viewer.py    11 屏双后端盒数一致
+   5. check_pages.py     页面脚本顺序与自洽
+   6. check_ledger.py    台账派生视图不许比真相源少字段
+diff --git a/tools/paint_layout.py b/tools/paint_layout.py
+index 900d383..c882435 100644
+--- a/tools/paint_layout.py
++++ b/tools/paint_layout.py
+@@ -29,6 +29,9 @@ SECOND_BG = (238, 242, 255)
+ DIS_BG = (241, 245, 249)
+ DIS_INK = (148, 163, 184)
+ DIS_LINE = (203, 213, 225)
++# M2-K 关态轨道：必须与 lumen_canvas.js 的 LINE='#cbd5e1' 严格同值。
++# 注意 py 侧的 BORDER=(209,213,219) 是另一件事（描边），两者不同——照 BORDER 画会与 Canvas 差 6/2/6。
++TRACK_OFF = (203, 213, 225)
+ SEL = (79, 70, 229)
+ SEL_BG = (238, 238, 253)
+ WHITE = (255, 255, 255)
+@@ -114,15 +117,30 @@ def draw_box(d, b):
+         rounded(d, r, 9 * SCALE, fill=(239, 68, 68))
+         return
+     if k == "Checkbox":
++        # M2-K：`on` 决定勾不勾。原来这里永远画空框——`checked: true` 也是空框。
+         s = 16 * SCALE
+-        d.rectangle((x, y + (h - s) / 2, x + s, y + (h + s) / 2), outline=BORDER, width=2)
++        bx, by = x, y + (h - s) / 2
++        if b.get("on") is True:
++            d.rectangle((bx, by, bx + s, by + s), fill=PRIMARY)
++            # 白勾：两段折线，比任何字体里的 ✓ 都稳
++            d.line([(bx + 3.5 * SCALE, by + 8.5 * SCALE),
++                    (bx + 6.5 * SCALE, by + 11.5 * SCALE),
++                    (bx + 12.5 * SCALE, by + 4.5 * SCALE)],
++                   fill=WHITE, width=2 * SCALE, joint="curve")
++        else:
++            d.rectangle((bx, by, bx + s, by + s), outline=BORDER, width=2)
+         if label:
+             d.text((x + 22 * SCALE, y + (h - 16 * SCALE) / 2), label, font=font(14 * SCALE), fill=INK)
+         return
+     if k == "Switch":
++        # M2-K：`on` 决定开关。原来这里**永远画成开**——写 `on: false` 得到的是开，
++        # 而且没有任何视觉线索提示这不对（规格卡 §1 最狠那一条）。
+         cy = y + h / 2
+-        rounded(d, (x, cy - 12 * SCALE, x + 40 * SCALE, cy + 12 * SCALE), 12 * SCALE, fill=PRIMARY)
+-        d.ellipse((x + 18 * SCALE, cy - 10 * SCALE, x + 38 * SCALE, cy + 10 * SCALE), fill=WHITE)
++        on = b.get("on") is True
++        track = PRIMARY if on else TRACK_OFF
++        rounded(d, (x, cy - 12 * SCALE, x + 40 * SCALE, cy + 12 * SCALE), 12 * SCALE, fill=track)
++        knob_x = 18 * SCALE if on else 0
++        d.ellipse((x + knob_x + 2 * SCALE, cy - 10 * SCALE, x + knob_x + 22 * SCALE, cy + 10 * SCALE), fill=WHITE)
+         if label:
+             d.text((x + 48 * SCALE, cy - 8 * SCALE), label, font=font(14 * SCALE), fill=INK)
+         return

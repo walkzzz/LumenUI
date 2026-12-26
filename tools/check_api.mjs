@@ -765,6 +765,75 @@ for (const c of corpus) {
   (cBad === 0 && cBoxes === 96 && cDis.length === 0)
     ? ok(`18e 真语料无副作用：11 屏 0 拒绝、合计 ${cBoxes} 盒、无一个 en=false`)
     : bad(`18e 误伤真语料：rejectedScreens=${cBad} boxes=${cBoxes} 禁用=${JSON.stringify(cDis).slice(0, 200)}`);
+
+  // 第 19 段 M2-K：`Checkbox.checked` / `Switch.on` 的首帧开关态
+  //     来历：`.csiv/exp_m2k3.mjs` 控制变量实测——同一 label 下 checked:true 与 false 的盒
+  //     **逐字节相同**，且绘制层把 Switch 永远画成「开着」。错误看不出来，因为看不出区别。
+  //     这一段只碰 JSON 字段与盒子自身，不做字符串计数（E55）。
+
+  // 19a 控制变量：只改 checked，两盒差异必须**只在** on
+  const m2kBoxes = (v) => JSON.parse(lumen_render([
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    `Checkbox { id: "cb", parent_id: "root", label: "同一句话", checked: ${v} }`,
+  ].join('\n'))).boxes.find((b) => b.id === 'cb');
+  const cbOn = m2kBoxes('true'), cbOff = m2kBoxes('false');
+  const diffKeys = Object.keys(cbOn).filter((k) => JSON.stringify(cbOn[k]) !== JSON.stringify(cbOff[k]));
+  (cbOn.on === true && cbOff.on === false && diffKeys.length === 1 && diffKeys[0] === 'on')
+    ? ok(`19a 控制变量：勾上/没勾的两个盒只有 on 不同（差异键=${diffKeys.join(',')}）`)
+    : bad(`19a 差异不止 on 或 on 没生效：${JSON.stringify([cbOn.on, cbOff.on, diffKeys]).slice(0, 260)}`);
+
+  // 19b Switch 的开关必须可辨，且不写时是「关」（默认开是最危险的默认）
+  const swBoxes = (v) => JSON.parse(lumen_render([
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    `Switch { id: "sw", parent_id: "root", label: "同一句话"${v} }`,
+  ].join('\n'))).boxes.find((b) => b.id === 'sw');
+  const swOn = swBoxes(', on: true'), swOff = swBoxes(', on: false'), swNone = swBoxes('');
+  (swOn.on === true && swOff.on === false && swNone.on === false)
+    ? ok(`19b Switch 三态：on:true → true、on:false → false、不写 → false（默认关）`)
+    : bad(`19b Switch 开关态有误：${JSON.stringify([swOn.on, swOff.on, swNone.on])}`);
+
+  // 19c 非 Checkbox/Switch 恒 false（方向与 en 相反：en 恒 true 是「不拦」，on 恒 false 是「没开」）
+  const plainSrc = [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Text { id: "t", parent_id: "root", text: "文字" }',
+    'Button { id: "b", parent_id: "root", label: "按钮", enabled: true }',
+    'ListTile { id: "l", parent_id: "root", title: "行" }',
+  ].join('\n');
+  const plainBoxes = JSON.parse(lumen_render(plainSrc)).boxes;
+  const badOn = plainBoxes.filter((b) => b.kind !== 'Checkbox' && b.kind !== 'Switch' && b.on !== false);
+  (badOn.length === 0 && plainBoxes.length === 4)
+    ? ok(`19c on 口径：非 Checkbox/Switch 恒 false（${plainBoxes.length} 盒都 false）`)
+    : bad(`19c on 对非开关组件不是 false：${JSON.stringify(badOn.map((b) => [b.id, b.on])).slice(0, 200)}`);
+
+  // 19d 两个 checked 同时成立合法（开关可以全开，不许被 selected 的同父互斥误伤）
+  const bothSrc = [
+    'Column { id: "root", spacing: 8 }',
+    'Checkbox { id: "a", parent_id: "root", label: "A", checked: true }',
+    'Checkbox { id: "b", parent_id: "root", label: "B", checked: true }',
+  ].join('\n');
+  const both = JSON.parse(lumen_render(bothSrc));
+  (both.rejected === 0 && both.boxes.filter((b) => b.id === 'a' || b.id === 'b').every((b) => b.on === true))
+    ? ok(`19d 两个 checked 同时成立：rejected=0，a/b 都 on=true（不被 selected 分组误伤）`)
+    : bad(`19d checked 被误伤：${JSON.stringify([both.rejected, both.diags, both.boxes.map((b) => [b.id, b.on])]).slice(0, 240)}`);
+
+  // 19e 真语料零副作用：11 屏仍 0 拒绝、96 盒、全部 on=false（语料零 checked/on）
+  let kBad = 0, kBoxes = 0, kOn = [];
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    kBoxes += r.boxes.length;
+    if (r.rejected !== 0) kBad += 1;
+    for (const b of r.boxes) if (b.on !== false) kOn.push(`${c.name}:${b.id}`);
+  }
+  (kBad === 0 && kBoxes === 96 && kOn.length === 0)
+    ? ok(`19e 真语料无副作用：11 屏 0 拒绝、合计 ${kBoxes} 盒、无一个 on=true`)
+    : bad(`19e 误伤真语料：rejectedScreens=${kBad} boxes=${kBoxes} on=${JSON.stringify(kOn).slice(0, 160)}`);
+
+  // 19f 版本必须对得上契约（防止「改了形状没升版本」）
+  const contract = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+  const verNow = JSON.parse(lumen_render('Column { id: "r" }')).version;
+  (verNow === contract.apiVersion)
+    ? ok(`19f 版本一致：render 回包 ${verNow} == 契约 ${contract.apiVersion}`)
+    : bad(`19f 版本不一致：render=${verNow} 契约=${contract.apiVersion}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

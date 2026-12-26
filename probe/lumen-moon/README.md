@@ -533,3 +533,95 @@ FAIL 18c 禁用元素把事件漏给了父容器：["del",false,true,"card","hid
 
 
 
+
+## M2-K `Checkbox.checked` / `Switch.on`：组件第一次有「状态」（API 1.13.0）
+
+M2-J 的病是「字段没被执行」，M2-K 的病更重一层：**组件整体只有静态外观，没有状态**。
+
+`.csiv/exp_m2k_scan.py` 先扫了一遍语料：`Tabs` / `Checkbox` / `Switch` 在 11 屏里 **0 处使用**
+（`active` / `checked` / `on` 各 0 次）。再用 `.csiv/exp_m2k.mjs` 证明这三个组件**布局是正常的**
+（`Tabs` 328×40 满宽、`Checkbox`/`Switch` 140×32、对照 `Button` 120×44）——所以不是「坏了」，
+是「从来没人碰过」。
+
+控制变量实验 `.csiv/exp_m2k3.mjs` 给出四条事实：
+
+    Checkbox: true vs false → 盒完全相同？ true
+    Switch:   true vs false → 盒完全相同？ true
+    三者 state 都是 ""
+
+盒表字段 `id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en` —— 没有 `on`。
+点三个组件：`handler=""`、`handled=false`、`state=""`。
+
+最狠的是绘制层：`case 'Switch'` **没有任何分支读 `on`**，写 `on: false` 得到的是开（蓝底+白圆在右）。
+这个组件从第一天起就只能表达一个状态，而它看起来「正常」——因为它画出来的就是你想要的一半。
+
+### 做了什么
+
+1. `Box.on : Bool`，注释写明「方向与 `en` 相反：`en` 恒 `true` 是「不拦」，`on` 恒 `false` 是「没开」；
+   与 `sel` 也不同，`sel` 同父互斥、`on` 可以全开」
+2. `fn on_of(node)`：`Checkbox` 读 `checked`、`Switch` 读 `on`、其余恒 `false`，只有 `"true"` 才算开
+3. 进 `layout_json` 末位（`boxes` 字段序 `…,tone,en,on`）
+4. 三处重建（`mark_selected`、`copy_box`、`with_view`）各补 `on: b.on`——不补的话滚一下或选中就丢
+5. 两侧绘制层按 `b.on` 分派：Checkbox 主色方块 + 两段折线白勾 / 空框；Switch 主色轨道 + 圆在右 / 灰轨道 + 圆在左
+6. 门禁第 19 段六条（19a–19f）+ 第 7 道 `check_paint` 扩到四态（12 项）
+
+### 为什么默认必须是「关」（E60）
+
+`Switch` 本来就永远画成开。如果初态再默认 `true`，这个缺陷就**永远不可见**——
+写不写 `on` 都得到开，门禁也没法区分「默认对」和「默认错」。
+所以 `on_of` 对没写的情况返回 `false`，门禁 19b 专门断言「不写 → false」。
+**默认开是最危险的默认**：它让「用户忘了开启」这种最常见的输入直接得到错误结果，而且看不出来。
+
+### 变异检验必须穿过「构建」这道真实的门（D36 / E62）
+
+首轮 `mut_m2k.py` 报 `CAUGHT 4/4`，看着很漂亮——但细看每一行：
+
+    MUT-1 → moon test 抓的（m2k_wbtest.mbt:19）
+    MUT-2 → moon test 抓的（m2k_wbtest.mbt:17）
+    MUT-3 → moon test 抓的
+    MUT-4 → check_paint 抓的
+
+`check_api` **一条都没抓到**。原因：它读的是构建产物 `assets/render/lumen_api.js`，不是源码。
+改 `layout.mbt` 不重建，门禁根本看不见变异。
+
+如果停在 `CAUGHT 4/4` 就收工，第 19 段的六条断言在这段等于**没人验过**。
+修法：变异脚本里加 `rebuild(path)`，落在 `probe/lumen-moon/**` 下就先构建两个 target 再拷产物。
+加完后 MUT-1/2 立刻改由 19a 抓住，且两者输出**可区分**：
+
+    MUT-1 → FAIL 19a 差异不止 on 或 on 没生效：[true,true,[]]
+    MUT-2 → FAIL 19a 差异不止 on 或 on 没生效：[false,false,[]]
+
+这条的普适形态：**变异被「另一道门」抓住，不等于「这道门有效」**。
+
+### 两侧色值要逐字节同表（E61）
+
+py 侧原本没有 `LINE` 常量，最接近的是 `BORDER=(209,213,219)`，canvas 的 `LINE` 是
+`#cbd5e1`=(203,213,225)。差 6/2/6，肉眼完全看不出。第一版图省事写 `… else LINE` 直接 `NameError`；
+要是当时「就近」改成 `BORDER`，带颜色比对的像素断言会全部静默偏色，而画面看上去正常。
+最终显式加 `TRACK_OFF=(203,213,225)` 并注明与 js 的 `LINE` 同值。
+
+### 读像素的判据，取点前先想清楚盒子会画出什么
+
+`check_paint` 新增六项，首轮红三项，全是**判据自己站错位置**：
+
+- 「Checkbox 勾上是主色填充」取 `(8,16)` —— 正好压在白勾的线上
+- 「Switch 关着是灰轨道」取 `(6,16)` —— 关态白圆钮占 `x+2..x+22`，这一枪打在圆钮里
+- 「Switch 关着圆钮在左」写成 `near(...) is False` —— 实际就该是白，方向写反
+
+盲取中央 = 大概率戳到标签或图形主体。**任何读像素的断言，取点前先在脑子里过一遍这个盒子画成什么样。**
+
+### 本段数字
+
+- `moon test` **126/126**、`cmd/api` **53/53**
+- `check_api` **19 段 RESULT OK**、`check_paint` **12 项红 0**、`gate.py` **7 道全绿**
+- 11 屏 **96 盒、0 拒绝**（语料零 `checked`/`on`，19e 钉住「本段零几何改动」）
+- 变异 **4/4 CAUGHT**，四处各有专属判据
+- 度量 `p=0.2222` `c=1.0` `d=5.8` `e=0.0` `τ=0.0209` → **`H=0.2181 healthy`**
+
+### 这一族还没做
+
+- **点一下翻转**：`dispatch` 对 `Checkbox`/`Switch` 仍 `handled=false`。要新增 state 第五段与动词
+  （`check`/`uncheck`/`togglecheck`），规划为 M2-L
+- **`Tabs.active`**：它是索引，要表达「第 N 段高亮」必须先有「段」实体，而盒表里 `Tabs` 是单盒——
+  做它等于先改 `Tabs` 的布局模型（牵动几何/命中/裁剪/滚动），另一个量级
+- **`on_change`** 的绑定执行、`Slider.value`、`ProgressBar` 的进度值、`tone4` 未接

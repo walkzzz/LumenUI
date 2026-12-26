@@ -29,6 +29,9 @@ SECOND_BG = (238, 242, 255)
 DIS_BG = (241, 245, 249)
 DIS_INK = (148, 163, 184)
 DIS_LINE = (203, 213, 225)
+# M2-K 关态轨道：必须与 lumen_canvas.js 的 LINE='#cbd5e1' 严格同值。
+# 注意 py 侧的 BORDER=(209,213,219) 是另一件事（描边），两者不同——照 BORDER 画会与 Canvas 差 6/2/6。
+TRACK_OFF = (203, 213, 225)
 SEL = (79, 70, 229)
 SEL_BG = (238, 238, 253)
 WHITE = (255, 255, 255)
@@ -114,15 +117,30 @@ def draw_box(d, b):
         rounded(d, r, 9 * SCALE, fill=(239, 68, 68))
         return
     if k == "Checkbox":
+        # M2-K：`on` 决定勾不勾。原来这里永远画空框——`checked: true` 也是空框。
         s = 16 * SCALE
-        d.rectangle((x, y + (h - s) / 2, x + s, y + (h + s) / 2), outline=BORDER, width=2)
+        bx, by = x, y + (h - s) / 2
+        if b.get("on") is True:
+            d.rectangle((bx, by, bx + s, by + s), fill=PRIMARY)
+            # 白勾：两段折线，比任何字体里的 ✓ 都稳
+            d.line([(bx + 3.5 * SCALE, by + 8.5 * SCALE),
+                    (bx + 6.5 * SCALE, by + 11.5 * SCALE),
+                    (bx + 12.5 * SCALE, by + 4.5 * SCALE)],
+                   fill=WHITE, width=2 * SCALE, joint="curve")
+        else:
+            d.rectangle((bx, by, bx + s, by + s), outline=BORDER, width=2)
         if label:
             d.text((x + 22 * SCALE, y + (h - 16 * SCALE) / 2), label, font=font(14 * SCALE), fill=INK)
         return
     if k == "Switch":
+        # M2-K：`on` 决定开关。原来这里**永远画成开**——写 `on: false` 得到的是开，
+        # 而且没有任何视觉线索提示这不对（规格卡 §1 最狠那一条）。
         cy = y + h / 2
-        rounded(d, (x, cy - 12 * SCALE, x + 40 * SCALE, cy + 12 * SCALE), 12 * SCALE, fill=PRIMARY)
-        d.ellipse((x + 18 * SCALE, cy - 10 * SCALE, x + 38 * SCALE, cy + 10 * SCALE), fill=WHITE)
+        on = b.get("on") is True
+        track = PRIMARY if on else TRACK_OFF
+        rounded(d, (x, cy - 12 * SCALE, x + 40 * SCALE, cy + 12 * SCALE), 12 * SCALE, fill=track)
+        knob_x = 18 * SCALE if on else 0
+        d.ellipse((x + knob_x + 2 * SCALE, cy - 10 * SCALE, x + knob_x + 22 * SCALE, cy + 10 * SCALE), fill=WHITE)
         if label:
             d.text((x + 48 * SCALE, cy - 8 * SCALE), label, font=font(14 * SCALE), fill=INK)
         return

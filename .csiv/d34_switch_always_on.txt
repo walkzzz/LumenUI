@@ -1,0 +1,40 @@
+# M2-K / D34：Switch 永远画成「开着」
+
+## 现象
+
+`.csiv/exp_m2k3.mjs` 控制变量：同一 label、只改 `on`：
+
+    Switch: true vs false → 盒完全相同？ true
+
+盒表字段 `id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en` —— 压根没有 `on`。
+点它：`handler=""`、`handled=false`、`state=""`。
+
+更狠的是绘制层 `assets/render/lumen_canvas.js` 的 `case 'Switch'`：
+
+    rr(ctx, x, cy - 12 * S, 40 * S, 24 * S, 12 * S, PRIMARY);
+    ctx.arc(x + 28 * S, cy, 10 * S, 0, Math.PI * 2);
+
+**没有任何分支读 `on`**。写 `on: false` 得到的是开：蓝底 + 白圆在右。
+也就是说这个组件从第一天起就只能表达一个状态，而它看起来「正常」——
+因为它画出来的就是你想要的一半，另一半根本不存在。
+
+## 判据为什么没拦
+
+`09_tabs` 那一屏用的是 `Row` + 三个 `Button` 手搓的分段控件，真实的 `Tabs`/`Checkbox`/`Switch`
+在 11 屏语料里 **0 处使用**（`.csiv/exp_m2k_scan.py`：`checked`/`on`/`active` 各 0 次）。
+没有用例碰它，就没有判据守它。
+
+## 修法
+
+1. `Box.on : Bool` + `fn on_of(node)`（`Checkbox` 读 `checked`、`Switch` 读 `on`、其余恒 false）
+2. 进 `layout_json` 末位
+3. 两侧绘制层都按 `b.on` 分支：Checkbox 主色方块 + 白勾 / 空框；Switch 主色轨道 + 圆在右 / 灰轨道 + 圆在左
+4. 判据：`check_api` 19a（控制变量只有 `on` 差）+ 19b（不写默认关）+ `check_paint` 四态像素
+
+## 为什么必须两侧一起改
+
+同 M2-J 的 E58：`lumen_canvas.js` 与 `paint_layout.py` 是两张独立的画法表。
+只改一侧，另一侧静默漂移，而两侧各自的用例都还是绿的——
+`check_paint.py` 读 Pillow 画的像素，就是为了钉住这一层。
+本轮实测就撞到一次：py 侧原本没有 `LINE` 常量，最接近的 `BORDER=(209,213,219)`
+与 canvas 的 `#cbd5e1`=(203,213,225) 差 6/2/6，照 BORDER 画就是两侧不同色。

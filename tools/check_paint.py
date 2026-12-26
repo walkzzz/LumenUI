@@ -26,10 +26,6 @@ CSIV = ROOT / ".csiv"
 BOXJSON = CSIV / "en_tones_boxes.json"
 PNG = ROOT / "assets" / "render" / "enabled_pillow.png"
 
-DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
-DANGER = (220, 38, 38)
-PRIMARY = (37, 99, 235)
-
 SRC = "\n".join([
     'Column { id: "root", spacing: 10, padding: 16 }',
     'Row { id: "r_dan", parent_id: "root", spacing: 8 }',
@@ -38,7 +34,18 @@ SRC = "\n".join([
     'Row { id: "r_pri", parent_id: "root", spacing: 8 }',
     'Button { id: "pri_on", parent_id: "r_pri", label: "提交" }',
     'Button { id: "pri_off", parent_id: "r_pri", label: "提交·禁用", enabled: false }',
+    # M2-K：开关态四态（Checkbox 勾/空 × Switch 开/关）
+    'Checkbox { id: "cb_on", parent_id: "root", label: "勾上", checked: true }',
+    'Checkbox { id: "cb_off", parent_id: "root", label: "没勾", checked: false }',
+    'Switch { id: "sw_on", parent_id: "root", label: "开着", on: true }',
+    'Switch { id: "sw_off", parent_id: "root", label: "关着", on: false }',
 ])
+
+DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
+DANGER = (220, 38, 38)
+PRIMARY = (37, 99, 235)
+TRACK_OFF = (203, 213, 225)  # 关态轨道色，与 lumen_canvas.js 的 LINE 同值
+WHITE = (255, 255, 255)
 
 NEAR_TOL = 26
 
@@ -90,6 +97,18 @@ def main():
         ("禁用 Danger 不再是红", not near(px("dan_off"), DANGER, 60)),
         ("可用 Primary 仍是蓝底", near(px("pri_on"), PRIMARY)),
         ("禁用 Primary 是灰底", near(px("pri_off"), DIS_BG)),
+        # M2-K：Checkbox 方框 —— 勾上时主色填充，没勾时白底（不是主色）
+        #     取左上角内侧 (3,12)：避开白勾（勾线在相对 y 4.5~11.5、x 3.5~12.5 那一带）
+        ("Checkbox 勾上是主色填充", near(px("cb_on", 3, 12), PRIMARY)),
+        ("Checkbox 没勾不是主色", not near(px("cb_off", 8, 16), PRIMARY, 60)),
+        # M2-K：Switch 轨道 —— 开是主色，关是灰。
+        #     关态圆钮在左(x+2..x+22)，所以灰轨道要取右端 x+36；开态反之取左端 x+4。
+        ("Switch 开着是主色轨道", near(px("sw_on", 4, 16), PRIMARY)),
+        ("Switch 关着是灰轨道", near(px("sw_off", 36, 16), TRACK_OFF)),
+        ("Switch 关着不是主色", not near(px("sw_off", 36, 16), PRIMARY, 60)),
+        # 圆钮位置反过来（开在右、关在左）——这条是「看得出区别」的最终判据
+        ("Switch 开着圆钮在右", near(px("sw_on", 28, 16), WHITE, 20)),
+        ("Switch 关着圆钮在左", near(px("sw_off", 8, 16), WHITE, 20)),
     ]
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:

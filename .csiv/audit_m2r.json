@@ -1,5 +1,5 @@
 {
- "version": "1.19.0",
+ "version": "1.26.0",
  "rows": [
   {
    "kind": "Column",
@@ -44,8 +44,12 @@
   {
    "kind": "Row",
    "field": "align",
-   "status": "BLIND",
-   "val": "TopLeft/TopCenter"
+   "status": "VISION",
+   "val": "TopLeft/TopCenter",
+   "at": "c1",
+   "keys": [
+    "x"
+   ]
   },
   {
    "kind": "Row",
@@ -127,14 +131,22 @@
   {
    "kind": "Text",
    "field": "weight",
-   "status": "BLIND",
-   "val": "100/900"
+   "status": "VISION",
+   "val": "100/900",
+   "at": "k",
+   "keys": [
+    "wt"
+   ]
   },
   {
    "kind": "Text",
    "field": "color",
-   "status": "BLIND",
-   "val": "Named(\"primary\")/Named(\"danger\")"
+   "status": "VISION",
+   "val": "Named(\"primary\")/Named(\"danger\")",
+   "at": "k",
+   "keys": [
+    "ink"
+   ]
   },
   {
    "kind": "Text",
@@ -201,14 +213,22 @@
   {
    "kind": "Image",
    "field": "fit",
-   "status": "BLIND",
-   "val": "Cover/Contain"
+   "status": "VISION",
+   "val": "Cover/Contain",
+   "at": "k",
+   "keys": [
+    "fit"
+   ]
   },
   {
    "kind": "Image",
    "field": "radius",
-   "status": "BLIND",
-   "val": "3/100"
+   "status": "VISION",
+   "val": "3/100",
+   "at": "k",
+   "keys": [
+    "radius"
+   ]
   },
   {
    "kind": "Divider",
@@ -223,8 +243,12 @@
   {
    "kind": "Divider",
    "field": "color",
-   "status": "BLIND",
-   "val": "Named(\"primary\")/Named(\"danger\")"
+   "status": "VISION",
+   "val": "Named(\"primary\")/Named(\"danger\")",
+   "at": "k",
+   "keys": [
+    "ink"
+   ]
   },
   {
    "kind": "Divider",
@@ -245,14 +269,22 @@
   {
    "kind": "ListTile",
    "field": "subtitle",
-   "status": "BLIND",
-   "val": "\"换一个文本\"/\"再换一个\""
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "sub"
+   ]
   },
   {
    "kind": "ListTile",
    "field": "trailing",
-   "status": "BLIND",
-   "val": "\"换一个文本\"/\"再换一个\""
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "tr"
+   ]
   },
   {
    "kind": "Dialog",
@@ -267,14 +299,22 @@
   {
    "kind": "Dialog",
    "field": "closable",
-   "status": "BLIND",
-   "val": "true/false"
+   "status": "VISION",
+   "val": "true/false",
+   "at": "k__close",
+   "keys": [
+    "*count*"
+   ]
   },
   {
    "kind": "Dialog",
    "field": "mask",
-   "status": "BLIND",
-   "val": "true/false"
+   "status": "VISION",
+   "val": "true/false",
+   "at": "k",
+   "keys": [
+    "mask"
+   ]
   },
   {
    "kind": "Dialog",
@@ -389,8 +429,12 @@
   {
    "kind": "Icon",
    "field": "color",
-   "status": "BLIND",
-   "val": "Named(\"primary\")/Named(\"danger\")"
+   "status": "VISION",
+   "val": "Named(\"primary\")/Named(\"danger\")",
+   "at": "k",
+   "keys": [
+    "ink"
+   ]
   },
   {
    "kind": "Checkbox",

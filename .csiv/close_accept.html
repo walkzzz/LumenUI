@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-X Dialog.closable 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1240px; }
+  #grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-X · <code>Dialog.closable</code> 的叉是一个<b>能被命中的盒</b>，且命中顺序 = 绘制顺序</h1>
+<p class="sub">六格对照。第 1 格不写 <code>closable</code>（没有叉）、第 2 格 <code>closable: true</code>（标题行右端一个灰叉）、第 3 格在对话框里再放后代（<code>depth=2</code> 的按钮就在叉下方，叉必须仍在上层且能命中）、第 4 格是真实语料 <code>05_dialog</code>（叉正压在 <code>row1</code> 上面——这一格同时是 E94 的现场）、第 5 格是同屏的「点叉前」、第 6 格是「点叉后」（对话框消失，露出被它盖住的背景行）。右下角 <code>out</code> 里给出该屏的命中与分派结论。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const base = [
+    'Column { id: "root", padding: 14, spacing: 8, width: Px(360) }',
+    'Text { id: "t1", parent_id: "root", text: "背景：普通内容", size: 14 }',
+    'Text { id: "t2", parent_id: "root", text: "背景：第二行", size: 14 }',
+  ];
+
+  const cases = [];
+  const notes = [];
+
+  // 1 不写 closable
+  cases.push(['① 不写 closable — 没有叉', base.concat([
+    'Dialog { id: "d", parent_id: "root", title: "确认删除？" }',
+    'Text { id: "body", parent_id: "d", text: "操作不可撤销", size: 14 }',
+  ]).join('\n')]);
+
+  // 2 closable: true
+  cases.push(['② closable: true — 右上角一个灰叉', base.concat([
+    'Dialog { id: "d", parent_id: "root", title: "确认删除？", closable: true, on_close: "hide:d" }',
+    'Text { id: "body", parent_id: "d", text: "操作不可撤销", size: 14 }',
+  ]).join('\n')]);
+
+  // 3 depth=2 后代压到右端
+  cases.push(['③ 对话框里有后代 — 叉仍在上层', base.concat([
+    'Dialog { id: "d", parent_id: "root", title: "确认删除？", closable: true, on_close: "hide:d" }',
+    'Row { id: "acts", parent_id: "d" }',
+    'Button { id: "ok", parent_id: "acts", label: "确定，我要删掉它", width: Px(220) }',
+  ]).join('\n')]);
+
+  // 4 真实语料
+  const corpus = JSON.parse(window.lumen_corpus());
+  const s5 = corpus.find((s) => s.name === '05_dialog');
+  cases.push(['④ 真实语料 05_dialog — 叉压在 row1 上', s5.source]);
+
+  // 5 / 6 点叉前 / 点叉后
+  const r5 = JSON.parse(window.lumen_render(s5.source));
+  const c5 = r5.boxes.find((b) => b.kind === 'Close');
+  const hit5 = JSON.parse(window.lumen_hittest(s5.source, c5.x + 12, c5.y + 12));
+  const hit20 = JSON.parse(window.lumen_hittest(s5.source, 20, 20));
+  const d6 = JSON.parse(window.lumen_dispatch(s5.source, '', c5.x + 12, c5.y + 12));
+
+  const screens = [], lines = [];
+  let boxes = 0, rejected = 0, closes = 0;
+  for (const [name, src] of cases) {
+    const d = JSON.parse(window.lumen_render(src));
+    boxes += d.boxes.length;
+    rejected += d.rejected;
+    closes += d.boxes.filter((b) => b.kind === 'Close').length;
+    screens.push({ screen: name, boxes: d.boxes });
+  }
+  // 5 / 6 直接复用已算好的盒表（同一份语料，不重复 render）
+  screens.push({ screen: '⑤ 点叉前（(20,20) 现在给 confirm）', boxes: r5.boxes });
+  boxes += r5.boxes.length;
+  closes += r5.boxes.filter((b) => b.kind === 'Close').length;
+  screens.push({ screen: '⑥ 点叉后（对话框已关，露出 row1/row2）', boxes: d6.boxes });
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.unshift('');
+  lines.unshift('屏数 ' + screens.length + ' · 盒合计 ' + boxes + ' · 拒绝 ' + rejected
+    + ' · 带叉的盒 ' + closes + ' · API ' + window.lumen_version());
+  const cdesc = c5 ? `(${c5.x},${c5.y},${c5.w},${c5.h})` : '(无)';
+  lines.splice(1, 0,
+    `叉盒 d__close = ${c5 ? c5.id : ''} ${cdesc}；hit((20,20)) = ${hit20.id}；hit(叉心) = ${hit5.id}` +
+    `；点叉 → handled=${d6.handled} action="${d6.action}" state="${d6.state}"，回包剩 ${d6.boxes.length} 盒`);
+  lines.splice(2, 0,
+    'E94：命中顺序 = 盒表顺序。改前 hit((20,20)) 给 row1（被 confirm 盖着的行），改后给 confirm；' +
+    '叉本身是叠在 confirm 之上的第 9 个盒，所以它接得住点击。');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

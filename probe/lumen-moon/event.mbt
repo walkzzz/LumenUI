@@ -960,7 +960,30 @@ pub fn dispatch(
           }
         }
       }
-      let (handler, action) = find_handler(visible, path)
+      // M2-X：`×` 是合成盒，它自己不带任何声明——动作写在它的父 Dialog 的 `on_close` 上。
+      //
+      // 为什么不给盒加第 29 个字段 `act`：`on_close` 已经在节点上，`dispatch` 手里就有 `nodes`，
+      // 搬进盒里是一次**纯冗余的传播**，代价是 96 个盒的逐字节形态全动一遍、5 处盒复制点全补，
+      // 收益为零。E86 的反面正是这条：补字段必须先证明「不补就做不到」。
+      //
+      // 为什么 `handler` 报叉自己的 id 而不是 Dialog 的 id：`handler` 的语义是「谁接住了这一下」，
+      // 用户点的是叉。对话框因此被关掉是 `action` 的效果。分开才问得清
+      // 「叉被点了但没关」与「对话框自己接了点击」。
+      let (handler, action) = if h.kind == "Close" {
+        let mut act = ""
+        for n in visible {
+          if n.id == h.parent {
+            act = str_field(n.fields, "on_close")
+          }
+        }
+        if act == "" {
+          ("", "")
+        } else {
+          (h.id, act)
+        }
+      } else {
+        find_handler(visible, path)
+      }
       let (handled, next_raw) = if handler == "" {
         // 没有 on_tap：翻转本身已经算「处理了」（toggled），否则才是真的什么也没做
         (toggled, st_after_change)

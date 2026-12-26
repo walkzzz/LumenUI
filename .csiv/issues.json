@@ -1,8 +1,8 @@
 {
-  "task_id": "M2W",
+  "task_id": "M2X",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T14:09:43Z",
+  "finished_at": "2026-12-26T14:32:50Z",
   "counts": {
     "blocker": 0,
     "major": 3,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 5,
-  "closed": 89,
+  "closed": 93,
   "closed_counts": {
     "blocker": 0,
-    "major": 47,
-    "minor": 42,
+    "major": 48,
+    "minor": 45,
     "nit": 0
   },
-  "total_all": 94,
+  "total_all": 98,
   "blocking": true,
   "issues": [
     {
@@ -1132,6 +1132,54 @@
       "status": "closed",
       "resolution": "补用例 A123/A124 绕过闸门钉 kind 守卫 + check_api 31i/31j 行为判据（导出 maskSplit 直接喂盒表）；重跑变异 10/10 CAUGHT",
       "closed_at": "2026-12-26T14:07:05Z"
+    },
+    {
+      "severity": "major",
+      "stage": "M2-X",
+      "summary": "hit_test 用 depth 近似命中顺序，覆盖层（对话框）上的点击落到后面被挡的行；05_dialog 实测 2px 网格 5232 点错",
+      "target": "probe/lumen-moon/layout.mbt:hit_test",
+      "found_at": "2026-12-26T14:32:33Z",
+      "found_phase": "pre-release",
+      "detail": "# hit_test 用 depth 近似「谁在最上面」\n\n## 现场\n做 M2-X 的叉时发现：叉落在 05_dialog 的标题行右端 (296..320, 10..34)，正压在 row1 (16..344, 16..64) 上。\n按当时的 hit_test（depth 更大者赢），点叉拿到 row1。\n\n## 根因（比「叉点不到」更严重）\nconfirm 是 root 的直接子（depth 1），却盖在 bg 的后代 row1/row2（depth 2）上面。\ndepth 只描述声明树层级；覆盖层一出现，它和「谁盖住谁」必然分裂。\n\n## 实测\n- `.csiv/exp_m2x2.cjs`：11 屏 6px 网格 33720 点，10 屏 0 分歧，05_dialog 542 点分歧（1.61%）\n- `.csiv/probe_m2x_dialog.cjs`：2px 细化后 5232 点，只有两种形状：confirm←row1 3704、confirm←row2 1528\n\n## 影响\n「对话框明明是块不透明的东西，点上去却触发了它后面的卡片」——这是用户可直接感知的错误命中，\n而当时所有门禁（像素/用例/审计）全绿，因为没有任何判据在代数序。\n\n## 修法\nhit_test 去掉 depth 比较，只按盒表顺序取最后一个包含点的盒（E94）。",
+      "status": "closed",
+      "resolution": "按 E94 改 hit_test 只按盒表顺序取最后一个包含点的盒；回归：check_api 32f 全 11 屏 2145 点采样分歧 0，A135/A136/A138 + A140 用例守着，MUT-1 退回 depth 法实测红 8 行（分歧 530/2145）",
+      "closed_at": "2026-12-26T14:32:38Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-X",
+      "summary": "check_api 有 8 处钉死盒数 96（E91 第 19 处反例），加一个盒就让 7 条无关断言同时红",
+      "target": "tools/check_api.mjs",
+      "found_at": "2026-12-26T14:32:33Z",
+      "found_phase": "pre-release",
+      "detail": "# check_api 里 8 处钉死「96 盒」\n\n## 现场\nM2-X 给 05_dialog 加了一个合成 Close 盒，全局盒数 96→97。\n于是 check_api 里 18e/19e/20f/21e/22d/23g/24g 共 7 条断言同时红——它们都不是在问「盒子总数」，\n它们在问「语料有没有被污染」。\n\n## 性质\n这是 E91（判据不许钉全局计数）的第 19 处反例。代价不是「改一下数字」，而是每次加盒都要\n盲改 7 处数字，而改数字这个动作本身会让断言失去意义（它变成自证）。\n\n## 修法\n在第 4 段循环里累加 nativeBoxes（来自 layout_*.json 的独立来源），7 处 === 96 改成 === nativeBoxes。\n语义条件一个字没动。E91 反例清单从 19 处清零。",
+      "status": "closed",
+      "resolution": "规则修正：判据不许钉全局计数（E91），check_api 改用 layout_*.json 累加的 nativeBoxes 作基准；检查器 7 处 === 96 全部改掉，E91 反例清单 19 处清零，门禁 check_api 202 项 RESULT OK",
+      "closed_at": "2026-12-26T14:32:38Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-X",
+      "summary": "canvas 的 Close 分支画了没人验：删掉 fillText 一行，10 道判据全绿（变异 MUT-8 首轮 MISS）",
+      "target": "assets/render/lumen_canvas.js",
+      "found_at": "2026-12-26T14:32:33Z",
+      "found_phase": "pre-release",
+      "detail": "# canvas 的 Close 分支「画了没人验」\n\n## 现场\nmut_m2x.py 首轮 10 条里 9 CAUGHT / 1 MISS。MISS 的是 MUT-8：把 canvas 里\n`text(ctx, label || \"×\", ...)` 那一行删掉（叉彻底不画），10 道判据一条都没红。\n\n## 为什么全绿\n- check_api 32b 只审源码里有没有 `case 'Close':` 与 `MUTED_INK`——删的是调用行，两者都还在\n- check_paint 只画 Pillow 侧（Pillow 自己没被改）\n- 用例只测盒字段（盒表里 kind=Close 仍在）\n\n## 性质\n这是「画了没人验」在门禁层的镜像：本段要消灭的正是「闸门认、链路不认」，\n结果门禁自己对 canvas 的绘制也只做了「语法在不在」这种弱审计。\n\n## 修法\n补 32m：把 drawBox 拎出来喂一个记账用假 ctx，断言 fillText(\"×\") 被调用、fillStyle=MUTED_INK、\nfont 含 32px；补 32n：vis=false 的 Close 不许产生任何 ctx 调用。修后 MUT-8 转 CAUGHT。",
+      "status": "closed",
+      "resolution": "门禁补口：check_api 新增 32m（drawBox 喂假 ctx，断言 fillText(\"×\") + fillStyle=MUTED_INK + font 32px）与 32n（vis=false 不画）；用例回归守两侧；变异 MUT-8 复跑 CAUGHT，10/10",
+      "closed_at": "2026-12-26T14:32:42Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-X",
+      "summary": "窄 Dialog（w<52）的叉钳位分支无样本，变更覆盖率首测 15/16",
+      "target": "probe/lumen-moon/layout.mbt:1069",
+      "found_at": "2026-12-26T14:32:34Z",
+      "found_phase": "pre-release",
+      "detail": "# 窄 Dialog 的叉钳位分支无样本\n\n## 现场\n变更覆盖率首测 c=0.9375（15/16），唯一未覆盖行是 layout.mbt:1069：\n\n    let mut cxp = fx + w - pad - cs\n    if cxp < fx + 4 { cxp = fx + 4 }\n\n## 为什么这行重要\nw < 52 时 fx + w - pad - cs 会给出小于 fx+4 的值，不钳位叉就跑到框外甚至屏外——\n那时命中测试永远打不中它，而所有像素判据仍全绿（它们都在正常宽度上取样）。\n\n## 修法（按 E92：缺口优先用用例补）\n补 A141：Dialog width Px(40)，断言 d.w==40、close.x==d.x+4、且 close 不出框。\n复测 c=1.0（16/16）。",
+      "status": "closed",
+      "resolution": "用例补口：新增 A141（Dialog width Px(40)，断言 close.x==d.x+4 且不出框）；变更覆盖率复测 c=1.0（16/16），check_tests 下限 240→258",
+      "closed_at": "2026-12-26T14:32:38Z"
     }
   ]
 }

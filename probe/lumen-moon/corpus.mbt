@@ -53,7 +53,7 @@ pub fn corpus() -> Array[(String, Array[String])] {
       "Column { id: \"bg\", parent_id: \"root\", spacing: 8, padding: 16 }",
       "ListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }",
       "ListTile { id: \"row2\", parent_id: \"bg\", title: \"已支付\", trailing: \"¥ 189\" }",
-      "Dialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\", closable: true, mask: true, on_close: \"close_confirm\", enter: ZoomIn }",
+      "Dialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\", closable: true, mask: true, on_close: \"hide:confirm\", enter: ZoomIn }",
       "Row { id: \"acts\", parent_id: \"confirm\", spacing: 12, align: CenterRight }",
       "Button { id: \"cancel\", parent_id: \"acts\", label: \"取消\", variant: Secondary, on_tap: \"hide:confirm\" }",
       "Button { id: \"ok\", parent_id: \"acts\", label: \"删除\", variant: Danger, on_tap: \"hide:confirm\" }",

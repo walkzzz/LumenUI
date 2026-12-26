@@ -1,0 +1,81 @@
+M2-X: Dialog.closable 的叉 + E94「命中顺序 = 绘制顺序」（API 1.26.0）
+
+第十例「闸门认、链路不认」，但这段的真正收获不是叉，是先修掉了一个
+**不是本段造成**的既有缺陷。
+
+起点实验一（exp_m2x.cjs）：closable 的四种写法（不写 / true / false /
+true+on_close）盒表 6 盒 28 键逐字节相同；canvas 源码里 closable 0 次、
+fillText("×") 0 次；裸词 on_close 与带引号 on_close 都 rej=0，但没人读。
+闸门完备、链路全无，与 Dialog.mask 同病。
+
+起点实验二（exp_m2x2.cjs）：叉该落在标题行右端 (292..316, 10..34)，那个
+位置正压在 05_dialog 的 row1 上。于是拿 11 屏 6px 网格（33720 点）比
+hit_test 与「盒表顺序最后一个包含点的盒」：10 屏 0 分歧，05_dialog
+542 点分歧（1.61%）。2px 细化（probe_m2x_dialog.cjs）后 5232 个点，只有
+两种形状：confirm←row1 3704、confirm←row2 1528。
+
+根因：confirm 是 root 的直接子（depth 1），却盖在 bg 的后代 row1/row2
+（depth 2）上面。hit_test 用 depth 近似「谁在最上面」，覆盖层一出现就
+必然分裂。用户体验一句话：对话框明明是块不透明的东西，点上去却触发了
+它后面的卡片。而它当时全绿——像素对、用例绿、审计绿，没有任何判据在
+代数序。所以命中顺序是这段能力的前置条件：不先修它，新叉会被 row1 抢走。
+
+口径：
+- 新判据 E94：hit_test 只许按盒表顺序取最后一个包含点的盒，不许比 depth。
+  绘制层本来就是「按序铺、后铺盖先铺」，用户点下去该命中「他看见的那个
+  像素的主人」，所以命中顺序必须等于绘制顺序。
+- 推论一：合成盒必须排在它所覆盖的盒之后（05_dialog 的 acts/ok 也压标题
+  行右端，插在前面会被盖住却仍接住点击）。
+- 推论二：合成盒 parent 必须指真祖先、depth = 父+1（hit_path 上界是
+  chain.length() <= depth，少一会在回溯时提前停；parent 写空则断链）。
+- 叉做成盒（id = <Dialog id>__close、kind = "Close"、24×24、label = "×"、
+  size = 16、radius = -1）：命中/冒泡/状态覆盖只认盒，画个位置对、点不到
+  的叉正是本段要消灭的形态。在 emit 容器分支末尾 out.push，不进
+  kids_of/sizeof，所以 Dialog 四坐标一字节不变（E86 成立）。
+- 不加第 29 个字段：动作从 Dialog 的 on_close 读，dispatch 手里就有 nodes，
+  搬进盒是纯冗余传播。handler 报叉自己的 id、action 报动作串，才问得清
+  「叉被点了但没关」与「对话框自己接了点击」。
+- id 冲突（用户已声明 <id>__close）不合成：同 id 两盒会让 hit_path 打转。
+- 限制成文：遮罩不参与命中；Close 不参与 enabled（恒可点）；同屏多
+  closable 各有一个叉。
+- 语料 05_dialog 的 on_close 由 close_confirm 改 hide:confirm——原值不在
+  apply_step 动词表里，点了只会 handled=false。顺带确认：动作语法是冒号、
+  裸词不能含冒号，想写动作必须加引号。
+
+三次踩坑：
+1. 变异首轮 9/10，MUT-8 MISS：删掉 canvas 的 fillText("×")，十道判据一条
+   都不红——32b 只审「分支与常量在不在」（删的是调用行，两者都还在），
+   check_paint 只画 Pillow 侧，用例只测盒字段。补 32m（drawBox 喂假 ctx，
+   断言 fillText("×") + fillStyle=#6b7280 + font 32px）与 32n（vis=false
+   不画），复跑转 CAUGHT，10/10。这条 MISS 比十条 CAUGHT 值钱：它证明
+   变异检验真在找漏洞，而不是给自己盖章。
+2. 加一个盒撞红 7 条无关断言（E91 第 19 处反例）：盒数 96→97，
+   check_api 的 18e/19e/20f/21e/22d/23g/24g 同时红，而它们问的是「语料
+   有没有被污染」，不是「盒子总数」。修法不是把 96 改成 97（下次还要改，
+   改完就成了自证），而是在第 4 段循环里累加来自 layout_*.json 的
+   nativeBoxes（独立来源），7 处 === 96 → === nativeBoxes，语义条件一字
+   不动。E91 反例清单 19 处 → 0。
+3. 撞红与纠错 5 处：Array.find 在 MoonBit 不存在（A136 手写循环）；数组
+   字面量类型推断失败（先声明类型）；A135 一开始红是因为 Stack 里 Dialog
+   自动高度居中后与 row1 不重叠（给 height:400 撑满）——构造覆盖层用例要
+   确认它真盖住了目标，否则在测空气；动作语法是冒号不是括号；A132 数错
+   层（把回包顶层的 id 也数进去）。另外 28f 抓到一次跨字段越界：合成盒的
+   radius 我写了 0，而 28f 的语义是「非 Image 盒不许带 radius」——单看
+   Close 自己合法，只有跨字段判据会露头。
+
+覆盖率应对（E92）：变更覆盖率首测 c=0.9375（15/16），唯一未覆盖是
+layout.mbt:1069 的窄 Dialog 钳位（w<52 时 cxp 会给出小于 fx+4 的值，
+不钳位叉就跑出框）。补 A141（width: Px(40)）而不是删代码，复测 c=1.0。
+
+- 用例 A125–A141（lib 10 条）+ A131–A140（cmd/api 6 条，m2x_wbtest）；
+  check_api 第 32 段 32a–32n（14 条，含 32f 2145 点采样、32k 源码审计、
+  32m/32n canvas 行为判据）；check_paint P52–P55（同一份声明只翻 closable
+  一个布尔）。
+- 版本 1.26.0、盒仍 28 字段、dispatchRules 40→42。
+
+门禁：moon test 258/258（js）+ cmd/api 81/81 · check_api 202 项 / 32 段 ·
+check_paint 55 项 · 11 屏 97 盒 0 拒绝 · gate.py 8 道全绿 · 变异 10/10 ·
+覆盖率 merged 1281/1411 = 0.9079、变更覆盖率 c=1.0（16/16）· 审计 BLIND
+14→13、VISION 51→52（on_close 是交互路字段，审计永远判 SKIP，它的消费
+由 32e/A131 行为判据守）· H=0.3434 healthy · 台账 98 条 / 93 闭（本段新增
+4 条，全部当段关闭）。

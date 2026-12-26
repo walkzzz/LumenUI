@@ -83,12 +83,14 @@ corpus.length === 11 ? ok(`corpus 11 屏`) : bad(`corpus 期望 11 屏，实得 
 // 4) 逐屏与 native 落盘结果对齐（走 lumen_render，不再走旧路径）
 const nativeFiles = readdirSync(renderDir).filter((f) => /^layout_\d+_.*\.json$/.test(f)).sort();
 let boxesTotal = 0;
+let nativeBoxes = 0;  // M2-X：来自 layout_*.json 的独立总数，给下面各段当基准
 for (const f of nativeFiles) {
   const native = JSON.parse(readFileSync(join(renderDir, f), 'utf8'));
   const hit = corpus.find((c) => c.name === native.screen || f.includes(c.name));
   if (!hit) { bad(`${f}: 语料里找不到对应屏`); continue; }
   const got = JSON.parse(lumen_render(hit.source)).boxes;
   boxesTotal += got.length;
+  nativeBoxes += native.boxes.length;
   const same = got.length === native.boxes.length && got.every((b, i) => {
     const n = native.boxes[i];
     return b.id === n.id && b.kind === n.kind && b.x === n.x && b.y === n.y &&
@@ -784,7 +786,7 @@ for (const c of corpus) {
     ? ok(`18d en 口径：Column/Text 恒 true，Button 才读 enabled，回包 boxes 同步带 en`)
     : bad(`18d en 口径不一致：${JSON.stringify(dis1r ? dis1r.boxes.map((b) => [b.id, b.en]) : 'dis1r=null').slice(0, 300)}`);
 
-  // 18e 真语料无副作用：11 屏 0 拒绝、96 盒、全部 en=true（语料内 0 处 enabled）
+  // 18e 真语料无副作用：11 屏 0 拒绝、盒数与 native 一致、全部 en=true（语料内 0 处 enabled）
   let cBad = 0, cBoxes = 0, cDis = [];
   for (const c of corpus) {
     const r = JSON.parse(lumen_render(c.source));
@@ -792,7 +794,7 @@ for (const c of corpus) {
     if (r.rejected !== 0) cBad += 1;
     for (const b of r.boxes) if (b.en !== true) cDis.push(`${c.name}:${b.id}`);
   }
-  (cBad === 0 && cBoxes === 96 && cDis.length === 0)
+  (cBad === 0 && cBoxes === nativeBoxes && cDis.length === 0)
     ? ok(`18e 真语料无副作用：11 屏 0 拒绝、合计 ${cBoxes} 盒、无一个 en=false`)
     : bad(`18e 误伤真语料：rejectedScreens=${cBad} boxes=${cBoxes} 禁用=${JSON.stringify(cDis).slice(0, 200)}`);
 
@@ -846,7 +848,7 @@ for (const c of corpus) {
     ? ok(`19d 两个 checked 同时成立：rejected=0，a/b 都 on=true（不被 selected 分组误伤）`)
     : bad(`19d checked 被误伤：${JSON.stringify([both.rejected, both.diags, both.boxes.map((b) => [b.id, b.on])]).slice(0, 240)}`);
 
-  // 19e 真语料零副作用：11 屏仍 0 拒绝、96 盒、全部 on=false（语料零 checked/on）
+  // 19e 真语料零副作用：11 屏仍 0 拒绝、盒数与 native 一致、全部 on=false（语料零 checked/on）
   let kBad = 0, kBoxes = 0, kOn = [];
   for (const c of corpus) {
     const r = JSON.parse(lumen_render(c.source));
@@ -854,7 +856,7 @@ for (const c of corpus) {
     if (r.rejected !== 0) kBad += 1;
     for (const b of r.boxes) if (b.on !== false) kOn.push(`${c.name}:${b.id}`);
   }
-  (kBad === 0 && kBoxes === 96 && kOn.length === 0)
+  (kBad === 0 && kBoxes === nativeBoxes && kOn.length === 0)
     ? ok(`19e 真语料无副作用：11 屏 0 拒绝、合计 ${kBoxes} 盒、无一个 on=true`)
     : bad(`19e 误伤真语料：rejectedScreens=${kBad} boxes=${kBoxes} on=${JSON.stringify(kOn).slice(0, 160)}`);
 
@@ -976,7 +978,7 @@ for (const c of corpus) {
   (once === twice && once.includes('checked=cb,sw') === false && once.split('checked=cb').length === 2
     && once.indexOf('hidden=h1') < once.indexOf('selected=s1')
     && once.indexOf('selected=s1') < once.indexOf('checked=cb')
-    && fBad === 0 && fBoxes === 96 && fOn.length === 0)
+    && fBad === 0 && fBoxes === nativeBoxes && fOn.length === 0)
     ? ok(`20f 脏 state 归一幂等 + 真语料 11 屏 0 拒绝 ${fBoxes} 盒 on 全 false（归一="${once}"）`)
     : bad(`20f 归一不稳或误伤真语料：once="${once}" twice="${twice}" rejectedScreens=${fBad} boxes=${fBoxes} on=${JSON.stringify(fOn).slice(0, 160)}`);
 
@@ -1045,7 +1047,7 @@ for (const c of corpus) {
     ? ok(`21d on_change 幂等：第一次 "${oc2a.state}"，取消勾选后副作用仍在（"${oc2b.state}"，en 仍 false）`)
     : bad(`21d 连点两次漂移：${JSON.stringify([oc2a.state, oc2b.state, oc2en])}`);
 
-  // 21e 真语料零副作用：11 屏 0 拒绝、96 盒、无一个 en=false（语料零 enabled:false），
+  // 21e 真语料零副作用：11 屏 0 拒绝、盒数与 native 一致、无一个 en=false（语料零 enabled:false），
   //     且 state 里没有 disabled 段——本段不许在真语料上凭空造出禁用。
   let eBad = 0, eBoxes = 0, eOff = [], eDis = [];
   for (const c of corpus) {
@@ -1055,7 +1057,7 @@ for (const c of corpus) {
     if (r.state.includes('disabled=')) eDis.push(c.name);
     for (const b of r.boxes) if (b.en === false) eOff.push(`${c.name}:${b.id}`);
   }
-  (eBad === 0 && eBoxes === 96 && eOff.length === 0 && eDis.length === 0)
+  (eBad === 0 && eBoxes === nativeBoxes && eOff.length === 0 && eDis.length === 0)
     ? ok(`21e 真语料零副作用：11 屏 0 拒绝 ${eBoxes} 盒 0 个 en=false、0 个 disabled 段`)
     : bad(`21e 真语料被本段污染：${JSON.stringify([eBad, eBoxes, eOff.slice(0, 6), eDis.slice(0, 6)])}`);
 
@@ -1154,7 +1156,7 @@ const pSrc = (v, t) =>
       if (b.prog !== 0) bads.push(`${c.name}:${b.id}=${b.prog}`);
     }
   }
-  bads.length === 0 && total === 96
+  bads.length === 0 && total === nativeBoxes
     ? ok(`22d 真语料零污染：11 屏 ${total} 盒 prog 全 0`)
     : bad(`22d 真语料被污染：${JSON.stringify([total, bads.slice(0, 6)])}`);
 }
@@ -1342,7 +1344,7 @@ const ROLE = ['primary', 'secondary', 'ghost', 'neutral', 'warning', 'danger'];
       if (b.tone !== '') colored += 1;
     }
   }
-  bads.length === 0 && total === 96
+  bads.length === 0 && total === nativeBoxes
     ? ok(`23g 真语料零污染：11 屏 ${total} 盒 tone 全在角色集内（有值的 ${colored} 个全在 Button/ProgressBar/Badge 上）`)
     : bad(`23g 真语料被污染：${JSON.stringify([total, bads.slice(0, 6)])}`);
 }
@@ -1490,7 +1492,7 @@ const fOf = (v, lo, hi) => (hi <= lo ? 0 : v <= lo ? 0 : v >= hi ? 1000 : Math.r
 }
 
 // 24g 与 `prog` 互不污染（E78）：同屏 ProgressBar(value:40) + Slider(value:90)，
-//     各自的千分比只落在自己字段上；真语料 96 盒 frac 全 0。
+//     各自的千分比只落在自己字段上；真语料盒数与 native 一致、frac 全 0。
 {
   const both = [
     'Column { id: "root", spacing: 8, padding: 16 }',
@@ -1509,7 +1511,7 @@ const fOf = (v, lo, hi) => (hi <= lo ? 0 : v <= lo ? 0 : v >= hi ? 1000 : Math.r
       if (b.frac !== 0) dirty += 1;
     }
   }
-  JSON.stringify(pair) === JSON.stringify([400, 0, 0, 900]) && total === 96 && dirty === 0
+  JSON.stringify(pair) === JSON.stringify([400, 0, 0, 900]) && total === nativeBoxes && dirty === 0
     ? ok(`24g 与 prog 互不污染：p.prog=400/p.frac=0、s.prog=0/s.frac=900；语料 ${total} 盒 frac 全 0`)
     : bad(`24g 字段串味或语料被污染：${JSON.stringify([pair, total, dirty])}`);
 }
@@ -2574,6 +2576,246 @@ const s31Box = (extra) => s31Render(s31Doc(extra)).boxes.find((b) => b.id === 'd
   const ms = fakeWin.LumenCanvas.maskSplit;
   const none = ms([{ id: 'a', kind: 'Text', parent: '', x: 0, y: 0, w: 10, h: 10, mask: false, vis: true }]);
   none === null ? ok('31j 无遮罩时返回 null（单趟路径不变）') : bad(`31j 无遮罩仍分趟：${JSON.stringify(none)}`);
+}
+
+// ===== 第 32 段：M2-X `Dialog.closable` 的合成叉 + E94（命中顺序 = 绘制顺序）=====
+// 这一段有两个议题，而且它们是一条因果链：叉落在标题行右端，那个位置正压在
+// 05_dialog 的 row1 上方——**不先修命中顺序，叉会被 row1 抢走**，新能力当场退化成
+// 「画了个点不动的叉」。所以 32f/32k 判的其实是「叉能不能被自己接住」的前提。
+
+// 32a `closable: true` 的 Dialog 多出且只多出一个 `Close` 盒，字段值域正确
+{
+  const r = s31Render([
+    'Column { id: "root", padding: 12 }',
+    'Dialog { id: "d", parent_id: "root", title: "删？", closable: true, on_close: "hide:d" }',
+  ].join('\n'));
+  const cs = r.boxes.filter((b) => b.kind === 'Close');
+  const c = cs[0] || {};
+  const good = cs.length === 1 && c.id === 'd__close' && c.parent === 'd' && c.label === '×'
+    && c.w === 24 && c.h === 24;
+  good ? ok(`32a 合成叉：${c.id} parent=${c.parent} ${c.w}×${c.h} label=${c.label}`)
+       : bad(`32a 合成叉不对：${JSON.stringify(cs).slice(0, 240)}`);
+}
+
+// 32b 两侧绘制层各有一个 `Close` 分支（少一边就是「一个后端看不见的叉」）
+{
+  const js = readFileSync(join(root, 'assets/render', 'lumen_canvas.js'), 'utf8');
+  const py = readFileSync(join(root, 'tools', 'paint_layout.py'), 'utf8');
+  const jsOk = /case 'Close':/.test(js) && js.includes('MUTED_INK');
+  const pyOk = /if k == "Close":/.test(py) && py.includes('MUTED_INK');
+  jsOk && pyOk ? ok('32b 两侧都有 Close 分支且都用 MUTED_INK')
+               : bad(`32b Close 分支缺一侧：js=${jsOk} py=${pyOk}`);
+}
+
+// 32c 契约里必须有 E94 与三条限制（契约是宿主唯一能读到的地方）
+{
+  const rules = JSON.parse(readFileSync(join(root, 'schema/api-contract.json'), 'utf8')).dispatchRules;
+  const joined = rules.join('\n');
+  const e94 = joined.includes('E94') && joined.includes('命中顺序必须等于绘制顺序');
+  const lim = joined.includes('遮罩不参与命中') && joined.includes('`Close` 不参与 `enabled`');
+  e94 && lim ? ok(`32c 契约含 E94 与限制（规则 ${rules.length} 条）`)
+             : bad(`32c 契约缺内容：E94=${e94} 限制=${lim}`);
+}
+
+// 32d 05_dialog：9 盒、恰 1 个叉、Dialog 自身几何与「不写 closable」时逐项相同
+{
+  const src = JSON.parse(lumen_corpus()).find((s) => s.name === '05_dialog').source;
+  const r = s31Render(src);
+  const off = s31Render(src.replace('closable: true, ', ''));
+  const a = r.boxes.find((b) => b.id === 'confirm');
+  const b = off.boxes.find((x) => x.id === 'confirm');
+  const n = r.boxes.filter((x) => x.kind === 'Close').length;
+  const geo = a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+  n === 1 && geo ? ok(`32d 05_dialog ${r.boxes.length} 盒、叉 ${n} 个、confirm 几何 (${a.x},${a.y},${a.w},${a.h}) 不变`)
+                 : bad(`32d 05_dialog 不合规：盒=${r.boxes.length} 叉=${n} 几何同=${geo}`);
+}
+
+// 32e 端到端：点叉 → state.hidden 含 d 且盒表里不再有 d
+{
+  const src = [
+    'Column { id: "root", width: 360, height: 400 }',
+    'Dialog { id: "d", parent_id: "root", title: "删？", closable: true, on_close: "hide:d" }',
+  ].join('\n');
+  const lay = s31Render(src);
+  const cl = lay.boxes.find((b) => b.id === 'd__close');
+  const dis = JSON.parse(lumen_dispatch(src, '', cl.x + 12, cl.y + 12));
+  const good = dis.id === 'd__close' && dis.handler === 'd__close' && dis.action === 'hide:d'
+    && dis.handled === true && String(dis.state).includes('hidden=d')
+    && !dis.boxes.some((b) => b.id === 'd');
+  good ? ok(`32e 点叉关掉对话框：handler=${dis.handler} action=${dis.action} state="${dis.state}"`)
+       : bad(`32e 点叉没关掉：${JSON.stringify({ id: dis.id, handled: dis.handled, state: dis.state, ids: dis.boxes.map((b) => b.id) })}`);
+}
+
+// 32f **E94 的采样判据**：每屏网格采样，`lumen_hittest` 的答案必须等于
+//     「盒表顺序最后一个包含点（且未被 clip 裁掉）的盒」。
+//     为什么这条不能只在 05_dialog 上做：判据要能区分「顺序法」与「depth 法」，
+//     而两者只在有覆盖层的屏上分叉——所以 05_dialog 走 4px 细网格，其余 10 屏走疏网格
+//     （疏网格那条守的是另一件事：改判据不许动无覆盖层屏的行为）。
+{
+  const orderHit = (boxes, x, y) => {
+    let win = null;
+    for (const b of boxes) {
+      if (b.vis === false) continue;
+      let x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+      if (b.clip) {
+        const c = boxes.find((a) => a.id === b.clip);
+        if (c) {
+          x0 = Math.max(x0, c.x); y0 = Math.max(y0, c.y);
+          x1 = Math.min(x1, c.x + c.w); y1 = Math.min(y1, c.y + c.h);
+        }
+      }
+      if (x >= x0 && x < x1 && y >= y0 && y < y1) win = b;
+    }
+    return win;
+  };
+  let points = 0, diff = 0, first = '';
+  for (const c of corpus) {
+    const d = s31Render(c.source);
+    const W = Math.max(...d.boxes.map((b) => b.x + b.w), 1);
+    const H = Math.max(...d.boxes.map((b) => b.y + b.h), 1);
+    const step = c.name === '05_dialog' ? 6 : 40;
+    for (let x = 2; x < W; x += step) {
+      for (let y = 2; y < H; y += step) {
+        const want = orderHit(d.boxes, x, y);
+        if (!want) continue;
+        const got = JSON.parse(lumen_hittest(c.source, x, y));
+        points += 1;
+        if (got.id !== want.id) {
+          diff += 1;
+          if (!first) first = `${c.name}(${x},${y}) 实际=${got.id} 顺序=${want.id}`;
+        }
+      }
+    }
+  }
+  diff === 0 ? ok(`32f E94 采样：${points} 个点，命中 == 绘制顺序，分歧 0`)
+             : bad(`32f E94 有分歧 ${diff}/${points}：首个 ${first}`);
+}
+
+// 32g 只有 `closable: true` 的 Dialog 才有叉：11 屏里恰好 05_dialog 那一屏有 1 个
+{
+  let screens = [];
+  for (const c of corpus) {
+    const r = s31Render(c.source);
+    if (r.boxes.some((b) => b.kind === 'Close')) screens.push(c.name);
+  }
+  screens.join(',') === '05_dialog'
+    ? ok('32g 叉只出现在 05_dialog（语料唯一写 closable 的 Dialog）')
+    : bad(`32g 叉出现得不合规：${JSON.stringify(screens)}`);
+}
+
+// 32h E94 的推论：叉必须排在它父 Dialog **全部后代**之后（否则它会被后代盖住却又接住点击）
+{
+  const r = s31Render(JSON.parse(lumen_corpus()).find((s) => s.name === '05_dialog').source);
+  const ci = r.boxes.findIndex((b) => b.id === 'confirm__close');
+  const di = r.boxes.findIndex((b) => b.id === 'confirm');
+  // 末子要排掉叉自己：叉的 parent 也是 Dialog（它是「挂在 Dialog 上的合成盒」，
+  // 不是「Dialog 的子内容」），不排掉就变成「叉比叉大」的空断言。
+  const lastChild = Math.max(...r.boxes.map((b, i) => (b.parent === 'confirm' && b.kind !== 'Close' ? i : -1)));
+  ci > di && ci > lastChild
+    ? ok(`32h 叉排最后：index ${ci} > 父 ${di} > 末子 ${lastChild}`)
+    : bad(`32h 叉的位置不对：叉=${ci} 父=${di} 末子=${lastChild}`);
+}
+
+// 32i 遮罩不参与命中：点遮罩空白什么也不发生（不是「关闭对话框」）
+{
+  const src = JSON.parse(lumen_corpus()).find((s) => s.name === '05_dialog').source;
+  const dis = JSON.parse(lumen_dispatch(src, '', 2, 2));
+  const good = dis.handled === false && dis.blocked === false && !String(dis.state).includes('hidden=');
+  good ? ok('32i 点遮罩空白不关对话框（hit=' + dis.hit + ' handled=false）')
+       : bad(`32i 遮罩参与命中了：${JSON.stringify({ hit: dis.hit, id: dis.id, handled: dis.handled, state: dis.state })}`);
+}
+
+// 32j 用户已声明 `<id>__close` 时不合成（宁可没叉，不许两个同 id 的盒）
+{
+  const r = s31Render([
+    'Column { id: "root", width: 360 }',
+    'Text { id: "d__close", parent_id: "root", text: "我自己叫这个名" }',
+    'Dialog { id: "d", parent_id: "root", title: "删？", closable: true }',
+  ].join('\n'));
+  const same = r.boxes.filter((b) => b.id === 'd__close');
+  same.length === 1 && same[0].kind === 'Text'
+    ? ok('32j id 冲突时不合成（只剩用户自己那个）')
+    : bad(`32j 合成没让开：${JSON.stringify(same.map((b) => b.kind))}`);
+}
+
+// 32k **源码审计**：`hit_test` 里不许再出现 depth 比较（E94 的另一半）。
+//     为什么源码审计还要有一条：32f 只证明「现在这 11 屏对了」，
+//     它证明不了「明天有人把 depth 比较加回来」——那时 05_dialog 会重新变红，
+//     但其他屏永远不会，于是「只有一屏红」很容易被当成噪声。
+{
+  const mb = readFileSync(join(root, 'probe/lumen-moon/layout.mbt'), 'utf8');
+  const i = mb.indexOf('pub fn hit_test(');
+  const j = mb.indexOf('pub fn hit_path(', i);
+  const body = i >= 0 ? mb.slice(i, j > i ? j : i + 1200) : '';
+  const dirty = /\.depth\s*>=|\.depth\s*>/.test(body);
+  i >= 0 && !dirty
+    ? ok('32k hit_test 源码里没有 depth 比较（E94）')
+    : bad(`32k hit_test 仍在比 depth：找到函数=${i >= 0} 有比较=${dirty}`);
+}
+
+// 32l 叉的语义域：`radius` 必须是 -1、`fit`/`tone`/`ink` 必须空串。
+//     来历：本段第一次跑 check_api 时 28f 抓到的正是「合成盒给了 radius:0」——
+//     28f 的语义是「非 Image 盒不许带 radius」，而合成盒把一个本该「没写」的值
+//     写成了「要直角」。这类错误只会在**跨字段语义**上露头，单看 Close 自己是合法的。
+{
+  const r = s31Render(JSON.parse(lumen_corpus()).find((s) => s.name === '05_dialog').source);
+  const c = r.boxes.find((b) => b.kind === 'Close') || {};
+  const good = c.radius === -1 && c.fit === '' && c.tone === '' && c.ink === ''
+    && c.mask === false && c.en === true;
+  good ? ok('32l 叉的语义域正确（radius=-1、fit/tone/ink 空、mask=false、en=true）')
+       : bad(`32l 叉的语义域不对：${JSON.stringify({ radius: c.radius, fit: c.fit, tone: c.tone, ink: c.ink, mask: c.mask, en: c.en })}`);
+}
+
+// 32m **行为判据**（不是源码审计，也不是像素）：把 canvas 的 `drawBox` 拎出来，
+//     喂一个只有 `Close` 盒的盒表和一个「记账用的假 ctx」，断言它真的调了
+//     `fillText('×', …)` 且当时的 `fillStyle` 是 `MUTED_INK`。
+//     为什么必须有这一条：变异 MUT-8（把 text(...) 那行删掉）实测**一条门禁都不红**——
+//     32b 只审「分支与常量在不在」，check_paint 只画 Pillow 侧。也就是说 canvas 的叉
+//     当时处于「画了没人验」的状态，而这正是本段要消灭的形态在门禁层的镜像。
+{
+  const fakeWin = {};
+  new Function('window', readFileSync(join(root, 'assets/render', 'lumen_canvas.js'), 'utf8'))(fakeWin);
+  const calls = [];
+  const ctx = new Proxy({ canvas: { width: 720, height: 640 } }, {
+    get(t, k) {
+      if (k in t) return t[k];
+      return (...a) => { calls.push([String(k), ...a]); };
+    },
+    set(t, k, v) { t[k] = v; calls.push(['set:' + String(k), v]); return true; },
+  });
+  const closeBox = {
+    id: 'd__close', kind: 'Close', parent: 'd', x: 284, y: 45, w: 24, h: 24, depth: 2,
+    label: '×', sub: '', tr: '', src: '', fit: '', radius: -1, size: 16, wt: 0, ink: '',
+    sel: false, vis: true, clip: '', ph: false, sec: false, tone: '', en: true, on: false,
+    prog: 0, frac: 0, mask: false,
+  };
+  fakeWin.LumenCanvas.drawBox(ctx, closeBox);
+  const ft = calls.findIndex((c) => c[0] === 'fillText' && c[1] === '×');
+  const styleIdx = calls.reduce((acc, c, i) => (c[0] === 'set:fillStyle' ? i : acc), -1);
+  const fontIdx = calls.reduce((acc, c, i) => (c[0] === 'set:font' ? i : acc), -1);
+  // 字号断言看 `ctx.font` 而不是 fillText 的坐标：fillText 只收 (str, x, y)，
+  // 而「16px × 2 倍缩放」这个事实只存在于 font 串里（`32px`）。
+  const good = ft >= 0 && styleIdx >= 0 && styleIdx < ft && fontIdx >= 0 && fontIdx < ft
+    && calls[styleIdx][1] === '#6b7280' && String(calls[fontIdx][1]).includes('32px');
+  good ? ok(`32m canvas 真画了叉：fillText("×") font=${calls[fontIdx][1]} 色=${calls[styleIdx][1]}`)
+       : bad(`32m canvas 没画出叉：calls=${JSON.stringify(calls.filter((c) => c[0] === 'fillText' || c[0] === 'set:fillStyle' || c[0] === 'set:font')).slice(0, 300)}`);
+}
+
+// 32n 叉也必须认 `vis`：滚出视口的 Close 不许画（否则它会浮在裁剪区外）
+{
+  const fakeWin = {};
+  new Function('window', readFileSync(join(root, 'assets/render', 'lumen_canvas.js'), 'utf8'))(fakeWin);
+  const calls = [];
+  const ctx = new Proxy({ canvas: { width: 720, height: 640 } }, {
+    get(t, k) { return (k in t) ? t[k] : (...a) => { calls.push([String(k), ...a]); }; },
+    set(t, k, v) { t[k] = v; calls.push(['set:' + String(k), v]); return true; },
+  });
+  fakeWin.LumenCanvas.drawBox(ctx, {
+    id: 'd__close', kind: 'Close', parent: 'd', x: 0, y: 0, w: 24, h: 24, depth: 2,
+    label: '×', size: 16, vis: false, clip: '', sel: false, mask: false,
+  });
+  calls.length === 0 ? ok('32n vis=false 的叉不画（0 次 ctx 调用）')
+                     : bad(`32n 隐藏的叉仍被画：${JSON.stringify(calls).slice(0, 200)}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

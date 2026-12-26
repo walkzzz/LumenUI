@@ -112,6 +112,15 @@ def draw_box(d, b):
                    font=font(min(b.get("size", 16), 32) * SCALE), fill=_ink,
                    stroke_width=(1 * SCALE if _bold else 0), stroke_fill=_ink)
         return
+    if k == "Close":
+        # M2-X：`Dialog.closable` 的合成叉（它是个盒）。只做「盒心一个灰叉」：
+        # 不画 hover / 按下态——两侧都没有指针状态机（同 canvas 侧口径）。
+        # 字色 = MUTED_INK，与 canvas 的 `MUTED_INK` 同值，像素判据才比得上。
+        _f = font((b.get("size") or 16) * SCALE)
+        _cx = x + w // 2
+        _cy = y + (h - (b.get("size") or 16) * SCALE) // 2
+        d.text((_cx - d.textlength("×", font=_f) / 2, _cy), "×", font=_f, fill=MUTED_INK)
+        return
     if k == "Button":
         # M2-J：禁用优先于色调。en == false 时不再分 primary/danger——
         # 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。与 Canvas 后端同表。

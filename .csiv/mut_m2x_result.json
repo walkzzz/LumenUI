@@ -1,0 +1,72 @@
+[
+ {
+  "name": "MUT-1",
+  "desc": "hit_test 退回 depth 法（E94 的正反例）",
+  "result": "CAUGHT",
+  "target": "check_api 32f / wbtest A135",
+  "red": "32f E94 有分歧 530/2145：首个 05_dialog(20,20) 实际=row1 顺序=confirm; test:A140 覆盖区命中给对话框; test:A135 命中顺序等于绘制顺序（覆盖层赢）"
+ },
+ {
+  "name": "MUT-2",
+  "desc": "叉的 x 少减一个 pad（落位算错）",
+  "result": "CAUGHT",
+  "target": "wbtest A127",
+  "red": "05_dialog: js 与 native 不一致（js 9 盒 / native 9 盒）; test:A127 Close 落位正确且不改 Dialog 几何; test:有失败行"
+ },
+ {
+  "name": "MUT-10",
+  "desc": "叉的 y 不居中（压到边框上）",
+  "result": "CAUGHT",
+  "target": "wbtest A127 / check_paint P55",
+  "red": "05_dialog: js 与 native 不一致（js 9 盒 / native 9 盒）; test:A127 Close 落位正确且不改 Dialog 几何; test:有失败行"
+ },
+ {
+  "name": "MUT-3",
+  "desc": "叉的 parent 写成空（断 parent 链）",
+  "result": "CAUGHT",
+  "target": "check_api 32e / 32h",
+  "red": "32a 合成叉不对：[{\"id\":\"d__close\",\"kind\":\"Close\",\"parent\":\"\",\"x\":284,\"y\":15,\"w\":24,\"h\":24,\"depth\":2,\"label\":\"×\",\"sub\":\"\",\"tr\":\"\",\"src\":\"\",\"fit\":\"\",\"radius\":-1,\"size\":16,\"wt\":0,\"ink\":\"\",\"sel\":false,\"vis\":true,\"clip\":\"\",\"ph\":false,\"sec\":false,\"tone\":\"\",\"en\":; 32e 点叉没关掉：{\"id\":\"d__close\",\"handled\":false,\"state\":\"\",\"ids\":[\"root\",\"d\",\"d__close\"]}; test:A131 点叉取到 Dialog 的 on_close"
+ },
+ {
+  "name": "MUT-4",
+  "desc": "dispatch 不认 Close（叉点了没反应）",
+  "result": "CAUGHT",
+  "target": "check_api 32e / cmd-api A131",
+  "red": "32e 点叉没关掉：{\"id\":\"d__close\",\"handled\":false,\"state\":\"\",\"ids\":[\"root\",\"d\",\"d__close\"]}; test:A131 点叉取到 Dialog 的 on_close; test:A132 点叉把对话框关掉"
+ },
+ {
+  "name": "MUT-5",
+  "desc": "id 冲突仍合成（同 id 两盒）",
+  "result": "CAUGHT",
+  "target": "check_api 32j / wbtest A129",
+  "red": "32j 合成没让开：[\"Text\",\"Close\"]; test:A129 id 冲突时不合成; test:有失败行"
+ },
+ {
+  "name": "MUT-6",
+  "desc": "叉的 radius 给 0（语义域越界）",
+  "result": "CAUGHT",
+  "target": "check_api 32l / 28f",
+  "red": "28f 有非 Image 盒带 fit/radius：05_dialog/confirm__close; 32l 叉的语义域不对：{\"radius\":0,\"fit\":\"\",\"tone\":\"\",\"ink\":\"\",\"mask\":false,\"en\":true}"
+ },
+ {
+  "name": "MUT-7",
+  "desc": "closable 缺省就出叉（只排 false）",
+  "result": "CAUGHT",
+  "target": "check_api 32g / wbtest A126",
+  "red": "test:A139 Close 盒穿过边界; test:A126 不写与 closable:false 都不出 Close; test:有失败行"
+ },
+ {
+  "name": "MUT-8",
+  "desc": "canvas 不画叉（分支直接 return）",
+  "result": "CAUGHT",
+  "target": "check_paint P52（Pillow 侧不受影响，只红这一侧说明判据挂在像素上）",
+  "red": "32m canvas 没画出叉：calls=[]"
+ },
+ {
+  "name": "MUT-9",
+  "desc": "Pillow 画叉用白（看不见）",
+  "result": "CAUGHT",
+  "target": "check_paint P52",
+  "red": "paint:M2-X 叉真的画出来了（MUTED 像素 0）"
+ }
+]

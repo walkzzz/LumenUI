@@ -1040,6 +1040,71 @@ fn emit(
         cursor = cursor + chd + sp
       }
     }
+    // M2-X：`closable` 的 Dialog 在**子节点全部落完之后**追加一个合成盒。
+    //
+    // 为什么是合成盒而不是「绘制层顺手画个叉」：叉要能被点到，而命中/冒泡/状态覆盖
+    // （`mark_view`/`apply_scroll`）全都只认盒。画一个位置对、点不到的叉，
+    // 正是本段要消灭的形态（「闸门认、链路不认」的第十例）。
+    //
+    // 为什么在这里追加、而不是在 `sizeof`/`kids_of` 里当子节点：子节点会参与流式布局，
+    // 把 Dialog 的自动高度从 122 撑到 150——那是「副作用式改几何」。合成盒是绝对定位的，
+    // Dialog 自身四坐标一个字节都不动（E86 的语义在此成立）。
+    //
+    // 为什么排在最后：盒表顺序 = 绘制顺序（E94）。排最后才盖得住 Dialog 的后代
+    // （05_dialog 的 acts/ok 也压在标题行右端）。
+    if node.kind == "Dialog" && str_field(node.fields, "closable") == "true" {
+      let cid = node.id + "__close"
+      // 用户已经声明了同名 id 就不合成：宁可没有叉，也不许出现两个同 id 的盒
+      // （`hit_path` 靠 id 回溯 parent，同 id 两盒会让它走进死循环）。
+      let mut taken = false
+      for n in nodes {
+        if n.id == cid {
+          taken = true
+        }
+      }
+      if !taken {
+        let cs = 24
+        let mut cxp = fx + w - pad - cs
+        if cxp < fx + 4 {
+          cxp = fx + 4
+        }
+        let cyp = if th >= cs {
+          fy + (th - cs) / 2
+        } else {
+          fy + 2
+        }
+        out.push({
+          id: cid,
+          kind: "Close",
+          parent: node.id,
+          x: cxp,
+          y: cyp,
+          w: cs,
+          h: cs,
+          depth: depth + 1,
+          label: "×",
+          sub: "",
+          tr: "",
+          src: "",
+          fit: "",
+          radius: -1,
+          size: 16,
+          wt: 0,
+          ink: "",
+          sel: false,
+          vis: true,
+          clip: "",
+          ph: false,
+          sec: false,
+          tone: "",
+          en: true,
+          on: false,
+          prog: 0,
+          frac: 0,
+          mask: false,
+        })
+      }
+    }
   }
   h
 }
@@ -1179,8 +1244,16 @@ pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
 
 ///|
 /// 命中测试（M1-C）：返回点 (x, y) 命中的最内层盒；都没命中给 None。
-/// 口径：矩形含左/上边、不含右/下边（半开区间），与 Canvas 铺贴一致；
-/// 同深度重叠取后者（后画的在上）。不返回「最近的盒」——点空就是空。
+/// 口径：矩形含左/上边、不含右/下边（半开区间），与 Canvas 铺贴一致。
+/// 不返回「最近的盒」——点空就是空。
+///
+/// M2-X（**E94**）：取舍从「`depth` 更大者赢」改为「**盒表顺序最后一个赢**」。
+/// 为什么：两侧绘制层都是按盒表顺序依次铺，后铺的像素盖掉先铺的。用户点下去要命中的是
+/// 「他看见的那个像素的主人」，所以命中顺序必须**等于**绘制顺序。
+/// `depth` 只描述声明树层级，覆盖层出现时它和「谁盖住谁」必然分裂：05_dialog 的
+/// `confirm` 是 `root` 的直接子（depth 1），却盖在 `bg` 的后代 `row1`/`row2`（depth 2）上面。
+/// 旧口径把点给了被挡住的行——实测 2px 网格下 5232 个点错，占该屏采样点的相当一部分，
+/// 也就是「对话框明明是块不透明的东西，点上去却触发了它后面的卡片」。
 pub fn hit_test(boxes : Array[Box], x : Int, y : Int) -> Box? {
   let mut best : Box? = None
   for b in boxes {
@@ -1212,14 +1285,9 @@ pub fn hit_test(boxes : Array[Box], x : Int, y : Int) -> Box? {
         }
       }
       let inside = x >= x0 && x < x1 && y >= y0 && y < y1
+      // M2-X：只要命中就覆盖——盒表顺序就是绘制顺序，最后铺的赢（E94）。
       if inside {
-        match best {
-          None => best = Some(b)
-          Some(cur) =>
-            if b.depth >= cur.depth {
-              best = Some(b)
-            }
-        }
+        best = Some(b)
       }
     }
   }

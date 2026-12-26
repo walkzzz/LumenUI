@@ -342,6 +342,97 @@ def main():
          ink_off >= 30 and ink_on == ink_off),
     ]
 
+    # ===== M2-X：`Dialog.closable` 的合成叉（P52–P55）=====
+    # 为什么必须用像素判据而不是只看盒字段：盒里有 `kind:"Close"`、`label:"×"` 只证明
+    # 「布局层认了这个盒」，证明不了「后端把叉画出来了」。本段第一次跑 check_api 时
+    # 28f 抓到 `radius:0`，说明这类「盒对、画错」的分歧真实存在。
+    # 判据依旧成对：同一份声明只翻 `closable` 一个布尔（P52 vs P53），
+    # 所以「叉出现了」只可能来自 closable，不可能来自别的东西。
+    CLOSE_SRC = "\n".join([
+        'Column { id: "croot", padding: 12, spacing: 8, width: 360, height: 320 }',
+        'Text { id: "cback", parent_id: "croot", text: "背景内容" }',
+        'Dialog { id: "cdlg", parent_id: "croot", title: "确认删除？", closable: true, on_close: "hide:cdlg" }',
+        'Text { id: "cbody", parent_id: "cdlg", text: "操作不可撤销" }',
+    ])
+
+    def close_paint(tag, mutation=None, dispatch_at=None):
+        bj2 = CSIV / f"close_boxes_{tag}.json"
+        png2 = CSIV / f"close_paint_{tag}.png"
+        runner3 = CSIV / f"_close_boxes_{tag}.cjs"
+        call = ("JSON.parse(api.lumen_render(SRC))" if dispatch_at is None
+                else f"JSON.parse(api.lumen_dispatch(SRC, '', {dispatch_at[0]}, {dispatch_at[1]}))")
+        runner3.write_text(
+            "const fs = require('fs');\n"
+            "const code = fs.readFileSync('assets/render/lumen_api.js','utf8');\n"
+            "const api = new Function(code + '; return {lumen_render, lumen_dispatch};')();\n"
+            f"const SRC = {json.dumps(CLOSE_SRC)};\n"
+            f"const r = {call};\n"
+            f"fs.writeFileSync({json.dumps(str(bj2).replace(chr(92), '/'))},\n"
+            "  JSON.stringify({screen:'M2-X close', nodes:r.boxes.length, boxes:r.boxes}, null, 1));\n",
+            encoding="utf-8")
+        rr3 = subprocess.run(["node", str(runner3.relative_to(ROOT))], cwd=str(ROOT),
+                             capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if rr3.returncode != 0:
+            raise RuntimeError(f"取盒表失败({tag})：{(rr3.stderr or '')[-200:]}")
+        d2 = json.loads(bj2.read_text(encoding="utf-8"))
+        if mutation:
+            mutation(d2)
+            bj2.write_text(json.dumps(d2, ensure_ascii=False, indent=1), encoding="utf-8")
+        pp2 = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj2), "-o", str(png2)],
+                             cwd=str(ROOT), capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
+        if pp2.returncode != 0:
+            raise RuntimeError(f"Pillow 画布失败({tag})：{(pp2.stderr or pp2.stdout)[-300:]}")
+        return Image.open(png2).convert("RGB"), d2
+
+    im_c, doc_c = close_paint("on")
+    im_n, doc_n = close_paint("off", lambda d: [b.update(vis=False, mask=False)
+                                                 for b in d["boxes"] if b["kind"] == "Close"])
+    cbox = {b["id"]: b for b in doc_c["boxes"]}.get("cdlg__close")
+    dlg_c = {b["id"]: b for b in doc_c["boxes"]}["cdlg"]
+
+    def dark_ink(n):
+        """叉区域里「有墨」的像素数：判据要看锚色 MUTED_INK 本身，而不是「不白就行」。
+        为什么不能用「非白」：Dialog 底色白、标题字形也是墨，任何一处压边都会让
+        「非白」变真——那是弱判据（它分辨不出「画了叉」与「画了标题」。）"""
+        if not cbox:
+            return 0
+        n2 = 0
+        for yy in range(cbox["y"] * 2, (cbox["y"] + cbox["h"]) * 2):
+            for xx in range(cbox["x"] * 2, (cbox["x"] + cbox["w"]) * 2):
+                if im_c.getpixel((xx, yy)) == MUTED_INK:
+                    n2 += 1
+        return n2
+
+    ink_c = dark_ink(None)
+    # 对照组：叉盒同坐标在「无叉」那张图上是什么（必须是 Dialog 白）
+    off_ink = 0
+    if cbox:
+        for yy in range(cbox["y"] * 2, (cbox["y"] + cbox["h"]) * 2):
+            for xx in range(cbox["x"] * 2, (cbox["x"] + cbox["w"]) * 2):
+                if im_n.getpixel((xx, yy)) == MUTED_INK:
+                    off_ink += 1
+    # P55 取样点：叉右侧 2px（仍在 Dialog 内）——叉溢出去会把这里染成墨
+    right_x = (cbox["x"] + cbox["w"] + 2) * 2 if cbox else 0
+    right_y = (cbox["y"] + cbox["h"] // 2) * 2 if cbox else 0
+    px_right = im_c.getpixel((right_x, right_y))
+    # P54：点叉后同一坐标必须换人（Dialog 消失 → 露出后面的东西）
+    im_gone, doc_gone = close_paint(
+        "gone",
+        dispatch_at=((cbox["x"] + 12) if cbox else 0, (cbox["y"] + 12) if cbox else 0))
+    cx0 = (dlg_c["x"] + 12) * 2
+    cy0 = (dlg_c["y"] + dlg_c["h"] // 2) * 2
+    after = im_gone.getpixel((cx0, cy0))
+    before = im_c.getpixel((cx0, cy0))
+    gone_ids = [b["id"] for b in doc_gone["boxes"]]
+    checks += [
+        (f"M2-X 叉真的画出来了（MUTED 像素 {ink_c}）", bool(cbox) and ink_c >= 20),
+        (f"M2-X 对照组：不写 closable 时该区域无墨（{off_ink}）", off_ink == 0),
+        (f"M2-X 叉不越出 Dialog 右边界（叉右 2px = {px_right}）", px_right == (255, 255, 255)),
+        (f"M2-X 点叉后 Dialog 消失、原位换人（{before} -> {after}，剩 {len(gone_ids)} 盒）",
+         "cdlg" not in gone_ids and before != after),
+    ]
+
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {n}")

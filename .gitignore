@@ -37,6 +37,8 @@ assets/render/lumen_api.js
 .csiv/_*
 .csiv/mask_boxes_*.json
 .csiv/mask_paint_*.png
+.csiv/close_boxes_*.json
+.csiv/close_paint_*.png
 .csiv/pix_*_on.png
 .csiv/pix_*_off.png
 .csiv/coverage_js.xml

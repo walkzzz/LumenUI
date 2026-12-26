@@ -63,6 +63,15 @@
         // 空串回落墨色。字重读 `wt`（0 = 没写 → 常规）。
         text(ctx, label, x, y + 2 * S, Math.min(b.size || 16, 32), b.ink || INK, null, b.wt);
         return;
+      case 'Close':
+        // M2-X：`Dialog.closable` 的合成叉。它是个**盒**（所以能命中、能画），
+        // 绘制只做「盒心一个灰叉」：不画 hover、不画按下态——两侧都没有指针状态机，
+        // 画一个假的 hover 等于承诺一个做不到的交互（同 M2-B 的「无动画」纪律）。
+        // 字色与 ListTile 次级文本同值（MUTED_INK / Pillow 侧 (107,114,128)），
+        // 因为叉是「可以离开」的次级动作，不该跟内容抢墨色。
+        text(ctx, label || '×', x + w / 2, y + (h - (b.size || 16) * S) / 2,
+          b.size || 16, MUTED_INK, 'center');
+        return;
       case 'Button': {
         // M2-J：禁用优先于色调。`en == false` 时不再分 primary/danger——
         // 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。规则与 Pillow 替身同表。

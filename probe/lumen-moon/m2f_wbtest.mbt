@@ -16,7 +16,7 @@ fn m2f_nodes() -> Array[Node] {
 
 ///|
 fn m2f_state(hidden : Array[String]) -> UiState {
-  { hidden, selected: [], scroll: [], value: [], checked: [], unknown: [] }
+  { hidden, selected: [], scroll: [], value: [], checked: [], disabled: [], unknown: [] }
 }
 
 ///|

@@ -66,7 +66,10 @@ test "S23b 滚动复制保住 en" {
       py = b.y + b.h / 2
     }
   }
-  let d = dispatch(nodes, "", px, py)
+  // M2-M：Box.en 由 state 覆盖，声明只是初值 → 必须先取初态再递回
+  let s0 = encode_state(init_state(nodes))
+  assert_eq(s0, "disabled=inner_dis")
+  let d = dispatch(nodes, s0, px, py)
   assert_eq(d.handled, true)
   let mut found = false
   let mut en_ok = false
@@ -94,15 +97,18 @@ test "S24 en:false 吞掉点击且不冒泡" {
       dy = b.y + b.h / 2
     }
   }
-  let d = dispatch(nodes, "", dx, dy)
+  // M2-M：先取初态（声明 enabled:false 折进 disabled 段），再递回——口径见规格卡 §7
+  let s0 = encode_state(init_state(nodes))
+  assert_eq(s0, "disabled=dis")
+  let d = dispatch(nodes, s0, dx, dy)
   assert_eq(d.hit, true)
   assert_eq(d.id, "dis")
   assert_eq(d.blocked, true)
   assert_eq(d.handled, false)
   assert_eq(d.handler, "")
   assert_eq(d.action, "")
-  // 状态一个字都不许变：藏在其中的 `hide:tip` 没执行
-  assert_eq(d.state, "")
+  // 状态一个字都不许变：藏在其中的 `hide:tip` 没执行，disabled 段原样回来
+  assert_eq(d.state, s0)
 }
 
 ///|
@@ -147,11 +153,13 @@ test "S24c 禁用子不触发父的 on_tap" {
       dy = b.y + b.h / 2
     }
   }
-  let d = dispatch(nodes, "", dx, dy)
+  let s0 = encode_state(init_state(nodes))
+  assert_eq(s0, "disabled=del")
+  let d = dispatch(nodes, s0, dx, dy)
   assert_eq(d.hit, true)
   assert_eq(d.id, "del")
   assert_eq(d.blocked, true)
   assert_eq(d.handler, "")
   assert_eq(d.handled, false)
-  assert_eq(d.state, "")
+  assert_eq(d.state, s0)
 }

@@ -467,6 +467,10 @@
           "kind": "KStr"
         },
         {
+          "name": "enabled",
+          "kind": "KBool"
+        },
+        {
           "name": "on_change",
           "kind": "KBind"
         }
@@ -482,6 +486,10 @@
         {
           "name": "label",
           "kind": "KStr"
+        },
+        {
+          "name": "enabled",
+          "kind": "KBool"
         },
         {
           "name": "on_change",

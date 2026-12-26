@@ -29,7 +29,7 @@ fn m2l_boxes(nodes : Array[Node], state : String) -> Array[Box] {
   let st = if state == "" { init_state(nodes) } else { parse_state(state) }
   let vis = with_values(filter_hidden(nodes, st.hidden), st.value)
   let base = layout_screen(vis)
-  mark_view(apply_scroll(base, clamp_scroll(base, st.scroll)), st.selected, st.checked)
+  mark_view(apply_scroll(base, clamp_scroll(base, st.scroll)), st.selected, st.checked, st.disabled)
 }
 
 ///|

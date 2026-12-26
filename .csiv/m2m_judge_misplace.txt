@@ -1,0 +1,30 @@
+M2-M 判据站错位置两处（21d 与 A29/A30 计数口径）
+
+一、21d 首轮：把 toggle 语义写成了「连点两次状态不变」
+原断言：
+    oc2a.state === 'checked=agree;disabled=submit' && oc2b.state === oc2a.state && oc2en === false
+实测第二次点击回包：
+    ["checked=agree;disabled=submit", "disabled=submit", false]
+即 checked 段被清空。这不是实现错，是**判据错**：
+toggle 的定义就是每次翻转，连点两次必然回到 off；我却断言「两次相同」。
+规格卡 §5.3 原来写的是「勾上→disable、取消→enable，若页面写了两条」，
+但 schema 里 on_change 只有**一条**动作串，页面根本无法按方向写两条动作——
+那条判据在数据模型上不可实现（写了会逼着实现加一个不存在的「反向动作」字段）。
+
+修正后判据：第一次 `"checked=agree;disabled=submit"`，取消勾选后 `"disabled=submit"` 且 en 仍 false。
+钉的是「副作用不漂移、不随取消勾选被撤销」，这才是本段真实可测的不变式。
+
+二、A29/A30 首轮：`"en":true` 的计数按「按钮数 - 1」写
+断言 `count_of(g, "\"en\":true") === 2`，实测 3。
+原因：`en` 是**每个盒都有**的字段（Column、Checkbox、Text 都带），
+不是「只有按钮才有」。A29 的盒是 root(Column)+agree(Checkbox)+submit(Button,false)+cancel(Button)，
+所以 true 是 3 个。
+
+这已经是 E55「判字符串计数必须说清位置」的**第五次**同类翻车，
+但这次翻在「枚举对象的范围」上而不是「字符串位置」上：
+判计数时先要问「这个字段对哪些对象存在」，而不是「我关心哪几个对象」。
+
+三、判据（补进 E55 的第 5 条附注）
+判某字段的计数之前，先确认该字段的**定义域**（每个盒都有 / 只有某类盒有 / 只在回包顶层有）。
+定义域搞错时，计数断言会以「数字对不上」的形式报错，但错误方向可能让人去改实现，
+而实现是对的——M2-M 这两条都是立刻能看出是判据错，因为日志里带了完整切片。

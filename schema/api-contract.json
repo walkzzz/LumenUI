@@ -1,6 +1,6 @@
 {
-  "apiVersion": "1.14.0",
-  "note": "1.14.0（M2-L）：状态串升 v5——加 `checked` 段（列出来的就是开着的，集合语义、不与 `selected` 共享互斥），并加**未知段保留**规则（宿主递进来库不认识的段，原样回写，库无权替宿主删段）。`boxes[].on` 从此由 state 决定：`mark_checked` 覆盖声明侧 `on_of`，`on_of` 只服务 `init_checked`（把 `Checkbox.checked` / `Switch.on` 折成初态）。新增三个动词 `check:target` / `uncheck:target` / `togglecheck:target`（幂等；target 必须是 Checkbox/Switch，否则整步走不通）。新增**自动翻转**：点中 Checkbox/Switch 直接翻，不要求写 `on_tap`；顺序是 blocker(`en==false`) → toggle → on_tap。空 state 等于「一个都没勾」——与 M2-G 在 `sel` 上的结论同构，state 是唯一真相，宿主必须把 render 回的 state 递回。上一版 1.13.0（M2-K）：`boxes` 末位加 `on`，只做声明侧初态与首帧绘制，点一下不翻转。",
+  "apiVersion": "1.15.0",
+  "note": "1.15.0（M2-M）：状态串升 v6——加 `disabled` 段（列出来的就是禁用的，与 `hidden` 同构的集合语义），段序 hidden→selected→checked→disabled→scroll→value，未知段仍接末尾。`boxes[].en` 从此由 state 决定：`mark_enabled` 覆盖声明侧 `enabled_of`，`enabled_of` 只服务 `init_disabled`。**危险的默认**：`disabled` 段缺失 = 没有任何人被禁用 = 全可用；宿主必须把 render 回的 state 原样递回，否则声明 `enabled: false` 不生效（A31 把这个事实显式钉在门禁里）。新增两个动词 `disable:target` / `enable:target`（只对 Button/Checkbox/Switch 有语义，幂等）。新增 `on_change` 执行：Checkbox/Switch 翻转后跑自己声明的那条动作，顺序 blocker→toggle→on_change→on_tap，失败不回滚翻转。schema 侧给 `Checkbox`/`Switch` 补 `enabled` 字段（fieldsTotal 346→348）。",
   "exports": [
     "lumen_version",
     "lumen_render",
@@ -16,7 +16,7 @@
     "mounted": "int",
     "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
     "deferred": "int",
-    "state": "string 这一帧使用的紧凑状态串 v5（段序 hidden→selected→checked→scroll→value，未知段接末尾）。首帧由声明折出：`visible:false` → hidden、`selected:true` → selected、`Checkbox.checked`/`Switch.on` → checked。宿主必须把它原样递回 lumen_dispatch，否则首次点击会把「初始不可见 / 初始选中 / 初始已开」全部重置",
+    "state": "string 这一帧使用的紧凑状态串 v6（段序 hidden→selected→checked→disabled→scroll→value，未知段接末尾）。首帧由声明折出：`visible:false` → hidden、`selected:true` → selected、`Checkbox.checked`/`Switch.on` → checked、`enabled:false`（Button/Checkbox/Switch）→ disabled。**宿主必须把这一串原样递回 dispatch/input**：`hidden`/`selected`/`checked`/`disabled` 四段的语义都是「列出来的就是处于该状态的」，缺段等于「一个都没有」——包括 `disabled` 缺段等于全可用。",
     "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型。",
     "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
   },
@@ -39,9 +39,9 @@
     "kind": "string",
     "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
     "action": "string on_tap 原文（已剥引号）",
-    "handled": "bool 动作是否被真正执行。注意：点中 Checkbox/Switch 会**自动翻转**，即便没写 on_tap 也算 handled=true",
+    "handled": "bool 动作是否被真正执行。注意：点中 Checkbox/Switch 会**自动翻转**，且它自己声明的 `on_change` 会跟着执行；即便没写 on_tap 也算 handled=true。",
     "blocked": "bool 命中了、但被 `en == false` 的盒拦下：动作不执行、且**不冒泡给祖先**。此时 handler/action 均空串、state 与入参逐字节相同。`blocked=false` 且有 hit 表示「命中了但没人接这个点击」",
-    "state": "string 紧凑状态串 v5，如 hidden=panel_b;selected=tab_a;checked=agree;scroll=feed:68;value=mail:a~4b.c；无状态为空串。段序固定 hidden→selected→checked→scroll→value，**未知段原样接在末尾**",
+    "state": "string 紧凑状态串 v6，如 `checked=agree;disabled=submit`。语义变化（M2-M）：`disabled` 段决定 `boxes[].en`，缺段等于全可用；`on_change` 执行的副作用也落在这里（例如勾一下同意把 submit 从 disabled 里去掉）。blocked 时这一串与入参**逐字节相同**。",
     "boxes": "array 执行后的新几何（每个盒带 sel/vis/clip，偏移已钳位、已平移）"
   },
   "dispatchRules": [
@@ -69,7 +69,11 @@
     "状态串 v5：+checked 段（逗号分隔的 id 集合）。列出来的就是开着的；空集合不写段。checked 与 selected 是两件事：selected 同父互斥选一个，checked 可全开，两组互不影响",
     "自动翻转：点中 Checkbox 或 Switch 时，先过 blocker（en==false 就地吞掉），再翻转 checked 集合，最后才找 on_tap。没有 on_tap 时翻转本身就使 handled=true；有 on_tap 时动作照常执行，两者都做",
     "未知段保留：parse_state 认不出的段原样存进 unknown，encode_state 接在末尾原样回写。库不替宿主删段（宿主可能自己塞了业务状态）；代价是不报诊断，强诊断留给 dispatchShape.diags",
-    "check/uncheck/togglecheck 幂等：check 已在集合里仍 handled=true 且 state 不变；uncheck 不在集合里仍 handled=true"
+    "check/uncheck/togglecheck 幂等：check 已在集合里仍 handled=true 且 state 不变；uncheck 不在集合里仍 handled=true",
+    "disabled 段与 en 的真相：`boxes[].en` 由 state 的 `disabled` 集合覆盖，不在集合里的按钮/开关一律 en=true（**不是**「保持声明值」——否则宿主永远无法把禁用的按钮打开）。声明 `enabled:false` 只是初值，由 init_disabled 折进 disabled 段。代价：宿主不递回 state 时禁用失效（这是契约要求的代价，A31 显式断言）",
+    "on_change 执行顺序：blocker → toggle → on_change → on_tap。on_change 看到的是**翻转之后**的状态；失败不回滚翻转（翻转是控件语义，on_change 是附加副作用）；宿主写错 id 时点击仍 handled=true、state 如实反映翻转",
+    "disable/enable 动词：只对 Button/Checkbox/Switch 有语义，对其它 kind 或不存在 id 一律 handled=false 且 state 不变；幂等（disable 已禁用的仍 handled=true 且 state 不变）",
+    "disabled 段集合语义：与 hidden 同构——列出来的是禁用的、重复 id 只收一次、空集合不写段；非 Button/Checkbox/Switch 的 id 出现在集合里当没看见（en 恒 true）"
   ],
   "inputShape": {
     "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",

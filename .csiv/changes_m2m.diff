@@ -1,0 +1,946 @@
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 200de43..922f782 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.14.0"
++const API_VERSION : String = "1.15.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+@@ -77,7 +77,7 @@ pub fn lumen_render(source : String) -> String {
+   // M2-G：`visible:false` 折成初态 hidden，**并把该初态作为 `state` 一起回给宿主**——
+   // 宿主若不把它递回 dispatch，第一次点击就会把「初始不可见」全放出来（初态与运行态不同源）。
+   let st0 = @lib.init_state(r.nodes)
+-  let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(r.nodes, st0.hidden), [])), []), st0.selected, st0.checked)
++  let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(r.nodes, st0.hidden), [])), []), st0.selected, st0.checked, st0.disabled)
+   "{\"version\":\"" + API_VERSION + "\",\"mounted\":" + r.mounted.to_string() +
+   ",\"rejected\":" + r.rejected.to_string() + ",\"deferred\":" +
+   r.deferred.to_string() + ",\"state\":\"" + jesc(@lib.encode_state(st0)) +
+@@ -89,7 +89,7 @@ pub fn lumen_render(source : String) -> String {
+ pub fn lumen_layout(source : String) -> String {
+   let nodes = @lib.mount_nodes(split_lines(source))
+   let st0 = @lib.init_state(nodes)
+-  let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked)
++  let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked, st0.disabled)
+   @lib.layout_json(boxes)
+ }
+ 
+@@ -108,7 +108,7 @@ pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
+   // 命中必须和渲染看同一份几何：过 apply_scroll，否则半行没有 clip，会压住下面的兄弟盒。
+   // M2-G：与 render 同源——`visible:false` 的节点不参与命中（否则「看不见却能点」）。
+   let st0 = @lib.init_state(r.nodes)
+-  let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(r.nodes, st0.hidden), [])), []), st0.selected, st0.checked)
++  let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(r.nodes, st0.hidden), [])), []), st0.selected, st0.checked, st0.disabled)
+   match @lib.hit_test(boxes, x, y) {
+     None => "{\"hit\":false,\"id\":\"\",\"kind\":\"\",\"depth\":-1,\"path\":[]}"
+     Some(h) => {
+diff --git a/probe/lumen-moon/cmd/api/m2j_wbtest.mbt b/probe/lumen-moon/cmd/api/m2j_wbtest.mbt
+index 197fa1e..2b5bd9a 100644
+--- a/probe/lumen-moon/cmd/api/m2j_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2j_wbtest.mbt
+@@ -14,13 +14,16 @@ test "A21 禁用子按钮不触发父的 on_tap" {
+     "Text { id: \"tip\", parent_id: \"root\", text: \"父的提示\" }",
+   ].join("\n")
+   let g = lumen_render(src)
++  // M2-M：Box.en 由 state 覆盖 → 必须先看 render 回包里的 state，再原样递回。
++  // 这也顺手钉了「声明 enabled:false 真被折进 disabled 段」这条链（A29 会专门测）。
++  assert_eq(count_of(g, "\"state\":\"disabled=del\""), 1)
+   let (x, y) = center_of(src, "del")
+-  let d = lumen_dispatch(src, "", x, y)
++  let d = lumen_dispatch(src, "disabled=del", x, y)
+   assert_eq(count_of(d, "\"blocked\":true"), 1)
+   assert_eq(count_of(d, "\"handled\":false"), 1)
+   assert_eq(count_of(d, "\"handler\":\"\""), 1)
+   // 父的动作一个字符都不许落地
+-  assert_eq(count_of(d, "\"state\":\"\""), 1)
++  assert_eq(count_of(d, "\"state\":\"disabled=del\""), 1)
+   assert_eq(count_of(d, "hidden=tip"), 0)
+   // 点中的仍然是那个禁用按钮本身，宿主能据此显示「不可用」提示。
+   // 注意：不能直接数 `"id":"del"`——它在 dispatch 的回包和盒表里各出现一次（2 != 1 红过）。
+diff --git a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+index dc946b0..b0d1c04 100644
+--- a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+@@ -21,7 +21,7 @@ test "A23 跨界 on 两态都出现在盒表里" {
+   assert_true(out.contains("\"id\":\"root\",\"kind\":\"Column\""))
+   // 版本断言随契约升：这里钉的是「与 schema/api-contract.json 同步」，
+   // 不是历史值——真正防漂移的是 check_api.mjs 的版本一致性那一段（读契约文件比）。
+-  assert_true(lumen_version() == "1.14.0")
++  assert_true(lumen_version() == "1.15.0")
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+index 793f8f2..eafc9f3 100644
+--- a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+@@ -15,7 +15,7 @@ test "A25 checked 段穿过边界" {
+   let out2 = lumen_dispatch(src, "hidden=nope", -1, -1)
+   assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false}"))
+   // 版本
+-  assert_true(lumen_version() == "1.14.0")
++  assert_true(lumen_version() == "1.15.0")
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/cmd/web/main.mbt b/probe/lumen-moon/cmd/web/main.mbt
+index 92b270d..d1f261d 100644
+--- a/probe/lumen-moon/cmd/web/main.mbt
++++ b/probe/lumen-moon/cmd/web/main.mbt
+@@ -9,7 +9,7 @@ fn main {
+     // M2-G：与 native 落盘同源——先折初态（visible:false / selected:true）再布局并标选中，
+     // 否则 js 后端画的是「全显」，两个后端的盒数会对不上（build_viewer 会直接报差异）。
+     let st0 = @lib.init_state(nodes)
+-    let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked)
++    let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked, st0.disabled)
+     println("SCREEN|\{s.0}|\{boxes.length()}|\{@lib.layout_json(boxes)}")
+   }
+ }
+diff --git a/probe/lumen-moon/event.mbt b/probe/lumen-moon/event.mbt
+index 3ba5500..ed267eb 100644
+--- a/probe/lumen-moon/event.mbt
++++ b/probe/lumen-moon/event.mbt
+@@ -72,6 +72,12 @@ pub struct UiState {
+   /// 于是「点一下」在结构上无处落脚——state 里没有任何东西能表达「我把它关了」。
+   /// 改成 state 派生之后，声明的 `checked: true` 只是**初值**，由 init_checked 折进来。
+   checked : Array[String]
++  /// M2-M：被禁用的组件（`Button`/`Checkbox`/`Switch` 的 id 集合）。**与 `hidden` 完全同构**：
++  /// 列出来的就是禁用的，空集合不写段。
++  /// 为什么必须进状态：`Box.en` 原来只读声明 `enabled`（`enabled_of`），于是「勾选同意 → 提交可用」
++  /// 这条链路在结构上无法表达——宿主改不了声明。这是 M2-G 修 `sel`、M2-L 修 `on` 之后同一个病第三次出现。
++  /// **危险的默认**：这一段缺失 = 没有任何人被禁用 = 全可用。宿主必须把 render 回的 state 递回来。
++  disabled : Array[String]
+   /// M2-L：不认识的段原样留着。库无权替宿主删他的数据——
+   /// 宿主写了 `foo=bar`（或把 `checked` 拼错），库至少要让它在回包里还在，
+   /// 宿主自己看得见。**这是弱诊断：靠自证，不靠报错**（强诊断要等 dispatchShape 加 diags）。
+@@ -85,6 +91,7 @@ pub fn parse_state(state : String) -> UiState {
+   let scroll : Array[(String, Int)] = []
+   let value : Array[(String, String)] = []
+   let checked : Array[String] = []
++  let disabled : Array[String] = []
+   let unknown : Array[String] = []
+   for seg in state.split(";") {
+     let s = seg.to_string()
+@@ -127,6 +134,13 @@ pub fn parse_state(state : String) -> UiState {
+                 checked.push(v)
+               }
+             }
++          } else if key == "disabled" {
++            // M2-M：集合语义，与 hidden 一样——列出来的是禁用的。重复 id 只收一次。
++            for v in vals {
++              if !in_list(disabled, v) {
++                disabled.push(v)
++              }
++            }
+           } else if key == "scroll" {
+             // M2-B：`scroll=feed:40,list2:12`——段内用 `:` 分 id 与偏移，不占用 `;` `,`
+             for v in vals {
+@@ -149,7 +163,7 @@ pub fn parse_state(state : String) -> UiState {
+       }
+     }
+   }
+-  { hidden, selected, scroll, value, checked, unknown }
++  { hidden, selected, scroll, value, checked, disabled, unknown }
+ }
+ 
+ ///|
+@@ -174,6 +188,14 @@ pub fn encode_state(st : UiState) -> String {
+     }
+     s = s + "checked=" + join_list(st.checked)
+   }
++  // M2-M：disabled 段与 hidden/selected/checked 同类（一组「处于某状态的 id」），
++  // 排在它们之后、scroll/value 之前。
++  if st.disabled.length() > 0 {
++    if s != "" {
++      s = s + ";"
++    }
++    s = s + "disabled=" + join_list(st.disabled)
++  }
+   let mut sc = ""
+   let mut first = true
+   for e in st.scroll {
+@@ -227,7 +249,7 @@ pub fn parse_hidden(state : String) -> Array[String] {
+ 
+ ///|
+ pub fn hidden_state(hidden : Array[String]) -> String {
+-  encode_state({ hidden, selected: [], scroll: [], value: [], checked: [], unknown: [] })
++  encode_state({ hidden, selected: [], scroll: [], value: [], checked: [], disabled: [], unknown: [] })
+ }
+ 
+ ///|
+@@ -302,7 +324,7 @@ fn select_one(nodes : Array[Node], st : UiState, target : String) -> UiState {
+     }
+   }
+   kept.push(target)
+-  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown }
++  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown }
+ }
+ 
+ ///|
+@@ -313,7 +335,7 @@ fn drop_selected(st : UiState, target : String) -> UiState {
+       kept.push(s)
+     }
+   }
+-  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown }
++  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown }
+ }
+ 
+ ///|
+@@ -390,9 +412,30 @@ pub fn init_checked(nodes : Array[Node]) -> Array[String] {
+   out
+ }
+ 
++///|
++/// M2-M：声明了 `enabled: false` 的组件折成初态 `disabled` 段。
++/// 只有 `Button` / `Checkbox` / `Switch` 有这个字段（schema 层已限），其余组件不看。
++///
++/// 与 `init_checked` 的分工：`init_checked` 决定「开着的」，这里决定「按不动的」。
++/// 两者都由 `mark_*` 在出盒表时**覆盖**声明，声明从此只是初值。
++pub fn init_disabled(nodes : Array[Node]) -> Array[String] {
++  let out : Array[String] = []
++  for n in nodes {
++    let mut off = false
++    if n.kind == "Button" || n.kind == "Checkbox" || n.kind == "Switch" {
++      // `enabled` 写 false 才算禁用；不写或写 true 都是可用（与 Box.en 的口径一致）
++      off = !bool_field(n.fields, "enabled", true)
++    }
++    if off {
++      out.push(n.id)
++    }
++  }
++  out
++}
++
+ ///|
+ /// M2-G：这一屏的**初态**。`render` 把它连同几何一起回给宿主，宿主照抄即可；
+-/// 之后一律由 `hidden`/`selected`/`checked` 段接管，不再有第二处「初始」。
++/// 之后一律由 `hidden`/`selected`/`checked`/`disabled` 段接管，不再有第二处「初始」。
+ pub fn init_state(nodes : Array[Node]) -> UiState {
+   {
+     hidden: init_hidden(nodes),
+@@ -400,6 +443,7 @@ pub fn init_state(nodes : Array[Node]) -> UiState {
+     scroll: [],
+     value: [],
+     checked: init_checked(nodes),
++    disabled: init_disabled(nodes),
+     unknown: [],
+   }
+ }
+@@ -453,7 +497,7 @@ fn apply_step(
+ ) -> (Bool, UiState) {
+   let (verb, target) = split_verb(action)
+   if verb == "unselect" {
+-    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown })
++    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown })
+   }
+   if target == "" {
+     return (false, st)
+@@ -501,6 +545,54 @@ fn apply_step(
+         scroll: st.scroll,
+         value: st.value,
+         checked: next,
++        disabled: st.disabled,
++        unknown: st.unknown,
++      },
++    )
++  }
++  // M2-M：`disable` / `enable` 改的是「按不按得动」，不是「开不开」。
++  // 目标必须是真实存在的 Button/Checkbox/Switch——`Slider`/`Tabs`/`TextField` 没有 enabled 字段，
++  // 对它们用这两个动词不假装有语义（与 disable 动词对 Text 的纪律一致）。
++  if verb == "disable" || verb == "enable" {
++    let mut is_able = false
++    let mut exists = false
++    for n in nodes {
++      if n.id == target {
++        exists = true
++        if n.kind == "Button" || n.kind == "Checkbox" || n.kind == "Switch" {
++          is_able = true
++        }
++      }
++    }
++    if !exists || !is_able {
++      return (false, st)
++    }
++    let was_off = in_list(st.disabled, target)
++    let want_off = if verb == "disable" {
++      true
++    } else {
++      false
++    }
++    // 幂等：值没变也算成功（disable 一个已经禁用的按钮不是错误）
++    let _ = was_off
++    let next : Array[String] = []
++    for c in st.disabled {
++      if c != target {
++        next.push(c)
++      }
++    }
++    if want_off {
++      next.push(target)
++    }
++    return (
++      true,
++      {
++        hidden: st.hidden,
++        selected: st.selected,
++        scroll: st.scroll,
++        value: st.value,
++        checked: st.checked,
++        disabled: next,
+         unknown: st.unknown,
+       },
+     )
+@@ -513,7 +605,7 @@ fn apply_step(
+     if !in_list(next, target) {
+       next.push(target)
+     }
+-    return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown })
++    return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
+   }
+   if verb == "show" {
+     // M2-F：`show` 的语义从「删掉 hidden 里的这个 id」改成「让它真的可见」。
+@@ -531,7 +623,7 @@ fn apply_step(
+         kept.push(h)
+       }
+     }
+-    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown })
++    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
+   }
+   if verb == "toggle" {
+     let kept : Array[String] = []
+@@ -546,7 +638,7 @@ fn apply_step(
+     if !had {
+       kept.push(target)
+     }
+-    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown })
++    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
+   }
+   if verb == "select" {
+     return (true, select_one(nodes, st, target))
+@@ -591,7 +683,7 @@ fn apply_step(
+               cur + v
+             }
+             next.push((cid, nv))
+-            return (true, { hidden: st.hidden, selected: st.selected, scroll: next, value: st.value, checked: st.checked, unknown: st.unknown })
++            return (true, { hidden: st.hidden, selected: st.selected, scroll: next, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown })
+           }
+         }
+       }
+@@ -688,9 +780,10 @@ pub fn dispatch(
+     scroll: clamp_scroll(base, st0.scroll),
+     value: st0.value,
+     checked: st0.checked,
++    disabled: st0.disabled,
+     unknown: st0.unknown,
+   }
+-  let boxes = mark_view(apply_scroll(base, st.scroll), st.selected, st.checked)
++  let boxes = mark_view(apply_scroll(base, st.scroll), st.selected, st.checked, st.disabled)
+   match hit_test(boxes, x, y) {
+     None => {
+       // 点空不改状态——但钳位后的值要如实回（宿主递了越界偏移，这里已经改成合法的了）
+@@ -770,14 +863,38 @@ pub fn dispatch(
+           toggled = true
+         }
+       }
++      // M2-M：`on_change` —— 开关翻转之后，跑它自己声明的那条动作。
++      //
++      // 为什么在 toggle 之后：标签就是「change」，它该看到**变化之后**的状态
++      // （S27h 用自指的 `check:agree` 分辨这个顺序：先 toggle 再 check 幂等 → 终态 on；
++      //  反过来则 check 成 on 又被 toggle 翻成 off）。
++      // 为什么在 on_tap 之前：on_tap 是页面自己的业务动作，on_change 是控件的副作用，
++      // 副作用先落地，业务动作看到的是「副作用已经生效」的世界。
++      // 失败不回滚翻转（S27f）：翻转是控件语义，on_change 是附加副作用——
++      // 宿主写错一个 id，不该让用户点了没反应（那样更问不出问题）。
++      let mut st_after_change = st_after_toggle
++      if toggled {
++        let mut ocv = ""
++        for n in nodes {
++          if n.id == h.id {
++            ocv = str_field(n.fields, "on_change")
++          }
++        }
++        if ocv != "" {
++          let (cok, craw) = apply_action(nodes, ocv, st_after_toggle)
++          if cok {
++            st_after_change = craw
++          }
++        }
++      }
+       let (handler, action) = find_handler(visible, path)
+       let (handled, next_raw) = if handler == "" {
+         // 没有 on_tap：翻转本身已经算「处理了」（toggled），否则才是真的什么也没做
+-        (toggled, st_after_toggle)
++        (toggled, st_after_change)
+       } else {
+         // M2-F：传**完整 AST**，不是过滤后的可见树。`show` 要回答两个问题——目标到底存不存在、
+         // 它的祖先里谁被藏着——这两件事在过滤后的树上问不出来（被藏的恰好都被摘掉了）。
+-        let (aok, araw) = apply_action(nodes, action, st_after_toggle)
++        let (aok, araw) = apply_action(nodes, action, st_after_change)
+         (aok || toggled, araw)
+       }
+       let base2 = layout_screen(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value))
+@@ -787,6 +904,7 @@ pub fn dispatch(
+         scroll: clamp_scroll(base2, next_raw.scroll),
+         value: next_raw.value,
+         checked: next_raw.checked,
++        disabled: next_raw.disabled,
+         unknown: next_raw.unknown,
+       }
+       let out : Dispatch = {
+@@ -798,7 +916,7 @@ pub fn dispatch(
+         handled,
+         blocked: false,
+         state: encode_state(next),
+-        boxes: mark_view(apply_scroll(base2, next.scroll), next.selected, next.checked),
++        boxes: mark_view(apply_scroll(base2, next.scroll), next.selected, next.checked, next.disabled),
+       }
+       out
+     }
+diff --git a/probe/lumen-moon/input.mbt b/probe/lumen-moon/input.mbt
+index 9d50258..90e88e8 100644
+--- a/probe/lumen-moon/input.mbt
++++ b/probe/lumen-moon/input.mbt
+@@ -215,6 +215,7 @@ pub fn apply_input(
+         scroll: st.scroll,
+         value: next_val,
+         checked: st.checked,
++        disabled: st.disabled,
+         unknown: st.unknown,
+       }
+       let hook = str_field(n.fields, "on_change")
+@@ -246,9 +247,10 @@ pub fn input(nodes : Array[Node], state : String, target : String, text : String
+     scroll: clamp_scroll(base, st.scroll),
+     value: st.value,
+     checked: st.checked,
++    disabled: st.disabled,
+     unknown: st.unknown,
+   }
+-  let boxes = mark_view(apply_scroll(base, next.scroll), next.selected, next.checked)
++  let boxes = mark_view(apply_scroll(base, next.scroll), next.selected, next.checked, next.disabled)
+   {
+     handled,
+     target,
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index b65f99f..2214256 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -63,11 +63,18 @@ pub struct Box {
+ ///
+ /// 闸门（KBool）保证 raw 只可能是 `"true"` / `"false"` / 空（写 `"no"` → E1b 整行拒），
+ /// 这里只做翻译，不做校验。
++///|
++/// `enabled` 的声明侧派生。M2-J 只对 `Button` 生效；M2-M 扩到 `Checkbox`/`Switch`——
++/// 「勾选同意 → 提交可用」需要的正是开关与按钮共用一套可/不可用的表达。
++/// 口径沿用 M2-J：`enabled` 写 `false` 才是禁用；不写、写 `true` 都可用。
++///
++/// **这是初值，不是真相**：出盒表之后 `Box.en` 一律由 `mark_enabled` 按 state 覆盖，
++/// 与 `on_of`→`mark_checked`、`sel`→`mark_selected` 是同一条纪律。
+ fn enabled_of(node : Node) -> Bool {
+-  if node.kind != "Button" {
+-    return true
++  if node.kind == "Button" || node.kind == "Checkbox" || node.kind == "Switch" {
++    return str_field(node.fields, "enabled") != "false"
+   }
+-  str_field(node.fields, "enabled") != "false"
++  true
+ }
+ 
+ ///|
+@@ -852,8 +859,9 @@ pub fn mark_view(
+   boxes : Array[Box],
+   selected : Array[String],
+   checked : Array[String],
++  disabled : Array[String],
+ ) -> Array[Box] {
+-  mark_checked(mark_selected(boxes, selected), checked)
++  mark_enabled(mark_checked(mark_selected(boxes, selected), checked), disabled)
+ }
+ 
+ ///|
+@@ -899,6 +907,48 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
+   out
+ }
+ 
++///|
++/// M2-M：`Box.en` 的**唯一真相**是 state 的 `disabled` 集合，不再直接读声明。
++///
++/// 覆盖语义：命中集合 → `en = false`；不在集合 → `en = true`（**不是**「保持声明」）。
++/// 这一点是必须的：「勾选同意 → 提交可用」要求宿主能把按钮**打开**，
++/// 若「不在集合」保持声明值（`enabled: false`），宿主就永远解不开——实验实测过。
++/// 代价：声明 `enabled: false` 的初值必须由 `init_disabled` 折进 state，否则首帧会变可用。
++///
++/// 范围：只对 `Button`/`Checkbox`/`Switch` 生效；其余组件恒 `true`
++/// （集合里出现别的 id 当没看见——集合是宿主的运行态数据，可能脏）。
++pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] {
++  let out : Array[Box] = []
++  for b in boxes {
++    let mut en = true
++    if b.kind == "Button" || b.kind == "Checkbox" || b.kind == "Switch" {
++      en = !in_list_of(disabled, b.id)
++    }
++    out.push({
++      id: b.id,
++      kind: b.kind,
++      parent: b.parent,
++      x: b.x,
++      y: b.y,
++      w: b.w,
++      h: b.h,
++      depth: b.depth,
++      label: b.label,
++      src: b.src,
++      size: b.size,
++      sel: b.sel,
++      vis: b.vis,
++      clip: b.clip,
++      ph: b.ph,
++      sec: b.sec,
++      tone: b.tone,
++      en,
++      on: b.on,
++    })
++  }
++  out
++}
++
+ ///|
+ /// `in_list` 的超集：接受 `Array[String]` 与 id 比较。放在 layout.mbt 是为了
+ /// `mark_checked` 不依赖 event.mbt 的私有函数（包内可见也算耦合，方向要单向）。
+diff --git a/probe/lumen-moon/lumen_wbtest.mbt b/probe/lumen-moon/lumen_wbtest.mbt
+index 44c3d25..9a5b87c 100644
+--- a/probe/lumen-moon/lumen_wbtest.mbt
++++ b/probe/lumen-moon/lumen_wbtest.mbt
+@@ -626,6 +626,7 @@ test "S04 状态串 v4 往返：值内的分隔符" {
+     scroll: [],
+     value: [("mail", "a;b,c:d=e~f")],
+     checked: [],
++    disabled: [],
+     unknown: [],
+   }
+   assert_eq(encode_state(st), "value=mail:a~1b~2c~3d~4e~0f")
+@@ -634,14 +635,14 @@ test "S04 状态串 v4 往返：值内的分隔符" {
+   assert_eq(back.value[0].0, "mail")
+   assert_eq(back.value[0].1, "a;b,c:d=e~f")
+   // v3 串照读，不许多出 value 尾巴
+-  let st2 : UiState = { hidden: ["a"], selected: ["x"], scroll: [("feed", 40)], value: [], checked: [], unknown: [] }
++  let st2 : UiState = { hidden: ["a"], selected: ["x"], scroll: [("feed", 40)], value: [], checked: [], disabled: [], unknown: [] }
+   assert_eq(encode_state(st2), "hidden=a;selected=x;scroll=feed:40")
+   // 多字节：冒号被转义，中文与 emoji 逐字穿过去
+   let txt = "邮件: hi@例子.中国 👍"
+-  let st3 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", txt)], checked: [], unknown: [] }
++  let st3 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", txt)], checked: [], disabled: [], unknown: [] }
+   assert_eq(parse_state(encode_state(st3)).value[0].1, txt)
+   // 空值不写：清空字段等于这一段消失
+-  let st4 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", "")], checked: [], unknown: [] }
++  let st4 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", "")], checked: [], disabled: [], unknown: [] }
+   assert_eq(encode_state(st4), "")
+ }
+ 
+@@ -713,7 +714,7 @@ test "S08 重复输入同一字段：替换不追加" {
+   let v1 : Array[(String, String)] = set_val(v0, "mail", "bb")
+   assert_eq(v1.length(), 1)
+   assert_eq(v1[0].1, "bb")
+-  let st : UiState = { hidden: [], selected: [], scroll: [], value: v1 , checked: [], unknown: [] }
++  let st : UiState = { hidden: [], selected: [], scroll: [], value: v1 , checked: [], disabled: [], unknown: [] }
+   assert_eq(encode_state(st), "value=mail:bb")
+   // 空值 = 清空字段，整条删掉（不是留一条空值）
+   let v2 : Array[(String, String)] = set_val(v1, "mail", "")
+@@ -731,7 +732,7 @@ test "S08 重复输入同一字段：替换不追加" {
+ /// S09 多字段同时有值：编码用逗号分段，顺序按插入序，往返逐字段相同。
+ test "S09 多字段同时有值：逗号分段可往返" {
+   let v : Array[(String, String)] = set_val(set_val([], "mail", "a@lumen.dev"), "bio", "写代码")
+-  let a : UiState = { hidden: [], selected: [], scroll: [], value: v , checked: [], unknown: [] }
++  let a : UiState = { hidden: [], selected: [], scroll: [], value: v , checked: [], disabled: [], unknown: [] }
+   assert_eq(encode_state(a), "value=mail:a@lumen.dev,bio:写代码")
+   let back = parse_state(encode_state(a))
+   assert_eq(back.value.length(), 2)
+@@ -739,6 +740,6 @@ test "S09 多字段同时有值：逗号分段可往返" {
+   assert_eq(back.value[1].0, "bio")
+   assert_eq(back.value[1].1, "写代码")
+   // 前面还有视图段时，value 仍是最后一段（段序固定）
+-  let b : UiState = { hidden: [], selected: ["t1"], scroll: [], value: v , checked: [], unknown: [] }
++  let b : UiState = { hidden: [], selected: ["t1"], scroll: [], value: v , checked: [], disabled: [], unknown: [] }
+   assert_eq(encode_state(b), "selected=t1;value=mail:a@lumen.dev,bio:写代码")
+ }
+diff --git a/probe/lumen-moon/m2f_wbtest.mbt b/probe/lumen-moon/m2f_wbtest.mbt
+index 4353552..d172a2f 100644
+--- a/probe/lumen-moon/m2f_wbtest.mbt
++++ b/probe/lumen-moon/m2f_wbtest.mbt
+@@ -16,7 +16,7 @@ fn m2f_nodes() -> Array[Node] {
+ 
+ ///|
+ fn m2f_state(hidden : Array[String]) -> UiState {
+-  { hidden, selected: [], scroll: [], value: [], checked: [], unknown: [] }
++  { hidden, selected: [], scroll: [], value: [], checked: [], disabled: [], unknown: [] }
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/m2j_wbtest.mbt b/probe/lumen-moon/m2j_wbtest.mbt
+index 755df5a..eda48f6 100644
+--- a/probe/lumen-moon/m2j_wbtest.mbt
++++ b/probe/lumen-moon/m2j_wbtest.mbt
+@@ -66,7 +66,10 @@ test "S23b 滚动复制保住 en" {
+       py = b.y + b.h / 2
+     }
+   }
+-  let d = dispatch(nodes, "", px, py)
++  // M2-M：Box.en 由 state 覆盖，声明只是初值 → 必须先取初态再递回
++  let s0 = encode_state(init_state(nodes))
++  assert_eq(s0, "disabled=inner_dis")
++  let d = dispatch(nodes, s0, px, py)
+   assert_eq(d.handled, true)
+   let mut found = false
+   let mut en_ok = false
+@@ -94,15 +97,18 @@ test "S24 en:false 吞掉点击且不冒泡" {
+       dy = b.y + b.h / 2
+     }
+   }
+-  let d = dispatch(nodes, "", dx, dy)
++  // M2-M：先取初态（声明 enabled:false 折进 disabled 段），再递回——口径见规格卡 §7
++  let s0 = encode_state(init_state(nodes))
++  assert_eq(s0, "disabled=dis")
++  let d = dispatch(nodes, s0, dx, dy)
+   assert_eq(d.hit, true)
+   assert_eq(d.id, "dis")
+   assert_eq(d.blocked, true)
+   assert_eq(d.handled, false)
+   assert_eq(d.handler, "")
+   assert_eq(d.action, "")
+-  // 状态一个字都不许变：藏在其中的 `hide:tip` 没执行
+-  assert_eq(d.state, "")
++  // 状态一个字都不许变：藏在其中的 `hide:tip` 没执行，disabled 段原样回来
++  assert_eq(d.state, s0)
+ }
+ 
+ ///|
+@@ -147,11 +153,13 @@ test "S24c 禁用子不触发父的 on_tap" {
+       dy = b.y + b.h / 2
+     }
+   }
+-  let d = dispatch(nodes, "", dx, dy)
++  let s0 = encode_state(init_state(nodes))
++  assert_eq(s0, "disabled=del")
++  let d = dispatch(nodes, s0, dx, dy)
+   assert_eq(d.hit, true)
+   assert_eq(d.id, "del")
+   assert_eq(d.blocked, true)
+   assert_eq(d.handler, "")
+   assert_eq(d.handled, false)
+-  assert_eq(d.state, "")
++  assert_eq(d.state, s0)
+ }
+diff --git a/probe/lumen-moon/m2l_wbtest.mbt b/probe/lumen-moon/m2l_wbtest.mbt
+index 5814da0..5184aeb 100644
+--- a/probe/lumen-moon/m2l_wbtest.mbt
++++ b/probe/lumen-moon/m2l_wbtest.mbt
+@@ -29,7 +29,7 @@ fn m2l_boxes(nodes : Array[Node], state : String) -> Array[Box] {
+   let st = if state == "" { init_state(nodes) } else { parse_state(state) }
+   let vis = with_values(filter_hidden(nodes, st.hidden), st.value)
+   let base = layout_screen(vis)
+-  mark_view(apply_scroll(base, clamp_scroll(base, st.scroll)), st.selected, st.checked)
++  mark_view(apply_scroll(base, clamp_scroll(base, st.scroll)), st.selected, st.checked, st.disabled)
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/render.mbt b/probe/lumen-moon/render.mbt
+index cbd6c2c..79345de 100644
+--- a/probe/lumen-moon/render.mbt
++++ b/probe/lumen-moon/render.mbt
+@@ -12,7 +12,7 @@ pub fn layout_doc(n : Int) -> String {
+   // M2-C：无状态也要注入一遍（空值表 = 用声明里的初始 value）
+   // M2-G：`visible:false` / `selected:true` 折成初态再布局，落盘的 JSON 才是「首帧」而不是「全显、全不亮」
+   let st0 = init_state(nodes)
+-  let boxes = mark_view(apply_scroll(layout_screen(with_values(filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked)
++  let boxes = mark_view(apply_scroll(layout_screen(with_values(filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked, st0.disabled)
+   "{\"screen\":\"\{s.0}\",\"nodes\":\{boxes.length()},\"state\":\"\{encode_state(st0)}\",\"boxes\":\{layout_json(boxes)}}"
+ }
+ 
+diff --git a/probe/lumen-moon/schema_gen.mbt b/probe/lumen-moon/schema_gen.mbt
+index 2128af0..c02cc33 100644
+--- a/probe/lumen-moon/schema_gen.mbt
++++ b/probe/lumen-moon/schema_gen.mbt
+@@ -144,6 +144,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
+       let out = common.copy()
+       out.push({ name: "checked", k: KBool, lo: 0, hi: 0, opts: [] })
+       out.push({ name: "label", k: KStr, lo: 0, hi: 0, opts: [] })
++      out.push({ name: "enabled", k: KBool, lo: 0, hi: 0, opts: [] })
+       out.push({ name: "on_change", k: KBind, lo: 0, hi: 0, opts: [] })
+       Some(out)
+     }
+@@ -151,6 +152,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
+       let out = common.copy()
+       out.push({ name: "on", k: KBool, lo: 0, hi: 0, opts: [] })
+       out.push({ name: "label", k: KStr, lo: 0, hi: 0, opts: [] })
++      out.push({ name: "enabled", k: KBool, lo: 0, hi: 0, opts: [] })
+       out.push({ name: "on_change", k: KBind, lo: 0, hi: 0, opts: [] })
+       Some(out)
+     }
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index a730177..84dc9e5 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -1,6 +1,6 @@
+ {
+-  "apiVersion": "1.14.0",
+-  "note": "1.14.0（M2-L）：状态串升 v5——加 `checked` 段（列出来的就是开着的，集合语义、不与 `selected` 共享互斥），并加**未知段保留**规则（宿主递进来库不认识的段，原样回写，库无权替宿主删段）。`boxes[].on` 从此由 state 决定：`mark_checked` 覆盖声明侧 `on_of`，`on_of` 只服务 `init_checked`（把 `Checkbox.checked` / `Switch.on` 折成初态）。新增三个动词 `check:target` / `uncheck:target` / `togglecheck:target`（幂等；target 必须是 Checkbox/Switch，否则整步走不通）。新增**自动翻转**：点中 Checkbox/Switch 直接翻，不要求写 `on_tap`；顺序是 blocker(`en==false`) → toggle → on_tap。空 state 等于「一个都没勾」——与 M2-G 在 `sel` 上的结论同构，state 是唯一真相，宿主必须把 render 回的 state 递回。上一版 1.13.0（M2-K）：`boxes` 末位加 `on`，只做声明侧初态与首帧绘制，点一下不翻转。",
++  "apiVersion": "1.15.0",
++  "note": "1.15.0（M2-M）：状态串升 v6——加 `disabled` 段（列出来的就是禁用的，与 `hidden` 同构的集合语义），段序 hidden→selected→checked→disabled→scroll→value，未知段仍接末尾。`boxes[].en` 从此由 state 决定：`mark_enabled` 覆盖声明侧 `enabled_of`，`enabled_of` 只服务 `init_disabled`。**危险的默认**：`disabled` 段缺失 = 没有任何人被禁用 = 全可用；宿主必须把 render 回的 state 原样递回，否则声明 `enabled: false` 不生效（A31 把这个事实显式钉在门禁里）。新增两个动词 `disable:target` / `enable:target`（只对 Button/Checkbox/Switch 有语义，幂等）。新增 `on_change` 执行：Checkbox/Switch 翻转后跑自己声明的那条动作，顺序 blocker→toggle→on_change→on_tap，失败不回滚翻转。schema 侧给 `Checkbox`/`Switch` 补 `enabled` 字段（fieldsTotal 346→348）。",
+   "exports": [
+     "lumen_version",
+     "lumen_render",
+@@ -16,7 +16,7 @@
+     "mounted": "int",
+     "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
+     "deferred": "int",
+-    "state": "string 这一帧使用的紧凑状态串 v5（段序 hidden→selected→checked→scroll→value，未知段接末尾）。首帧由声明折出：`visible:false` → hidden、`selected:true` → selected、`Checkbox.checked`/`Switch.on` → checked。宿主必须把它原样递回 lumen_dispatch，否则首次点击会把「初始不可见 / 初始选中 / 初始已开」全部重置",
++    "state": "string 这一帧使用的紧凑状态串 v6（段序 hidden→selected→checked→disabled→scroll→value，未知段接末尾）。首帧由声明折出：`visible:false` → hidden、`selected:true` → selected、`Checkbox.checked`/`Switch.on` → checked、`enabled:false`（Button/Checkbox/Switch）→ disabled。**宿主必须把这一串原样递回 dispatch/input**：`hidden`/`selected`/`checked`/`disabled` 四段的语义都是「列出来的就是处于该状态的」，缺段等于「一个都没有」——包括 `disabled` 缺段等于全可用。",
+     "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型。",
+     "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
+   },
+@@ -39,9 +39,9 @@
+     "kind": "string",
+     "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
+     "action": "string on_tap 原文（已剥引号）",
+-    "handled": "bool 动作是否被真正执行。注意：点中 Checkbox/Switch 会**自动翻转**，即便没写 on_tap 也算 handled=true",
++    "handled": "bool 动作是否被真正执行。注意：点中 Checkbox/Switch 会**自动翻转**，且它自己声明的 `on_change` 会跟着执行；即便没写 on_tap 也算 handled=true。",
+     "blocked": "bool 命中了、但被 `en == false` 的盒拦下：动作不执行、且**不冒泡给祖先**。此时 handler/action 均空串、state 与入参逐字节相同。`blocked=false` 且有 hit 表示「命中了但没人接这个点击」",
+-    "state": "string 紧凑状态串 v5，如 hidden=panel_b;selected=tab_a;checked=agree;scroll=feed:68;value=mail:a~4b.c；无状态为空串。段序固定 hidden→selected→checked→scroll→value，**未知段原样接在末尾**",
++    "state": "string 紧凑状态串 v6，如 `checked=agree;disabled=submit`。语义变化（M2-M）：`disabled` 段决定 `boxes[].en`，缺段等于全可用；`on_change` 执行的副作用也落在这里（例如勾一下同意把 submit 从 disabled 里去掉）。blocked 时这一串与入参**逐字节相同**。",
+     "boxes": "array 执行后的新几何（每个盒带 sel/vis/clip，偏移已钳位、已平移）"
+   },
+   "dispatchRules": [
+@@ -69,7 +69,11 @@
+     "状态串 v5：+checked 段（逗号分隔的 id 集合）。列出来的就是开着的；空集合不写段。checked 与 selected 是两件事：selected 同父互斥选一个，checked 可全开，两组互不影响",
+     "自动翻转：点中 Checkbox 或 Switch 时，先过 blocker（en==false 就地吞掉），再翻转 checked 集合，最后才找 on_tap。没有 on_tap 时翻转本身就使 handled=true；有 on_tap 时动作照常执行，两者都做",
+     "未知段保留：parse_state 认不出的段原样存进 unknown，encode_state 接在末尾原样回写。库不替宿主删段（宿主可能自己塞了业务状态）；代价是不报诊断，强诊断留给 dispatchShape.diags",
+-    "check/uncheck/togglecheck 幂等：check 已在集合里仍 handled=true 且 state 不变；uncheck 不在集合里仍 handled=true"
++    "check/uncheck/togglecheck 幂等：check 已在集合里仍 handled=true 且 state 不变；uncheck 不在集合里仍 handled=true",
++    "disabled 段与 en 的真相：`boxes[].en` 由 state 的 `disabled` 集合覆盖，不在集合里的按钮/开关一律 en=true（**不是**「保持声明值」——否则宿主永远无法把禁用的按钮打开）。声明 `enabled:false` 只是初值，由 init_disabled 折进 disabled 段。代价：宿主不递回 state 时禁用失效（这是契约要求的代价，A31 显式断言）",
++    "on_change 执行顺序：blocker → toggle → on_change → on_tap。on_change 看到的是**翻转之后**的状态；失败不回滚翻转（翻转是控件语义，on_change 是附加副作用）；宿主写错 id 时点击仍 handled=true、state 如实反映翻转",
++    "disable/enable 动词：只对 Button/Checkbox/Switch 有语义，对其它 kind 或不存在 id 一律 handled=false 且 state 不变；幂等（disable 已禁用的仍 handled=true 且 state 不变）",
++    "disabled 段集合语义：与 hidden 同构——列出来的是禁用的、重复 id 只收一次、空集合不写段；非 Button/Checkbox/Switch 的 id 出现在集合里当没看见（en 恒 true）"
+   ],
+   "inputShape": {
+     "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",
+diff --git a/schema/lumen-schema.json b/schema/lumen-schema.json
+index 172113b..1a9a93e 100644
+--- a/schema/lumen-schema.json
++++ b/schema/lumen-schema.json
+@@ -466,6 +466,10 @@
+           "name": "label",
+           "kind": "KStr"
+         },
++        {
++          "name": "enabled",
++          "kind": "KBool"
++        },
+         {
+           "name": "on_change",
+           "kind": "KBind"
+@@ -483,6 +487,10 @@
+           "name": "label",
+           "kind": "KStr"
+         },
++        {
++          "name": "enabled",
++          "kind": "KBool"
++        },
+         {
+           "name": "on_change",
+           "kind": "KBind"
+diff --git a/schema/manifest.json b/schema/manifest.json
+index 1d56e81..0b2b89c 100644
+--- a/schema/manifest.json
++++ b/schema/manifest.json
+@@ -2,9 +2,9 @@
+   "schemaVersion": "0.1",
+   "components": 21,
+   "containers": 6,
+-  "fieldsTotal": 346,
++  "fieldsTotal": 348,
+   "anims": 25,
+-  "sourceSha256": "df2cab07541203cf77f2c97ebfebaa633d958e2060933b9f62fcdb6a3b40d530",
+-  "generatedSha256": "3301913c720947001bc9612c42c2f02f4419b11573527d2e912ed77e2c30336e",
++  "sourceSha256": "de6858e49b24064ad52ef8de6f7db0af1e7534537d2810344a2e35157e5704db",
++  "generatedSha256": "de736e99704c313d9ce39260ba9c3190e9d81b043d4a68c99d74342bb0ec05fb",
+   "generator": "tools/gen_schema.py"
+ }
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 64df037..b082e2e 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -697,16 +697,23 @@ for (const c of corpus) {
+     'Text { id: "tip", parent_id: "root", text: "结果" }',
+   ].join('\n')));
+   const subB = dis1.boxes.find((b) => b.id === 'sub');
+-  const dis1r = JSON.parse(lumen_dispatch(
+-    ['Column { id: "root", spacing: 0 }',
+-     'Button { id: "sub", parent_id: "root", label: "提交", enabled: false, on_tap: "hide:tip" }',
+-     'Text { id: "tip", parent_id: "root", text: "结果" }'].join('\n'),
+-    dis1.state, Math.floor(subB.x + subB.w / 2), Math.floor(subB.y + subB.h / 2)));
+-  (dis1r.hit === true && dis1r.id === 'sub' && dis1r.handled === false &&
+-   dis1r.blocked === true && dis1r.handler === '' && dis1r.state === dis1.state &&
+-   dis1r.state.indexOf('hidden=') === -1 && subB.en === false)
+-    ? ok(`18a 禁用不执行：点 sub → hit=true blocked=true handled=false，state 原样未变`)
+-    : bad(`18a 禁用没挡住：${JSON.stringify([dis1r.hit, dis1r.id, dis1r.handled, dis1r.blocked, dis1r.handler, dis1r.state, subB.en]).slice(0, 300)}`);
++  let dis1r = null;
++  // 门禁自守：目标盒不存在（典型原因：`enabled` 字段被 schema 撤掉，整行被 E1a 拒）
++  // 必须报 FAIL 行，不许解引用 undefined 崩掉——崩溃有红行数 0 的假绿风险（MUT-7 实测）。
++  if (!subB) {
++    bad(`18a 目标盒 sub 根本不存在：声明被整行拒（rejected=${dis1.rejected}），本段判据失效`);
++  } else {
++    dis1r = JSON.parse(lumen_dispatch(
++      ['Column { id: "root", spacing: 0 }',
++       'Button { id: "sub", parent_id: "root", label: "提交", enabled: false, on_tap: "hide:tip" }',
++       'Text { id: "tip", parent_id: "root", text: "结果" }'].join('\n'),
++      dis1.state, Math.floor(subB.x + subB.w / 2), Math.floor(subB.y + subB.h / 2)));
++    (dis1r.hit === true && dis1r.id === 'sub' && dis1r.handled === false &&
++     dis1r.blocked === true && dis1r.handler === '' && dis1r.state === dis1.state &&
++     dis1r.state.indexOf('hidden=') === -1 && subB.en === false)
++      ? ok(`18a 禁用不执行：点 sub → hit=true blocked=true handled=false，state 原样未变`)
++      : bad(`18a 禁用没挡住：${JSON.stringify([dis1r.hit, dis1r.id, dis1r.handled, dis1r.blocked, dis1r.handler, dis1r.state, subB.en]).slice(0, 300)}`);
++  }
+ 
+   // 18b 挡「收过头」：不写 enabled 与 enabled:true 必须等价可用
+   const eqSrc = (en) => [
+@@ -749,10 +756,10 @@ for (const c of corpus) {
+   // 18d `en` 只对 Button 有意义：非 Button 恒 true，且 dispatch 回包与 render 同口径
+   (dis1.boxes.find((b) => b.id === 'root').en === true &&
+    dis1.boxes.find((b) => b.id === 'tip').en === true &&
+-   dis1r.boxes.every((b) => b.en === true || b.id === 'sub') &&
+-   dis1r.boxes.find((b) => b.id === 'sub').en === false)
++   dis1r !== null && dis1r.boxes.every((b) => b.en === true || b.id === 'sub') &&
++   (dis1r.boxes.find((b) => b.id === 'sub') || { en: null }).en === false)
+     ? ok(`18d en 口径：Column/Text 恒 true，Button 才读 enabled，回包 boxes 同步带 en`)
+-    : bad(`18d en 口径不一致：${JSON.stringify(dis1r.boxes.map((b) => [b.id, b.en])).slice(0, 300)}`);
++    : bad(`18d en 口径不一致：${JSON.stringify(dis1r ? dis1r.boxes.map((b) => [b.id, b.en]) : 'dis1r=null').slice(0, 300)}`);
+ 
+   // 18e 真语料无副作用：11 屏 0 拒绝、96 盒、全部 en=true（语料内 0 处 enabled）
+   let cBad = 0, cBoxes = 0, cDis = [];
+@@ -950,6 +957,106 @@ for (const c of corpus) {
+     ? ok(`20f 脏 state 归一幂等 + 真语料 11 屏 0 拒绝 ${fBoxes} 盒 on 全 false（归一="${once}"）`)
+     : bad(`20f 归一不稳或误伤真语料：once="${once}" twice="${twice}" rejectedScreens=${fBad} boxes=${fBoxes} on=${JSON.stringify(fOn).slice(0, 160)}`);
+ 
++  // ===== 第 21 段：M2-M `on_change` 执行 + `enabled` 变成状态 =====
++  // 这一段钉的是「一个控件改另一个控件」——M0 起所有段都没有的能力。
++  // 判据纪律（E55/E59）：判差异用**控制变量**并断言差异键集合恰好等于目标字段；
++  // 判 state 用带段名的完整 token，不数裸出现次数；全部走 dispatch 真链路。
++
++  // 21a 控制变量（state 侧）：同一份声明，只改 state 里有没有 disabled 段，
++  //     两盒差异必须**恰好只在 en**——19a 钉的是声明侧，这里钉运行侧。
++  const disBoxes = (state) => JSON.parse(lumen_dispatch([
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    'Button { id: "b", parent_id: "root", label: "同一句话" }',
++  ].join('\n'), state, -1, -1));
++  const dOn = disBoxes('').boxes.find((b) => b.id === 'b');
++  const dOff = disBoxes('disabled=b').boxes.find((b) => b.id === 'b');
++  const dKeys = Object.keys(dOn).filter((k) => JSON.stringify(dOn[k]) !== JSON.stringify(dOff[k]));
++  (dOn.en === true && dOff.en === false && dKeys.length === 1 && dKeys[0] === 'en')
++    ? ok(`21a 控制变量：只改 disabled 段，两盒只有 en 不同（差异键=${dKeys.join(',')}）`)
++    : bad(`21a 差异不止 en 或 disabled 段无效：${JSON.stringify([dOn.en, dOff.en, dKeys]).slice(0, 260)}`);
++
++  // 21b on_change 真执行：勾一下同意，提交按钮从禁用变可用。
++  //     这是本段唯一的「业务价值」判据——没有它，整个 on_change 可以写成空函数。
++  const ocSrc = [
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    'Checkbox { id: "agree", parent_id: "root", label: "我同意", on_change: "enable:submit" }',
++    'Button { id: "submit", parent_id: "root", label: "提交", enabled: false }',
++  ].join('\n');
++  const ocR = JSON.parse(lumen_render(ocSrc));
++  const ocB = JSON.parse(lumen_dispatch(ocSrc, ocR.state, 12 + 8, 12 + 16));
++  const ocSubmit = ocB.boxes.find((b) => b.id === 'submit');
++  (!ocSubmit
++    ? bad(`21b 目标盒 submit 根本不存在：rejected=${ocR.rejected}`)
++    : ocR.state === 'disabled=submit' && ocB.state === 'checked=agree'
++    && ocSubmit.en === true && ocB.handled === true)
++    ? ok(`21b on_change 真执行：勾一下 submit.en=true（首帧="${ocR.state}" 回包="${ocB.state}"）`)
++    : bad(`21b on_change 没生效：${JSON.stringify([ocR.state, ocB.state, ocSubmit && ocSubmit.en, ocB.handled])}`);
++
++  // 21c 顺序：blocker 在 toggle 与 on_change 之前——禁用的开关点了，副作用不许跑。
++  const blkSrc = [
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    'Checkbox { id: "agree", parent_id: "root", label: "我同意", enabled: false, on_change: "enable:submit" }',
++    'Button { id: "submit", parent_id: "root", label: "提交", enabled: false }',
++  ].join('\n');
++  const blkR = JSON.parse(lumen_render(blkSrc));
++  const blkB = JSON.parse(lumen_dispatch(blkSrc, blkR.state, 12 + 8, 12 + 16));
++  (blkR.state === 'disabled=submit,agree' || blkR.state === 'disabled=agree,submit')
++    && blkB.blocked === true && blkB.handled === false
++    && blkB.state === blkR.state
++    && (blkB.boxes.find((b) => b.id === 'submit') || { en: null }).en === false
++    ? ok(`21c 禁用优先：blocked=true 且 on_change 没跑（state 原样="${blkB.state}"）`)
++    : bad(`21c 禁用开关的副作用漏跑了：${JSON.stringify([blkR.state, blkB.blocked, blkB.handled, blkB.state])}`);
++
++  // 21d on_change 幂等：连点两次，state 与 en 必须稳定（不抖）。
++  //     口径说明（E68）：schema 里 on_change 只有**一条**动作串，无法「勾上 disable / 取消 enable」，
++  //     所以这里钉的是「重复点击不许产生漂移」——能抓住「每次点击随机翻转」这类错。
++  const oc2Src = [
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    'Checkbox { id: "agree", parent_id: "root", label: "我同意", on_change: "disable:submit" }',
++    'Button { id: "submit", parent_id: "root", label: "提交" }',
++  ].join('\n');
++  const oc2a = JSON.parse(lumen_dispatch(oc2Src, '', 12 + 8, 12 + 16));
++  const oc2b = JSON.parse(lumen_dispatch(oc2Src, oc2a.state, 12 + 8, 12 + 16));
++  const oc2en = (oc2b.boxes.find((b) => b.id === 'submit') || { en: null }).en;
++  (oc2a.state === 'checked=agree;disabled=submit' && oc2b.state === 'disabled=submit' && oc2en === false)
++    ? ok(`21d on_change 幂等：第一次 "${oc2a.state}"，取消勾选后副作用仍在（"${oc2b.state}"，en 仍 false）`)
++    : bad(`21d 连点两次漂移：${JSON.stringify([oc2a.state, oc2b.state, oc2en])}`);
++
++  // 21e 真语料零副作用：11 屏 0 拒绝、96 盒、无一个 en=false（语料零 enabled:false），
++  //     且 state 里没有 disabled 段——本段不许在真语料上凭空造出禁用。
++  let eBad = 0, eBoxes = 0, eOff = [], eDis = [];
++  for (const c of corpus) {
++    const r = JSON.parse(lumen_render(c.source));
++    eBoxes += r.boxes.length;
++    if (r.rejected !== 0) eBad += 1;
++    if (r.state.includes('disabled=')) eDis.push(c.name);
++    for (const b of r.boxes) if (b.en === false) eOff.push(`${c.name}:${b.id}`);
++  }
++  (eBad === 0 && eBoxes === 96 && eOff.length === 0 && eDis.length === 0)
++    ? ok(`21e 真语料零副作用：11 屏 0 拒绝 ${eBoxes} 盒 0 个 en=false、0 个 disabled 段`)
++    : bad(`21e 真语料被本段污染：${JSON.stringify([eBad, eBoxes, eOff.slice(0, 6), eDis.slice(0, 6)])}`);
++
++  // 21f 版本一致：render 回包的 version 必须等于契约 apiVersion（1.15.0），
++  //     且 state 段的顺序是 hidden→selected→checked→disabled→scroll→value。
++  const vR = JSON.parse(lumen_render([
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    'Checkbox { id: "cb", parent_id: "root", label: "甲", checked: true }',
++    'Button { id: "b", parent_id: "root", label: "乙", enabled: false }',
++  ].join('\n')));
++  const vKeys = ['hidden=', 'selected=', 'checked=', 'disabled='];
++  let vPos = -1, vOrder = true;
++  for (const k of vKeys) {
++    const p = vR.state.indexOf(k);
++    if (p >= 0) {
++      if (p < vPos) vOrder = false;
++      vPos = p;
++    }
++  }
++  (vR.version === '1.15.0' && vR.state === 'checked=cb;disabled=b' && vOrder)
++    ? ok(`21f 版本与段序：version=${vR.version} state="${vR.state}"（段序合规）`)
++    : bad(`21f 版本或段序不对：${JSON.stringify([vR.version, vR.state, vOrder])}`);
++
++
+ console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+ process.exit(fail === 0 ? 0 : 2);
+ 
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index 2a917ed..7245cb4 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
+ 
+ # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
+ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 57,
++    "walkzzz/lumen-moon/cmd/api": 61,
+ }
+-DEFAULT_MIN_TESTS = 140
++DEFAULT_MIN_TESTS = 148
+ 
+ TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
+ 

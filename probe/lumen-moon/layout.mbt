@@ -63,11 +63,18 @@ pub struct Box {
 ///
 /// 闸门（KBool）保证 raw 只可能是 `"true"` / `"false"` / 空（写 `"no"` → E1b 整行拒），
 /// 这里只做翻译，不做校验。
+///|
+/// `enabled` 的声明侧派生。M2-J 只对 `Button` 生效；M2-M 扩到 `Checkbox`/`Switch`——
+/// 「勾选同意 → 提交可用」需要的正是开关与按钮共用一套可/不可用的表达。
+/// 口径沿用 M2-J：`enabled` 写 `false` 才是禁用；不写、写 `true` 都可用。
+///
+/// **这是初值，不是真相**：出盒表之后 `Box.en` 一律由 `mark_enabled` 按 state 覆盖，
+/// 与 `on_of`→`mark_checked`、`sel`→`mark_selected` 是同一条纪律。
 fn enabled_of(node : Node) -> Bool {
-  if node.kind != "Button" {
-    return true
+  if node.kind == "Button" || node.kind == "Checkbox" || node.kind == "Switch" {
+    return str_field(node.fields, "enabled") != "false"
   }
-  str_field(node.fields, "enabled") != "false"
+  true
 }
 
 ///|
@@ -852,8 +859,9 @@ pub fn mark_view(
   boxes : Array[Box],
   selected : Array[String],
   checked : Array[String],
+  disabled : Array[String],
 ) -> Array[Box] {
-  mark_checked(mark_selected(boxes, selected), checked)
+  mark_enabled(mark_checked(mark_selected(boxes, selected), checked), disabled)
 }
 
 ///|
@@ -894,6 +902,48 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       tone: b.tone,
       en: b.en,
       on,
+    })
+  }
+  out
+}
+
+///|
+/// M2-M：`Box.en` 的**唯一真相**是 state 的 `disabled` 集合，不再直接读声明。
+///
+/// 覆盖语义：命中集合 → `en = false`；不在集合 → `en = true`（**不是**「保持声明」）。
+/// 这一点是必须的：「勾选同意 → 提交可用」要求宿主能把按钮**打开**，
+/// 若「不在集合」保持声明值（`enabled: false`），宿主就永远解不开——实验实测过。
+/// 代价：声明 `enabled: false` 的初值必须由 `init_disabled` 折进 state，否则首帧会变可用。
+///
+/// 范围：只对 `Button`/`Checkbox`/`Switch` 生效；其余组件恒 `true`
+/// （集合里出现别的 id 当没看见——集合是宿主的运行态数据，可能脏）。
+pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] {
+  let out : Array[Box] = []
+  for b in boxes {
+    let mut en = true
+    if b.kind == "Button" || b.kind == "Checkbox" || b.kind == "Switch" {
+      en = !in_list_of(disabled, b.id)
+    }
+    out.push({
+      id: b.id,
+      kind: b.kind,
+      parent: b.parent,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      depth: b.depth,
+      label: b.label,
+      src: b.src,
+      size: b.size,
+      sel: b.sel,
+      vis: b.vis,
+      clip: b.clip,
+      ph: b.ph,
+      sec: b.sec,
+      tone: b.tone,
+      en,
+      on: b.on,
     })
   }
   out

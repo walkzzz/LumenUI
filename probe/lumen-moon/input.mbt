@@ -215,6 +215,7 @@ pub fn apply_input(
         scroll: st.scroll,
         value: next_val,
         checked: st.checked,
+        disabled: st.disabled,
         unknown: st.unknown,
       }
       let hook = str_field(n.fields, "on_change")
@@ -246,9 +247,10 @@ pub fn input(nodes : Array[Node], state : String, target : String, text : String
     scroll: clamp_scroll(base, st.scroll),
     value: st.value,
     checked: st.checked,
+    disabled: st.disabled,
     unknown: st.unknown,
   }
-  let boxes = mark_view(apply_scroll(base, next.scroll), next.selected, next.checked)
+  let boxes = mark_view(apply_scroll(base, next.scroll), next.selected, next.checked, next.disabled)
   {
     handled,
     target,

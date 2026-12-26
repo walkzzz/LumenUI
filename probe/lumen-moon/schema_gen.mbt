@@ -144,6 +144,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
       let out = common.copy()
       out.push({ name: "checked", k: KBool, lo: 0, hi: 0, opts: [] })
       out.push({ name: "label", k: KStr, lo: 0, hi: 0, opts: [] })
+      out.push({ name: "enabled", k: KBool, lo: 0, hi: 0, opts: [] })
       out.push({ name: "on_change", k: KBind, lo: 0, hi: 0, opts: [] })
       Some(out)
     }
@@ -151,6 +152,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
       let out = common.copy()
       out.push({ name: "on", k: KBool, lo: 0, hi: 0, opts: [] })
       out.push({ name: "label", k: KStr, lo: 0, hi: 0, opts: [] })
+      out.push({ name: "enabled", k: KBool, lo: 0, hi: 0, opts: [] })
       out.push({ name: "on_change", k: KBind, lo: 0, hi: 0, opts: [] })
       Some(out)
     }

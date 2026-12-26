@@ -1,0 +1,37 @@
+M2-M 变异检验：源码被留在变异态的第二次事故（E67 未覆盖的那个缝）
+
+一、事实
+2026-12-26，M2-M 的变异检验脚本 .csiv/mut_m2m.py 已按 E67 写成「原文只进内存、finally 必恢复」。
+批量跑 1/2/3 三个变异（`foreach ($i in 1,2,3) { python .csiv\mut_m2m.py $i }`）时，
+PowerShell 工具调用在 10 分钟上限被整体掐断，MUT-3 的 finally 没跑到，于是
+probe/lumen-moon/event.mbt 的 init_disabled 停在变异体：
+
+    if false {
+      out.push(n.id)
+    }
+
+随后 `python .csiv/mut_m2m.py 3` 报 SKIP（锚点 = 原串 `if off {` 找不到），
+但脚本没有任何提示「源码此刻正停在变异态」——SKIP 被当成「这处变异跑不了」，
+差一点就变成「MUT-3 未验证」被记进台账。
+
+二、为什么 E67 没挡住
+E67 的措辞是「变异脚本不许把源码留在变异态」，约束的是脚本的 finally 路径。
+它没有约束：**进程被外部 kill 时，下一个进程怎么知道自己接手的是一个变异态工作区**。
+同一个缝在 M2-L 也出现过（那时靠 .bak 恢复，.bak 被沙箱吞掉后彻底无法恢复）。
+两次都靠人肉比对 select-string 发现，靠记忆判断哪一处是变异体。
+
+三、处置
+1. 立刻用 .csiv/recover_mut3.py 精确恢复（锚点带上文 `off = !bool_field(...)`，不碰别处的 if false）；
+2. 给 mut_m2m.py 加 selfheal()：启动时遍历全部 7 个变异，若「变异体在、原串不在」就就地反向替换，
+   并在 MUT-7 场景下重跑 gen_schema.py。这样被 kill 后的下一次运行会自动修复，不依赖人肉发现；
+3. 恢复后必须重建两 target + 拷 api.js（否则 check_api 读的是旧产物，E62 那条）。
+
+四、为什么不许用 git checkout 恢复
+本段工作区有 370 行未提交的正常改动（全部是 M2-M 的实现），`git checkout -- <file>`
+会连同它们一起丢掉。所以自愈只能用「反向替换变异体」这种定点手段。
+
+五、通用化（写成判据 E69）
+变异检验的自愈责任必须落在**启动时**，不只落在 finally：
+- finally 保证「正常返回/抛异常」能恢复；
+- 启动自检保证「上一次被 kill」能恢复；
+两者缺一，脚本就有一个必留变异态的时间窗。

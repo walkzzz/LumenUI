@@ -1,0 +1,35 @@
+M2-M 变异 MUT-7 暴露：门禁在「输入被上游整行拒」时会崩，而不是红
+
+一、事实
+MUT-7 是「schema 撤掉 Checkbox/Switch 的 enabled 字段」。跑变异后，
+tools/check_api.mjs 返回码非 0，但**输出里一条 FAIL 行都没有**，尾部是：
+
+    file:///D:/forMoonbit365/LumenUI/tools/check_api.mjs:704
+        dis1.state, Math.floor(subB.x + subB.w / 2), Math.floor(subB.y + subB.h / 2)));
+    TypeError: Cannot read properties of undefined (reading 'x')
+
+原因链：`enabled: false` 在 schema 里没有该字段 → 语法闸门 E1a 把整行拒掉 →
+`boxes.find(b => b.id === 'sub')` 返回 undefined → `subB.x` 抛异常。
+那次真正抓住变异的是 moon test（11 条红，A29/A30/A31/A32/A21/S27d…），
+但门禁自己崩了。我的变异脚本按「rc != 0 = CAUGHT」记账，于是记成
+「MUT-7 CAUGHT，check_api: (未找到红行)」——一条看起来成功、实际没判据的账。
+
+二、为什么这是缺陷而不是小事
+「门禁崩了」与「门禁判据红了」在运维上完全是两件事：
+- 判据红：明确告诉你是哪条不变式被破坏；
+- 崩溃：只给一个栈，而且如果崩溃点在 bad() 之前，红行数可能是 0，
+  自动化按「FAIL 行数」统计的地方会看到 0 红 —— 假绿。
+M2-L 的 20d/20e 已经踩过「判据自己站错位置」，这次是「判据根本没跑到」。
+
+三、处置
+1. 18a：`subB` 不存在时显式 bad(`目标盒 sub 根本不存在：声明被整行拒（rejected=N），本段判据失效`)；
+2. 21b/21c/21d：所有 `.find(...)` / `filter(...)[0]` 一律加空保护，取不到就给 null 并进 bad；
+3. 18d 依赖 18a 里的 dis1r：把 dis1r 提到块外并允许为 null，18d 的断言带 `dis1r !== null` 前置；
+4. 重跑 MUT-7，现在给出明确红行：
+   `FAIL 18a 目标盒 sub 根本不存在：声明被整行拒（rejected=1），本段判据失效`
+5. 正常态复跑 check_api：20 段全绿 RESULT OK。
+
+四、通用化（写成判据 E70）
+门禁的每一条判据在「取不到被测对象」时必须**自己报红**，不许把 undefined 抛给运行时。
+判据的三态是：绿 / 红 / 自身失效——第三种必须落在红里，并写明失效原因，
+因为「失效」意味着这条不变式此刻**没有被验证**，与「验证通过」等价危险。

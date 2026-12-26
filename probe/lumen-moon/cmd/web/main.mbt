@@ -9,7 +9,7 @@ fn main {
     // M2-G：与 native 落盘同源——先折初态（visible:false / selected:true）再布局并标选中，
     // 否则 js 后端画的是「全显」，两个后端的盒数会对不上（build_viewer 会直接报差异）。
     let st0 = @lib.init_state(nodes)
-    let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked)
+    let boxes = @lib.mark_view(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked, st0.disabled)
     println("SCREEN|\{s.0}|\{boxes.length()}|\{@lib.layout_json(boxes)}")
   }
 }

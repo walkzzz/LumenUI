@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-M on_change 执行 + enabled 变成状态 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 18px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 12px; max-width: 1120px; }
+  #grid { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 10px; color: #334155; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 10px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.65; }
+  b.hot { color: #b91c1c; }
+</style>
+</head>
+<body>
+<h1>M2-M · 勾一下就真能把提交打开，<code>en</code> 从此归 <code>state</code> 管</h1>
+<p class="sub">五格画布是<b>同一份声明</b>（同意框 <code>on_change: "enable:submit"</code>、提交按钮 <code>enabled: false</code>），只换 <code>state</code>：①首帧 ②点一下同意 ③再点一下取消 ④禁用的开关点了不翻 ⑤宿主直接给 <code>disabled=agree</code>。改之前：<b class="hot">on_change 等于没写，点一下 submit 还是灰的；disabled 段被当未知段原样保留、完全不影响 en</b>。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  // 同一份声明：同意框带 on_change，提交按钮声明禁用。state 才是唯一真相。
+  const decl = [
+    'Column { id: "root", spacing: 12, padding: 16 }',
+    'Checkbox { id: "agree", parent_id: "root", label: "我已阅读并同意", on_change: "enable:submit" }',
+    'Button { id: "submit", parent_id: "root", label: "提交", enabled: false }',
+  ].join('\n');
+
+  const r0 = JSON.parse(window.lumen_render(decl));            // ① 首帧：disabled=submit
+  const s0 = r0.state;
+  const ag0 = r0.boxes.find((b) => b.id === 'agree');
+  const d1 = JSON.parse(window.lumen_dispatch(decl, s0, ag0.x + 8, ag0.y + 12));  // ② 勾上 → 打开
+  const ag1 = d1.boxes.find((b) => b.id === 'agree');
+  const d2 = JSON.parse(window.lumen_dispatch(decl, d1.state, ag1.x + 8, ag1.y + 12)); // ③ 取消 → 副作用幂等留下
+
+  // ④ 禁用的开关：点了不翻、on_change 也不许跑
+  const declOff = [
+    'Column { id: "root", spacing: 12, padding: 16 }',
+    'Checkbox { id: "agree", parent_id: "root", label: "我已阅读并同意（声明禁用）", enabled: false, on_change: "enable:submit" }',
+    'Button { id: "submit", parent_id: "root", label: "提交", enabled: false }',
+  ].join('\n');
+  const ro = JSON.parse(window.lumen_render(declOff));
+  const ago = ro.boxes.find((b) => b.id === 'agree');
+  const d3 = JSON.parse(window.lumen_dispatch(declOff, ro.state, ago.x + 8, ago.y + 12));
+
+  // ⑤ 宿主自己给 disabled=agree：同意框本身变灰
+  const d4 = JSON.parse(window.lumen_dispatch(decl, 'disabled=agree', -1, -1));
+
+  window.LumenCanvas.mount(
+    [{ screen: '① 首帧 state=' + JSON.stringify(s0), boxes: r0.boxes },
+     { screen: '② 勾上 → state="' + d1.state + '"', boxes: d1.boxes },
+     { screen: '③ 再点（取消）→ "' + d2.state + '"', boxes: d2.boxes },
+     { screen: '④ 禁用开关点了 → blocked=' + d3.blocked, boxes: d3.boxes },
+     { screen: '⑤ 宿主给 disabled=agree', boxes: d4.boxes }],
+    'grid', 'stats');
+
+  const en = (r, id) => (r.boxes.find((b) => b.id === id) || {}).en;
+  const on = (r, id) => (r.boxes.find((b) => b.id === id) || {}).on;
+  const lines = [];
+  lines.push('屏① 首帧：submit.en=' + en(r0, 'submit') + '  state=' + JSON.stringify(s0) + '  ← enabled:false 折进 disabled 段');
+  lines.push('屏② 勾一下：agree.on=' + on(d1, 'agree') + ' submit.en=' + en(d1, 'submit') + '  state=' + JSON.stringify(d1.state) +
+             '  ← on_change 真执行，提交变可用');
+  lines.push('屏③ 取消：agree.on=' + on(d2, 'agree') + ' submit.en=' + en(d2, 'submit') + '  state=' + JSON.stringify(d2.state) +
+             '  ← 副作用不回滚，翻转照实反映');
+  lines.push('屏④ 禁用开关：hit=' + d3.hit + ' blocked=' + d3.blocked + ' handled=' + d3.handled +
+             ' state=' + JSON.stringify(d3.state) + ' submit.en=' + en(d3, 'submit') + '  ← 一个字都没动');
+  lines.push('屏⑤ 宿主给 disabled=agree：agree.en=' + en(d4, 'agree') + ' submit.en=' + en(d4, 'submit') +
+             '  ← disabled 段对开关同样生效');
+  lines.push('版本 API=' + window.lumen_version() + ' · 段序 hidden→selected→checked→disabled→scroll→value · 未知段接末尾');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

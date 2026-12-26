@@ -626,6 +626,7 @@ test "S04 状态串 v4 往返：值内的分隔符" {
     scroll: [],
     value: [("mail", "a;b,c:d=e~f")],
     checked: [],
+    disabled: [],
     unknown: [],
   }
   assert_eq(encode_state(st), "value=mail:a~1b~2c~3d~4e~0f")
@@ -634,14 +635,14 @@ test "S04 状态串 v4 往返：值内的分隔符" {
   assert_eq(back.value[0].0, "mail")
   assert_eq(back.value[0].1, "a;b,c:d=e~f")
   // v3 串照读，不许多出 value 尾巴
-  let st2 : UiState = { hidden: ["a"], selected: ["x"], scroll: [("feed", 40)], value: [], checked: [], unknown: [] }
+  let st2 : UiState = { hidden: ["a"], selected: ["x"], scroll: [("feed", 40)], value: [], checked: [], disabled: [], unknown: [] }
   assert_eq(encode_state(st2), "hidden=a;selected=x;scroll=feed:40")
   // 多字节：冒号被转义，中文与 emoji 逐字穿过去
   let txt = "邮件: hi@例子.中国 👍"
-  let st3 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", txt)], checked: [], unknown: [] }
+  let st3 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", txt)], checked: [], disabled: [], unknown: [] }
   assert_eq(parse_state(encode_state(st3)).value[0].1, txt)
   // 空值不写：清空字段等于这一段消失
-  let st4 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", "")], checked: [], unknown: [] }
+  let st4 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", "")], checked: [], disabled: [], unknown: [] }
   assert_eq(encode_state(st4), "")
 }
 
@@ -713,7 +714,7 @@ test "S08 重复输入同一字段：替换不追加" {
   let v1 : Array[(String, String)] = set_val(v0, "mail", "bb")
   assert_eq(v1.length(), 1)
   assert_eq(v1[0].1, "bb")
-  let st : UiState = { hidden: [], selected: [], scroll: [], value: v1 , checked: [], unknown: [] }
+  let st : UiState = { hidden: [], selected: [], scroll: [], value: v1 , checked: [], disabled: [], unknown: [] }
   assert_eq(encode_state(st), "value=mail:bb")
   // 空值 = 清空字段，整条删掉（不是留一条空值）
   let v2 : Array[(String, String)] = set_val(v1, "mail", "")
@@ -731,7 +732,7 @@ test "S08 重复输入同一字段：替换不追加" {
 /// S09 多字段同时有值：编码用逗号分段，顺序按插入序，往返逐字段相同。
 test "S09 多字段同时有值：逗号分段可往返" {
   let v : Array[(String, String)] = set_val(set_val([], "mail", "a@lumen.dev"), "bio", "写代码")
-  let a : UiState = { hidden: [], selected: [], scroll: [], value: v , checked: [], unknown: [] }
+  let a : UiState = { hidden: [], selected: [], scroll: [], value: v , checked: [], disabled: [], unknown: [] }
   assert_eq(encode_state(a), "value=mail:a@lumen.dev,bio:写代码")
   let back = parse_state(encode_state(a))
   assert_eq(back.value.length(), 2)
@@ -739,6 +740,6 @@ test "S09 多字段同时有值：逗号分段可往返" {
   assert_eq(back.value[1].0, "bio")
   assert_eq(back.value[1].1, "写代码")
   // 前面还有视图段时，value 仍是最后一段（段序固定）
-  let b : UiState = { hidden: [], selected: ["t1"], scroll: [], value: v , checked: [], unknown: [] }
+  let b : UiState = { hidden: [], selected: ["t1"], scroll: [], value: v , checked: [], disabled: [], unknown: [] }
   assert_eq(encode_state(b), "selected=t1;value=mail:a@lumen.dev,bio:写代码")
 }

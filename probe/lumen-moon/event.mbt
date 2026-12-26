@@ -72,6 +72,12 @@ pub struct UiState {
   /// 于是「点一下」在结构上无处落脚——state 里没有任何东西能表达「我把它关了」。
   /// 改成 state 派生之后，声明的 `checked: true` 只是**初值**，由 init_checked 折进来。
   checked : Array[String]
+  /// M2-M：被禁用的组件（`Button`/`Checkbox`/`Switch` 的 id 集合）。**与 `hidden` 完全同构**：
+  /// 列出来的就是禁用的，空集合不写段。
+  /// 为什么必须进状态：`Box.en` 原来只读声明 `enabled`（`enabled_of`），于是「勾选同意 → 提交可用」
+  /// 这条链路在结构上无法表达——宿主改不了声明。这是 M2-G 修 `sel`、M2-L 修 `on` 之后同一个病第三次出现。
+  /// **危险的默认**：这一段缺失 = 没有任何人被禁用 = 全可用。宿主必须把 render 回的 state 递回来。
+  disabled : Array[String]
   /// M2-L：不认识的段原样留着。库无权替宿主删他的数据——
   /// 宿主写了 `foo=bar`（或把 `checked` 拼错），库至少要让它在回包里还在，
   /// 宿主自己看得见。**这是弱诊断：靠自证，不靠报错**（强诊断要等 dispatchShape 加 diags）。
@@ -85,6 +91,7 @@ pub fn parse_state(state : String) -> UiState {
   let scroll : Array[(String, Int)] = []
   let value : Array[(String, String)] = []
   let checked : Array[String] = []
+  let disabled : Array[String] = []
   let unknown : Array[String] = []
   for seg in state.split(";") {
     let s = seg.to_string()
@@ -127,6 +134,13 @@ pub fn parse_state(state : String) -> UiState {
                 checked.push(v)
               }
             }
+          } else if key == "disabled" {
+            // M2-M：集合语义，与 hidden 一样——列出来的是禁用的。重复 id 只收一次。
+            for v in vals {
+              if !in_list(disabled, v) {
+                disabled.push(v)
+              }
+            }
           } else if key == "scroll" {
             // M2-B：`scroll=feed:40,list2:12`——段内用 `:` 分 id 与偏移，不占用 `;` `,`
             for v in vals {
@@ -149,7 +163,7 @@ pub fn parse_state(state : String) -> UiState {
       }
     }
   }
-  { hidden, selected, scroll, value, checked, unknown }
+  { hidden, selected, scroll, value, checked, disabled, unknown }
 }
 
 ///|
@@ -173,6 +187,14 @@ pub fn encode_state(st : UiState) -> String {
       s = s + ";"
     }
     s = s + "checked=" + join_list(st.checked)
+  }
+  // M2-M：disabled 段与 hidden/selected/checked 同类（一组「处于某状态的 id」），
+  // 排在它们之后、scroll/value 之前。
+  if st.disabled.length() > 0 {
+    if s != "" {
+      s = s + ";"
+    }
+    s = s + "disabled=" + join_list(st.disabled)
   }
   let mut sc = ""
   let mut first = true
@@ -227,7 +249,7 @@ pub fn parse_hidden(state : String) -> Array[String] {
 
 ///|
 pub fn hidden_state(hidden : Array[String]) -> String {
-  encode_state({ hidden, selected: [], scroll: [], value: [], checked: [], unknown: [] })
+  encode_state({ hidden, selected: [], scroll: [], value: [], checked: [], disabled: [], unknown: [] })
 }
 
 ///|
@@ -302,7 +324,7 @@ fn select_one(nodes : Array[Node], st : UiState, target : String) -> UiState {
     }
   }
   kept.push(target)
-  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown }
+  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown }
 }
 
 ///|
@@ -313,7 +335,7 @@ fn drop_selected(st : UiState, target : String) -> UiState {
       kept.push(s)
     }
   }
-  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown }
+  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown }
 }
 
 ///|
@@ -391,8 +413,29 @@ pub fn init_checked(nodes : Array[Node]) -> Array[String] {
 }
 
 ///|
+/// M2-M：声明了 `enabled: false` 的组件折成初态 `disabled` 段。
+/// 只有 `Button` / `Checkbox` / `Switch` 有这个字段（schema 层已限），其余组件不看。
+///
+/// 与 `init_checked` 的分工：`init_checked` 决定「开着的」，这里决定「按不动的」。
+/// 两者都由 `mark_*` 在出盒表时**覆盖**声明，声明从此只是初值。
+pub fn init_disabled(nodes : Array[Node]) -> Array[String] {
+  let out : Array[String] = []
+  for n in nodes {
+    let mut off = false
+    if n.kind == "Button" || n.kind == "Checkbox" || n.kind == "Switch" {
+      // `enabled` 写 false 才算禁用；不写或写 true 都是可用（与 Box.en 的口径一致）
+      off = !bool_field(n.fields, "enabled", true)
+    }
+    if off {
+      out.push(n.id)
+    }
+  }
+  out
+}
+
+///|
 /// M2-G：这一屏的**初态**。`render` 把它连同几何一起回给宿主，宿主照抄即可；
-/// 之后一律由 `hidden`/`selected`/`checked` 段接管，不再有第二处「初始」。
+/// 之后一律由 `hidden`/`selected`/`checked`/`disabled` 段接管，不再有第二处「初始」。
 pub fn init_state(nodes : Array[Node]) -> UiState {
   {
     hidden: init_hidden(nodes),
@@ -400,6 +443,7 @@ pub fn init_state(nodes : Array[Node]) -> UiState {
     scroll: [],
     value: [],
     checked: init_checked(nodes),
+    disabled: init_disabled(nodes),
     unknown: [],
   }
 }
@@ -453,7 +497,7 @@ fn apply_step(
 ) -> (Bool, UiState) {
   let (verb, target) = split_verb(action)
   if verb == "unselect" {
-    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown })
+    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown })
   }
   if target == "" {
     return (false, st)
@@ -501,6 +545,54 @@ fn apply_step(
         scroll: st.scroll,
         value: st.value,
         checked: next,
+        disabled: st.disabled,
+        unknown: st.unknown,
+      },
+    )
+  }
+  // M2-M：`disable` / `enable` 改的是「按不按得动」，不是「开不开」。
+  // 目标必须是真实存在的 Button/Checkbox/Switch——`Slider`/`Tabs`/`TextField` 没有 enabled 字段，
+  // 对它们用这两个动词不假装有语义（与 disable 动词对 Text 的纪律一致）。
+  if verb == "disable" || verb == "enable" {
+    let mut is_able = false
+    let mut exists = false
+    for n in nodes {
+      if n.id == target {
+        exists = true
+        if n.kind == "Button" || n.kind == "Checkbox" || n.kind == "Switch" {
+          is_able = true
+        }
+      }
+    }
+    if !exists || !is_able {
+      return (false, st)
+    }
+    let was_off = in_list(st.disabled, target)
+    let want_off = if verb == "disable" {
+      true
+    } else {
+      false
+    }
+    // 幂等：值没变也算成功（disable 一个已经禁用的按钮不是错误）
+    let _ = was_off
+    let next : Array[String] = []
+    for c in st.disabled {
+      if c != target {
+        next.push(c)
+      }
+    }
+    if want_off {
+      next.push(target)
+    }
+    return (
+      true,
+      {
+        hidden: st.hidden,
+        selected: st.selected,
+        scroll: st.scroll,
+        value: st.value,
+        checked: st.checked,
+        disabled: next,
         unknown: st.unknown,
       },
     )
@@ -513,7 +605,7 @@ fn apply_step(
     if !in_list(next, target) {
       next.push(target)
     }
-    return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown })
+    return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
   }
   if verb == "show" {
     // M2-F：`show` 的语义从「删掉 hidden 里的这个 id」改成「让它真的可见」。
@@ -531,7 +623,7 @@ fn apply_step(
         kept.push(h)
       }
     }
-    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown })
+    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
   }
   if verb == "toggle" {
     let kept : Array[String] = []
@@ -546,7 +638,7 @@ fn apply_step(
     if !had {
       kept.push(target)
     }
-    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, unknown: st.unknown })
+    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
   }
   if verb == "select" {
     return (true, select_one(nodes, st, target))
@@ -591,7 +683,7 @@ fn apply_step(
               cur + v
             }
             next.push((cid, nv))
-            return (true, { hidden: st.hidden, selected: st.selected, scroll: next, value: st.value, checked: st.checked, unknown: st.unknown })
+            return (true, { hidden: st.hidden, selected: st.selected, scroll: next, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown })
           }
         }
       }
@@ -688,9 +780,10 @@ pub fn dispatch(
     scroll: clamp_scroll(base, st0.scroll),
     value: st0.value,
     checked: st0.checked,
+    disabled: st0.disabled,
     unknown: st0.unknown,
   }
-  let boxes = mark_view(apply_scroll(base, st.scroll), st.selected, st.checked)
+  let boxes = mark_view(apply_scroll(base, st.scroll), st.selected, st.checked, st.disabled)
   match hit_test(boxes, x, y) {
     None => {
       // 点空不改状态——但钳位后的值要如实回（宿主递了越界偏移，这里已经改成合法的了）
@@ -770,14 +863,38 @@ pub fn dispatch(
           toggled = true
         }
       }
+      // M2-M：`on_change` —— 开关翻转之后，跑它自己声明的那条动作。
+      //
+      // 为什么在 toggle 之后：标签就是「change」，它该看到**变化之后**的状态
+      // （S27h 用自指的 `check:agree` 分辨这个顺序：先 toggle 再 check 幂等 → 终态 on；
+      //  反过来则 check 成 on 又被 toggle 翻成 off）。
+      // 为什么在 on_tap 之前：on_tap 是页面自己的业务动作，on_change 是控件的副作用，
+      // 副作用先落地，业务动作看到的是「副作用已经生效」的世界。
+      // 失败不回滚翻转（S27f）：翻转是控件语义，on_change 是附加副作用——
+      // 宿主写错一个 id，不该让用户点了没反应（那样更问不出问题）。
+      let mut st_after_change = st_after_toggle
+      if toggled {
+        let mut ocv = ""
+        for n in nodes {
+          if n.id == h.id {
+            ocv = str_field(n.fields, "on_change")
+          }
+        }
+        if ocv != "" {
+          let (cok, craw) = apply_action(nodes, ocv, st_after_toggle)
+          if cok {
+            st_after_change = craw
+          }
+        }
+      }
       let (handler, action) = find_handler(visible, path)
       let (handled, next_raw) = if handler == "" {
         // 没有 on_tap：翻转本身已经算「处理了」（toggled），否则才是真的什么也没做
-        (toggled, st_after_toggle)
+        (toggled, st_after_change)
       } else {
         // M2-F：传**完整 AST**，不是过滤后的可见树。`show` 要回答两个问题——目标到底存不存在、
         // 它的祖先里谁被藏着——这两件事在过滤后的树上问不出来（被藏的恰好都被摘掉了）。
-        let (aok, araw) = apply_action(nodes, action, st_after_toggle)
+        let (aok, araw) = apply_action(nodes, action, st_after_change)
         (aok || toggled, araw)
       }
       let base2 = layout_screen(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value))
@@ -787,6 +904,7 @@ pub fn dispatch(
         scroll: clamp_scroll(base2, next_raw.scroll),
         value: next_raw.value,
         checked: next_raw.checked,
+        disabled: next_raw.disabled,
         unknown: next_raw.unknown,
       }
       let out : Dispatch = {
@@ -798,7 +916,7 @@ pub fn dispatch(
         handled,
         blocked: false,
         state: encode_state(next),
-        boxes: mark_view(apply_scroll(base2, next.scroll), next.selected, next.checked),
+        boxes: mark_view(apply_scroll(base2, next.scroll), next.selected, next.checked, next.disabled),
       }
       out
     }

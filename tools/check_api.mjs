@@ -638,6 +638,49 @@ for (const c of corpus) {
    g1.tone === 'ghost' && g2.tone === 'danger')
     ? ok(`滚动复制处保住 tone：滚后 inner_ghost=ghost / inner_danger=danger，y 已平移`)
     : bad(`滚动复制丢了 tone：${JSON.stringify([s1.state, g1 && g1.tone, g2 && g2.tone]).slice(0, 240)}`);
+
+  // 第 17 段 M2-I：`selected` 的两个入口必须给同一个答案（声明侧对齐动作侧的同父互斥）
+  //     这条判据的来历：实验 `.csiv/exp_m2i.mjs` 证明「同父两个 selected:true」首帧两个都亮、
+  //     点一下才收敛——所有交互用例都会绿，坏的只有首帧（与 D24 同型）。
+
+  // 17a 同父撞车：后出现的整行被拒（先写先赢）+ 一条 E-SELGROUP，且 diag 说得出「谁先占了组」
+  //     注意两条判据陷阱：① 判「state 里有没有某 id」必须按分隔符边界匹配（`"selected"` 含 c）；
+  //     ② 判「msg 有没有点到某个 id」必须用完整 token——`"tabs"` 本身就含字母 a，
+  //     用单字母 id 做 includes 恒真，MUT-3 曾因此存活。
+  const hasId = (st, id) => new RegExp('(^|[,=;])' + id + '(,|;|$)').test(st);
+  const crash = JSON.parse(lumen_render([
+    'Column { id: "root", spacing: 0 }',
+    'Row { id: "tabs", parent_id: "root" }',
+    'Button { id: "tab_first", parent_id: "tabs", label: "A", selected: true }',
+    'Button { id: "tab_second", parent_id: "tabs", label: "B", selected: true }',
+  ].join('\n')));
+  const dg = crash.diags.find((d) => d.code === 'E-SELGROUP');
+  const first = hasId(crash.state, 'tab_first') && !hasId(crash.state, 'tab_second');
+  (crash.rejected === 1 && crash.boxes.some((b) => b.id === 'tab_first') &&
+   !crash.boxes.some((b) => b.id === 'tab_second') && dg && dg.line === 4 &&
+   dg.msg.includes('tabs') && dg.msg.includes('tab_first') && !dg.msg.includes('tab_second') && first)
+    ? ok(`同父撞车被拒：tab_second 掉行、tab_first 保留、diag E-SELGROUP@L4 指向 tabs/tab_first`)
+    : bad(`同父撞车未收口：${JSON.stringify([crash.rejected, crash.state, crash.boxes.map((b) => b.id), dg]).slice(0, 300)}`);
+
+  // 17b 不同父不冲突 + `selected: false` 不占组（挡「为了收口收过头」）
+  const cross = JSON.parse(lumen_render([
+    'Column { id: "root", spacing: 0 }',
+    'Row { id: "r1", parent_id: "root" }',
+    'Row { id: "r2", parent_id: "root" }',
+    'Button { id: "a", parent_id: "r1", label: "A", selected: true }',
+    'Button { id: "b", parent_id: "r2", label: "B", selected: true }',
+    'Button { id: "c", parent_id: "r1", label: "C", selected: false }',
+  ].join('\n')));
+  (cross.rejected === 0 && cross.diags.length === 0 &&
+   hasId(cross.state, 'a') && hasId(cross.state, 'b') && !hasId(cross.state, 'c'))
+    ? ok(`跨组独立：r1/a 与 r2/b 同时选中，selected:false 的 c 不占组`)
+    : bad(`跨组被误判：${JSON.stringify([cross.rejected, cross.state, cross.diags]).slice(0, 240)}`);
+
+  // 17c 真语料不许被新规则误伤：09_tabs 只有一个 selected，17 段上线后必须仍 0 拒绝、仍 9 盒
+  const tabsNow = JSON.parse(lumen_render(corpus.find((c) => c.name === '09_tabs').source));
+  (tabsNow.rejected === 0 && !tabsNow.diags.some((d) => d.code === 'E-SELGROUP') && tabsNow.boxes.length === 9)
+    ? ok(`真语料无副作用：09_tabs 仍 9 盒、0 拒绝、无 E-SELGROUP`)
+    : bad(`新规则误伤真语料：${JSON.stringify([tabsNow.rejected, tabsNow.boxes.length, tabsNow.diags]).slice(0, 240)}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

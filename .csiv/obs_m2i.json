@@ -1,0 +1,5 @@
+{
+  "p": 0.9735,
+  "tau": 0.023,
+  "note": "M2-I: 进段首轮 113 例 110 过 3 红 = 0.9735。三红里只有 S20 是目标行为缺失的合法红灯；S21（节点数少数成 5，实为 6）与 S22（给 Row 写了它没有的 label，被 E1a 整行拒）是用例自己写错——按 D25 纪律「实验跑出来的缺陷先当自己的错」，也如实计入 p，不挑肥拣瘦。收尾：moon test 115/115、cmd/api 49/49、check_tests 基线升到 115（cmd/api 49）、check_api 17 段 RESULT OK、11 屏 94 盒（几何零改动）、pages=3 errors=0、check_ledger RESULT OK；API 1.11.0（rejected 语义含语义冲突 E-SELGROUP）；变异检验 .csiv/mut_m2i.py 三处全被抓（MUT-3 首轮 SURVIVED，判据用单字母 id 做子串断言导致恒真，改成完整 token 后才抓住）。tau=0.023h 由 tools/mttr.py 按 found_at->closed_at 算出（20 个 major+ 样本）：技能自带 --derive-tau 只认 at 字段，而写侧写的是 found_at，字段名不一致使 τ 结构性不可测，且其诊断文案把缺项方向说反；此值只代表 agent 连续作业下「发现→修复」的墙钟间隔，不当团队 MTTR 用、不与人天级基线比。"
+}

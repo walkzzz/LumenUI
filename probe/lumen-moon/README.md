@@ -111,7 +111,7 @@ python tools\check_pages.py  # 必须 errors=0
 
 ```powershell
 node tools\check_api.mjs     # PASS 版本协商通过（1.1.0）… RESULT OK
-python tools\check_tests.py  # 47/47（cmd/api 5 个，需 -p 才收集）
+python tools\check_tests.py  # 115/115 · cmd/api 49/49（需 -p 才收集）
 ```
 
 新增 `lumen_version()` 与 `lumen_render(source)`，后者一次回包给齐
@@ -388,7 +388,7 @@ moon test -p walkzzz/lumen-moon/cmd/api          # 47/47
 ```
 1 moon test          真用例数
 2 check_tests.py     用例数基线（防用例被删/包漏收集）
-3 check_api.mjs      API 契约 16 段
+3 check_api.mjs      API 契约 17 段
 4 build_viewer.py    11 屏双后端盒数一致
 5 check_pages.py     页面脚本顺序
 6 check_ledger.py    台账派生视图不许比真相源少字段
@@ -409,4 +409,54 @@ moon test -p walkzzz/lumen-moon/cmd/api          # 47/47
 - 工序固化成 `.csiv/sync_ledger.sh`：复盘 → 回填 → 自检，三步一条命令。
 
 补上之后 `e` 第一次可判：`45/53 = 84.9%`（≥80% 门槛），`e=0.0`、`H` 第一次非空。
+
+## M2-I `selected` 的两个入口必须给同一个答案（API 1.11.0）
+
+```powershell
+python tools\gate.py                             # 6 道全绿
+node tools\check_api.mjs                         # 17 段 · RESULT OK
+moon test                                        # 115/115
+moon test -p walkzzz/lumen-moon/cmd/api          # 49/49
+python .csiv\mut_m2i.py                          # 三处变异全 CAUGHT
+```
+
+同一个「选中」有两个入口：源码里写 `selected: true`（声明），和点一下触发 `select:id`（动作）。
+动作侧是**同父互斥**的（`select_one` 只保留 `parent(s) != par`），声明侧此前**完全不互斥**：
+
+```
+Column{root}
+Row{tabs, root}
+Button{a, tabs, selected:true}
+Button{b, tabs, selected:true}
+→ 首帧 state=selected=a,b、两个都亮；点一下任何一个才收敛到 selected=b
+```
+
+**所有交互用例都会绿，坏的只有首帧**——与 D24 同型。实验（`.csiv/exp_m2i.mjs`）还证明：
+不同父各一个 `selected: true` 本来就合法（跨组独立），所以修法不能是「见到第二个就拒」。
+
+| 落地 | 说明 |
+| --- | --- |
+| `selected_true(node)` | 读 `fields` 里的 `selected`，`unquote` 后比 `"true"` |
+| `check_file` 的 `sel_groups` | 跨行表：父 id → 占位者 id。同父第二个 `selected: true` **整行被拒**（`rejected+1`） |
+| 诊断 `E-SELGROUP` | `line` 指被拒行，`msg` 点名父 id 与占位者 id——只说「某处冲突」等于让人自己猜 |
+| 边界 | 顶层（`parent_id` 为空）不参与；`selected: false` 不占组；只拦源码声明，**不拦宿主手写 `state=selected=a,b`** |
+| 契约 | `apiVersion` 1.10.0 → **1.11.0**（形状没变，但「同一语料的可观察输出变了」：`rejected` 语义扩到含语义冲突） |
+
+几何零改动：11 屏盒合计仍是 94。
+
+### 判据用子串匹配 id，会被上下文词吃掉（D30）
+
+17a 原本断言 `msg.includes('a')`，而父 id 就是 `tabs`——`"tabs"` 含字母 `a`，判据恒真。
+变异 MUT-3（把占位者 id 从 diag 里删掉）因此 **SURVIVED**。同一类陷阱第三次出现：
+
+1. 17b 判「跨组的 c 有没有被选中」用 `state.includes('c')`，而 `"selected"` 含 `c`；
+2. 17a 判「b 有没有进 state」用 `includes('b,')`，换个语料就漏；
+3. 17a/S20 判「diag 有没有点名 a」用单字母 id。
+
+固化成两条纪律（准出判据 E55）：
+
+- 判 state 里有没有某个 id：用分隔符边界正则 `(^|[,=;])id(,|;|$)`；
+- 判 diag 有没有点名某个 id：用不会出现在上下文里的**完整 token**（`tab_first`），并加一条
+  「反向 id 不许出现」（`!msg.includes('tab_second')`）。
+
 

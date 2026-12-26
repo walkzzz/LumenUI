@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-I selected 分组验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 18px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 12px; }
+  #grid { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 10px; color: #334155; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 10px 0 0; white-space: pre-wrap; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>M2-I · <code>selected</code> 的两个入口给同一个答案</h1>
+<p class="sub">左：同父两个 <code>selected: true</code>（应只亮一个、后出现的整行被拒）。右：不同父各一个（合法，两个都亮）。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const crashSrc = [
+    'Column { id: "root", spacing: 12, padding: 16 }',
+    'Row { id: "tabs", parent_id: "root", spacing: 8 }',
+    'Button { id: "tab_first", parent_id: "tabs", label: "先写的(该亮)", selected: true, variant: Ghost }',
+    'Button { id: "tab_second", parent_id: "tabs", label: "后写的(应被拒)", selected: true, variant: Ghost }',
+    'Text { id: "note", parent_id: "root", text: "同父只能有一个选中项" }',
+  ].join('\n');
+  const crossSrc = [
+    'Column { id: "root", spacing: 12, padding: 16 }',
+    'Row { id: "r1", parent_id: "root", spacing: 8 }',
+    'Row { id: "r2", parent_id: "root", spacing: 8 }',
+    'Button { id: "g1_a", parent_id: "r1", label: "组1-A(该亮)", selected: true, variant: Ghost }',
+    'Button { id: "g2_b", parent_id: "r2", label: "组2-B(该亮)", selected: true, variant: Ghost }',
+    'Text { id: "note2", parent_id: "root", text: "跨组各自独立" }',
+  ].join('\n');
+
+  const a = JSON.parse(window.lumen_render(crashSrc));
+  const b = JSON.parse(window.lumen_render(crossSrc));
+  // 屏名直接写进画布标题，截图即证据
+  window.LumenCanvas.mount(
+    [{ screen: '撞车：同父两个 selected', boxes: a.boxes },
+     { screen: '跨组：不同父各自选中', boxes: b.boxes }],
+    'grid', 'stats');
+
+  const line = (tag, r) => `${tag}  state=${JSON.stringify(r.state)}  rejected=${r.rejected}  mounted=${r.mounted}` +
+    (r.diags.length ? '\n    diags=' + JSON.stringify(r.diags) : '\n    diags=[]');
+  document.getElementById('out').textContent =
+    line('[撞车]', a) + '\n' + line('[跨组]', b) +
+    `\n版本 lumen_version()=${window.lumen_version()}  API=${a.version}`;
+})();
+</script>
+</body>
+</html>

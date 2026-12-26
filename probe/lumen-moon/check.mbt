@@ -276,11 +276,47 @@ pub fn check_line(
 }
 
 ///|
+/// M2-I：同一 `parent_id` 下只允许一个 `selected: true`。
+///
+/// 为什么要在闸门这一侧收口：`select:` 动作是**同父互斥**的（`select_one` 只保留
+/// `parent(s) != par` 的），而 `selected: true` 声明此前完全不互斥——同父写两个，
+/// 首帧两个都亮，点一下才自动收敛。所有交互用例都会绿，坏的只有首帧（与 D24 同型）。
+/// 同一个概念的两个入口不许给两个答案，所以声明侧对齐动作侧。
+///
+/// 三处刻意留下的边界：
+/// 1. **顶层不参与**（`parent` 为空串）：屏幕上没有「顶层选中组」这个概念；
+/// 2. **只拦源码声明**：宿主手写 `state=selected=a,b` 仍然合法，点一下即收敛——
+///    闸门管的是语料，不是运行时状态（要做就得在 `decode_state` 里归一，另一件事）；
+/// 3. **不校验组件类型**：`Text` 写 `selected: true` 也能过，那是另一条口子。
+fn selected_true(node : Node) -> Bool {
+  for (k, v) in node.fields {
+    if k == "selected" {
+      return unquote(v) == "true"
+    }
+  }
+  false
+}
+
+///|
+/// 报错时要说清「谁先占了组」——只写「某处冲突」等于让人自己猜。
+fn owner_of(owner : Array[(String, String)], parent : String) -> String {
+  for p in owner {
+    if p.0 == parent {
+      return p.1
+    }
+  }
+  ""
+}
+
+///|
 pub fn check_file(lines : Array[String]) -> CheckResult {
   let ids : Array[String] = []
   let kinds : Array[(String, String)] = []
   let diags : Array[Diag] = []
   let nodes : Array[Node] = []
+  // 已被占用的选中组（parent id）与占位者（node id），用来在报错时说清「谁先占了组」
+  let sel_groups : Array[String] = []
+  let sel_owner : Array[(String, String)] = []
   let mut mounted = 0
   let mut rejected = 0
   let mut deferred = 0
@@ -302,11 +338,23 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
       Some(nd) =>
         if fatal {
           rejected = rejected + 1
+        } else if nd.parent != "" && selected_true(nd) && in_list(sel_groups, nd.parent) {
+          // 同父撞车：后出现的整行被拒（先写先赢），并说清被谁挡住
+          rejected = rejected + 1
+          diags.push({
+            code: "E-SELGROUP",
+            line: ln,
+            msg: "父级 `\{nd.parent}` 下已有 selected:true 的 `\{owner_of(sel_owner, nd.parent)}`，同一组只能有一个选中项",
+          })
         } else {
           mounted = mounted + 1
           nodes.push(nd)
           ids.push(nd.id)
           kinds.push((nd.id, nd.kind))
+          if nd.parent != "" && selected_true(nd) {
+            sel_groups.push(nd.parent)
+            sel_owner.push((nd.parent, nd.id))
+          }
           if soft {
             deferred = deferred + 1
           }

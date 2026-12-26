@@ -1,0 +1,187 @@
+diff --git a/probe/lumen-moon/check.mbt b/probe/lumen-moon/check.mbt
+index be5e85c..779f59d 100644
+--- a/probe/lumen-moon/check.mbt
++++ b/probe/lumen-moon/check.mbt
+@@ -275,12 +275,48 @@ pub fn check_line(
+   }
+ }
+ 
++///|
++/// M2-I：同一 `parent_id` 下只允许一个 `selected: true`。
++///
++/// 为什么要在闸门这一侧收口：`select:` 动作是**同父互斥**的（`select_one` 只保留
++/// `parent(s) != par` 的），而 `selected: true` 声明此前完全不互斥——同父写两个，
++/// 首帧两个都亮，点一下才自动收敛。所有交互用例都会绿，坏的只有首帧（与 D24 同型）。
++/// 同一个概念的两个入口不许给两个答案，所以声明侧对齐动作侧。
++///
++/// 三处刻意留下的边界：
++/// 1. **顶层不参与**（`parent` 为空串）：屏幕上没有「顶层选中组」这个概念；
++/// 2. **只拦源码声明**：宿主手写 `state=selected=a,b` 仍然合法，点一下即收敛——
++///    闸门管的是语料，不是运行时状态（要做就得在 `decode_state` 里归一，另一件事）；
++/// 3. **不校验组件类型**：`Text` 写 `selected: true` 也能过，那是另一条口子。
++fn selected_true(node : Node) -> Bool {
++  for (k, v) in node.fields {
++    if k == "selected" {
++      return unquote(v) == "true"
++    }
++  }
++  false
++}
++
++///|
++/// 报错时要说清「谁先占了组」——只写「某处冲突」等于让人自己猜。
++fn owner_of(owner : Array[(String, String)], parent : String) -> String {
++  for p in owner {
++    if p.0 == parent {
++      return p.1
++    }
++  }
++  ""
++}
++
+ ///|
+ pub fn check_file(lines : Array[String]) -> CheckResult {
+   let ids : Array[String] = []
+   let kinds : Array[(String, String)] = []
+   let diags : Array[Diag] = []
+   let nodes : Array[Node] = []
++  // 已被占用的选中组（parent id）与占位者（node id），用来在报错时说清「谁先占了组」
++  let sel_groups : Array[String] = []
++  let sel_owner : Array[(String, String)] = []
+   let mut mounted = 0
+   let mut rejected = 0
+   let mut deferred = 0
+@@ -302,11 +338,23 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
+       Some(nd) =>
+         if fatal {
+           rejected = rejected + 1
++        } else if nd.parent != "" && selected_true(nd) && in_list(sel_groups, nd.parent) {
++          // 同父撞车：后出现的整行被拒（先写先赢），并说清被谁挡住
++          rejected = rejected + 1
++          diags.push({
++            code: "E-SELGROUP",
++            line: ln,
++            msg: "父级 `\{nd.parent}` 下已有 selected:true 的 `\{owner_of(sel_owner, nd.parent)}`，同一组只能有一个选中项",
++          })
+         } else {
+           mounted = mounted + 1
+           nodes.push(nd)
+           ids.push(nd.id)
+           kinds.push((nd.id, nd.kind))
++          if nd.parent != "" && selected_true(nd) {
++            sel_groups.push(nd.parent)
++            sel_owner.push((nd.parent, nd.id))
++          }
+           if soft {
+             deferred = deferred + 1
+           }
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 09b06a3..7690680 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.10.0"
++const API_VERSION : String = "1.11.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index 3ecd8b2..03d8e63 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -1,6 +1,6 @@
+ {
+-  "apiVersion": "1.10.0",
+-  "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
++  "apiVersion": "1.11.0",
++  "note": "1.11.0 起 `rejected` 包含语义冲突（E-SELGROUP），不只是语法错误；宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
+   "exports": [
+     "lumen_version",
+     "lumen_render",
+@@ -14,11 +14,11 @@
+   "renderShape": {
+     "version": "string",
+     "mounted": "int",
+-    "rejected": "int",
++    "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
+     "deferred": "int",
+     "state": "string 这一帧使用的初态（`\"\"` 或 `hidden=a,b`）。来自源码里的 `visible: false`；宿主必须把它递回 lumen_dispatch，否则首次点击会把初始不可见的节点全放出来",
+     "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone}>",
+-    "diags": "array<{code,line,msg}>"
++    "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
+   },
+   "hitShape": {
+     "hit": "bool",
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 94989bf..3ca7e92 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -638,6 +638,49 @@ for (const c of corpus) {
+    g1.tone === 'ghost' && g2.tone === 'danger')
+     ? ok(`滚动复制处保住 tone：滚后 inner_ghost=ghost / inner_danger=danger，y 已平移`)
+     : bad(`滚动复制丢了 tone：${JSON.stringify([s1.state, g1 && g1.tone, g2 && g2.tone]).slice(0, 240)}`);
++
++  // 第 17 段 M2-I：`selected` 的两个入口必须给同一个答案（声明侧对齐动作侧的同父互斥）
++  //     这条判据的来历：实验 `.csiv/exp_m2i.mjs` 证明「同父两个 selected:true」首帧两个都亮、
++  //     点一下才收敛——所有交互用例都会绿，坏的只有首帧（与 D24 同型）。
++
++  // 17a 同父撞车：后出现的整行被拒（先写先赢）+ 一条 E-SELGROUP，且 diag 说得出「谁先占了组」
++  //     注意两条判据陷阱：① 判「state 里有没有某 id」必须按分隔符边界匹配（`"selected"` 含 c）；
++  //     ② 判「msg 有没有点到某个 id」必须用完整 token——`"tabs"` 本身就含字母 a，
++  //     用单字母 id 做 includes 恒真，MUT-3 曾因此存活。
++  const hasId = (st, id) => new RegExp('(^|[,=;])' + id + '(,|;|$)').test(st);
++  const crash = JSON.parse(lumen_render([
++    'Column { id: "root", spacing: 0 }',
++    'Row { id: "tabs", parent_id: "root" }',
++    'Button { id: "tab_first", parent_id: "tabs", label: "A", selected: true }',
++    'Button { id: "tab_second", parent_id: "tabs", label: "B", selected: true }',
++  ].join('\n')));
++  const dg = crash.diags.find((d) => d.code === 'E-SELGROUP');
++  const first = hasId(crash.state, 'tab_first') && !hasId(crash.state, 'tab_second');
++  (crash.rejected === 1 && crash.boxes.some((b) => b.id === 'tab_first') &&
++   !crash.boxes.some((b) => b.id === 'tab_second') && dg && dg.line === 4 &&
++   dg.msg.includes('tabs') && dg.msg.includes('tab_first') && !dg.msg.includes('tab_second') && first)
++    ? ok(`同父撞车被拒：tab_second 掉行、tab_first 保留、diag E-SELGROUP@L4 指向 tabs/tab_first`)
++    : bad(`同父撞车未收口：${JSON.stringify([crash.rejected, crash.state, crash.boxes.map((b) => b.id), dg]).slice(0, 300)}`);
++
++  // 17b 不同父不冲突 + `selected: false` 不占组（挡「为了收口收过头」）
++  const cross = JSON.parse(lumen_render([
++    'Column { id: "root", spacing: 0 }',
++    'Row { id: "r1", parent_id: "root" }',
++    'Row { id: "r2", parent_id: "root" }',
++    'Button { id: "a", parent_id: "r1", label: "A", selected: true }',
++    'Button { id: "b", parent_id: "r2", label: "B", selected: true }',
++    'Button { id: "c", parent_id: "r1", label: "C", selected: false }',
++  ].join('\n')));
++  (cross.rejected === 0 && cross.diags.length === 0 &&
++   hasId(cross.state, 'a') && hasId(cross.state, 'b') && !hasId(cross.state, 'c'))
++    ? ok(`跨组独立：r1/a 与 r2/b 同时选中，selected:false 的 c 不占组`)
++    : bad(`跨组被误判：${JSON.stringify([cross.rejected, cross.state, cross.diags]).slice(0, 240)}`);
++
++  // 17c 真语料不许被新规则误伤：09_tabs 只有一个 selected，17 段上线后必须仍 0 拒绝、仍 9 盒
++  const tabsNow = JSON.parse(lumen_render(corpus.find((c) => c.name === '09_tabs').source));
++  (tabsNow.rejected === 0 && !tabsNow.diags.some((d) => d.code === 'E-SELGROUP') && tabsNow.boxes.length === 9)
++    ? ok(`真语料无副作用：09_tabs 仍 9 盒、0 拒绝、无 E-SELGROUP`)
++    : bad(`新规则误伤真语料：${JSON.stringify([tabsNow.rejected, tabsNow.boxes.length, tabsNow.diags]).slice(0, 240)}`);
+ }
+ 
+ console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index 5899658..35bf9d1 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
+ 
+ # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
+ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 47,
++    "walkzzz/lumen-moon/cmd/api": 49,
+ }
+-DEFAULT_MIN_TESTS = 110
++DEFAULT_MIN_TESTS = 115
+ 
+ TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
+ 

@@ -24,7 +24,7 @@
     const rejected = docs.reduce((a, d) => a + d.rejected, 0);
     stats.textContent +=
       ` · API ${ver} · 布局来源 MoonBit(lumen_render 一次调用)` +
-      ` · 现算 8 屏 ${layoutMs.toFixed(1)}ms（拒绝行 ${rejected}）` +
+      ` · 现算 ${docs.length} 屏 ${layoutMs.toFixed(1)}ms（拒绝行 ${rejected}）` +
       ` · 绘制 Canvas2D · 越界 ${r.over} · ${line}`;
     document.title = `Lumen LIVE ${r.screens} 屏 · API ${ver} · 越界 ${r.over}`;
 
@@ -43,3 +43,4 @@
   };
   mount();
 })();
+

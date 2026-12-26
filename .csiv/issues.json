@@ -1,15 +1,15 @@
 {
-  "task_id": "M1D",
+  "task_id": "M2A",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T01:32:12Z",
+  "finished_at": "2026-12-26T01:55:23Z",
   "counts": {
     "blocker": 0,
-    "major": 2,
-    "minor": 2,
+    "major": 3,
+    "minor": 3,
     "nit": 0
   },
-  "total": 4,
+  "total": 6,
   "closed": 23,
   "closed_counts": {
     "blocker": 0,
@@ -17,7 +17,7 @@
     "minor": 16,
     "nit": 0
   },
-  "total_all": 27,
+  "total_all": 29,
   "blocking": true,
   "issues": [
     {
@@ -31,7 +31,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：D:/forMoonbit365/LumenUI 执行 git init 并做基线提交 d8f17dc（85 文件、工作区干净）；cDelta 采集链（覆盖率报告 + git diff -U0）自下一个变更提交起可产出数值，M0-B 的准出判据 E3 强制 --derive-c 必须给数，给不出即 FAIL",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-122326a0",
@@ -44,7 +44,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-dc8b3ac2",
@@ -57,7 +57,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：parse.mbt 新增 strip_spreads（CR-001/N4），展开按 schema 默认值补齐；由 T07（改写后）与 L14 钉住，02 屏从 0 盒变 9 盒",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-3917f6bd",
@@ -70,7 +70,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：sizeof 的 Row 分支改为 max(child h)+2pad+title_h；由 L18（Row 自动高度取最高子节点）钉住，03_detail 968→466",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-5f43658f",
@@ -83,7 +83,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "新增门禁 tools/check_tests.py：默认包集 0 失败且用例数≥48 基线、cmd/api 必须能被 -p 跑起且≥4、含测试的包全部登记；正反双向验证（临时摘掉 api_wbtest.mbt 时 rc=2，恢复后 rc=0）。覆盖率流程固化为「moon test --enable-coverage + moon test -p cmd/api --enable-coverage」，见 .csiv/cov_m1a3.sh",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-d62e6269",
@@ -96,7 +96,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：cmd/api 增 lumen_version()+lumen_render()（一次回包带 version/mounted/rejected/deferred/boxes/diags），live.js/play.js 全部改单次调用；schema/api-contract.json 绑定版本，tools/check_api.mjs 版本失配即 rc=2（实测契约改 9.9.9 → RESULT FAIL errors=1 rc=2）；用例 A05 钉住「一次调用==layout+check」与坏源码 0 盒+E1c；B1–B6 判据见 docs/规格卡-M1-B-单次调用与版本.md",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-ae392105",
@@ -109,7 +109,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-2238bb04",
@@ -122,7 +122,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：Box 增声明 parent（layout_json 同步输出），hit_path 沿 parent 回溯再反转；A06 断言 (60,70) 命中 ok 且 path 自洽；check_api 第 7 段「每屏最深盒中心均命中同深度且 path 自洽」把 8 屏全量钉住，改前实测 RESULT FAIL errors=1",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-e7b2ad68",
@@ -135,7 +135,21 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修并沉淀：schema 的 on_tap 进入 common（CR-003），check_api 第 8 段用「容器 on_tap 可执行」的 A10 用例钉住冒泡（handler=acts），逐行闸门 62/63 与 8 屏 62 盒均未回归",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-54812219",
+      "severity": "major",
+      "stage": "M2-A",
+      "summary": "两段式采集覆盖率会读陈旧计数，静默产出残缺 coverage.xml（event.mbt 整类缺失，cΔ 假低 0.67）",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "tools/merge_coverage.py + .csiv/cov_m2a.sh",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "已修：.csiv/cov_m2a.sh 每段前 rm -f _build/moonbit_coverage_*.txt，两段各出 xml，tools/merge_coverage.py 按行取或并规范化路径；同一份代码 cΔ 由 0.6667 回到 1.00；判据 E23",
+      "at": "2026-12-26T01:55:23Z",
+      "closed_at": "2026-12-26T01:55:32Z"
     },
     {
       "id": "ISS-issuesjsonl-bb3610cb",
@@ -148,7 +162,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：规格卡-M0-A §三 ADR-001 记录选型依据（JSON 零依赖）与复评条件；不是缺陷而是决策",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-980eecf4",
@@ -161,7 +175,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：给 FK 加 #derive(Eq, Debug)；由 T02（断言 id.k == KStr）钉住，编译期缺派生即红",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-3bc4d505",
@@ -174,7 +188,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：词法层全部改码点比较（is_space/is_word/is_digit 按 32/97/48 判定），由 T05/T06/T15/T16 等解析用例集体钉住；README 与阶段0附录A.7 记录踩坑",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-b5f153d4",
@@ -187,7 +201,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-584f8cd9",
@@ -200,7 +214,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：Row 内 Text 改取内在宽度（字数×字号，夹 [20,可用宽]），emit 收显式尺寸；由 L13、L15 钉住（08_profile 1008→360 宽）",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-692c84bf",
@@ -213,7 +227,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：在 .csiv/cov.sh 里给 basename 补 probe/lumen-moon/ 前缀后再算 cΔ，产出 c=0.7402；口径写进规格卡 M0-B §六",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-3f564314",
@@ -226,7 +240,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：layout.mbt 全量改 Array[T]；编译错误 [3002] 由 moon test 全绿钉住（37/37）",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-66384786",
@@ -239,7 +253,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：改用 --enable-coverage 双横线，生成 .csiv/coverage.xml 并据此算 cΔ；命令写进 cov.sh 可复现",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-d0c5240b",
@@ -252,7 +266,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：新增 title_h_of，Dialog 有标题时内容区下移 30；由 L19 钉住，05_dialog 标题不再被按钮压住",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-8ac14729",
@@ -265,7 +279,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：取证改用 Chrome --headless=new --screenshot，命令写入 M0-C 段与 README，可复现",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-91c7d198",
@@ -278,7 +292,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "viewer.html 补引 lumen_canvas.js 并置于 viewer.js 之前，canvas_8screens.png 复核 8 屏/62 盒/越界 0",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-39e440dd",
@@ -291,7 +305,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M1-A 已给布局核装上导出符号：cmd/api 以 foreign_library + options(link js iife) 导出 lumen_layout/lumen_check/lumen_corpus，页面改调 window.lumen_layout(source)；门禁 tools/check_api.mjs 自动判 8/8 逐字段一致 + 62/63 逐行闸门",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-b60502d2",
@@ -304,7 +318,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "CR-002/B13：Dialog 宽=min(父宽,max_width 缺省 320)，在 Stack 内水平+竖直居中；L20 用例钉住（含窄父级反向）；05 屏由 360x122@(0,0) 改为 320x122@(20,7)，moon test 42/42",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-a431bf8e",
@@ -317,7 +331,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "cmd/api 改用 format=iife（globalThis 导出），live/play 两页复核可 file:// 直开；check_pages.py 增加 lumen_api.js 加载顺序校验",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-f557bdfe",
@@ -330,7 +344,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已沉淀：docs/规格卡-M1-B-单次调用与版本.md 第三节写明反向验证必须先 | Out-String 再取 $LASTEXITCODE（并附首次误读 rc=0 的实测）；本轮全部反向验证已按此口径取得真实 rc=2",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-5c29fff0",
@@ -343,7 +357,7 @@
       "fix_hint": "",
       "status": "open",
       "resolution": "",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-12e26fa9",
@@ -356,7 +370,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已沉淀为规则：docs/规格卡-M1-C 第二节给出 2.40 vs 2.42 ms 对照并写明「不许当性能优化卖点，价值是几何与诊断同源」，避免下次有人拿它做提速结论",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
     },
     {
       "id": "ISS-issuesjsonl-3e705938",
@@ -369,7 +383,21 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修并沉淀：A11 改为 toggle:panel 的开关往返用例，断言 state 由 hidden=panel 回到空串且 panel 盒回到盒子表；规格卡 M1-D 第三节记录该前提错误",
-      "at": "2026-12-26T01:32:12Z"
+      "at": "2026-12-26T01:55:23Z"
+    },
+    {
+      "id": "ISS-issuesjsonl-017727af",
+      "severity": "minor",
+      "stage": "M2-A",
+      "summary": "语料 09_tabs 首版把面板平铺成兄弟，隐藏标题文本后列表行仍留在屏幕上",
+      "detail": "",
+      "source": "issues.jsonl",
+      "target": "probe/lumen-moon/corpus.mbt",
+      "fix_hint": "",
+      "status": "closed",
+      "resolution": "已修：09_tabs 每个面板包一层 Column，藏容器即藏子树（盒数 15→8）；判据 E22 + 用例 A17/A19",
+      "at": "2026-12-26T01:55:23Z",
+      "closed_at": "2026-12-26T01:55:32Z"
     }
   ]
 }

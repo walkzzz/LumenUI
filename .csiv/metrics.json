@@ -1,4 +1,109 @@
 {
   "schema": 1,
-  "history": []
+  "history": [
+    {
+      "at": "2026-12-26T06:40:13Z",
+      "week": null,
+      "risk": "internal",
+      "H": 0.3831,
+      "band": "healthy",
+      "p": 0.9745,
+      "c": 1.0,
+      "d": 5.98,
+      "e": 0.0,
+      "tau": null,
+      "tfb": null,
+      "f": null,
+      "evidence": {
+        "values": {
+          "p": 0.9745,
+          "c": 1.0,
+          "d": 5.98,
+          "e": 0.0,
+          "tau": null,
+          "tfb": null,
+          "f": null
+        },
+        "normalized": {
+          "p": 0.9745,
+          "c": 1.0,
+          "d": 0.5980000000000001,
+          "e": 0.0,
+          "tau": null,
+          "tfb": null,
+          "f": null
+        },
+        "weightsUsed": {
+          "p": 0.1875,
+          "c": 0.3125,
+          "d": 0.1875,
+          "e": 0.3125
+        },
+        "scalesUsed": {
+          "d": 10.0,
+          "e": 0.2,
+          "tau": 72.0,
+          "tfb": 60.0,
+          "f": 0.05
+        },
+        "bands": {
+          "healthy": 0.18,
+          "watch": 0.1
+        },
+        "carried": {}
+      }
+    }
+  ],
+  "latest": {
+    "at": "2026-12-26T06:40:13Z",
+    "week": null,
+    "risk": "internal",
+    "H": 0.3831,
+    "band": "healthy",
+    "p": 0.9745,
+    "c": 1.0,
+    "d": 5.98,
+    "e": 0.0,
+    "tau": null,
+    "tfb": null,
+    "f": null,
+    "evidence": {
+      "values": {
+        "p": 0.9745,
+        "c": 1.0,
+        "d": 5.98,
+        "e": 0.0,
+        "tau": null,
+        "tfb": null,
+        "f": null
+      },
+      "normalized": {
+        "p": 0.9745,
+        "c": 1.0,
+        "d": 0.5980000000000001,
+        "e": 0.0,
+        "tau": null,
+        "tfb": null,
+        "f": null
+      },
+      "weightsUsed": {
+        "p": 0.1875,
+        "c": 0.3125,
+        "d": 0.1875,
+        "e": 0.3125
+      },
+      "scalesUsed": {
+        "d": 10.0,
+        "e": 0.2,
+        "tau": 72.0,
+        "tfb": 60.0,
+        "f": 0.05
+      },
+      "bands": {
+        "healthy": 0.18,
+        "watch": 0.1
+      },
+      "carried": {}
+    }
+  }
 }

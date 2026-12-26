@@ -500,10 +500,11 @@ for (const c of corpus) {
     ? ok(`show 不越界：other 仍藏、body 可见，state=${JSON.stringify(partial.state)}`)
     : bad(`show 连坐或漏显：${JSON.stringify([partial.state, partial.boxes.map((b) => b.id)]).slice(0, 260)}`);
 
-  // 14d 版本自证：语义变了必须升版，宿主能读到
-  (lumen_version() === '1.9.0')
-    ? ok('API 1.9.0（show 语义 + 初始可见性）')
-    : bad(`版本没跟上语义变更：${lumen_version()}`);
+  // 14d 版本自证：语义变了必须升版，宿主能读到（M2-H 起断言改为读契约，不再手写版本号，
+  // 于是「改语义忘了升版」会被这条抓住，而不是被一条永远绿的手写常量抓住）
+  (lumen_version() === contract.apiVersion)
+    ? ok(`API ${lumen_version()}（与契约一致：show 语义 + 初始可见性 + tone）`)
+    : bad(`版本没跟上语义变更：产物 ${lumen_version()} vs 契约 ${contract.apiVersion}`);
 }
 
 // 15) M2-G 初始可见性：`visible:false` 从「语法闸门放行的空话」变成「初态不可见」
@@ -556,6 +557,89 @@ for (const c of corpus) {
     ? ok(`09_tabs 首帧只有一块面板且标签已亮：9 盒、state=${JSON.stringify(t.state)}`)
     : bad(`09_tabs 首帧不对：${JSON.stringify([t.state, t.boxes.length, tids]).slice(0, 260)}`);
 }
+// 16) M2-H tone：`variant` 从「有 11 处人在写、没有一行搬到绘制层」变成可绘制属性（修 D26）
+{
+  const mk = (v) =>
+    'Column { id: "root" }\nButton { id: "b", parent_id: "root", label: "x"' +
+    (v ? `, variant: ${v}` : '') + ' }';
+
+  // 16a 四值齐：声明侧四个 variant 各翻成一个绘制语汇，一个都不许落到默认色
+  const four = { Primary: 'primary', Secondary: 'secondary', Ghost: 'ghost', Danger: 'danger' };
+  const got = {};
+  for (const [k, want] of Object.entries(four)) {
+    const g = JSON.parse(lumen_render(mk(k)));
+    const b = g.boxes.find((x) => x.id === 'b');
+    got[k] = b ? b.tone : '<missing>';
+  }
+  const fourOk = Object.entries(four).every(([k, want]) => got[k] === want);
+  fourOk
+    ? ok(`variant 四值各翻成 tone：${JSON.stringify(got)}`)
+    : bad(`有 variant 落到默认色：${JSON.stringify(got)}`);
+
+  // 16b 缺省 primary；非 Button 一律空串（不假装有语义）
+  const dflt = JSON.parse(lumen_render(mk(''))).boxes.find((x) => x.id === 'b');
+  const mix = JSON.parse(lumen_render(
+    'Column { id: "root" }\nText { id: "t", parent_id: "root", text: "hi" }\nDialog { id: "d", parent_id: "root" }',
+  ));
+  const nonBtn = mix.boxes.filter((b) => b.kind !== 'Button').every((b) => b.tone === '');
+  (dflt && dflt.tone === 'primary' && nonBtn)
+    ? ok('没写 variant → primary；非 Button 的 tone 一律空串')
+    : bad(`缺省或非 Button 语义不对：${JSON.stringify([dflt && dflt.tone, mix.boxes.map((b) => b.kind + ':' + b.tone)])}`);
+
+  // 16c tone 是纯绘制属性：只换 variant，几何必须逐项相同（S19/A18 的宿主侧复核）
+  const geo = (v) => JSON.parse(lumen_render(mk(v))).boxes.find((b) => b.id === 'b');
+  const a = geo('Ghost'), z = geo('Danger');
+  (a && z && a.x === z.x && a.y === z.y && a.w === z.w && a.h === z.h && a.tone !== z.tone)
+    ? ok(`换 tone 不动几何：Ghost 与 Danger 同为 ${a.x},${a.y} ${a.w}x${a.h}`)
+    : bad(`tone 影响了几何：${JSON.stringify([a, z]).slice(0, 240)}`);
+
+  // 16d 大小写严格（D27）：variant 是声明侧枚举，非法拼写整行被拒而不是静默回落主色。
+  //     这条判据的来历：规格卡一度写「大小写不敏感」，实测 GHOST → rejected=1，归一化是空话。
+  const lc = JSON.parse(lumen_render(mk('GHOST')));
+  (!lc.boxes.some((b) => b.id === 'b') && lc.rejected === 1)
+    ? ok('variant 精确拼写：GHOST 被闸门整行拒绝（不静默回落 primary）')
+    : bad(`非法 variant 被放行或静默降级：${JSON.stringify([lc.rejected, lc.boxes.map((b) => b.id)])}`);
+
+  // 16e 真语料：D26 的两个现场——对话框里「删除」必须与「取消」不同色，三个标签必须同为 ghost
+  const dlg = JSON.parse(lumen_render(corpus.find((c) => c.name === '05_dialog').source));
+  const toneOf = (g, id) => (g.boxes.find((b) => b.id === id) || {}).tone;
+  const tb = JSON.parse(lumen_render(corpus.find((c) => c.name === '09_tabs').source));
+  const tabsTone = ['tab_a', 'tab_b', 'tab_c'].map((id) => toneOf(tb, id));
+  (toneOf(dlg, 'cancel') === 'secondary' && toneOf(dlg, 'ok') === 'danger' &&
+   tabsTone.every((t) => t === 'ghost'))
+    ? ok(`真语料配色到位：删除=danger/取消=secondary，三个标签同为 ghost`)
+    : bad(`D26 现场未修：${JSON.stringify([toneOf(dlg, 'cancel'), toneOf(dlg, 'ok'), tabsTone])}`);
+
+  // 16f 复制处不能漏（Box 按值复制在 scroll.mbt 有两处：copy_box 平移、with_view 落 vis/clip）。
+  //     这里必须用**构造语料**：真语料的 10_feed 两个按钮挂在 root 下，`copy_box` 那条路径上根本没按钮
+  //     —— 变异检验 MUT-3 据此揭出「用 10_feed 断言滚动复制」是空判据（改坏了照样绿）。
+  //     构造一段「滚动容器内含按钮」，点一下让它真滚，再看按钮的 tone 是否还在。
+  const scSrc = [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'ScrollView { id: "feed", parent_id: "root", height: 220, padding: 0, direction: Vertical, scrollbar: Auto }',
+    'ListTile { id: "g1", parent_id: "feed", title: "条目 1" }',
+    'ListTile { id: "g2", parent_id: "feed", title: "条目 2" }',
+    'ListTile { id: "g3", parent_id: "feed", title: "条目 3" }',
+    'ListTile { id: "g4", parent_id: "feed", title: "条目 4" }',
+    'ListTile { id: "g5", parent_id: "feed", title: "条目 5" }',
+    'Button { id: "inner_ghost", parent_id: "feed", label: "容器内的幽灵", variant: Ghost }',
+    'Button { id: "inner_danger", parent_id: "feed", label: "容器内的危险", variant: Danger }',
+    'Button { id: "pull", parent_id: "root", label: "滚一下", on_tap: "scrollby:feed=96" }',
+  ].join('\n');
+  const s0 = JSON.parse(lumen_render(scSrc));
+  const pull = s0.boxes.find((b) => b.id === 'pull');
+  const s1 = JSON.parse(
+    lumen_dispatch(scSrc, s0.state, Math.floor(pull.x + pull.w / 2), Math.floor(pull.y + pull.h / 2)),
+  );
+  const g1 = s1.boxes.find((b) => b.id === 'inner_ghost');
+  const g2 = s1.boxes.find((b) => b.id === 'inner_danger');
+  const moved = g1 && s0.boxes.find((b) => b.id === 'inner_ghost').y !== g1.y;
+  (s1.handled === true && s1.state.includes('scroll=feed:') && moved &&
+   g1.tone === 'ghost' && g2.tone === 'danger')
+    ? ok(`滚动复制处保住 tone：滚后 inner_ghost=ghost / inner_danger=danger，y 已平移`)
+    : bad(`滚动复制丢了 tone：${JSON.stringify([s1.state, g1 && g1.tone, g2 && g2.tone]).slice(0, 240)}`);
+}
+
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
 

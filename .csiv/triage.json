@@ -1,0 +1,45 @@
+{
+  "status": "ok",
+  "jsonPath": "D:\\forMoonbit365\\LumenUI\\.csiv\\issues.json",
+  "jsonCount": 50,
+  "jsonlCount": 50,
+  "open": 6,
+  "closable": [],
+  "needsAsset": [],
+  "undecided": [
+    {
+      "id": "ISS-issuesjsonl-122326a0",
+      "severity": "major",
+      "summary": "关闭问题.py 关闭时不写 closed_at，MTTR τ 结构性不可测"
+    },
+    {
+      "id": "ISS-issuesjsonl-ae392105",
+      "severity": "major",
+      "summary": "度量.py 在 H 不可测（status=insufficient-data）时拒绝 --write：metrics.j"
+    },
+    {
+      "id": "ISS-issuesjsonl-a7587b0d",
+      "severity": "major",
+      "summary": "variant: Ghost 声明了但 Box 没有 tone/variant 字段，三个标签画成同一种实心蓝（.csi"
+    },
+    {
+      "id": "ISS-issuesjsonl-b5f153d4",
+      "severity": "minor",
+      "summary": "sync_publish --mode audit 的 AUD-7 未过：理论覆盖 47/48，GATEEFFECT 未"
+    },
+    {
+      "id": "ISS-issuesjsonl-5c29fff0",
+      "severity": "minor",
+      "summary": "台账 21 条历史记录无 found_phase，逃逸率 e 只能给 ePartial 不许驱动 H（本轮新增 2 条已"
+    },
+    {
+      "id": "ISS-issuesjsonl-9e4b80bd",
+      "severity": "minor",
+      "summary": "selected:true 没有分组校验：两个同父兄弟都写就两个都亮（实测 state=selected=a,b），M2"
+    }
+  ],
+  "onlyInJson": [],
+  "onlyInJsonl": [],
+  "note": "只读：本报告不写任何文件；关闭动作同时作用于 issues.jsonl 与 issues.json",
+  "nextStep": "可关的那批：关闭问题.py <项目根> --auto --apply；待补沉淀的补一句用例/规则/门禁；待判的逐条判断是否已修"
+}

@@ -1,0 +1,4 @@
+{
+  "p": 0.9745,
+  "note": "M2-H: 110 lib + 47 api = 157 用例；进段首轮 153 过 4 红 = 0.9745。这 4 红全在 cmd/api 的 A05/A06/A08/A14，红因是用例里手写了 `assert_eq(lumen_version(), \"1.9.0\")`、升到 1.10.0 后过期——属判据过期不算实现缺陷，但按先例（M2-G 的门禁旧口径红同样计入）如实计入 p；修法不是改版本号而是改成比对 API_VERSION 常量，同一个病在门禁 14d 一起治了。TDD 期红（tone 字段不存在、16f 初版空判据）不计入 p。收尾：moon test 110/110、cmd/api 47/47、check_tests 基线升到 110、check_api 16 段 RESULT OK、11 屏 94 盒、pages=3 errors=0；API 1.10.0；变异检验 .csiv/mut_m2h.py 三处全被抓。"
+}

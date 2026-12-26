@@ -1,5 +1,5 @@
 {
-  "apiVersion": "1.9.0",
+  "apiVersion": "1.10.0",
   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
   "exports": [
     "lumen_version",
@@ -17,7 +17,7 @@
     "rejected": "int",
     "deferred": "int",
     "state": "string 这一帧使用的初态（`\"\"` 或 `hidden=a,b`）。来自源码里的 `visible: false`；宿主必须把它递回 lumen_dispatch，否则首次点击会把初始不可见的节点全放出来",
-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec}>",
+    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone}>",
     "diags": "array<{code,line,msg}>"
   },
   "hitShape": {

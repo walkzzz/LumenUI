@@ -3,7 +3,8 @@
 (function () {
   const S = 2;
   const INK = '#111827', MUTED = '#e5e7eb', LINE = '#cbd5e1',
-        PRIMARY = '#2563eb', WHITE = '#ffffff', SEL = '#4f46e5';
+        PRIMARY = '#2563eb', DANGER = '#dc2626', SECOND_BG = '#eef2ff',
+        WHITE = '#ffffff', SEL = '#4f46e5';
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   function rr(ctx, x, y, w, h, r, fill, stroke) {
@@ -42,9 +43,24 @@
         text(ctx, label, x + 16 * S, y + 12 * S, 15, INK); return;
       case 'Text':
         text(ctx, label, x, y + 2 * S, Math.min(b.size || 16, 32), INK); return;
-      case 'Button':
-        rr(ctx, x, y, w, h, 8 * S, PRIMARY);
-        text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center'); return;
+      case 'Button': {
+        // M2-H：按 tone 取色（与 Pillow 替身同表）。声明侧的 variant 到这里已被库翻成绘制语汇。
+        const tone = b.tone || 'primary';
+        if (tone === 'danger') {
+          rr(ctx, x, y, w, h, 8 * S, DANGER);
+          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');
+        } else if (tone === 'ghost') {
+          rr(ctx, x, y, w, h, 8 * S, null, PRIMARY);
+          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, PRIMARY, 'center');
+        } else if (tone === 'secondary') {
+          rr(ctx, x, y, w, h, 8 * S, SECOND_BG, PRIMARY);
+          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, PRIMARY, 'center');
+        } else {
+          rr(ctx, x, y, w, h, 8 * S, PRIMARY);
+          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');
+        }
+        return;
+      }
       case 'Image':
         rr(ctx, x, y, w, h, 10 * S, MUTED);
         text(ctx, 'IMG', x + w / 2, y + (h - 11 * S) / 2, 11, '#6b7280', 'center'); return;

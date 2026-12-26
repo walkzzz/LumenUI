@@ -343,5 +343,70 @@ node tools\check_api.mjs                         # 15 段 · 11 屏 94 盒 · RE
 - `apiVersion` 1.8.0 → **1.9.0**（`renderShape` 多 `state`）。
 - `common` 加 `selected`（KBool）→ `fieldsTotal` 325 → **346**。
 - 11 屏盒合计 100 → **94**：`09_tabs` 首帧只画一块面板（15→9 盒），这是首帧第一次真的正确。
-- 已知口子：`selected: true` 不校验分组（两个同父兄弟都写就两个都亮）；`variant: Ghost` 没有 `Box.tone` 承载，
-  三个标签仍画成同一种实心蓝（见 设计概要 D26）。
+- 已知口子：`selected: true` 不校验分组（两个同父兄弟都写就两个都亮）。
+
+## M2-H `tone`：`variant` 终于有人搬到绘制层（API 1.10.0）
+
+```powershell
+python tools\gate.py                             # 6 道全绿（新入口，见下）
+node tools\check_api.mjs                         # 16 段 · RESULT OK
+moon test                                        # 110/110
+moon test -p walkzzz/lumen-moon/cmd/api          # 47/47
+```
+
+`variant4 = [Primary, Secondary, Ghost, Danger]`，语料用了 13 处（全在 Button）。
+`parse` 认它、`check` 校验枚举、**`Box` 里没有承载字段**，两个绘制后端只能按默认主色画：
+`05_dialog` 的「删除」和「取消」同色，`09_tabs` 三个标签同为实心蓝——**危险动作和主按钮长得一样**。
+
+这是 D25（`visible` 没人读）的变体，更隐蔽：`visible` 是没人读，`variant` 是**有人写、没人搬**，
+写的人以为它生效了。
+
+| 落地 | 说明 |
+| --- | --- |
+| `Box.tone : String` | `primary` / `secondary` / `ghost` / `danger`（小写） |
+| `tone_of(node)` | 只有 Button 取 `variant`；非 Button 空串（不假装有语义）；没写 `variant` → `primary` |
+| 精确拼写 | `variant` 是声明侧枚举，`GHOST`/`ghost`/`Weird` 一律**整行被 check 拒**，不是静默回落主色 |
+| 复制处 | `copy_box`（平移）与 `with_view`（落 `vis`/`clip`）都补 `tone: b.tone` |
+| 绘制层 | `paint_layout.py` 与 `lumen_canvas.js` 按同一张四值配色表取色 |
+| 契约 | `renderShape.boxes` 多 `tone`，`apiVersion` 1.9.0 → **1.10.0** |
+
+`tone` 是纯绘制属性、**不得影响几何**（门禁 16c：Ghost 与 Danger 同为 `0,0 120x44`）。
+
+本段还治了两个「判据会骗人」的病：
+
+- **门禁 14d 的版本断言**原来手写 `=== '1.9.0'`，改成读 `contract.apiVersion`——手写常量会永远绿，
+  抓不到「改语义忘了升版」；`cmd/api` 里四处 `assert_eq(lumen_version(), "1.9.0")` 同样改成比对 `API_VERSION`。
+- **门禁 16f 初版是空判据**：用真语料 `10_feed` 断言「滚动复制保住 tone」，但 `10_feed` 的两个按钮挂在
+  `root` 下、不走 `copy_box`，把 `copy_box` 改坏照样绿（变异 MUT-3 揭出）。改成构造语料
+  （`ScrollView` 内含 `inner_ghost`/`inner_danger`，点一下真滚 96）后才抓得住。
+
+### 门禁统一入口 `tools/gate.py`
+
+本段的真事故之一是「改完实现忘了抬基线」：`moon test` 已经 110，`tools/check_tests.py` 还写着 108，
+单看 `moon test` 全绿会误判门禁全绿。现在六道串成一个入口，任一道红即整体退 3：
+
+```
+1 moon test          真用例数
+2 check_tests.py     用例数基线（防用例被删/包漏收集）
+3 check_api.mjs      API 契约 16 段
+4 build_viewer.py    11 屏双后端盒数一致
+5 check_pages.py     页面脚本顺序
+6 check_ledger.py    台账派生视图不许比真相源少字段
+```
+
+### 台账的派生视图会丢字段（D29，已加门禁）
+
+`事后复盘.py` 重建 `.csiv/issues.json` 时只搬 9 个字段，**丢掉 `found_at`/`found_phase`/`closed_at`**。
+后果不是「数据缺失」而是「数据被工具丢了」：jsonl 里 44 条写着 `found_phase`，json 里 0 条，
+于是 `度量.py --derive-e` 一直报 `tagged=0`，`e` 与 `τ` 结构性不可测。
+
+项目侧的两件东西把它补上（不动共享技能目录）：
+
+- `tools/check_ledger.py`：四个字段逐项比条数，派生视图少于真相源即 FAIL；并区分「条数不等＝视图没刷新」
+  与「条数相等但字段少＝字段被抹」，两种修法不同。
+- `tools/repair_ledger.py`：只从 jsonl 搬、只补缺不改值、按 `summary` 全等匹配（53/53 命中无重复），
+  匹配不上就整体拒绝写盘——绝不按顺序猜，猜错等于给 RCA 造假时间线。
+- 工序固化成 `.csiv/sync_ledger.sh`：复盘 → 回填 → 自检，三步一条命令。
+
+补上之后 `e` 第一次可判：`45/53 = 84.9%`（≥80% 门槛），`e=0.0`、`H` 第一次非空。
+

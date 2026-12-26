@@ -72,7 +72,7 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
 test "A05 lumen_render 一次调用 == layout + check，并带版本" {
   let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
   let one = lumen_render(src)
-  assert_eq(lumen_version(), "1.9.0")
+  assert_eq(lumen_version(), API_VERSION)
   assert_true(count_of(one, "\"version\":\"" + lumen_version() + "\"") == 1)
   assert_eq(count_of(one, "\"boxes\":["), 1)
   assert_eq(count_of(one, "\"diags\":["), 1)
@@ -90,7 +90,7 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
 /// 否则页面只能画不能点。取点全部来自 05_dialog 的真实盒表（native 同源）。
 test "A06 lumen_hittest 命中深盒/父盒/空白" {
   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }\nRow { id: \"acts\", parent_id: \"bg\", spacing: 12 }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
-  assert_eq(lumen_version(), "1.9.0")
+  assert_eq(lumen_version(), API_VERSION)
   // 按钮实测矩形：0..120 x, 48..92 y（几何取自 native 同源盒表）
   let hit = lumen_hittest(src, 60, 70)
   assert_true(count_of(hit, "\"hit\":true") == 1)
@@ -125,7 +125,7 @@ test "A07 mount_nodes 与 check_file 同源（单趟解析）" {
 /// 05_dialog 的「删除」按钮 `on_tap: "hide:confirm"`（隐藏对话框 = 关闭它）。
 test "A08 lumen_dispatch 命中并执行 hide:confirm" {
   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nDialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\" }\nRow { id: \"acts\", parent_id: \"confirm\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\", on_tap: \"hide:confirm\" }"
-  assert_eq(lumen_version(), "1.9.0")
+  assert_eq(lumen_version(), API_VERSION)
   let r = lumen_dispatch(src, "", 60, 70)
   assert_true(count_of(r, "\"handled\":true") == 1)
   assert_true(count_of(r, "\"handler\":\"ok\"") == 1)
@@ -227,7 +227,7 @@ test "A14 lumen_dispatch select 写入选中态" {
   let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1\" }"
   let (x, y) = center_of(src, "b1")
   let r = lumen_dispatch(src, "", x, y)
-  assert_eq(lumen_version(), "1.9.0")
+  assert_eq(lumen_version(), API_VERSION)
   assert_true(count_of(r, "\"handled\":true") == 1)
   assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
   // root + b1 两个盒，只有 b1 被选中

@@ -1,0 +1,363 @@
+diff --git a/assets/render/lumen_canvas.js b/assets/render/lumen_canvas.js
+index 0b9e828..a83edd0 100644
+--- a/assets/render/lumen_canvas.js
++++ b/assets/render/lumen_canvas.js
+@@ -3,7 +3,8 @@
+ (function () {
+   const S = 2;
+   const INK = '#111827', MUTED = '#e5e7eb', LINE = '#cbd5e1',
+-        PRIMARY = '#2563eb', WHITE = '#ffffff', SEL = '#4f46e5';
++        PRIMARY = '#2563eb', DANGER = '#dc2626', SECOND_BG = '#eef2ff',
++        WHITE = '#ffffff', SEL = '#4f46e5';
+   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
+ 
+   function rr(ctx, x, y, w, h, r, fill, stroke) {
+@@ -42,9 +43,24 @@
+         text(ctx, label, x + 16 * S, y + 12 * S, 15, INK); return;
+       case 'Text':
+         text(ctx, label, x, y + 2 * S, Math.min(b.size || 16, 32), INK); return;
+-      case 'Button':
+-        rr(ctx, x, y, w, h, 8 * S, PRIMARY);
+-        text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center'); return;
++      case 'Button': {
++        // M2-H：按 tone 取色（与 Pillow 替身同表）。声明侧的 variant 到这里已被库翻成绘制语汇。
++        const tone = b.tone || 'primary';
++        if (tone === 'danger') {
++          rr(ctx, x, y, w, h, 8 * S, DANGER);
++          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');
++        } else if (tone === 'ghost') {
++          rr(ctx, x, y, w, h, 8 * S, null, PRIMARY);
++          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, PRIMARY, 'center');
++        } else if (tone === 'secondary') {
++          rr(ctx, x, y, w, h, 8 * S, SECOND_BG, PRIMARY);
++          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, PRIMARY, 'center');
++        } else {
++          rr(ctx, x, y, w, h, 8 * S, PRIMARY);
++          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');
++        }
++        return;
++      }
+       case 'Image':
+         rr(ctx, x, y, w, h, 10 * S, MUTED);
+         text(ctx, 'IMG', x + w / 2, y + (h - 11 * S) / 2, 11, '#6b7280', 'center'); return;
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 089336a..09b06a3 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.9.0"
++const API_VERSION : String = "1.10.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/probe/lumen-moon/cmd/api/api_wbtest.mbt b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+index d1c0a68..9bd992c 100644
+--- a/probe/lumen-moon/cmd/api/api_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+@@ -72,7 +72,7 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
+ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+   let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
+   let one = lumen_render(src)
+-  assert_eq(lumen_version(), "1.9.0")
++  assert_eq(lumen_version(), API_VERSION)
+   assert_true(count_of(one, "\"version\":\"" + lumen_version() + "\"") == 1)
+   assert_eq(count_of(one, "\"boxes\":["), 1)
+   assert_eq(count_of(one, "\"diags\":["), 1)
+@@ -90,7 +90,7 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+ /// 否则页面只能画不能点。取点全部来自 05_dialog 的真实盒表（native 同源）。
+ test "A06 lumen_hittest 命中深盒/父盒/空白" {
+   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }\nRow { id: \"acts\", parent_id: \"bg\", spacing: 12 }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
+-  assert_eq(lumen_version(), "1.9.0")
++  assert_eq(lumen_version(), API_VERSION)
+   // 按钮实测矩形：0..120 x, 48..92 y（几何取自 native 同源盒表）
+   let hit = lumen_hittest(src, 60, 70)
+   assert_true(count_of(hit, "\"hit\":true") == 1)
+@@ -125,7 +125,7 @@ test "A07 mount_nodes 与 check_file 同源（单趟解析）" {
+ /// 05_dialog 的「删除」按钮 `on_tap: "hide:confirm"`（隐藏对话框 = 关闭它）。
+ test "A08 lumen_dispatch 命中并执行 hide:confirm" {
+   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nDialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\" }\nRow { id: \"acts\", parent_id: \"confirm\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\", on_tap: \"hide:confirm\" }"
+-  assert_eq(lumen_version(), "1.9.0")
++  assert_eq(lumen_version(), API_VERSION)
+   let r = lumen_dispatch(src, "", 60, 70)
+   assert_true(count_of(r, "\"handled\":true") == 1)
+   assert_true(count_of(r, "\"handler\":\"ok\"") == 1)
+@@ -227,7 +227,7 @@ test "A14 lumen_dispatch select 写入选中态" {
+   let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1\" }"
+   let (x, y) = center_of(src, "b1")
+   let r = lumen_dispatch(src, "", x, y)
+-  assert_eq(lumen_version(), "1.9.0")
++  assert_eq(lumen_version(), API_VERSION)
+   assert_true(count_of(r, "\"handled\":true") == 1)
+   assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
+   // root + b1 两个盒，只有 b1 被选中
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index 0d04688..a141fd4 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -29,6 +29,37 @@ pub struct Box {
+   /// M2-E：这是个密码框——label 已被掩成 `••••`，宿主不得把它当真值回填。
+   /// 掩码只作用于显示，状态串里的值仍是明文（见规格卡 §2/§8）。
+   sec : Bool
++  /// M2-H：绘制语汇（primary/secondary/ghost/danger；非 Button 为空串）。
++  /// 声明侧是 `variant: Primary` 这类枚举，绘制层不该理解组件的声明枚举，所以中间过一层朴素值
++  /// （与 ADR-008 同一条思路：声明归声明、绘制归绘制）。`tone` 不参与布局。
++  tone : String
++}
++
++///|
++/// M2-H：`variant` → `tone`。
++/// 口径：
++/// 1. 只有 Button 有 tone（非 Button 一律空串，不假装有语义）；
++/// 2. 缺省 `primary`（Button 的默认外观不变）；
++/// 3. **精确拼写**：`variant` 是声明侧枚举，`check` 只放行
++///    `Primary|Secondary|Ghost|Danger`，其它写法（含 `GHOST`/`ghost`）整行被拒、
++///    节点根本不进盒表 —— 所以这里收不到大小写变体，**不做大小写归一化**。
++///    （M2-H 一开始照规格卡写了 `to_lower()`，实测 `variant: GHOST` → rejected=1，
++///    说明那层归一化是永不执行的空话；已删除并把规格卡改成实情，见规格卡 §8、D27。）
++fn tone_of(node : Node) -> String {
++  if node.kind != "Button" {
++    return ""
++  }
++  let raw = str_field(node.fields, "variant")
++  if raw == "Secondary" {
++    "secondary"
++  } else if raw == "Ghost" {
++    "ghost"
++  } else if raw == "Danger" {
++    "danger"
++  } else {
++    // 空（没写 variant）与 Primary 都归主色；非法拼写到不了这里，闸门先拒。
++    "primary"
++  }
+ }
+ 
+ ///|
+@@ -459,6 +490,7 @@ fn emit(
+     },
+     ph: node.kind == "TextField" && field_text(node.fields).1,
+     sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
++    tone: tone_of(node),
+     src: str_field(node.fields, "src"),
+     size: int_field(node.fields, "size", 16),
+     sel: false,
+@@ -650,6 +682,7 @@ pub fn layout_json(boxes : Array[Box]) -> String {
+       (if b.ph { "true" } else { "false" }) +
+       ",\"sec\":" +
+       (if b.sec { "true" } else { "false" }) +
++      ",\"tone\":\"" + esc(b.tone) + "\"" +
+       "}"
+   }
+   s + "]"
+@@ -786,6 +819,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
+       clip: b.clip,
+       ph: b.ph,
+       sec: b.sec,
++    tone: b.tone,
+     })
+   }
+   out
+diff --git a/probe/lumen-moon/scroll.mbt b/probe/lumen-moon/scroll.mbt
+index 6f348a8..8f20b81 100644
+--- a/probe/lumen-moon/scroll.mbt
++++ b/probe/lumen-moon/scroll.mbt
+@@ -155,6 +155,7 @@ fn copy_box(b : Box, y : Int) -> Box {
+     clip: b.clip,
+     ph: b.ph,
+     sec: b.sec,
++    tone: b.tone,
+   }
+ }
+ 
+@@ -177,6 +178,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
+     clip,
+     ph: b.ph,
+     sec: b.sec,
++    tone: b.tone,
+   }
+ }
+ 
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index b8f1bc7..3ecd8b2 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -1,5 +1,5 @@
+ {
+-  "apiVersion": "1.9.0",
++  "apiVersion": "1.10.0",
+   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
+   "exports": [
+     "lumen_version",
+@@ -17,7 +17,7 @@
+     "rejected": "int",
+     "deferred": "int",
+     "state": "string 这一帧使用的初态（`\"\"` 或 `hidden=a,b`）。来自源码里的 `visible: false`；宿主必须把它递回 lumen_dispatch，否则首次点击会把初始不可见的节点全放出来",
+-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec}>",
++    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone}>",
+     "diags": "array<{code,line,msg}>"
+   },
+   "hitShape": {
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 10679b0..94989bf 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -500,10 +500,11 @@ for (const c of corpus) {
+     ? ok(`show 不越界：other 仍藏、body 可见，state=${JSON.stringify(partial.state)}`)
+     : bad(`show 连坐或漏显：${JSON.stringify([partial.state, partial.boxes.map((b) => b.id)]).slice(0, 260)}`);
+ 
+-  // 14d 版本自证：语义变了必须升版，宿主能读到
+-  (lumen_version() === '1.9.0')
+-    ? ok('API 1.9.0（show 语义 + 初始可见性）')
+-    : bad(`版本没跟上语义变更：${lumen_version()}`);
++  // 14d 版本自证：语义变了必须升版，宿主能读到（M2-H 起断言改为读契约，不再手写版本号，
++  // 于是「改语义忘了升版」会被这条抓住，而不是被一条永远绿的手写常量抓住）
++  (lumen_version() === contract.apiVersion)
++    ? ok(`API ${lumen_version()}（与契约一致：show 语义 + 初始可见性 + tone）`)
++    : bad(`版本没跟上语义变更：产物 ${lumen_version()} vs 契约 ${contract.apiVersion}`);
+ }
+ 
+ // 15) M2-G 初始可见性：`visible:false` 从「语法闸门放行的空话」变成「初态不可见」
+@@ -556,6 +557,89 @@ for (const c of corpus) {
+     ? ok(`09_tabs 首帧只有一块面板且标签已亮：9 盒、state=${JSON.stringify(t.state)}`)
+     : bad(`09_tabs 首帧不对：${JSON.stringify([t.state, t.boxes.length, tids]).slice(0, 260)}`);
+ }
++// 16) M2-H tone：`variant` 从「有 11 处人在写、没有一行搬到绘制层」变成可绘制属性（修 D26）
++{
++  const mk = (v) =>
++    'Column { id: "root" }\nButton { id: "b", parent_id: "root", label: "x"' +
++    (v ? `, variant: ${v}` : '') + ' }';
++
++  // 16a 四值齐：声明侧四个 variant 各翻成一个绘制语汇，一个都不许落到默认色
++  const four = { Primary: 'primary', Secondary: 'secondary', Ghost: 'ghost', Danger: 'danger' };
++  const got = {};
++  for (const [k, want] of Object.entries(four)) {
++    const g = JSON.parse(lumen_render(mk(k)));
++    const b = g.boxes.find((x) => x.id === 'b');
++    got[k] = b ? b.tone : '<missing>';
++  }
++  const fourOk = Object.entries(four).every(([k, want]) => got[k] === want);
++  fourOk
++    ? ok(`variant 四值各翻成 tone：${JSON.stringify(got)}`)
++    : bad(`有 variant 落到默认色：${JSON.stringify(got)}`);
++
++  // 16b 缺省 primary；非 Button 一律空串（不假装有语义）
++  const dflt = JSON.parse(lumen_render(mk(''))).boxes.find((x) => x.id === 'b');
++  const mix = JSON.parse(lumen_render(
++    'Column { id: "root" }\nText { id: "t", parent_id: "root", text: "hi" }\nDialog { id: "d", parent_id: "root" }',
++  ));
++  const nonBtn = mix.boxes.filter((b) => b.kind !== 'Button').every((b) => b.tone === '');
++  (dflt && dflt.tone === 'primary' && nonBtn)
++    ? ok('没写 variant → primary；非 Button 的 tone 一律空串')
++    : bad(`缺省或非 Button 语义不对：${JSON.stringify([dflt && dflt.tone, mix.boxes.map((b) => b.kind + ':' + b.tone)])}`);
++
++  // 16c tone 是纯绘制属性：只换 variant，几何必须逐项相同（S19/A18 的宿主侧复核）
++  const geo = (v) => JSON.parse(lumen_render(mk(v))).boxes.find((b) => b.id === 'b');
++  const a = geo('Ghost'), z = geo('Danger');
++  (a && z && a.x === z.x && a.y === z.y && a.w === z.w && a.h === z.h && a.tone !== z.tone)
++    ? ok(`换 tone 不动几何：Ghost 与 Danger 同为 ${a.x},${a.y} ${a.w}x${a.h}`)
++    : bad(`tone 影响了几何：${JSON.stringify([a, z]).slice(0, 240)}`);
++
++  // 16d 大小写严格（D27）：variant 是声明侧枚举，非法拼写整行被拒而不是静默回落主色。
++  //     这条判据的来历：规格卡一度写「大小写不敏感」，实测 GHOST → rejected=1，归一化是空话。
++  const lc = JSON.parse(lumen_render(mk('GHOST')));
++  (!lc.boxes.some((b) => b.id === 'b') && lc.rejected === 1)
++    ? ok('variant 精确拼写：GHOST 被闸门整行拒绝（不静默回落 primary）')
++    : bad(`非法 variant 被放行或静默降级：${JSON.stringify([lc.rejected, lc.boxes.map((b) => b.id)])}`);
++
++  // 16e 真语料：D26 的两个现场——对话框里「删除」必须与「取消」不同色，三个标签必须同为 ghost
++  const dlg = JSON.parse(lumen_render(corpus.find((c) => c.name === '05_dialog').source));
++  const toneOf = (g, id) => (g.boxes.find((b) => b.id === id) || {}).tone;
++  const tb = JSON.parse(lumen_render(corpus.find((c) => c.name === '09_tabs').source));
++  const tabsTone = ['tab_a', 'tab_b', 'tab_c'].map((id) => toneOf(tb, id));
++  (toneOf(dlg, 'cancel') === 'secondary' && toneOf(dlg, 'ok') === 'danger' &&
++   tabsTone.every((t) => t === 'ghost'))
++    ? ok(`真语料配色到位：删除=danger/取消=secondary，三个标签同为 ghost`)
++    : bad(`D26 现场未修：${JSON.stringify([toneOf(dlg, 'cancel'), toneOf(dlg, 'ok'), tabsTone])}`);
++
++  // 16f 复制处不能漏（Box 按值复制在 scroll.mbt 有两处：copy_box 平移、with_view 落 vis/clip）。
++  //     这里必须用**构造语料**：真语料的 10_feed 两个按钮挂在 root 下，`copy_box` 那条路径上根本没按钮
++  //     —— 变异检验 MUT-3 据此揭出「用 10_feed 断言滚动复制」是空判据（改坏了照样绿）。
++  //     构造一段「滚动容器内含按钮」，点一下让它真滚，再看按钮的 tone 是否还在。
++  const scSrc = [
++    'Column { id: "root", spacing: 8, padding: 12 }',
++    'ScrollView { id: "feed", parent_id: "root", height: 220, padding: 0, direction: Vertical, scrollbar: Auto }',
++    'ListTile { id: "g1", parent_id: "feed", title: "条目 1" }',
++    'ListTile { id: "g2", parent_id: "feed", title: "条目 2" }',
++    'ListTile { id: "g3", parent_id: "feed", title: "条目 3" }',
++    'ListTile { id: "g4", parent_id: "feed", title: "条目 4" }',
++    'ListTile { id: "g5", parent_id: "feed", title: "条目 5" }',
++    'Button { id: "inner_ghost", parent_id: "feed", label: "容器内的幽灵", variant: Ghost }',
++    'Button { id: "inner_danger", parent_id: "feed", label: "容器内的危险", variant: Danger }',
++    'Button { id: "pull", parent_id: "root", label: "滚一下", on_tap: "scrollby:feed=96" }',
++  ].join('\n');
++  const s0 = JSON.parse(lumen_render(scSrc));
++  const pull = s0.boxes.find((b) => b.id === 'pull');
++  const s1 = JSON.parse(
++    lumen_dispatch(scSrc, s0.state, Math.floor(pull.x + pull.w / 2), Math.floor(pull.y + pull.h / 2)),
++  );
++  const g1 = s1.boxes.find((b) => b.id === 'inner_ghost');
++  const g2 = s1.boxes.find((b) => b.id === 'inner_danger');
++  const moved = g1 && s0.boxes.find((b) => b.id === 'inner_ghost').y !== g1.y;
++  (s1.handled === true && s1.state.includes('scroll=feed:') && moved &&
++   g1.tone === 'ghost' && g2.tone === 'danger')
++    ? ok(`滚动复制处保住 tone：滚后 inner_ghost=ghost / inner_danger=danger，y 已平移`)
++    : bad(`滚动复制丢了 tone：${JSON.stringify([s1.state, g1 && g1.tone, g2 && g2.tone]).slice(0, 240)}`);
++}
++
+ console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+ process.exit(fail === 0 ? 0 : 2);
+ 
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index fa87981..5899658 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -21,7 +21,7 @@ PROBE = ROOT / "probe" / "lumen-moon"
+ FORCED_PACKAGES = {
+     "walkzzz/lumen-moon/cmd/api": 47,
+ }
+-DEFAULT_MIN_TESTS = 108
++DEFAULT_MIN_TESTS = 110
+ 
+ TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
+ 
+diff --git a/tools/paint_layout.py b/tools/paint_layout.py
+index 61ee338..ffdbfe7 100644
+--- a/tools/paint_layout.py
++++ b/tools/paint_layout.py
+@@ -23,6 +23,8 @@ INK = (17, 24, 39)
+ MUTED = (229, 231, 235)
+ BORDER = (209, 213, 219)
+ PRIMARY = (37, 99, 235)
++DANGER = (220, 38, 38)
++SECOND_BG = (238, 242, 255)
+ SEL = (79, 70, 229)
+ SEL_BG = (238, 238, 253)
+ WHITE = (255, 255, 255)
+@@ -57,10 +59,22 @@ def draw_box(d, b):
+             d.text((x, y + 2 * SCALE), label, font=font(min(b.get("size", 16), 32) * SCALE), fill=INK)
+         return
+     if k == "Button":
+-        rounded(d, r, 8 * SCALE, fill=PRIMARY)
++        # M2-H：按 tone 取色。声明侧的 variant（Primary/Secondary/Ghost/Danger）到这里已经
++        # 被库翻成绘制语汇，绘制层不理解组件枚举——四个值必须各有可辨差异。
++        tone = b.get("tone") or "primary"
+         f = font(14 * SCALE)
+-        tw = d.textlength(label, font=f)
+-        d.text((x + (w - tw) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
++        if tone == "danger":
++            rounded(d, r, 8 * SCALE, fill=DANGER)
++            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
++        elif tone == "ghost":
++            rounded(d, r, 8 * SCALE, fill=None, outline=PRIMARY, width=1 * SCALE)
++            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=PRIMARY)
++        elif tone == "secondary":
++            rounded(d, r, 8 * SCALE, fill=SECOND_BG, outline=PRIMARY, width=1 * SCALE)
++            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=PRIMARY)
++        else:
++            rounded(d, r, 8 * SCALE, fill=PRIMARY)
++            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
+         return
+     if k == "Image":
+         rounded(d, r, 10 * SCALE, fill=MUTED)

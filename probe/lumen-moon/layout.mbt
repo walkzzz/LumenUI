@@ -29,6 +29,37 @@ pub struct Box {
   /// M2-E：这是个密码框——label 已被掩成 `••••`，宿主不得把它当真值回填。
   /// 掩码只作用于显示，状态串里的值仍是明文（见规格卡 §2/§8）。
   sec : Bool
+  /// M2-H：绘制语汇（primary/secondary/ghost/danger；非 Button 为空串）。
+  /// 声明侧是 `variant: Primary` 这类枚举，绘制层不该理解组件的声明枚举，所以中间过一层朴素值
+  /// （与 ADR-008 同一条思路：声明归声明、绘制归绘制）。`tone` 不参与布局。
+  tone : String
+}
+
+///|
+/// M2-H：`variant` → `tone`。
+/// 口径：
+/// 1. 只有 Button 有 tone（非 Button 一律空串，不假装有语义）；
+/// 2. 缺省 `primary`（Button 的默认外观不变）；
+/// 3. **精确拼写**：`variant` 是声明侧枚举，`check` 只放行
+///    `Primary|Secondary|Ghost|Danger`，其它写法（含 `GHOST`/`ghost`）整行被拒、
+///    节点根本不进盒表 —— 所以这里收不到大小写变体，**不做大小写归一化**。
+///    （M2-H 一开始照规格卡写了 `to_lower()`，实测 `variant: GHOST` → rejected=1，
+///    说明那层归一化是永不执行的空话；已删除并把规格卡改成实情，见规格卡 §8、D27。）
+fn tone_of(node : Node) -> String {
+  if node.kind != "Button" {
+    return ""
+  }
+  let raw = str_field(node.fields, "variant")
+  if raw == "Secondary" {
+    "secondary"
+  } else if raw == "Ghost" {
+    "ghost"
+  } else if raw == "Danger" {
+    "danger"
+  } else {
+    // 空（没写 variant）与 Primary 都归主色；非法拼写到不了这里，闸门先拒。
+    "primary"
+  }
 }
 
 ///|
@@ -459,6 +490,7 @@ fn emit(
     },
     ph: node.kind == "TextField" && field_text(node.fields).1,
     sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
+    tone: tone_of(node),
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
     sel: false,
@@ -650,6 +682,7 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       (if b.ph { "true" } else { "false" }) +
       ",\"sec\":" +
       (if b.sec { "true" } else { "false" }) +
+      ",\"tone\":\"" + esc(b.tone) + "\"" +
       "}"
   }
   s + "]"
@@ -786,6 +819,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       clip: b.clip,
       ph: b.ph,
       sec: b.sec,
+    tone: b.tone,
     })
   }
   out

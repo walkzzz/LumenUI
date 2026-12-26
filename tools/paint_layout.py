@@ -23,6 +23,8 @@ INK = (17, 24, 39)
 MUTED = (229, 231, 235)
 BORDER = (209, 213, 219)
 PRIMARY = (37, 99, 235)
+DANGER = (220, 38, 38)
+SECOND_BG = (238, 242, 255)
 SEL = (79, 70, 229)
 SEL_BG = (238, 238, 253)
 WHITE = (255, 255, 255)
@@ -57,10 +59,22 @@ def draw_box(d, b):
             d.text((x, y + 2 * SCALE), label, font=font(min(b.get("size", 16), 32) * SCALE), fill=INK)
         return
     if k == "Button":
-        rounded(d, r, 8 * SCALE, fill=PRIMARY)
+        # M2-H：按 tone 取色。声明侧的 variant（Primary/Secondary/Ghost/Danger）到这里已经
+        # 被库翻成绘制语汇，绘制层不理解组件枚举——四个值必须各有可辨差异。
+        tone = b.get("tone") or "primary"
         f = font(14 * SCALE)
-        tw = d.textlength(label, font=f)
-        d.text((x + (w - tw) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
+        if tone == "danger":
+            rounded(d, r, 8 * SCALE, fill=DANGER)
+            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
+        elif tone == "ghost":
+            rounded(d, r, 8 * SCALE, fill=None, outline=PRIMARY, width=1 * SCALE)
+            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=PRIMARY)
+        elif tone == "secondary":
+            rounded(d, r, 8 * SCALE, fill=SECOND_BG, outline=PRIMARY, width=1 * SCALE)
+            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=PRIMARY)
+        else:
+            rounded(d, r, 8 * SCALE, fill=PRIMARY)
+            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
         return
     if k == "Image":
         rounded(d, r, 10 * SCALE, fill=MUTED)

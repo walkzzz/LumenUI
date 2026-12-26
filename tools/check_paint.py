@@ -66,6 +66,10 @@ SRC = "\n".join([
     #     （JS Math.round → 21，Python round() 银行家舍入 → 20）。这一条专为 E79 造。
     'Column { id: "r_odd", parent_id: "root", width: 41 }',
     'ProgressBar { id: "pg_odd", parent_id: "r_odd", value: 25, total: 100 }',
+    # M2-R：两行 ListTile。判据不取单点（字形笔画稀疏，取点等于赌某一笔落在哪），
+    # 改为「在副行 y 带里数到足够多的次级灰像素」——写死一行的实现数不到。
+    'ListTile { id: "lt_two", parent_id: "root", title: "主行", subtitle: "副行", trailing: "尾" }',
+    'ListTile { id: "lt_one", parent_id: "root", title: "主行", trailing: "¥ 189" }',
 ])
 
 DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
@@ -82,6 +86,8 @@ TONE = {
     "danger": (239, 68, 68),
 }
 WHITE = (255, 255, 255)
+# M2-R：次级文本色（ListTile 副行 / 尾随），与 paint_layout.py 的 MUTED_INK 同值。
+MUTED_INK = (107, 114, 128)
 
 NEAR_TOL = 26
 
@@ -131,6 +137,25 @@ def main():
         """按槽宽比例取点——进度条的比例断言不能用固定偏移，否则改宽度就失效。"""
         b = by[box_id]
         return im.getpixel((int((b["x"] + b["w"] * frac) * 2), int((b["y"] + b["h"] / 2) * 2)))
+
+    def ink_band(box_id, y0, y1, want, x0=4, x1=None, tol=6):
+        """在盒内 [y0,y1) 的横向带里数「接近 want」的像素数。
+
+        文字判据不能只取单点：字形笔画稀疏，取点等于赌某一笔落在哪（改一个字号就全红）。
+        数一整个文字带的墨色像素，才是「这一带确实有次级文字」的稳定证据。
+
+        tol 必须收紧到 6：松到 40 时，**墨色字的抗锯齿边缘**会一路过渡经过次级灰
+        （MUT-6 实测 MISS——副行改成墨色，边缘像素仍被数成「次级灰」）。
+        字形主体内部是精确填充色，边缘才是混合色；只数主体才是「这是灰字」的证据。
+        """
+        b = by[box_id]
+        right = b["w"] - 4 if x1 is None else x1
+        n = 0
+        for yy in range(int((b["y"] + y0) * 2), int((b["y"] + y1) * 2)):
+            for xx in range(int((b["x"] + x0) * 2), int((b["x"] + right) * 2)):
+                if near(im.getpixel((xx, yy)), want, tol):
+                    n += 1
+        return n
 
     checks = [
         ("可用 Danger 仍是红底", near(px("dan_on"), DANGER)),
@@ -193,6 +218,16 @@ def main():
          by.get("pg_odd", {}).get("w") == 41 and near(px("pg_odd", 10.5, 16), PRIMARY)),
         ("ProgressBar 奇数宽度 prog=250 左段(5)是主色",
          by.get("pg_odd", {}).get("w") == 41 and near(px("pg_odd", 5, 16), PRIMARY)),
+        # M2-R：两行 ListTile。三条合起来才是「副行与尾随真的画出来了」：
+        #   ① 有副行的那张，副行主体带（36..50，避开尾随字的上半）里有足够多的次级灰；
+        #   ② 没副行的那张，同一带几乎全白——证明 ① 的灰不是从尾随或别处飘来的；
+        #   ③ 尾随在右端有灰（左对齐或干脆不画都过不了这一条）。
+        # 带区为什么从 30 挪到 36：MUT-6（副行改墨色）实测 MISS——尾随「尾」字的笔画
+        # 落进 30..36，把「灰像素 ≥30」凑够了。判据必须能区分目标实现与兜底实现（E83）。
+        ("ListTile 副行主体带里有次级灰", ink_band("lt_two", 36, 50, MUTED_INK) >= 30),
+        ("ListTile 没副行的同一带几乎全白", ink_band("lt_one", 36, 50, MUTED_INK) <= 4),
+        ("ListTile 尾随在右端（右 60px 内有灰）",
+         ink_band("lt_two", 6, 34, MUTED_INK, x0=by["lt_two"]["w"] - 60) >= 4),
     ]
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:

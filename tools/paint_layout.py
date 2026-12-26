@@ -35,6 +35,8 @@ TRACK_OFF = (203, 213, 225)
 SEL = (79, 70, 229)
 SEL_BG = (238, 238, 253)
 WHITE = (255, 255, 255)
+# M2-R：次级文本色（ListTile 副行 / 尾随）。必须与 lumen_canvas.js 的 MUTED_INK 同值。
+MUTED_INK = (107, 114, 128)
 SCALE = 2  # 2x 超采样，便于看字
 
 # M2-O：`tone4` 的四个颜色角色。只有 ProgressBar / Badge 用这张表（由用户的 `tone:` 驱动）；
@@ -111,10 +113,25 @@ def draw_box(d, b):
         d.rectangle(r, fill=BORDER)
         return
     if k == "ListTile":
+        # M2-R：两行（主行 + 副行）与右对齐尾随。高度 48/64 已由布局核定，这里只跟随（E85）。
+        # 文字左边距与 canvas 侧统一为 8（原来这里是 2、canvas 是 8，肉眼差 6px 没人发现——
+        # 因为在此之前没有任何一条断言看 ListTile 的文字位置）。
         d.rectangle(r, fill=WHITE)
         d.line([x, y + h - 1, x + w, y + h - 1], fill=MUTED)
-        f = font(14 * SCALE)
-        d.text((x + 2 * SCALE, y + 6 * SCALE), label, font=f, fill=INK)
+        sub = b.get("sub") or ""
+        tr = b.get("tr") or ""
+        ty = y + (8 if sub else 7) * SCALE
+        d.text((x + 8 * SCALE, ty), label, font=font(14 * SCALE), fill=INK)
+        if sub:
+            d.text((x + 8 * SCALE, y + 30 * SCALE), sub, font=font(12 * SCALE), fill=MUTED_INK)
+        if tr:
+            tw = len(tr) * 12 * SCALE  # 与 lumen_canvas.js 同一个整数估算
+            # 注意 x/w 已经是像素坐标（paint_layout 里 r 已乘过 SCALE），不许再乘一次——
+            # 第一版写成 x + w*SCALE，尾随直接画到画布外，像素断言才抓出来。
+            tx = x + w - 8 * SCALE - tw
+            if tx < x + 8 * SCALE:
+                tx = x + 8 * SCALE
+            d.text((tx, ty), tr, font=font(12 * SCALE), fill=MUTED_INK)
         if b.get("src"):
             d.text((x + 2 * SCALE, y + 26 * SCALE), b["src"], font=font(11 * SCALE), fill=(107, 114, 128))
         return

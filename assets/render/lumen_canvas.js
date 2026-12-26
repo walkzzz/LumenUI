@@ -11,7 +11,9 @@
         // danger 取 #ef4444 是为了「引入 tone」不改任何既有像素：Badge 缺省就是这个红。
         TONE = { primary: PRIMARY, neutral: '#6b7280', warning: '#f59e0b', danger: '#ef4444' },
         // M2-J 禁用态：三种灰度，不看 tone
-        DIS_BG = '#f1f5f9', DIS_INK = '#94a3b8', DIS_LINE = '#cbd5e1';
+        DIS_BG = '#f1f5f9', DIS_INK = '#94a3b8', DIS_LINE = '#cbd5e1',
+        // M2-R：次级文本（ListTile 的副行与尾随）。(107,114,128) 与 Pillow 侧同值。
+        MUTED_INK = '#6b7280';
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   function rr(ctx, x, y, w, h, r, fill, stroke) {
@@ -80,10 +82,27 @@
         text(ctx, 'IMG', x + w / 2, y + (h - 11 * S) / 2, 11, '#6b7280', 'center'); return;
       case 'Divider':
         ctx.fillStyle = LINE; ctx.fillRect(x, y, w, Math.max(1, h)); return;
-      case 'ListTile':
+      case 'ListTile': {
+        // M2-R：两行（主行 + 副行）与右对齐尾随。高度 48/64 **已由布局核定**（`sub` 非空才 64），
+        // 这里只跟随，不许自己加高——否则滚动视口、命中测试与像素三者各说各话（E85）。
+        // 副行与尾随同一个灰（`MUTED_INK`）：它们是次级信息，不该跟主行抢墨色。
         ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h);
         ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - S, w, S);
-        text(ctx, label, x + 8 * S, y + 7 * S, 14, INK); return;
+        const hasSub = !!b.sub;
+        const ty = hasSub ? y + 8 * S : y + 7 * S;
+        text(ctx, label, x + 8 * S, ty, 14, INK);
+        if (hasSub) text(ctx, b.sub, x + 8 * S, y + 30 * S, 12, MUTED_INK);
+        if (b.tr) {
+          // 尾随宽度用**整数估算** len*12，与 Pillow 侧同一个公式（同 E79：两侧都不许用
+          // 自己的字体度量，否则同一串字两侧右锚点会差几个像素）。中文按 1em 取上界，
+          // 西文偏宽——但「偏宽」在两侧是同一个数，一致优先于精确。
+          const tw = String(b.tr).length * 12 * S;
+          let tx = x + w - 8 * S - tw;
+          if (tx < x + 8 * S) tx = x + 8 * S;
+          text(ctx, b.tr, tx, ty, 12, MUTED_INK);
+        }
+        return;
+      }
       case 'Avatar':
         ctx.beginPath();
         ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);

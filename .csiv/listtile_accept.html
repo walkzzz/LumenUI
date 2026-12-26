@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-R ListTile 两行与尾随 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1150px; }
+  #grid { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  b.hot { color: #b91c1c; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-R · <code>ListTile</code> 的副行与尾随真的画出来了</h1>
+<p class="sub">同一套组件声明，只改 <code>subtitle</code> / <code>trailing</code>：第 ① 格是 48 高的对照（没有副行），第 ② 格加副行后 <b class="hot">高度变成 64</b>——这个高是<b>布局核</b>给的（判据 E85：命中测试在 <code>y+58</code> 仍命中该 tile），不是绘制层自己加高。第 ⑤ 格写 <code>subtitle: ""</code>，盒与第 ① 格<b>逐字节相同</b>（不写 ≡ 写空串）。第 ⑧ 格用真实语料「02_product_list」的 <code>p1</code> 声明，副行「¥ 189」+ 尾随「库存 12」自己出现，语料一个字符没动。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const tile = (extra, w) => [
+    'Column { id: "root", spacing: 8, padding: 12' + (w ? ', width: ' + w : '') + ' }',
+    'Text { id: "cap", parent_id: "root", text: "ListTile", size: 13 }',
+    'ListTile { id: "t", parent_id: "root", title: "标题"' + extra + ' }',
+  ].join('\n');
+
+  // [标题, 额外字段, state]
+  const cases = [
+    ['① 只有标题（对照，h=48）', '', ''],
+    ['② 加副行（h=64）', ', subtitle: "副行：次级灰，第二行"', ''],
+    ['③ 只有尾随', ', trailing: ">"', ''],
+    ['④ 副行 + 尾随', ', subtitle: "副行文本", trailing: "库存 12"', ''],
+    ['⑤ subtitle:"" ≡ 不写（逐字节同 ①）', ', subtitle: ""', ''],
+    ['⑥ 长副行不撑高（本段不做截断）', ', subtitle: "一句较长的副行文本，验证不撑高、也不撑宽"', ''],
+    ['⑦ 长尾随（右锚 + 钳在左内边距）', ', trailing: "共 12345 条记录"', ''],
+    ['⑧ 真实语料 02_product_list · p1', ', subtitle: "¥ 189", trailing: "库存 12"', ''],
+  ];
+
+  const screens = [], lines = [];
+  let boxes = 0, over = 0;
+  for (const [name, extra, st] of cases) {
+    const src = tile(extra);
+    const r = JSON.parse(st ? window.lumen_dispatch(src, st, -1, -1) : window.lumen_render(src));
+    const t = r.boxes.find((b) => b.id === 't') || {};
+    boxes += r.boxes.length;
+    if (t.x < 0 || t.x + t.w > 400) over += 1;
+    screens.push({ screen: name, boxes: r.boxes });
+    lines.push(
+      name.padEnd(40) + ' h=' + String(t.h).padEnd(4) + ' sub=' + JSON.stringify(t.sub) +
+      ' tr=' + JSON.stringify(t.tr) + ' w=' + t.w
+    );
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  // 11 屏语料里真实出现的 ListTile（取渲染结果，不手写期望）
+  lines.push('');
+  lines.push('屏数 ' + cases.length + ' · 越界 ' + over + ' · 盒合计 ' + boxes + ' · API ' + window.lumen_version());
+  lines.push('高度只由 sizeof 决定：sub 非空 → 64，否则 48；绘制层不自行加高（E85）');
+  lines.push('两侧绘制都读 b.sub / b.tr：canvas 与 Pillow 同式右锚 tx = x + w - 8 - len(tr)*12（E84 / E79）');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

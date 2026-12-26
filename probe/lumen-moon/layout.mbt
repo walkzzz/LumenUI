@@ -16,6 +16,11 @@ pub struct Box {
   h : Int
   depth : Int
   label : String
+  /// M2-R：`ListTile` 的副行与尾随槽（其它组件恒空串）。
+  /// 两者都是「这个盒要显示的字」，所以紧挨 `label` 放；`tr` 只影响绘制，不改几何。
+  /// 副行**非空**时该盒高度从 48 变 64——高度由布局核决定（E85），绘制层只许跟随。
+  sub : String
+  tr : String
   src : String
   size : Int
   /// M2-A 选中态：几何与布局无关，所以不在 emit 里判，由 mark_selected 事后标。
@@ -451,7 +456,12 @@ fn leaf_h(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
   } else if kind == "Divider" {
     int_field(fields, "thickness", 1)
   } else if kind == "ListTile" {
-    48
+    // M2-R：有副行才两行高；空串等于没有副行（不写 ≡ 写空串）
+    if str_field(fields, "subtitle").length() > 0 {
+      64
+    } else {
+      48
+    }
   } else if kind == "Badge" {
     18
   } else if kind == "Avatar" {
@@ -657,6 +667,8 @@ fn emit(
     } else {
       label_of(node.fields)
     },
+    sub: str_field(node.fields, "subtitle"),
+    tr: str_field(node.fields, "trailing"),
     ph: node.kind == "TextField" && field_text(node.fields).1,
     sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
     tone: tone_of(node),
@@ -841,6 +853,10 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       b.depth.to_string() +
       ",\"label\":\"" +
       esc(b.label) +
+      "\",\"sub\":\"" +
+      esc(b.sub) +
+      "\",\"tr\":\"" +
+      esc(b.tr) +
       "\",\"src\":\"" +
       esc(b.src) +
       "\",\"size\":" +
@@ -1015,6 +1031,8 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       h: b.h,
       depth: b.depth,
       label: b.label,
+      sub: b.sub,
+      tr: b.tr,
       src: b.src,
       size: b.size,
       sel: b.sel,
@@ -1059,6 +1077,8 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       h: b.h,
       depth: b.depth,
       label: b.label,
+      sub: b.sub,
+      tr: b.tr,
       src: b.src,
       size: b.size,
       sel: b.sel,
@@ -1108,6 +1128,8 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       h: b.h,
       depth: b.depth,
       label: b.label,
+      sub: b.sub,
+      tr: b.tr,
       src: b.src,
       size: b.size,
       sel: hit,

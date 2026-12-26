@@ -1,0 +1,1195 @@
+diff --git "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md" "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
+index b97cefe..00a7a49 100644
+--- "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
++++ b/probe/lumen-moon/README.md
+@@ -120,0 +121,19 @@ python tools\check_tests.py  # 47/47（cmd/api 5 个，需 -p 才收集）
++
++## M1-C 单趟解析与命中测试
++
++- `mount_nodes(lines)` 退化成 `check_file(lines).nodes`：几何与诊断来自同一趟解析。
++- 新增 `lumen_hittest(source, x, y)` → `{hit, id, kind, depth, path}`；`Box` 带声明 `parent`，
++  命中链走 parent 回溯（**不能靠矩形包含猜祖先**：`05_dialog` 的 `row2` 与按钮区重叠，实测会造出假祖先）。
++
++## M1-D 事件执行器
++
++```powershell
++node tools\check_api.mjs     # PASS 版本协商通过（1.3.0）… RESULT OK
++python tools\check_tests.py  # 53/53（cmd/api 11 个）
++```
++
++新增 `lumen_dispatch(source, state, x, y)`：点一下回 `{hit,id,kind,handler,action,handled,state,boxes}`。
++动作语法 `verb:target`，只认 `hide` / `show` / `toggle`；隐藏连整棵子树摘掉；
++**库不持有状态**，宿主把回包 `state` 递回下一次调用即可连续点击。
++CR-003 把 `on_tap` 提到 `common`（容器也可点，冒泡才有意义）；CR-004 把 `05_dialog` 的动作名改成
++`hide:confirm`，让语料本身可点。详见 `docs\规格卡-M1-D-事件执行器.md`。
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index eee727b..1d34860 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -5 +5 @@
+-///   lumen_version()      -> "1.2.0"
++///   lumen_version()      -> "1.3.0"
+@@ -10,0 +11 @@
++///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,state,boxes:[...]}（M1-D）
+@@ -13 +14 @@
+-const API_VERSION : String = "1.2.0"
++const API_VERSION : String = "1.3.0"
+@@ -116,0 +118,12 @@ pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
++/// 事件执行器（M1-D）：点一下，回「谁处理了、执行了什么、状态变成什么、新几何是什么」。
++/// 宿主把上一条回包的 `state` 原样递回来即可连续点击；语法错误/未知动词一律 handled:false。
++pub fn lumen_dispatch(source : String, state : String, x : Int, y : Int) -> String {
++  let r = @lib.check_file(split_lines(source))
++  let d = @lib.dispatch(r.nodes, state, x, y)
++  "{\"hit\":" + (if d.hit { "true" } else { "false" }) +
++  ",\"id\":\"" + jesc(d.id) + "\",\"kind\":\"" + jesc(d.kind) +
++  "\",\"handler\":\"" + jesc(d.handler) + "\",\"action\":\"" + jesc(d.action) +
++  "\",\"handled\":" + (if d.handled { "true" } else { "false" }) +
++  ",\"state\":\"" + jesc(d.state) + "\",\"boxes\":" + @lib.layout_json(d.boxes) + "}"
++}
++
+@@ -139,0 +153 @@ pub fn lumen_corpus() -> String {
++
+diff --git a/probe/lumen-moon/cmd/api/api_wbtest.mbt b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+index 40e17d3..d33ec8b 100644
+--- a/probe/lumen-moon/cmd/api/api_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+@@ -72,2 +72,2 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+-  assert_eq(lumen_version(), "1.2.0")
+-  assert_true(count_of(one, "\"version\":\"1.2.0\"") == 1)
++  assert_eq(lumen_version(), "1.3.0")
++  assert_true(count_of(one, "\"version\":\"1.3.0\"") == 1)
+@@ -90 +90 @@ test "A06 lumen_hittest 命中深盒/父盒/空白" {
+-  assert_eq(lumen_version(), "1.2.0")
++  assert_eq(lumen_version(), "1.3.0")
+@@ -118,0 +119,58 @@ test "A07 mount_nodes 与 check_file 同源（单趟解析）" {
++
++///|
++/// M1-D：事件执行器。点下去要能改状态、状态要能重排出新几何。
++/// 05_dialog 的「删除」按钮 `on_tap: "hide:confirm"`（隐藏对话框 = 关闭它）。
++test "A08 lumen_dispatch 命中并执行 hide:confirm" {
++  let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nDialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\" }\nRow { id: \"acts\", parent_id: \"confirm\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\", on_tap: \"hide:confirm\" }"
++  assert_eq(lumen_version(), "1.3.0")
++  let r = lumen_dispatch(src, "", 60, 70)
++  assert_true(count_of(r, "\"handled\":true") == 1)
++  assert_true(count_of(r, "\"handler\":\"ok\"") == 1)
++  assert_true(count_of(r, "\"action\":\"hide:confirm\"") == 1)
++  // 状态串被写回：隐藏集合里必须有 confirm
++  assert_true(count_of(r, "\"state\":\"hidden=confirm\"") == 1)
++  // 新几何里 confirm 整棵子树都不该再出现（顶层 hit 字段里仍会有一次 id:ok）
++  assert_eq(count_of(r, "\"id\":\"confirm\""), 0)
++  assert_eq(count_of(r, "\"id\":\"ok\""), 1)
++}
++
++///|
++/// 点空白：不许凭空执行任何动作，状态必须原样吐回。
++test "A09 lumen_dispatch 点空白与未知动作都不改状态" {
++  let src = "Column { id: \"root\" }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", on_tap: \"hide:root\" }"
++  let miss = lumen_dispatch(src, "", 5000, 5000)
++  assert_true(count_of(miss, "\"handled\":false") == 1)
++  assert_true(count_of(miss, "\"state\":\"\"") == 1)
++  let weird = "Column { id: \"root\" }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", on_tap: \"frobnicate:root\" }"
++  let bad = lumen_dispatch(weird, "", 20, 20)
++  assert_true(count_of(bad, "\"handled\":false") == 1)
++  assert_true(count_of(bad, "\"action\":\"frobnicate:root\"") == 1)
++}
++
++///|
++/// 冒泡：命中的按钮没有 on_tap 时，沿 path 往上找第一个有 on_tap 的祖先。
++test "A10 lumen_dispatch 沿命中链冒泡到祖先" {
++  let src = "Column { id: \"root\" }\nRow { id: \"acts\", parent_id: \"root\", on_tap: \"hide:acts\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
++  let r = lumen_dispatch(src, "", 60, 20)
++  assert_true(count_of(r, "\"id\":\"ok\"") == 1)
++  assert_true(count_of(r, "\"handler\":\"acts\"") == 1)
++  assert_true(count_of(r, "\"handled\":true") == 1)
++  assert_eq(count_of(r, "\"id\":\"acts\""), 0)
++}
++
++///|
++/// 开关往返：toggle 点两次必须回到原状（否则「关闭」不可逆，用户没法反悔）。
++/// 开关按钮自己不能被隐藏——否则第二次没得点，回不去（这就是第一版用例的错误前提）。
++test "A11 lumen_dispatch toggle 两次回到原状" {
++  let src = "Column { id: \"root\" }\nButton { id: \"btn\", parent_id: \"root\", label: \"开关\", on_tap: \"toggle:panel\" }\nColumn { id: \"panel\", parent_id: \"root\" }"
++  let r1 = lumen_dispatch(src, "", 60, 20)
++  assert_true(count_of(r1, "\"state\":\"hidden=panel\"") == 1)
++  assert_eq(count_of(r1, "\"id\":\"panel\""), 0)
++  let r2 = lumen_dispatch(src, "hidden=panel", 60, 20)
++  assert_true(count_of(r2, "\"state\":\"\"") == 1)
++  // 面板必须原样回来（隐藏时 0 次，回来时 1 次）
++  assert_eq(count_of(r2, "\"id\":\"panel\""), 1)
++}
++
++
++
+diff --git a/probe/lumen-moon/corpus.mbt b/probe/lumen-moon/corpus.mbt
+index e392f37..8cb58c7 100644
+--- a/probe/lumen-moon/corpus.mbt
++++ b/probe/lumen-moon/corpus.mbt
+@@ -54,2 +54,2 @@ pub fn corpus() -> Array[(String, Array[String])] {
+-      "Button { id: \"cancel\", parent_id: \"acts\", label: \"取消\", variant: Secondary, on_tap: \"close_confirm\" }",
+-      "Button { id: \"ok\", parent_id: \"acts\", label: \"删除\", variant: Danger, on_tap: \"do_delete\" }",
++      "Button { id: \"cancel\", parent_id: \"acts\", label: \"取消\", variant: Secondary, on_tap: \"hide:confirm\" }",
++      "Button { id: \"ok\", parent_id: \"acts\", label: \"删除\", variant: Danger, on_tap: \"hide:confirm\" }",
+@@ -103,0 +104 @@ pub fn isolation() -> Array[String] {
++
+diff --git a/probe/lumen-moon/event.mbt b/probe/lumen-moon/event.mbt
+new file mode 100644
+index 0000000..d17a26a
+--- /dev/null
++++ b/probe/lumen-moon/event.mbt
+@@ -0,0 +1,245 @@
++///|
++/// M1-D 事件执行器：把「命中 → 冒泡找处理者 → 执行动作 → 重排几何」做成库内一条链。
++/// 页面只负责把坐标和状态串递进来、把回来的盒表画出来，不自己判语义。
++///
++/// 状态串故意用紧凑编码（`hidden=a,b`）而不是 JSON：
++/// 现在只需要「哪些 id 被隐藏」，引一个 JSON 解析器进来是给自己找活；
++/// 等真需要复杂状态再升级，届时改 apiVersion。
++
++///|
++fn in_list(xs : Array[String], s : String) -> Bool {
++  for x in xs {
++    if x == s {
++      return true
++    }
++  }
++  false
++}
++
++///|
++/// 解析状态串：`hidden=a,b` → ["a","b"]；空串或无该键 → []
++pub fn parse_hidden(state : String) -> Array[String] {
++  let out : Array[String] = []
++  let prefix = "hidden="
++  if state.length() >= prefix.length() &&
++    state[:prefix.length()].to_owned() == prefix {
++    let rest = state[prefix.length():].to_owned()
++    for part in rest.split(",") {
++      let s = part.to_string()
++      if s != "" {
++        out.push(s)
++      }
++    }
++  }
++  out
++}
++
++///|
++/// 反向编码：[] → ""（空状态就是空串，不留 `hidden=` 这种尾巴）
++pub fn hidden_state(hidden : Array[String]) -> String {
++  if hidden.length() == 0 {
++    return ""
++  }
++  let mut s = "hidden="
++  let mut first = true
++  for h in hidden {
++    if !first {
++      s = s + ","
++    }
++    first = false
++    s = s + h
++  }
++  s
++}
++
++///|
++/// 节点的祖先里有没有被隐藏的（自己隐藏也算）。子随父隐，避免挂到不存在的父上。
++fn under_hidden(nodes : Array[Node], id : String, hidden : Array[String]) -> Bool {
++  if in_list(hidden, id) {
++    return true
++  }
++  let mut cur = id
++  let mut steps = 0
++  while steps <= nodes.length() {
++    let mut pid = ""
++    let mut found = false
++    for n in nodes {
++      if n.id == cur {
++        pid = n.parent
++        found = true
++      }
++    }
++    if !found || pid == "" {
++      return false
++    }
++    if in_list(hidden, pid) {
++      return true
++    }
++    cur = pid
++    steps = steps + 1
++  }
++  false
++}
++
++///|
++/// 隐藏过滤：把隐藏节点连同其整棵子树摘掉（不是只摘自己，否则子会变成孤儿）
++pub fn filter_hidden(nodes : Array[Node], hidden : Array[String]) -> Array[Node] {
++  let out : Array[Node] = []
++  for n in nodes {
++    if !under_hidden(nodes, n.id, hidden) {
++      out.push(n)
++    }
++  }
++  out
++}
++
++///|
++/// 执行一个动作串 `verb:target`。只认 hide / show / toggle 三个动词——
++/// 不认识的动词**不执行**，由调用方如实报 handled=false（不许静默当成功）。
++pub fn apply_action(
++  action : String,
++  hidden : Array[String],
++) -> (Bool, Array[String], String) {
++  let mut verb = action
++  let mut target = ""
++  let mut seen = false
++  for part in action.split(":") {
++    let s = part.to_string()
++    if !seen {
++      verb = s
++      seen = true
++    } else {
++      target = s
++    }
++  }
++  if target == "" {
++    return (false, hidden, action)
++  }
++  let next : Array[String] = []
++  for h in hidden {
++    next.push(h)
++  }
++  if verb == "hide" {
++    if !in_list(next, target) {
++      next.push(target)
++    }
++    return (true, next, action)
++  }
++  if verb == "show" {
++    let kept : Array[String] = []
++    for h in next {
++      if h != target {
++        kept.push(h)
++      }
++    }
++    return (true, kept, action)
++  }
++  if verb == "toggle" {
++    if in_list(next, target) {
++      let kept : Array[String] = []
++      for h in next {
++        if h != target {
++          kept.push(h)
++        }
++      }
++      return (true, kept, action)
++    }
++    next.push(target)
++    return (true, next, action)
++  }
++  (false, hidden, action)
++}
++
++///|
++/// 一次点击的全部结论。几何（boxes）与状态（state）一起回，宿主不必自己拼。
++pub struct Dispatch {
++  hit : Bool
++  id : String
++  kind : String
++  handler : String
++  action : String
++  handled : Bool
++  state : String
++  boxes : Array[Box]
++}
++
++///|
++/// 沿命中链从叶到根找第一个有 `on_tap` 的节点：返回 (handler, action)。
++/// 找不到给 ("","")——「没人接这个点击」是合法结果，不是错误。
++fn find_handler(nodes : Array[Node], path : Array[String]) -> (String, String) {
++  let mut handler = ""
++  let mut action = ""
++  let mut i = path.length() - 1
++  while i >= 0 {
++    if handler == "" {
++      let pid = path[i]
++      for n in nodes {
++        if n.id == pid {
++          match field_raw(n.fields, "on_tap") {
++            Some(a) => {
++              let v = unquote(a)
++              if v != "" {
++                handler = n.id
++                action = v
++              }
++            }
++            None => ()
++          }
++        }
++      }
++    }
++    i = i - 1
++  }
++  (handler, action)
++}
++
++///|
++/// 分派：隐藏态 → 重挂可见节点 → 布局 → 命中 → 沿 path 叶到根找第一个有 on_tap 的节点 → 执行 → 再布局
++pub fn dispatch(
++  nodes : Array[Node],
++  state : String,
++  x : Int,
++  y : Int,
++) -> Dispatch {
++  let hidden = parse_hidden(state)
++  let visible = filter_hidden(nodes, hidden)
++  let boxes = layout_screen(visible)
++  match hit_test(boxes, x, y) {
++    None => {
++      let out : Dispatch = {
++        hit: false,
++        id: "",
++        kind: "",
++        handler: "",
++        action: "",
++        handled: false,
++        state,
++        boxes,
++      }
++      out
++    }
++    Some(h) => {
++      let path = hit_path(boxes, x, y)
++      let (handler, action) = find_handler(visible, path)
++      let (handled, next_hidden) = if handler == "" {
++        (false, hidden)
++      } else {
++        let (ok_a, nh, _) = apply_action(action, hidden)
++        (ok_a, nh)
++      }
++      let out : Dispatch = {
++        hit: true,
++        id: h.id,
++        kind: h.kind,
++        handler,
++        action,
++        handled,
++        state: hidden_state(next_hidden),
++        boxes: layout_screen(filter_hidden(nodes, next_hidden)),
++      }
++      out
++    }
++  }
++}
++
++
+diff --git a/probe/lumen-moon/schema_gen.mbt b/probe/lumen-moon/schema_gen.mbt
+index 085d578..8a13ffc 100644
+--- a/probe/lumen-moon/schema_gen.mbt
++++ b/schema/api-contract.json
+@@ -2 +2 @@
+-  "apiVersion": "1.2.0",
++  "apiVersion": "1.3.0",
+@@ -10 +10,2 @@
+-    "lumen_hittest"
++    "lumen_hittest",
++    "lumen_dispatch"
+@@ -30,0 +32,16 @@
++  ],
++  "dispatchShape": {
++    "hit": "bool",
++    "id": "string 命中的最内层盒",
++    "kind": "string",
++    "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
++    "action": "string on_tap 原文（已剥引号）",
++    "handled": "bool 动作是否被真正执行",
++    "state": "string 紧凑状态串，如 hidden=panel；无状态为空串",
++    "boxes": "array 执行后的新几何"
++  },
++  "dispatchRules": [
++    "动词只认 hide/show/toggle，形式 verb:target；未知动词不执行且 handled=false",
++    "隐藏 = 连同整棵子树摘掉（子不挂在已隐藏的父上）",
++    "点空或无人接：handled=false 且 state 原样吐回",
++    "宿主必须把回包的 state 递回下一次调用，库本身不持有状态"
+@@ -33 +49,0 @@
+-
+diff --git a/schema/lumen-schema.json b/schema/lumen-schema.json
+index cda5109..fba524d 100644
+--- a/schema/lumen-schema.json
++++ b/schema/lumen-schema.json
+@@ -5,8 +5,48 @@
+-    "align9": ["TopLeft", "TopCenter", "TopRight", "CenterLeft", "Center", "CenterRight", "BottomLeft", "BottomCenter", "BottomRight"],
+-    "fit3": ["Cover", "Contain", "Fill"],
+-    "variant4": ["Primary", "Secondary", "Ghost", "Danger"],
+-    "dir2": ["Vertical", "Horizontal"],
+-    "scrollbar4": ["Auto", "Hidden", "Thin", "Rounded"],
+-    "tone4": ["Primary", "Neutral", "Warning", "Danger"],
+-    "shape3": ["Circle", "Rounded", "Square"],
+-    "position3": ["Top", "Center", "Bottom"]
++    "align9": [
++      "TopLeft",
++      "TopCenter",
++      "TopRight",
++      "CenterLeft",
++      "Center",
++      "CenterRight",
++      "BottomLeft",
++      "BottomCenter",
++      "BottomRight"
++    ],
++    "fit3": [
++      "Cover",
++      "Contain",
++      "Fill"
++    ],
++    "variant4": [
++      "Primary",
++      "Secondary",
++      "Ghost",
++      "Danger"
++    ],
++    "dir2": [
++      "Vertical",
++      "Horizontal"
++    ],
++    "scrollbar4": [
++      "Auto",
++      "Hidden",
++      "Thin",
++      "Rounded"
++    ],
++    "tone4": [
++      "Primary",
++      "Neutral",
++      "Warning",
++      "Danger"
++    ],
++    "shape3": [
++      "Circle",
++      "Rounded",
++      "Square"
++    ],
++    "position3": [
++      "Top",
++      "Center",
++      "Bottom"
++    ]
+@@ -14 +54,27 @@
+-  "anims": ["FadeIn", "FadeOut", "SlideUp", "SlideDown", "SlideLeft", "SlideRight", "ZoomIn", "ZoomOut", "BounceIn", "BlurIn", "BlurOut", "FlipX", "FlipY", "SlideUpFade", "SlideDownFade", "Shimmer", "Pulse", "GlowPulse", "Jelly", "Typewriter", "GradientFlow", "ParticleFloat", "ScrollFadeIn", "ScrollSlideUp", "ScrollZoomIn"],
++  "anims": [
++    "FadeIn",
++    "FadeOut",
++    "SlideUp",
++    "SlideDown",
++    "SlideLeft",
++    "SlideRight",
++    "ZoomIn",
++    "ZoomOut",
++    "BounceIn",
++    "BlurIn",
++    "BlurOut",
++    "FlipX",
++    "FlipY",
++    "SlideUpFade",
++    "SlideDownFade",
++    "Shimmer",
++    "Pulse",
++    "GlowPulse",
++    "Jelly",
++    "Typewriter",
++    "GradientFlow",
++    "ParticleFloat",
++    "ScrollFadeIn",
++    "ScrollSlideUp",
++    "ScrollZoomIn"
++  ],
+@@ -16,11 +82,61 @@
+-    {"name": "id", "kind": "KStr"},
+-    {"name": "parent_id", "kind": "KBind"},
+-    {"name": "alignment", "kind": "KEnum", "enum": "align9"},
+-    {"name": "offset_x", "kind": "KInt", "lo": -4096, "hi": 4096},
+-    {"name": "offset_y", "kind": "KInt", "lo": -4096, "hi": 4096},
+-    {"name": "width", "kind": "KLen"},
+-    {"name": "height", "kind": "KLen"},
+-    {"name": "visible", "kind": "KBool"},
+-    {"name": "style", "kind": "KStyle"},
+-    {"name": "enter", "kind": "KAnim"},
+-    {"name": "exit", "kind": "KAnim"}
++    {
++      "name": "id",
++      "kind": "KStr"
++    },
++    {
++      "name": "parent_id",
++      "kind": "KBind"
++    },
++    {
++      "name": "alignment",
++      "kind": "KEnum",
++      "enum": "align9"
++    },
++    {
++      "name": "offset_x",
++      "kind": "KInt",
++      "lo": -4096,
++      "hi": 4096
++    },
++    {
++      "name": "offset_y",
++      "kind": "KInt",
++      "lo": -4096,
++      "hi": 4096
++    },
++    {
++      "name": "width",
++      "kind": "KLen"
++    },
++    {
++      "name": "height",
++      "kind": "KLen"
++    },
++    {
++      "name": "visible",
++      "kind": "KBool"
++    },
++    {
++      "name": "style",
++      "kind": "KStyle"
++    },
++    {
++      "name": "enter",
++      "kind": "KAnim"
++    },
++    {
++      "name": "exit",
++      "kind": "KAnim"
++    },
++    {
++      "name": "on_tap",
++      "kind": "KBind"
++    }
++  ],
++  "containers": [
++    "Column",
++    "Row",
++    "Stack",
++    "ScrollView",
++    "Dialog",
++    "Card"
+@@ -28 +143,0 @@
+-  "containers": ["Column", "Row", "Stack", "ScrollView", "Dialog", "Card"],
+@@ -30,108 +145,428 @@
+-    {"name": "Column", "fields": [
+-      {"name": "spacing", "kind": "KInt", "lo": 0, "hi": 512},
+-      {"name": "align", "kind": "KEnum", "enum": "align9"},
+-      {"name": "padding", "kind": "KInt", "lo": 0, "hi": 512}
+-    ]},
+-    {"name": "Row", "fields": [
+-      {"name": "spacing", "kind": "KInt", "lo": 0, "hi": 512},
+-      {"name": "align", "kind": "KEnum", "enum": "align9"},
+-      {"name": "padding", "kind": "KInt", "lo": 0, "hi": 512}
+-    ]},
+-    {"name": "Stack", "fields": [
+-      {"name": "padding", "kind": "KInt", "lo": 0, "hi": 512}
+-    ]},
+-    {"name": "ScrollView", "fields": [
+-      {"name": "direction", "kind": "KEnum", "enum": "dir2"},
+-      {"name": "scrollbar", "kind": "KEnum", "enum": "scrollbar4"},
+-      {"name": "bounce", "kind": "KBool"},
+-      {"name": "parallax", "kind": "KFloat", "lo": 0, "hi": 1}
+-    ]},
+-    {"name": "Text", "fields": [
+-      {"name": "text", "kind": "KStr"},
+-      {"name": "size", "kind": "KInt", "lo": 8, "hi": 128},
+-      {"name": "weight", "kind": "KInt", "lo": 100, "hi": 900},
+-      {"name": "color", "kind": "KColor"},
+-      {"name": "max_lines", "kind": "KInt", "lo": 0, "hi": 100}
+-    ]},
+-    {"name": "Button", "fields": [
+-      {"name": "label", "kind": "KStr"},
+-      {"name": "variant", "kind": "KEnum", "enum": "variant4"},
+-      {"name": "enabled", "kind": "KBool"},
+-      {"name": "loading", "kind": "KBool"},
+-      {"name": "on_tap", "kind": "KBind"}
+-    ]},
+-    {"name": "Image", "fields": [
+-      {"name": "src", "kind": "KStr"},
+-      {"name": "fit", "kind": "KEnum", "enum": "fit3"},
+-      {"name": "radius", "kind": "KInt", "lo": 0, "hi": 128}
+-    ]},
+-    {"name": "Divider", "fields": [
+-      {"name": "thickness", "kind": "KInt", "lo": 1, "hi": 16},
+-      {"name": "color", "kind": "KColor"},
+-      {"name": "inset", "kind": "KInt", "lo": 0, "hi": 128}
+-    ]},
+-    {"name": "ListTile", "fields": [
+-      {"name": "title", "kind": "KStr"},
+-      {"name": "subtitle", "kind": "KStr"},
+-      {"name": "trailing", "kind": "KStr"},
+-      {"name": "on_tap", "kind": "KBind"}
+-    ]},
+-    {"name": "Dialog", "fields": [
+-      {"name": "title", "kind": "KStr"},
+-      {"name": "closable", "kind": "KBool"},
+-      {"name": "mask", "kind": "KBool"},
+-      {"name": "on_close", "kind": "KBind"}
+-    ]},
+-    {"name": "Card", "fields": [
+-      {"name": "title", "kind": "KStr"},
+-      {"name": "padding", "kind": "KInt", "lo": 0, "hi": 512},
+-      {"name": "radius", "kind": "KInt", "lo": 0, "hi": 64},
+-      {"name": "elevation", "kind": "KInt", "lo": 0, "hi": 24}
+-    ]},
+-    {"name": "Badge", "fields": [
+-      {"name": "text", "kind": "KStr"},
+-      {"name": "tone", "kind": "KEnum", "enum": "tone4"},
+-      {"name": "max", "kind": "KInt", "lo": 0, "hi": 999}
+-    ]},
+-    {"name": "Avatar", "fields": [
+-      {"name": "src", "kind": "KStr"},
+-      {"name": "size", "kind": "KInt", "lo": 8, "hi": 256},
+-      {"name": "shape", "kind": "KEnum", "enum": "shape3"}
+-    ]},
+-    {"name": "Icon", "fields": [
+-      {"name": "name", "kind": "KStr"},
+-      {"name": "size", "kind": "KInt", "lo": 8, "hi": 128},
+-      {"name": "color", "kind": "KColor"}
+-    ]},
+-    {"name": "Checkbox", "fields": [
+-      {"name": "checked", "kind": "KBool"},
+-      {"name": "label", "kind": "KStr"},
+-      {"name": "on_change", "kind": "KBind"}
+-    ]},
+-    {"name": "Switch", "fields": [
+-      {"name": "on", "kind": "KBool"},
+-      {"name": "label", "kind": "KStr"},
+-      {"name": "on_change", "kind": "KBind"}
+-    ]},
+-    {"name": "Slider", "fields": [
+-      {"name": "min", "kind": "KInt", "lo": 0, "hi": 1000},
+-      {"name": "max", "kind": "KInt", "lo": 0, "hi": 1000},
+-      {"name": "value", "kind": "KInt", "lo": 0, "hi": 1000},
+-      {"name": "step", "kind": "KInt", "lo": 1, "hi": 100},
+-      {"name": "on_change", "kind": "KBind"}
+-    ]},
+-    {"name": "Tabs", "fields": [
+-      {"name": "active", "kind": "KInt", "lo": 0, "hi": 32},
+-      {"name": "count", "kind": "KInt", "lo": 1, "hi": 32},
+-      {"name": "on_change", "kind": "KBind"}
+-    ]},
+-    {"name": "ProgressBar", "fields": [
+-      {"name": "value", "kind": "KInt", "lo": 0, "hi": 100},
+-      {"name": "total", "kind": "KInt", "lo": 0, "hi": 100},
+-      {"name": "tone", "kind": "KEnum", "enum": "tone4"}
+-    ]},
+-    {"name": "Toast", "fields": [
+-      {"name": "text", "kind": "KStr"},
+-      {"name": "duration", "kind": "KInt", "lo": 0, "hi": 10000},
+-      {"name": "position", "kind": "KEnum", "enum": "position3"}
+-    ]}
++    {
++      "name": "Column",
++      "fields": [
++        {
++          "name": "spacing",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 512
++        },
++        {
++          "name": "align",
++          "kind": "KEnum",
++          "enum": "align9"
++        },
++        {
++          "name": "padding",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 512
++        }
++      ]
++    },
++    {
++      "name": "Row",
++      "fields": [
++        {
++          "name": "spacing",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 512
++        },
++        {
++          "name": "align",
++          "kind": "KEnum",
++          "enum": "align9"
++        },
++        {
++          "name": "padding",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 512
++        }
++      ]
++    },
++    {
++      "name": "Stack",
++      "fields": [
++        {
++          "name": "padding",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 512
++        }
++      ]
++    },
++    {
++      "name": "ScrollView",
++      "fields": [
++        {
++          "name": "direction",
++          "kind": "KEnum",
++          "enum": "dir2"
++        },
++        {
++          "name": "scrollbar",
++          "kind": "KEnum",
++          "enum": "scrollbar4"
++        },
++        {
++          "name": "bounce",
++          "kind": "KBool"
++        },
++        {
++          "name": "parallax",
++          "kind": "KFloat",
++          "lo": 0,
++          "hi": 1
++        }
++      ]
++    },
++    {
++      "name": "Text",
++      "fields": [
++        {
++          "name": "text",
++          "kind": "KStr"
++        },
++        {
++          "name": "size",
++          "kind": "KInt",
++          "lo": 8,
++          "hi": 128
++        },
++        {
++          "name": "weight",
++          "kind": "KInt",
++          "lo": 100,
++          "hi": 900
++        },
++        {
++          "name": "color",
++          "kind": "KColor"
++        },
++        {
++          "name": "max_lines",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 100
++        }
++      ]
++    },
++    {
++      "name": "Button",
++      "fields": [
++        {
++          "name": "label",
++          "kind": "KStr"
++        },
++        {
++          "name": "variant",
++          "kind": "KEnum",
++          "enum": "variant4"
++        },
++        {
++          "name": "enabled",
++          "kind": "KBool"
++        },
++        {
++          "name": "loading",
++          "kind": "KBool"
++        }
++      ]
++    },
++    {
++      "name": "Image",
++      "fields": [
++        {
++          "name": "src",
++          "kind": "KStr"
++        },
++        {
++          "name": "fit",
++          "kind": "KEnum",
++          "enum": "fit3"
++        },
++        {
++          "name": "radius",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 128
++        }
++      ]
++    },
++    {
++      "name": "Divider",
++      "fields": [
++        {
++          "name": "thickness",
++          "kind": "KInt",
++          "lo": 1,
++          "hi": 16
++        },
++        {
++          "name": "color",
++          "kind": "KColor"
++        },
++        {
++          "name": "inset",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 128
++        }
++      ]
++    },
++    {
++      "name": "ListTile",
++      "fields": [
++        {
++          "name": "title",
++          "kind": "KStr"
++        },
++        {
++          "name": "subtitle",
++          "kind": "KStr"
++        },
++        {
++          "name": "trailing",
++          "kind": "KStr"
++        }
++      ]
++    },
++    {
++      "name": "Dialog",
++      "fields": [
++        {
++          "name": "title",
++          "kind": "KStr"
++        },
++        {
++          "name": "closable",
++          "kind": "KBool"
++        },
++        {
++          "name": "mask",
++          "kind": "KBool"
++        },
++        {
++          "name": "on_close",
++          "kind": "KBind"
++        }
++      ]
++    },
++    {
++      "name": "Card",
++      "fields": [
++        {
++          "name": "title",
++          "kind": "KStr"
++        },
++        {
++          "name": "padding",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 512
++        },
++        {
++          "name": "radius",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 64
++        },
++        {
++          "name": "elevation",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 24
++        }
++      ]
++    },
++    {
++      "name": "Badge",
++      "fields": [
++        {
++          "name": "text",
++          "kind": "KStr"
++        },
++        {
++          "name": "tone",
++          "kind": "KEnum",
++          "enum": "tone4"
++        },
++        {
++          "name": "max",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 999
++        }
++      ]
++    },
++    {
++      "name": "Avatar",
++      "fields": [
++        {
++          "name": "src",
++          "kind": "KStr"
++        },
++        {
++          "name": "size",
++          "kind": "KInt",
++          "lo": 8,
++          "hi": 256
++        },
++        {
++          "name": "shape",
++          "kind": "KEnum",
++          "enum": "shape3"
++        }
++      ]
++    },
++    {
++      "name": "Icon",
++      "fields": [
++        {
++          "name": "name",
++          "kind": "KStr"
++        },
++        {
++          "name": "size",
++          "kind": "KInt",
++          "lo": 8,
++          "hi": 128
++        },
++        {
++          "name": "color",
++          "kind": "KColor"
++        }
++      ]
++    },
++    {
++      "name": "Checkbox",
++      "fields": [
++        {
++          "name": "checked",
++          "kind": "KBool"
++        },
++        {
++          "name": "label",
++          "kind": "KStr"
++        },
++        {
++          "name": "on_change",
++          "kind": "KBind"
++        }
++      ]
++    },
++    {
++      "name": "Switch",
++      "fields": [
++        {
++          "name": "on",
++          "kind": "KBool"
++        },
++        {
++          "name": "label",
++          "kind": "KStr"
++        },
++        {
++          "name": "on_change",
++          "kind": "KBind"
++        }
++      ]
++    },
++    {
++      "name": "Slider",
++      "fields": [
++        {
++          "name": "min",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 1000
++        },
++        {
++          "name": "max",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 1000
++        },
++        {
++          "name": "value",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 1000
++        },
++        {
++          "name": "step",
++          "kind": "KInt",
++          "lo": 1,
++          "hi": 100
++        },
++        {
++          "name": "on_change",
++          "kind": "KBind"
++        }
++      ]
++    },
++    {
++      "name": "Tabs",
++      "fields": [
++        {
++          "name": "active",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 32
++        },
++        {
++          "name": "count",
++          "kind": "KInt",
++          "lo": 1,
++          "hi": 32
++        },
++        {
++          "name": "on_change",
++          "kind": "KBind"
++        }
++      ]
++    },
++    {
++      "name": "ProgressBar",
++      "fields": [
++        {
++          "name": "value",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 100
++        },
++        {
++          "name": "total",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 100
++        },
++        {
++          "name": "tone",
++          "kind": "KEnum",
++          "enum": "tone4"
++        }
++      ]
++    },
++    {
++      "name": "Toast",
++      "fields": [
++        {
++          "name": "text",
++          "kind": "KStr"
++        },
++        {
++          "name": "duration",
++          "kind": "KInt",
++          "lo": 0,
++          "hi": 10000
++        },
++        {
++          "name": "position",
++          "kind": "KEnum",
++          "enum": "position3"
++        }
++      ]
++    }
+diff --git a/schema/manifest.json b/schema/manifest.json
+index b81c346..4c030b8 100644
+--- a/schema/manifest.json
++++ b/schema/manifest.json
+@@ -5 +5 @@
+-  "fieldsTotal": 288,
++  "fieldsTotal": 306,
+@@ -7,2 +7,2 @@
+-  "sourceSha256": "1fbf2ce0e601ea5d8a09ef1a8f9f99c17861b5b3d8e0e0316a91a897bc1f8d24",
+-  "generatedSha256": "a4a67d7b9fa10a3846d6cf82b94b537f0c282c15b8bd6f57cd18cbe4e11b3156",
++  "sourceSha256": "9ea9a04eb786cae69b610b0271fcf8a5cf6325d975b81968620c83db89228eac",
++  "generatedSha256": "1e2f05d769605a43151a157cd8cb17ee3bd435e3a066a35f6d1126a72af0081d",
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 430f2d3..3d817c8 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -7 +7 @@
+-//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63；\n//   6. 命中测试：最深盒中心必命中同深度、path 一致；点空白必 hit=false。
++//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63；\n//   6. 命中测试：最深盒中心必命中同深度、path 一致；点空白必 hit=false；\n//   7. 事件执行：hide 改状态并重排、未知动词不执行、语料里的裸动作名不被瞎解释。
+@@ -22,2 +22,2 @@ vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
+-const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest } = globalThis;
+-const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest };
++const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch } = globalThis;
++const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch };
+@@ -134,0 +135,39 @@ for (const c of corpus) {
++}
++// 8) 事件执行器：点下去要真改状态、真重排
++{
++  const dialog = corpus.find((c) => c.name === '05_dialog');
++  const before = JSON.parse(lumen_render(dialog.source)).boxes;
++  const okBtn = before.find((b) => b.id === 'ok');
++  const cx = Math.floor(okBtn.x + okBtn.w / 2);
++  const cy = Math.floor(okBtn.y + okBtn.h / 2);
++  const d1 = JSON.parse(lumen_dispatch(dialog.source, '', cx, cy));
++  const dropped = d1.boxes.every((b) => b.id !== 'confirm' && b.id !== 'ok');
++  (d1.hit && d1.handler === 'ok' && d1.handled === true && d1.state === 'hidden=confirm' && dropped)
++    ? ok(`dispatch 隐藏对话框：handler=${d1.handler} state=${d1.state}，盒子 ${before.length}→${d1.boxes.length}`)
++    : bad(`dispatch 未按预期执行：${JSON.stringify(d1).slice(0, 220)}`);
++
++  // 状态递回：对话框已消失，同一点不应再执行「删除」
++  const d2 = JSON.parse(lumen_dispatch(dialog.source, d1.state, cx, cy));
++  (d2.handled === false && d2.state === d1.state)
++    ? ok('dispatch 状态递回：已隐藏的对话框不会被重复点中')
++    : bad(`状态递回后仍能重复执行：${JSON.stringify(d2).slice(0, 200)}`);
++
++  // 语料里的 on_tap 是裸动作名（do_delete / close_confirm），没有 verb:target 语法，
++  // 因此必须 handled=false —— 不许瞎猜语义，这是 M1-D 的边界。
++  let bare = 0;
++  for (const c of corpus) {
++    const boxes = JSON.parse(lumen_render(c.source)).boxes;
++    if (!boxes.length) continue;
++    const maxDepth = Math.max(...boxes.map((b) => b.depth));
++    const d = boxes.find((b) => b.depth === maxDepth);
++    const r = JSON.parse(lumen_dispatch(c.source, '', Math.floor(d.x + d.w / 2), Math.floor(d.y + d.h / 2)));
++    if (r.handled && !/^(hide|show|toggle):/.test(r.action)) bare++;
++  }
++  bare === 0
++    ? ok('语料裸动作名不被解释（只有 verb:target 才执行）')
++    : bad(`${bare} 处裸动作名被执行了，语义被瞎猜`);
++
++  const miss = JSON.parse(lumen_dispatch(dialog.source, '', 5000, 5000));
++  (miss.hit === false && miss.handled === false && miss.state === '')
++    ? ok('dispatch 点空白：不改状态')
++    : bad(`dispatch 点空白仍改了状态：${JSON.stringify(miss).slice(0, 160)}`);
+@@ -137,0 +177,2 @@ process.exit(fail === 0 ? 0 : 2);
++
++
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index 6c1d94e..18cc13f 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -22 +22 @@ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 7,
++    "walkzzz/lumen-moon/cmd/api": 11,
+@@ -24 +24 @@ FORCED_PACKAGES = {
+-DEFAULT_MIN_TESTS = 49
++DEFAULT_MIN_TESTS = 53
+@@ -99,0 +100 @@ if __name__ == "__main__":
++

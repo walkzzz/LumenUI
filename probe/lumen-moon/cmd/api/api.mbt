@@ -2,15 +2,16 @@
 /// M0-D 的 `console.log` 通道是临时办法；有导出符号才算库。
 ///
 /// 导出契约（构建会生成 `api.d.ts`；版本号与 `schema/api-contract.json` 对齐）：
-///   lumen_version()      -> "1.2.0"
+///   lumen_version()      -> "1.3.0"
 ///   lumen_render(source) -> {version, mounted, rejected, deferred, boxes:[...], diags:[...]}
 ///   lumen_layout(source) -> 盒表 JSON 数组（保留给只需要几何的宿主）
 ///   lumen_check(source)  -> {mounted, rejected, deferred, diags:[...]}
 ///   lumen_corpus()       -> [{"name":"01_login","source":"...\n..."}]
 ///   lumen_hittest(source, x, y) -> {hit, id, kind, depth, path:[...]}  （M1-C）
+///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,state,boxes:[...]}（M1-D）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
-const API_VERSION : String = "1.2.0"
+const API_VERSION : String = "1.3.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -114,6 +115,18 @@ pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
   }
 }
 
+/// 事件执行器（M1-D）：点一下，回「谁处理了、执行了什么、状态变成什么、新几何是什么」。
+/// 宿主把上一条回包的 `state` 原样递回来即可连续点击；语法错误/未知动词一律 handled:false。
+pub fn lumen_dispatch(source : String, state : String, x : Int, y : Int) -> String {
+  let r = @lib.check_file(split_lines(source))
+  let d = @lib.dispatch(r.nodes, state, x, y)
+  "{\"hit\":" + (if d.hit { "true" } else { "false" }) +
+  ",\"id\":\"" + jesc(d.id) + "\",\"kind\":\"" + jesc(d.kind) +
+  "\",\"handler\":\"" + jesc(d.handler) + "\",\"action\":\"" + jesc(d.action) +
+  "\",\"handled\":" + (if d.handled { "true" } else { "false" }) +
+  ",\"state\":\"" + jesc(d.state) + "\",\"boxes\":" + @lib.layout_json(d.boxes) + "}"
+}
+
 /// 内置 8 屏语料原文，宿主页面不必重复抄用例。
 pub fn lumen_corpus() -> String {
   let mut out = "["
@@ -136,4 +149,5 @@ pub fn lumen_corpus() -> String {
   }
   out + "]"
 }
+
 

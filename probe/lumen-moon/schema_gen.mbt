@@ -32,6 +32,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
     { name: "style", k: KStyle, lo: 0, hi: 0, opts: [] },
     { name: "enter", k: KAnim, lo: 0, hi: 0, opts: [] },
     { name: "exit", k: KAnim, lo: 0, hi: 0, opts: [] },
+    { name: "on_tap", k: KBind, lo: 0, hi: 0, opts: [] },
   ]
   match ty {
     "Column" => {
@@ -76,7 +77,6 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
       out.push({ name: "variant", k: KEnum, lo: 0, hi: 0, opts: ["Primary", "Secondary", "Ghost", "Danger"] })
       out.push({ name: "enabled", k: KBool, lo: 0, hi: 0, opts: [] })
       out.push({ name: "loading", k: KBool, lo: 0, hi: 0, opts: [] })
-      out.push({ name: "on_tap", k: KBind, lo: 0, hi: 0, opts: [] })
       Some(out)
     }
     "Image" => {
@@ -98,7 +98,6 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
       out.push({ name: "title", k: KStr, lo: 0, hi: 0, opts: [] })
       out.push({ name: "subtitle", k: KStr, lo: 0, hi: 0, opts: [] })
       out.push({ name: "trailing", k: KStr, lo: 0, hi: 0, opts: [] })
-      out.push({ name: "on_tap", k: KBind, lo: 0, hi: 0, opts: [] })
       Some(out)
     }
     "Dialog" => {

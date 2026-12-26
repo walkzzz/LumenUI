@@ -2,4 +2,5 @@ import {
   "walkzzz/lumen-moon" @lib,
 }
 pkgtype(kind: "foreign_library")
-options(link: { "js": { "format": "iife", "exports": ["lumen_version", "lumen_render", "lumen_layout", "lumen_check", "lumen_corpus", "lumen_hittest"] } })
+options(link: { "js": { "format": "iife", "exports": ["lumen_version", "lumen_render", "lumen_layout", "lumen_check", "lumen_corpus", "lumen_hittest", "lumen_dispatch"] } })
+

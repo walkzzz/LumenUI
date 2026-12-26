@@ -118,3 +118,22 @@ python tools\check_tests.py  # 47/47（cmd/api 5 个，需 -p 才收集）
 `{version, mounted, rejected, deferred, boxes, diags}`；`lumen_layout` / `lumen_check` 保留不破。
 版本号与 `schema\api-contract.json` 绑定：契约改号而产物没跟，门禁直接 `rc=2`，页面统计行也会打印 `API 1.1.0` 供肉眼核对。
 页面 `live.js` / `play.js` 已全部改走单次调用，不再两次跨界。详见 `docs\规格卡-M1-B-单次调用与版本.md`。
+
+## M1-C 单趟解析与命中测试
+
+- `mount_nodes(lines)` 退化成 `check_file(lines).nodes`：几何与诊断来自同一趟解析。
+- 新增 `lumen_hittest(source, x, y)` → `{hit, id, kind, depth, path}`；`Box` 带声明 `parent`，
+  命中链走 parent 回溯（**不能靠矩形包含猜祖先**：`05_dialog` 的 `row2` 与按钮区重叠，实测会造出假祖先）。
+
+## M1-D 事件执行器
+
+```powershell
+node tools\check_api.mjs     # PASS 版本协商通过（1.3.0）… RESULT OK
+python tools\check_tests.py  # 53/53（cmd/api 11 个）
+```
+
+新增 `lumen_dispatch(source, state, x, y)`：点一下回 `{hit,id,kind,handler,action,handled,state,boxes}`。
+动作语法 `verb:target`，只认 `hide` / `show` / `toggle`；隐藏连整棵子树摘掉；
+**库不持有状态**，宿主把回包 `state` 递回下一次调用即可连续点击。
+CR-003 把 `on_tap` 提到 `common`（容器也可点，冒泡才有意义）；CR-004 把 `05_dialog` 的动作名改成
+`hide:confirm`，让语料本身可点。详见 `docs\规格卡-M1-D-事件执行器.md`。

@@ -4,7 +4,7 @@
 //   2. lumen_corpus() 给出 8 屏原文；
 //   3. lumen_render(src) 一次拿齐 boxes+diags，且与 lumen_layout/lumen_check 两条老路径等价；
 //   4. 8 屏盒表与 native 落盘 layout_*.json 逐字段一致（不是「看着差不多」）；
-//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63；\n//   6. 命中测试：最深盒中心必命中同深度、path 一致；点空白必 hit=false。
+//   5. 坏源码必须被闸门拒（E1c/E0），逐行口径须等于 P8 的 62/63；\n//   6. 命中测试：最深盒中心必命中同深度、path 一致；点空白必 hit=false；\n//   7. 事件执行：hide 改状态并重排、未知动词不执行、语料里的裸动作名不被瞎解释。
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -19,8 +19,8 @@ const contract = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json
 // 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
 // 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
 vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
-const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest } = globalThis;
-const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest };
+const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch } = globalThis;
+const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch };
 const missing = Object.entries(need).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
 if (missing.length) {
   console.log(`FAIL 缺导出函数：${missing.join(', ')}（检查 moon.pkg 的 exports 或 format）`);
@@ -132,6 +132,47 @@ for (const c of corpus) {
   (!empty.hit && !far.hit && empty.depth === -1 && empty.path.length === 0)
     ? ok('点空白与屏外均为 hit=false（不返回最近的盒）')
     : bad(`空白点击没有被如实拒绝：${JSON.stringify(empty)} / ${JSON.stringify(far)}`);
+}
+// 8) 事件执行器：点下去要真改状态、真重排
+{
+  const dialog = corpus.find((c) => c.name === '05_dialog');
+  const before = JSON.parse(lumen_render(dialog.source)).boxes;
+  const okBtn = before.find((b) => b.id === 'ok');
+  const cx = Math.floor(okBtn.x + okBtn.w / 2);
+  const cy = Math.floor(okBtn.y + okBtn.h / 2);
+  const d1 = JSON.parse(lumen_dispatch(dialog.source, '', cx, cy));
+  const dropped = d1.boxes.every((b) => b.id !== 'confirm' && b.id !== 'ok');
+  (d1.hit && d1.handler === 'ok' && d1.handled === true && d1.state === 'hidden=confirm' && dropped)
+    ? ok(`dispatch 隐藏对话框：handler=${d1.handler} state=${d1.state}，盒子 ${before.length}→${d1.boxes.length}`)
+    : bad(`dispatch 未按预期执行：${JSON.stringify(d1).slice(0, 220)}`);
+
+  // 状态递回：对话框已消失，同一点不应再执行「删除」
+  const d2 = JSON.parse(lumen_dispatch(dialog.source, d1.state, cx, cy));
+  (d2.handled === false && d2.state === d1.state)
+    ? ok('dispatch 状态递回：已隐藏的对话框不会被重复点中')
+    : bad(`状态递回后仍能重复执行：${JSON.stringify(d2).slice(0, 200)}`);
+
+  // 语料里的 on_tap 是裸动作名（do_delete / close_confirm），没有 verb:target 语法，
+  // 因此必须 handled=false —— 不许瞎猜语义，这是 M1-D 的边界。
+  let bare = 0;
+  for (const c of corpus) {
+    const boxes = JSON.parse(lumen_render(c.source)).boxes;
+    if (!boxes.length) continue;
+    const maxDepth = Math.max(...boxes.map((b) => b.depth));
+    const d = boxes.find((b) => b.depth === maxDepth);
+    const r = JSON.parse(lumen_dispatch(c.source, '', Math.floor(d.x + d.w / 2), Math.floor(d.y + d.h / 2)));
+    if (r.handled && !/^(hide|show|toggle):/.test(r.action)) bare++;
+  }
+  bare === 0
+    ? ok('语料裸动作名不被解释（只有 verb:target 才执行）')
+    : bad(`${bare} 处裸动作名被执行了，语义被瞎猜`);
+
+  const miss = JSON.parse(lumen_dispatch(dialog.source, '', 5000, 5000));
+  (miss.hit === false && miss.handled === false && miss.state === '')
+    ? ok('dispatch 点空白：不改状态')
+    : bad(`dispatch 点空白仍改了状态：${JSON.stringify(miss).slice(0, 160)}`);
 }console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
+
+
 

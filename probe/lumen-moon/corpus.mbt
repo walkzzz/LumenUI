@@ -51,8 +51,8 @@ pub fn corpus() -> Array[(String, Array[String])] {
       "ListTile { id: \"row2\", parent_id: \"bg\", title: \"已支付\", trailing: \"¥ 189\" }",
       "Dialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\", closable: true, mask: true, on_close: \"close_confirm\", enter: ZoomIn }",
       "Row { id: \"acts\", parent_id: \"confirm\", spacing: 12, align: CenterRight }",
-      "Button { id: \"cancel\", parent_id: \"acts\", label: \"取消\", variant: Secondary, on_tap: \"close_confirm\" }",
-      "Button { id: \"ok\", parent_id: \"acts\", label: \"删除\", variant: Danger, on_tap: \"do_delete\" }",
+      "Button { id: \"cancel\", parent_id: \"acts\", label: \"取消\", variant: Secondary, on_tap: \"hide:confirm\" }",
+      "Button { id: \"ok\", parent_id: \"acts\", label: \"删除\", variant: Danger, on_tap: \"hide:confirm\" }",
     ]),
     ("06_empty", [
       "Stack { id: \"root\" }",
@@ -101,3 +101,4 @@ pub fn isolation() -> Array[String] {
     "Text { id: \"t10\", parent_id: \"r1\", text: \"收尾\" }",
   ]
 }
+

@@ -1,5 +1,5 @@
 {
-  "apiVersion": "1.2.0",
+  "apiVersion": "1.3.0",
   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
   "exports": [
     "lumen_version",
@@ -7,7 +7,8 @@
     "lumen_layout",
     "lumen_check",
     "lumen_corpus",
-    "lumen_hittest"
+    "lumen_hittest",
+    "lumen_dispatch"
   ],
   "renderShape": {
     "version": "string",
@@ -28,6 +29,21 @@
     "半开区间：含左/上，不含右/下（与 Canvas 铺贴一致）",
     "同深度重叠取后者（后画的在上）",
     "点空返回 hit=false，不返回最近的盒"
+  ],
+  "dispatchShape": {
+    "hit": "bool",
+    "id": "string 命中的最内层盒",
+    "kind": "string",
+    "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
+    "action": "string on_tap 原文（已剥引号）",
+    "handled": "bool 动作是否被真正执行",
+    "state": "string 紧凑状态串，如 hidden=panel；无状态为空串",
+    "boxes": "array 执行后的新几何"
+  },
+  "dispatchRules": [
+    "动词只认 hide/show/toggle，形式 verb:target；未知动词不执行且 handled=false",
+    "隐藏 = 连同整棵子树摘掉（子不挂在已隐藏的父上）",
+    "点空或无人接：handled=false 且 state 原样吐回",
+    "宿主必须把回包的 state 递回下一次调用，库本身不持有状态"
   ]
 }
-

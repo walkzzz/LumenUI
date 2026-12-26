@@ -2,138 +2,573 @@
   "version": "0.1",
   "note": "Lumen 字段契约的单一事实源。改这里，然后跑 tools/gen_schema.py 生成 MoonBit 代码。",
   "enums": {
-    "align9": ["TopLeft", "TopCenter", "TopRight", "CenterLeft", "Center", "CenterRight", "BottomLeft", "BottomCenter", "BottomRight"],
-    "fit3": ["Cover", "Contain", "Fill"],
-    "variant4": ["Primary", "Secondary", "Ghost", "Danger"],
-    "dir2": ["Vertical", "Horizontal"],
-    "scrollbar4": ["Auto", "Hidden", "Thin", "Rounded"],
-    "tone4": ["Primary", "Neutral", "Warning", "Danger"],
-    "shape3": ["Circle", "Rounded", "Square"],
-    "position3": ["Top", "Center", "Bottom"]
+    "align9": [
+      "TopLeft",
+      "TopCenter",
+      "TopRight",
+      "CenterLeft",
+      "Center",
+      "CenterRight",
+      "BottomLeft",
+      "BottomCenter",
+      "BottomRight"
+    ],
+    "fit3": [
+      "Cover",
+      "Contain",
+      "Fill"
+    ],
+    "variant4": [
+      "Primary",
+      "Secondary",
+      "Ghost",
+      "Danger"
+    ],
+    "dir2": [
+      "Vertical",
+      "Horizontal"
+    ],
+    "scrollbar4": [
+      "Auto",
+      "Hidden",
+      "Thin",
+      "Rounded"
+    ],
+    "tone4": [
+      "Primary",
+      "Neutral",
+      "Warning",
+      "Danger"
+    ],
+    "shape3": [
+      "Circle",
+      "Rounded",
+      "Square"
+    ],
+    "position3": [
+      "Top",
+      "Center",
+      "Bottom"
+    ]
   },
-  "anims": ["FadeIn", "FadeOut", "SlideUp", "SlideDown", "SlideLeft", "SlideRight", "ZoomIn", "ZoomOut", "BounceIn", "BlurIn", "BlurOut", "FlipX", "FlipY", "SlideUpFade", "SlideDownFade", "Shimmer", "Pulse", "GlowPulse", "Jelly", "Typewriter", "GradientFlow", "ParticleFloat", "ScrollFadeIn", "ScrollSlideUp", "ScrollZoomIn"],
-  "common": [
-    {"name": "id", "kind": "KStr"},
-    {"name": "parent_id", "kind": "KBind"},
-    {"name": "alignment", "kind": "KEnum", "enum": "align9"},
-    {"name": "offset_x", "kind": "KInt", "lo": -4096, "hi": 4096},
-    {"name": "offset_y", "kind": "KInt", "lo": -4096, "hi": 4096},
-    {"name": "width", "kind": "KLen"},
-    {"name": "height", "kind": "KLen"},
-    {"name": "visible", "kind": "KBool"},
-    {"name": "style", "kind": "KStyle"},
-    {"name": "enter", "kind": "KAnim"},
-    {"name": "exit", "kind": "KAnim"}
+  "anims": [
+    "FadeIn",
+    "FadeOut",
+    "SlideUp",
+    "SlideDown",
+    "SlideLeft",
+    "SlideRight",
+    "ZoomIn",
+    "ZoomOut",
+    "BounceIn",
+    "BlurIn",
+    "BlurOut",
+    "FlipX",
+    "FlipY",
+    "SlideUpFade",
+    "SlideDownFade",
+    "Shimmer",
+    "Pulse",
+    "GlowPulse",
+    "Jelly",
+    "Typewriter",
+    "GradientFlow",
+    "ParticleFloat",
+    "ScrollFadeIn",
+    "ScrollSlideUp",
+    "ScrollZoomIn"
   ],
-  "containers": ["Column", "Row", "Stack", "ScrollView", "Dialog", "Card"],
+  "common": [
+    {
+      "name": "id",
+      "kind": "KStr"
+    },
+    {
+      "name": "parent_id",
+      "kind": "KBind"
+    },
+    {
+      "name": "alignment",
+      "kind": "KEnum",
+      "enum": "align9"
+    },
+    {
+      "name": "offset_x",
+      "kind": "KInt",
+      "lo": -4096,
+      "hi": 4096
+    },
+    {
+      "name": "offset_y",
+      "kind": "KInt",
+      "lo": -4096,
+      "hi": 4096
+    },
+    {
+      "name": "width",
+      "kind": "KLen"
+    },
+    {
+      "name": "height",
+      "kind": "KLen"
+    },
+    {
+      "name": "visible",
+      "kind": "KBool"
+    },
+    {
+      "name": "style",
+      "kind": "KStyle"
+    },
+    {
+      "name": "enter",
+      "kind": "KAnim"
+    },
+    {
+      "name": "exit",
+      "kind": "KAnim"
+    },
+    {
+      "name": "on_tap",
+      "kind": "KBind"
+    }
+  ],
+  "containers": [
+    "Column",
+    "Row",
+    "Stack",
+    "ScrollView",
+    "Dialog",
+    "Card"
+  ],
   "components": [
-    {"name": "Column", "fields": [
-      {"name": "spacing", "kind": "KInt", "lo": 0, "hi": 512},
-      {"name": "align", "kind": "KEnum", "enum": "align9"},
-      {"name": "padding", "kind": "KInt", "lo": 0, "hi": 512}
-    ]},
-    {"name": "Row", "fields": [
-      {"name": "spacing", "kind": "KInt", "lo": 0, "hi": 512},
-      {"name": "align", "kind": "KEnum", "enum": "align9"},
-      {"name": "padding", "kind": "KInt", "lo": 0, "hi": 512}
-    ]},
-    {"name": "Stack", "fields": [
-      {"name": "padding", "kind": "KInt", "lo": 0, "hi": 512}
-    ]},
-    {"name": "ScrollView", "fields": [
-      {"name": "direction", "kind": "KEnum", "enum": "dir2"},
-      {"name": "scrollbar", "kind": "KEnum", "enum": "scrollbar4"},
-      {"name": "bounce", "kind": "KBool"},
-      {"name": "parallax", "kind": "KFloat", "lo": 0, "hi": 1}
-    ]},
-    {"name": "Text", "fields": [
-      {"name": "text", "kind": "KStr"},
-      {"name": "size", "kind": "KInt", "lo": 8, "hi": 128},
-      {"name": "weight", "kind": "KInt", "lo": 100, "hi": 900},
-      {"name": "color", "kind": "KColor"},
-      {"name": "max_lines", "kind": "KInt", "lo": 0, "hi": 100}
-    ]},
-    {"name": "Button", "fields": [
-      {"name": "label", "kind": "KStr"},
-      {"name": "variant", "kind": "KEnum", "enum": "variant4"},
-      {"name": "enabled", "kind": "KBool"},
-      {"name": "loading", "kind": "KBool"},
-      {"name": "on_tap", "kind": "KBind"}
-    ]},
-    {"name": "Image", "fields": [
-      {"name": "src", "kind": "KStr"},
-      {"name": "fit", "kind": "KEnum", "enum": "fit3"},
-      {"name": "radius", "kind": "KInt", "lo": 0, "hi": 128}
-    ]},
-    {"name": "Divider", "fields": [
-      {"name": "thickness", "kind": "KInt", "lo": 1, "hi": 16},
-      {"name": "color", "kind": "KColor"},
-      {"name": "inset", "kind": "KInt", "lo": 0, "hi": 128}
-    ]},
-    {"name": "ListTile", "fields": [
-      {"name": "title", "kind": "KStr"},
-      {"name": "subtitle", "kind": "KStr"},
-      {"name": "trailing", "kind": "KStr"},
-      {"name": "on_tap", "kind": "KBind"}
-    ]},
-    {"name": "Dialog", "fields": [
-      {"name": "title", "kind": "KStr"},
-      {"name": "closable", "kind": "KBool"},
-      {"name": "mask", "kind": "KBool"},
-      {"name": "on_close", "kind": "KBind"}
-    ]},
-    {"name": "Card", "fields": [
-      {"name": "title", "kind": "KStr"},
-      {"name": "padding", "kind": "KInt", "lo": 0, "hi": 512},
-      {"name": "radius", "kind": "KInt", "lo": 0, "hi": 64},
-      {"name": "elevation", "kind": "KInt", "lo": 0, "hi": 24}
-    ]},
-    {"name": "Badge", "fields": [
-      {"name": "text", "kind": "KStr"},
-      {"name": "tone", "kind": "KEnum", "enum": "tone4"},
-      {"name": "max", "kind": "KInt", "lo": 0, "hi": 999}
-    ]},
-    {"name": "Avatar", "fields": [
-      {"name": "src", "kind": "KStr"},
-      {"name": "size", "kind": "KInt", "lo": 8, "hi": 256},
-      {"name": "shape", "kind": "KEnum", "enum": "shape3"}
-    ]},
-    {"name": "Icon", "fields": [
-      {"name": "name", "kind": "KStr"},
-      {"name": "size", "kind": "KInt", "lo": 8, "hi": 128},
-      {"name": "color", "kind": "KColor"}
-    ]},
-    {"name": "Checkbox", "fields": [
-      {"name": "checked", "kind": "KBool"},
-      {"name": "label", "kind": "KStr"},
-      {"name": "on_change", "kind": "KBind"}
-    ]},
-    {"name": "Switch", "fields": [
-      {"name": "on", "kind": "KBool"},
-      {"name": "label", "kind": "KStr"},
-      {"name": "on_change", "kind": "KBind"}
-    ]},
-    {"name": "Slider", "fields": [
-      {"name": "min", "kind": "KInt", "lo": 0, "hi": 1000},
-      {"name": "max", "kind": "KInt", "lo": 0, "hi": 1000},
-      {"name": "value", "kind": "KInt", "lo": 0, "hi": 1000},
-      {"name": "step", "kind": "KInt", "lo": 1, "hi": 100},
-      {"name": "on_change", "kind": "KBind"}
-    ]},
-    {"name": "Tabs", "fields": [
-      {"name": "active", "kind": "KInt", "lo": 0, "hi": 32},
-      {"name": "count", "kind": "KInt", "lo": 1, "hi": 32},
-      {"name": "on_change", "kind": "KBind"}
-    ]},
-    {"name": "ProgressBar", "fields": [
-      {"name": "value", "kind": "KInt", "lo": 0, "hi": 100},
-      {"name": "total", "kind": "KInt", "lo": 0, "hi": 100},
-      {"name": "tone", "kind": "KEnum", "enum": "tone4"}
-    ]},
-    {"name": "Toast", "fields": [
-      {"name": "text", "kind": "KStr"},
-      {"name": "duration", "kind": "KInt", "lo": 0, "hi": 10000},
-      {"name": "position", "kind": "KEnum", "enum": "position3"}
-    ]}
+    {
+      "name": "Column",
+      "fields": [
+        {
+          "name": "spacing",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 512
+        },
+        {
+          "name": "align",
+          "kind": "KEnum",
+          "enum": "align9"
+        },
+        {
+          "name": "padding",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 512
+        }
+      ]
+    },
+    {
+      "name": "Row",
+      "fields": [
+        {
+          "name": "spacing",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 512
+        },
+        {
+          "name": "align",
+          "kind": "KEnum",
+          "enum": "align9"
+        },
+        {
+          "name": "padding",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 512
+        }
+      ]
+    },
+    {
+      "name": "Stack",
+      "fields": [
+        {
+          "name": "padding",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 512
+        }
+      ]
+    },
+    {
+      "name": "ScrollView",
+      "fields": [
+        {
+          "name": "direction",
+          "kind": "KEnum",
+          "enum": "dir2"
+        },
+        {
+          "name": "scrollbar",
+          "kind": "KEnum",
+          "enum": "scrollbar4"
+        },
+        {
+          "name": "bounce",
+          "kind": "KBool"
+        },
+        {
+          "name": "parallax",
+          "kind": "KFloat",
+          "lo": 0,
+          "hi": 1
+        }
+      ]
+    },
+    {
+      "name": "Text",
+      "fields": [
+        {
+          "name": "text",
+          "kind": "KStr"
+        },
+        {
+          "name": "size",
+          "kind": "KInt",
+          "lo": 8,
+          "hi": 128
+        },
+        {
+          "name": "weight",
+          "kind": "KInt",
+          "lo": 100,
+          "hi": 900
+        },
+        {
+          "name": "color",
+          "kind": "KColor"
+        },
+        {
+          "name": "max_lines",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 100
+        }
+      ]
+    },
+    {
+      "name": "Button",
+      "fields": [
+        {
+          "name": "label",
+          "kind": "KStr"
+        },
+        {
+          "name": "variant",
+          "kind": "KEnum",
+          "enum": "variant4"
+        },
+        {
+          "name": "enabled",
+          "kind": "KBool"
+        },
+        {
+          "name": "loading",
+          "kind": "KBool"
+        }
+      ]
+    },
+    {
+      "name": "Image",
+      "fields": [
+        {
+          "name": "src",
+          "kind": "KStr"
+        },
+        {
+          "name": "fit",
+          "kind": "KEnum",
+          "enum": "fit3"
+        },
+        {
+          "name": "radius",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 128
+        }
+      ]
+    },
+    {
+      "name": "Divider",
+      "fields": [
+        {
+          "name": "thickness",
+          "kind": "KInt",
+          "lo": 1,
+          "hi": 16
+        },
+        {
+          "name": "color",
+          "kind": "KColor"
+        },
+        {
+          "name": "inset",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 128
+        }
+      ]
+    },
+    {
+      "name": "ListTile",
+      "fields": [
+        {
+          "name": "title",
+          "kind": "KStr"
+        },
+        {
+          "name": "subtitle",
+          "kind": "KStr"
+        },
+        {
+          "name": "trailing",
+          "kind": "KStr"
+        }
+      ]
+    },
+    {
+      "name": "Dialog",
+      "fields": [
+        {
+          "name": "title",
+          "kind": "KStr"
+        },
+        {
+          "name": "closable",
+          "kind": "KBool"
+        },
+        {
+          "name": "mask",
+          "kind": "KBool"
+        },
+        {
+          "name": "on_close",
+          "kind": "KBind"
+        }
+      ]
+    },
+    {
+      "name": "Card",
+      "fields": [
+        {
+          "name": "title",
+          "kind": "KStr"
+        },
+        {
+          "name": "padding",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 512
+        },
+        {
+          "name": "radius",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 64
+        },
+        {
+          "name": "elevation",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 24
+        }
+      ]
+    },
+    {
+      "name": "Badge",
+      "fields": [
+        {
+          "name": "text",
+          "kind": "KStr"
+        },
+        {
+          "name": "tone",
+          "kind": "KEnum",
+          "enum": "tone4"
+        },
+        {
+          "name": "max",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 999
+        }
+      ]
+    },
+    {
+      "name": "Avatar",
+      "fields": [
+        {
+          "name": "src",
+          "kind": "KStr"
+        },
+        {
+          "name": "size",
+          "kind": "KInt",
+          "lo": 8,
+          "hi": 256
+        },
+        {
+          "name": "shape",
+          "kind": "KEnum",
+          "enum": "shape3"
+        }
+      ]
+    },
+    {
+      "name": "Icon",
+      "fields": [
+        {
+          "name": "name",
+          "kind": "KStr"
+        },
+        {
+          "name": "size",
+          "kind": "KInt",
+          "lo": 8,
+          "hi": 128
+        },
+        {
+          "name": "color",
+          "kind": "KColor"
+        }
+      ]
+    },
+    {
+      "name": "Checkbox",
+      "fields": [
+        {
+          "name": "checked",
+          "kind": "KBool"
+        },
+        {
+          "name": "label",
+          "kind": "KStr"
+        },
+        {
+          "name": "on_change",
+          "kind": "KBind"
+        }
+      ]
+    },
+    {
+      "name": "Switch",
+      "fields": [
+        {
+          "name": "on",
+          "kind": "KBool"
+        },
+        {
+          "name": "label",
+          "kind": "KStr"
+        },
+        {
+          "name": "on_change",
+          "kind": "KBind"
+        }
+      ]
+    },
+    {
+      "name": "Slider",
+      "fields": [
+        {
+          "name": "min",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 1000
+        },
+        {
+          "name": "max",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 1000
+        },
+        {
+          "name": "value",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 1000
+        },
+        {
+          "name": "step",
+          "kind": "KInt",
+          "lo": 1,
+          "hi": 100
+        },
+        {
+          "name": "on_change",
+          "kind": "KBind"
+        }
+      ]
+    },
+    {
+      "name": "Tabs",
+      "fields": [
+        {
+          "name": "active",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 32
+        },
+        {
+          "name": "count",
+          "kind": "KInt",
+          "lo": 1,
+          "hi": 32
+        },
+        {
+          "name": "on_change",
+          "kind": "KBind"
+        }
+      ]
+    },
+    {
+      "name": "ProgressBar",
+      "fields": [
+        {
+          "name": "value",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 100
+        },
+        {
+          "name": "total",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 100
+        },
+        {
+          "name": "tone",
+          "kind": "KEnum",
+          "enum": "tone4"
+        }
+      ]
+    },
+    {
+      "name": "Toast",
+      "fields": [
+        {
+          "name": "text",
+          "kind": "KStr"
+        },
+        {
+          "name": "duration",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 10000
+        },
+        {
+          "name": "position",
+          "kind": "KEnum",
+          "enum": "position3"
+        }
+      ]
+    }
   ]
 }

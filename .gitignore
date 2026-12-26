@@ -32,5 +32,13 @@ assets/render/lumen_api.js
 *.mbti
 
 
-# check_paint 每次运行的临时盒表脚本（运行时生成，不入库）
-.csiv/_en_boxes.cjs
+# 一次性实验中间物：下划线前缀 = 随手产物，同名脚本可随时重跑复现，不入库
+# （M2-W 起，把这条口径写成规则而不是每次 commit 时人肉筛）
+.csiv/_*
+.csiv/mask_boxes_*.json
+.csiv/mask_paint_*.png
+.csiv/pix_*_on.png
+.csiv/pix_*_off.png
+.csiv/coverage_js.xml
+.csiv/coverage_wg.xml
+.csiv/api-contract.pre-*.json

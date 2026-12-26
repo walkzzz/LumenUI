@@ -1,0 +1,72 @@
+[
+ {
+  "name": "MUT-1",
+  "desc": "mask_of 恒 false（不读声明）",
+  "result": "CAUGHT",
+  "target": "check_api 31a / wbtest A114",
+  "red": "31a mask:true 没进盒：d={\"id\":\"d\",\"kind\":\"Dialog\",\"parent\":\"root\",\"x\":12,\"y\":12,\"w\":320,\"h\":100,\"depth\":1,\"label\":\"删？\",\"sub\":\"\",\"tr\":\"\",\"src\":\"\",\"fit\":\"\",\"radius\":-1,\"size\":16,\"wt\":0,\"ink\":\"\",\"sel\":false,\"vis\":true,\"clip\":\"\",\"ph\":false,\"sec\":false,\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0,\"mask\":false}; 31f 语料遮罩不对：[]; test:A120 mask 穿过边界"
+ },
+ {
+  "name": "MUT-2",
+  "desc": "mask_of 不判 kind（所有 kind 都吃 mask）",
+  "result": "CAUGHT",
+  "target": "wbtest A118",
+  "red": "test:A123 非 Dialog 的 Node 即使写了 mask 也不遮罩"
+ },
+ {
+  "name": "MUT-3",
+  "desc": "盒 JSON 不输出 mask",
+  "result": "CAUGHT",
+  "target": "check_api 22f/31a（形状）",
+  "red": "22f 字段序或版本不对：[false,true,true]; 24f 字段序或版本不对：[false,true,\"1.25.0\",\"1.25.0\"]; 29i 契约不同步：字段=28 实测形状=false 规则=40 38条=true"
+ },
+ {
+  "name": "MUT-4",
+  "desc": "canvas 就地铺：直接在 Dialog 分支里画遮罩",
+  "result": "CAUGHT",
+  "target": "check_api 31g",
+  "red": "31g E93 分趟不合规：js分趟=true 走parent=true Dialog分支就地铺=true py分趟=true py blend=true"
+ },
+ {
+  "name": "MUT-5",
+  "desc": "canvas 的 under() 只判直接父（depth≥2 漏）",
+  "result": "CAUGHT",
+  "target": "check_api 31i",
+  "red": "31i 分趟行为不对：outer=[root,bg,deep,sib] inner=[dlg,sub]"
+ },
+ {
+  "name": "MUT-6",
+  "desc": "Pillow mask_split 恒返回 None（不遮罩）",
+  "result": "CAUGHT",
+  "target": "check_paint P48",
+  "red": "paint:M2-W 遮罩真盖住了 Dialog 外的背景（(248, 250, 252) vs (248, 250, 252)）"
+ },
+ {
+  "name": "MUT-7",
+  "desc": "Pillow 顺序反：先画 Dialog 子树再铺遮罩",
+  "result": "CAUGHT",
+  "target": "check_paint P49/P51",
+  "red": "paint:M2-W 遮罩没有溢进 Dialog 内部（(147, 151, 157) vs (255, 255, 255)）; paint:M2-W depth=2 的后代浮在遮罩之上（墨色像素 786 vs 773）"
+ },
+ {
+  "name": "MUT-8",
+  "desc": "Pillow alpha 改成 0.9（两侧不同值）",
+  "result": "CAUGHT",
+  "target": "check_api 31h",
+  "red": "31h 遮罩常量不一致：js=[\"17\",\"24\",\"39\",\"0.45\"] py_ink=[\"17\",\"24\",\"39\"] py_alpha=0.9"
+ },
+ {
+  "name": "MUT-9",
+  "desc": "Pillow 遮罩色改成纯黑（与 canvas 不同值）",
+  "result": "CAUGHT",
+  "target": "check_api 31h",
+  "red": "31h 遮罩常量不一致：js=[\"17\",\"24\",\"39\",\"0.45\"] py_ink=[\"0\",\"0\",\"0\"] py_alpha=0.45"
+ },
+ {
+  "name": "MUT-10",
+  "desc": "canvas 的 maskSplit 只看自己（不判后代）",
+  "result": "CAUGHT",
+  "target": "check_api 31g",
+  "red": "31i 分趟行为不对：outer=[root,bg,sub,deep,sib] inner=[dlg]"
+ }
+]

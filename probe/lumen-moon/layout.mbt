@@ -83,6 +83,15 @@ pub struct Box {
   /// （Slider 吃 state 的 `value` 段、ProgressBar 不吃）。合并会让「谁决定这个数」变模糊，
   /// 而 E72 立的正是「`prog` 只来自声明」。非 `Slider` 恒 0（E78：两者互不污染）。
   frac : Int
+  /// M2-W：这个 `Dialog` 要不要盖一层遮罩（**只有 Dialog，其余恒 `false`**）。
+  ///
+  /// 不同于 `radius`/`wt`：`false` **既是「没写」也是正确语义**，所以不需要哨兵（E89）——
+  /// 缺省就带遮罩是反直觉的，页面不该为了拿到「没有遮罩」而显式写 `mask: false`。
+  ///
+  /// 不改几何（E86）：布局核只把声明搬进盒，四个坐标一个都不碰。
+  /// 绘制层拿它做**整屏级**的事（先铺遮罩再画自己）——见 E93：
+  /// 铺哪里由 parent 链可达性决定，不许依赖盒表先序。
+  mask : Bool
 }
 
 ///|
@@ -135,6 +144,20 @@ fn on_of(node : Node) -> Bool {
     return str_field(node.fields, "on") == "true"
   }
   false
+}
+
+///|
+/// M2-W：`Dialog.mask`。只有 `Dialog` 有值，其余恒 `false`。
+///
+/// 用 `bool_field` 而不是 `str_field(...) == "true"`：闸门已保证这里只会是
+/// `true`/`false`（`mask: 1` 在 `check_file` 就被 `E1b` 拒了），但布局核不该依赖
+/// 「上游已经严过了」——`bool_field` 把非法值折回缺省，比字符串比较多一层兜底，
+/// 而兜底方向是「不遮罩」（安全的一侧：宁可少画一层，不可把整屏压黑）。
+fn mask_of(node : Node) -> Bool {
+  if node.kind != "Dialog" {
+    return false
+  }
+  bool_field(node.fields, "mask", false)
 }
 
 ///|
@@ -880,6 +903,7 @@ fn emit(
     on: on_of(node),
     prog: prog_of(node),
     frac: frac_of(node),
+    mask: mask_of(node),
     src: str_field(node.fields, "src"),
     fit: fit_of(node),
     radius: radius_of(node),
@@ -1138,6 +1162,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       b.prog.to_string() +
       ",\"frac\":" +
       b.frac.to_string() +
+      ",\"mask\":" +
+      (if b.mask { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -1307,6 +1333,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       on,
       prog: b.prog,
       frac: b.frac,
+      mask: b.mask,
     })
   }
   out
@@ -1357,6 +1384,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       on: b.on,
       prog: b.prog,
       frac: b.frac,
+      mask: b.mask,
     })
   }
   out
@@ -1412,6 +1440,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
     on: b.on,
     prog: b.prog,
     frac: b.frac,
+      mask: b.mask,
     })
   }
   out

@@ -29,7 +29,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "r_dan",
@@ -58,7 +59,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "dan_on",
@@ -87,7 +89,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "dan_off",
@@ -116,7 +119,8 @@
    "en": false,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "r_pri",
@@ -145,7 +149,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pri_on",
@@ -174,7 +179,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pri_off",
@@ -203,7 +209,8 @@
    "en": false,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "cb_on",
@@ -232,7 +239,8 @@
    "en": true,
    "on": true,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "cb_off",
@@ -261,7 +269,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "sw_on",
@@ -290,7 +299,8 @@
    "en": true,
    "on": true,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "sw_off",
@@ -319,7 +329,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pg_0",
@@ -348,7 +359,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pg_40",
@@ -377,7 +389,8 @@
    "en": true,
    "on": false,
    "prog": 400,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pg_100",
@@ -406,7 +419,8 @@
    "en": true,
    "on": false,
    "prog": 1000,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pg_danger",
@@ -435,7 +449,8 @@
    "en": true,
    "on": false,
    "prog": 400,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pg_warn",
@@ -464,7 +479,8 @@
    "en": true,
    "on": false,
    "prog": 400,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pg_neutral",
@@ -493,7 +509,8 @@
    "en": true,
    "on": false,
    "prog": 400,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "bd_def",
@@ -522,7 +539,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "bd_pri",
@@ -551,7 +569,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "sl_0",
@@ -580,7 +599,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "sl_50",
@@ -609,7 +629,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 500
+   "frac": 500,
+   "mask": false
   },
   {
    "id": "sl_100",
@@ -638,7 +659,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 1000
+   "frac": 1000,
+   "mask": false
   },
   {
    "id": "sl_snap",
@@ -667,7 +689,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 700
+   "frac": 700,
+   "mask": false
   },
   {
    "id": "r_odd",
@@ -696,7 +719,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "pg_odd",
@@ -725,7 +749,8 @@
    "en": true,
    "on": false,
    "prog": 250,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "lt_two",
@@ -754,7 +779,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "lt_one",
@@ -783,7 +809,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "tx_red",
@@ -812,7 +839,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "tx_plain",
@@ -841,7 +869,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "tx_bold",
@@ -870,7 +899,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "im_full",
@@ -899,7 +929,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "im_cont",
@@ -928,7 +959,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "im_sq0",
@@ -957,7 +989,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   },
   {
    "id": "im_sq128",
@@ -986,7 +1019,8 @@
    "en": true,
    "on": false,
    "prog": 0,
-   "frac": 0
+   "frac": 0,
+   "mask": false
   }
  ]
 }

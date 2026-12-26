@@ -262,6 +262,86 @@ def main():
         ("Image radius:0 直角：角上是填充", px("im_sq0", 2, 2) == MUTED),
         ("Image radius:128 钳成圆：角上留白", px("im_sq128", 2, 2) == PAGE),
     ]
+    # ===== M2-W：`Dialog.mask` 的整屏遮罩（P48–P50）=====
+    # 为什么要单独一张图：遮罩会盖住整屏，塞进上面那张长图会把 47 条已有断言全废。
+    # 判据必须**成对**：同一份声明只把 `mask` 翻一个布尔，其余一字不改，
+    # 这样「变暗」只可能来自遮罩，不可能来自别的东西（控制变量，E70 的纪律）。
+    MASK_SRC = "\n".join([
+        'Column { id: "mroot", padding: 12, spacing: 8 }',
+        'Text { id: "mt", parent_id: "mroot", text: "背景内容" }',
+        'Dialog { id: "mdlg", parent_id: "mroot", title: "确认删除？", mask: true }',
+        # 刻意多套一层：`mdlg → msub → mbody` 是 depth=2 的后代。
+        # 只判「直接子件在遮罩上」是弱判据——沿 parent 链只走一步就能满足它（E93 的反例）。
+        'Column { id: "msub", parent_id: "mdlg" }',
+        'Text { id: "mbody", parent_id: "msub", text: "操作不可撤销", size: 14 }',
+    ])
+
+    def mask_paint(tag, doc_mut=None):
+        bj = CSIV / f"mask_boxes_{tag}.json"
+        png = CSIV / f"mask_paint_{tag}.png"
+        runner2 = CSIV / f"_mask_boxes_{tag}.cjs"
+        runner2.write_text(
+            "const fs = require('fs');\n"
+            "const code = fs.readFileSync('assets/render/lumen_api.js','utf8');\n"
+            "const api = new Function(code + '; return {lumen_render};')();\n"
+            f"const r = JSON.parse(api.lumen_render({json.dumps(MASK_SRC)}));\n"
+            f"fs.writeFileSync({json.dumps(str(bj).replace(chr(92), '/'))},\n"
+            "  JSON.stringify({screen:'M2-W mask', nodes:r.boxes.length, boxes:r.boxes}, null, 1));\n",
+            encoding="utf-8")
+        rr = subprocess.run(["node", str(runner2.relative_to(ROOT))], cwd=str(ROOT),
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if rr.returncode != 0:
+            raise RuntimeError(f"取盒表失败({tag})：{(rr.stderr or '')[-200:]}")
+        d = json.loads(bj.read_text(encoding="utf-8"))
+        if doc_mut:
+            doc_mut(d)
+            bj.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        pp = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                            cwd=str(ROOT), capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+        if pp.returncode != 0:
+            raise RuntimeError(f"Pillow 画布失败({tag})：{(pp.stderr or pp.stdout)[-300:]}")
+        return Image.open(png).convert("RGB"), d
+
+    im_on, doc_on = mask_paint("on")
+    im_off, doc_off = mask_paint("off", lambda d: [b.update(mask=False) for b in d["boxes"] if b["id"] == "mdlg"])
+    mbox = {b["id"]: b for b in doc_on["boxes"]}["mdlg"]
+    # 取样点：Dialog 外左侧、垂直取 Dialog 中部（**在遮罩里、不在对话框里**）
+    ox, oy = 4, mbox["y"] + mbox["h"] // 2
+    # 取样点：Dialog 内左上角内侧（遮罩不许溢进来）
+    ix, iy = mbox["x"] + 10, mbox["y"] + 10
+
+    def diff(c, want):
+        return max(abs(c[i] - want[i]) for i in range(3))
+
+    on_out = im_on.getpixel((ox * 2, oy * 2))
+    off_out = im_off.getpixel((ox * 2, oy * 2))
+    on_in = im_on.getpixel((ix * 2, iy * 2))
+    off_in = im_off.getpixel((ix * 2, iy * 2))
+    # alpha 0.45 对 PAGE(248,250,252) 的理论值约 (144,148,156)，与 PAGE 差 104；
+    # 阈值取 60（远大于 NEAR_TOL=26，又留得住「色/alpha 被改小」的余量）
+    # 第 4 条：depth=2 的后代也必须浮在遮罩之上——只走一步 parent 的实现会把它压暗。
+    msub = {b["id"]: b for b in doc_on["boxes"]}["msub"]
+
+    def ink_in(img, box, want=INK):
+        """数盒内精确等于 want 的像素（字形主体是精确填充色，边缘才是混合色）。"""
+        n = 0
+        for yy in range(box["y"] * 2, (box["y"] + box["h"]) * 2):
+            for xx in range(box["x"] * 2, (box["x"] + box["w"]) * 2):
+                if img.getpixel((xx, yy)) == want:
+                    n += 1
+        return n
+
+    ink_on = ink_in(im_on, msub)
+    ink_off = ink_in(im_off, msub)
+    checks += [
+        (f"M2-W 遮罩真盖住了 Dialog 外的背景（{on_out} vs {off_out}）", diff(on_out, off_out) >= 60),
+        (f"M2-W 遮罩没有溢进 Dialog 内部（{on_in} vs {off_in}）", on_in == off_in == (255, 255, 255)),
+        (f"M2-W 对照组：不遮罩时该点就是底色", diff(off_out, (248, 250, 252)) <= 2),
+        (f"M2-W depth=2 的后代浮在遮罩之上（墨色像素 {ink_on} vs {ink_off}）",
+         ink_off >= 30 and ink_on == ink_off),
+    ]
+
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {n}")

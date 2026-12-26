@@ -13,10 +13,10 @@ test "A23 跨界 on 两态都出现在盒表里" {
   // 精确到「哪个盒的哪个字段」，不看别的盒
   assert_true(out.contains("{\"id\":\"cb\""))
   assert_true(out.contains("\"checked\"") == false)
-  // cb 的尾部必须是 on:true
-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0,\"frac\":0}"))
-  // sw 的尾部必须是 on:false
-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
+  // M2-W：不再钉盒尾巴整串（加了第 28 字段 `mask` 就会一次全红），
+  // 按 E91 的正解只判目标字段。
+  assert_eq(box_field(out, "cb", "on"), "true")
+  assert_eq(box_field(out, "sw", "on"), "false")
   // root 是 Column，恒 false
   assert_true(out.contains("\"id\":\"root\",\"kind\":\"Column\""))
   // 版本断言随契约升：这里钉的是「与 schema/api-contract.json 同步」，
@@ -35,7 +35,8 @@ test "A24 不写 checked/on 时恒 false，且 Switch 不许默认成开" {
   )
   // 两个都没写 → 都是 on:false
   assert_true(out.contains("\"id\":\"c\",\"kind\":\"Checkbox\""))
-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
+  assert_eq(box_field(out, "c", "on"), "false")
+  assert_eq(box_field(out, "s", "on"), "false")
   // 盒表里不许出现任何 on:true
   assert_true(out.contains("\"on\":true") == false)
 }

@@ -1,0 +1,192 @@
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index fe2315e..4df68ce 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.24.0"
++const API_VERSION : String = "1.25.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+index 9c49741..63a0eb3 100644
+--- a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+@@ -13,10 +13,10 @@ test "A23 跨界 on 两态都出现在盒表里" {
+   // 精确到「哪个盒的哪个字段」，不看别的盒
+   assert_true(out.contains("{\"id\":\"cb\""))
+   assert_true(out.contains("\"checked\"") == false)
+-  // cb 的尾部必须是 on:true
+-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0,\"frac\":0}"))
+-  // sw 的尾部必须是 on:false
+-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
++  // M2-W：不再钉盒尾巴整串（加了第 28 字段 `mask` 就会一次全红），
++  // 按 E91 的正解只判目标字段。
++  assert_eq(box_field(out, "cb", "on"), "true")
++  assert_eq(box_field(out, "sw", "on"), "false")
+   // root 是 Column，恒 false
+   assert_true(out.contains("\"id\":\"root\",\"kind\":\"Column\""))
+   // 版本断言随契约升：这里钉的是「与 schema/api-contract.json 同步」，
+@@ -35,7 +35,8 @@ test "A24 不写 checked/on 时恒 false，且 Switch 不许默认成开" {
+   )
+   // 两个都没写 → 都是 on:false
+   assert_true(out.contains("\"id\":\"c\",\"kind\":\"Checkbox\""))
+-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
++  assert_eq(box_field(out, "c", "on"), "false")
++  assert_eq(box_field(out, "s", "on"), "false")
+   // 盒表里不许出现任何 on:true
+   assert_true(out.contains("\"on\":true") == false)
+ }
+diff --git a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+index 6f43376..a0e0b6e 100644
+--- a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+@@ -10,10 +10,10 @@ test "A25 checked 段穿过边界" {
+   // 递进 checked=cb：盒表里 cb 开
+   let out = lumen_dispatch(src, "checked=cb", -1, -1)
+   assert_true(out.contains("\"id\":\"cb\",\"kind\":\"Checkbox\""))
+-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0,\"frac\":0}"))
++  assert_eq(box_field(out, "cb", "on"), "true")
+   // 递进不含 checked 的 state：同一个声明变成关（声明只是初值）
+   let out2 = lumen_dispatch(src, "hidden=nope", -1, -1)
+-  assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
++  assert_eq(box_field(out2, "cb", "on"), "false")
+   // 版本
+   // E91：版本号只断言形状，不钉死具体值（真正防漂移的是 check_api 的版本一致性段）。
+   assert_true(lumen_version().contains("."))
+diff --git a/probe/lumen-moon/cmd/api/m2p_wbtest.mbt b/probe/lumen-moon/cmd/api/m2p_wbtest.mbt
+index f0e7a32..01905a8 100644
+--- a/probe/lumen-moon/cmd/api/m2p_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2p_wbtest.mbt
+@@ -76,8 +76,8 @@ test "A42 非 Slider 恒 0 且真语料零污染" {
+     "ProgressBar { id: \"p\", parent_id: \"root\", value: 40, total: 100 }",
+   ].join("\n")
+   let g = lumen_render(src)
+-  assert_eq(count_of(g, "\"frac\":0}"), 4)
+-  assert_eq(count_of(g, "\"frac\":4"), 0)
++  assert_eq(m2w_field_count(g, "frac", "0"), 4)
++  assert_eq(m2w_field_count(g, "frac", "4"), 0)
+   let mut screens = 0
+   for pair in @lib.corpus() {
+     let mut src2 = ""
+@@ -91,7 +91,7 @@ test "A42 非 Slider 恒 0 且真语料零污染" {
+     }
+     let doc = lumen_render(src2)
+     let boxes = count_of(doc, "\"kind\":\"")
+-    let zero = count_of(doc, "\"frac\":0}")
++    let zero = m2w_field_count(doc, "frac", "0")
+     assert_true(boxes > 0)
+     assert_eq(zero, boxes)
+     screens = screens + 1
+@@ -121,5 +121,5 @@ test "A43 frac 与 prog 互不污染" {
+   assert_eq(box_field(a, "s", "h"), box_field(b, "s", "h"))
+   // 差异键恰好 {frac, prog?}——prog 都是 0 所以只差 frac；用整串比较兜住「多改了什么」
+   assert_true(a != b)
+-  assert_eq(count_of(b, "\"frac\":900}"), 1)
++  assert_eq(m2w_field_count(b, "frac", "900"), 1)
+ }
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index 812a02c..113ef1b 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -83,6 +83,15 @@ pub struct Box {
+   /// （Slider 吃 state 的 `value` 段、ProgressBar 不吃）。合并会让「谁决定这个数」变模糊，
+   /// 而 E72 立的正是「`prog` 只来自声明」。非 `Slider` 恒 0（E78：两者互不污染）。
+   frac : Int
++  /// M2-W：这个 `Dialog` 要不要盖一层遮罩（**只有 Dialog，其余恒 `false`**）。
++  ///
++  /// 不同于 `radius`/`wt`：`false` **既是「没写」也是正确语义**，所以不需要哨兵（E89）——
++  /// 缺省就带遮罩是反直觉的，页面不该为了拿到「没有遮罩」而显式写 `mask: false`。
++  ///
++  /// 不改几何（E86）：布局核只把声明搬进盒，四个坐标一个都不碰。
++  /// 绘制层拿它做**整屏级**的事（先铺遮罩再画自己）——见 E93：
++  /// 铺哪里由 parent 链可达性决定，不许依赖盒表先序。
++  mask : Bool
+ }
+ 
+ ///|
+@@ -137,6 +146,20 @@ fn on_of(node : Node) -> Bool {
+   false
+ }
+ 
++///|
++/// M2-W：`Dialog.mask`。只有 `Dialog` 有值，其余恒 `false`。
++///
++/// 用 `bool_field` 而不是 `str_field(...) == "true"`：闸门已保证这里只会是
++/// `true`/`false`（`mask: 1` 在 `check_file` 就被 `E1b` 拒了），但布局核不该依赖
++/// 「上游已经严过了」——`bool_field` 把非法值折回缺省，比字符串比较多一层兜底，
++/// 而兜底方向是「不遮罩」（安全的一侧：宁可少画一层，不可把整屏压黑）。
++fn mask_of(node : Node) -> Bool {
++  if node.kind != "Dialog" {
++    return false
++  }
++  bool_field(node.fields, "mask", false)
++}
++
+ ///|
+ /// M2-N：进度条的千分比。
+ ///
+@@ -880,6 +903,7 @@ fn emit(
+     on: on_of(node),
+     prog: prog_of(node),
+     frac: frac_of(node),
++    mask: mask_of(node),
+     src: str_field(node.fields, "src"),
+     fit: fit_of(node),
+     radius: radius_of(node),
+@@ -1138,6 +1162,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
+       b.prog.to_string() +
+       ",\"frac\":" +
+       b.frac.to_string() +
++      ",\"mask\":" +
++      (if b.mask { "true" } else { "false" }) +
+       "}"
+   }
+   s + "]"
+@@ -1307,6 +1333,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
+       on,
+       prog: b.prog,
+       frac: b.frac,
++      mask: b.mask,
+     })
+   }
+   out
+@@ -1357,6 +1384,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box]
+       on: b.on,
+       prog: b.prog,
+       frac: b.frac,
++      mask: b.mask,
+     })
+   }
+   out
+@@ -1412,6 +1440,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
+     on: b.on,
+     prog: b.prog,
+     frac: b.frac,
++      mask: b.mask,
+     })
+   }
+   out
+diff --git a/probe/lumen-moon/scroll.mbt b/probe/lumen-moon/scroll.mbt
+index d609aa7..bc04360 100644
+--- a/probe/lumen-moon/scroll.mbt
++++ b/probe/lumen-moon/scroll.mbt
+@@ -166,6 +166,7 @@ fn copy_box(b : Box, y : Int) -> Box {
+     on: b.on,
+     prog: b.prog,
+     frac: b.frac,
++      mask: b.mask,
+   }
+ }
+ 
+@@ -199,6 +200,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
+     on: b.on,
+     prog: b.prog,
+     frac: b.frac,
++      mask: b.mask,
+   }
+ }
+ 

@@ -37,6 +37,12 @@ SEL_BG = (238, 238, 253)
 WHITE = (255, 255, 255)
 # M2-R：次级文本色（ListTile 副行 / 尾随）。必须与 lumen_canvas.js 的 MUTED_INK 同值。
 MUTED_INK = (107, 114, 128)
+# M2-W：`Dialog.mask` 的遮罩。色 = INK (17,24,39)，透明度 0.45 ——
+# Canvas 侧写 `rgba(17,24,39,0.45)`，这里用 `Image.blend` 做同一件事。
+# 0.45 不是审美：白底 (248,250,252) 混完约 (144,148,159)，与底色差 104，
+# 远大于 check_paint 的 NEAR_TOL=26，所以像素判据能精确判而不是 near 判。
+MASK_INK = (17, 24, 39)
+MASK_ALPHA = 0.45
 SCALE = 2  # 2x 超采样，便于看字
 
 # M2-O：`tone4` 的四个颜色角色。只有 ProgressBar / Badge 用这张表（由用户的 `tone:` 驱动）；
@@ -283,6 +289,55 @@ def clip_rect(boxes, b):
     return None
 
 
+def mask_split(boxes):
+    """M2-W：整屏级遮罩的分趟（E93）。
+
+    **不许**在 Dialog 的画盒分支里就地铺一层——那会隐式依赖「Dialog 之后没有非后代盒」
+    这个盒序事实，而盒序是布局核的实现细节、契约里没有。这里沿 `parent` 上溯到根判可达性：
+    凡祖先里有遮罩 Dialog 的盒，都归「盖在遮罩之上」那一趟。
+
+    返回 None = 本屏没有遮罩（调用方走原来的单趟，既有像素逐字节不变）。
+    """
+    ids = {b["id"] for b in boxes if b.get("mask") is True and b.get("vis") is not False}
+    if not ids:
+        return None
+    idx = {b["id"]: b for b in boxes}
+
+    def under(b):
+        p = b.get("parent") or ""
+        guard = 0
+        while p and guard < 64:
+            guard += 1
+            if p in ids:
+                return True
+            a = idx.get(p)
+            if a is None:
+                return False
+            p = a.get("parent") or ""
+        return False
+
+    outer, inner = [], []
+    for b in boxes:
+        (inner if (b["id"] in ids or under(b)) else outer).append(b)
+    return outer, inner
+
+
+def paint_box(img, boxes, b, W, H):
+    """画一个盒，返回（可能被 paste 改过的）图。裁剪走「先画透明层再只贴回视口那一块」。"""
+    cr = clip_rect(boxes, b)
+    if cr is None:
+        draw_box(ImageDraw.Draw(img), b)
+        return img
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_box(ImageDraw.Draw(layer), b)
+    x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
+    if x1 <= x0 or y1 <= y0:
+        return img
+    part = layer.crop((x0, y0, x1, y1))
+    img.paste(part, (x0, y0), part)
+    return img
+
+
 def render(doc):
     boxes = doc["boxes"]
     W = max((b["x"] + b["w"] for b in boxes), default=0)
@@ -290,30 +345,27 @@ def render(doc):
     W = max(W, 1) * SCALE
     H = max(H, 1) * SCALE
     img = Image.new("RGB", (W, H), PAGE)
-    d = ImageDraw.Draw(img)
+    split = mask_split(boxes)
+    groups = [boxes] if split is None else [split[0], split[1]]
     hidden = 0
-    for b in boxes:
-        # vis=false 不画：它在盒表里是为了滚回来能复原，不是为了上屏
-        if b.get("vis") is False:
-            hidden += 1
-            continue
-        cr = clip_rect(boxes, b)
-        if cr is None:
-            draw_box(d, b)
-            continue
-        # 有裁剪：先画到透明图层，再只贴回视口那一块（Canvas 侧是 ctx.save/clip/restore）
-        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        draw_box(ImageDraw.Draw(layer), b)
-        x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
-        if x1 <= x0 or y1 <= y0:
-            continue
-        part = layer.crop((x0, y0, x1, y1))
-        img.paste(part, (x0, y0), part)
-    # 选中态最后画，否则会被后画的兄弟盖掉（同 depth 取后画的在上，和命中口径一致）
-    for b in boxes:
-        if b.get("vis") is False:
-            continue
-        draw_sel(d, b)
+    for gi, group in enumerate(groups):
+        if gi == 1:
+            # 同屏多个遮罩只铺一次、不叠 alpha（规格卡 §3.4）：两次 blend 得 0.70，
+            # 而「叠几层」在契约里还没定义。
+            img = Image.blend(img, Image.new("RGB", (W, H), MASK_INK), MASK_ALPHA)
+        for b in group:
+            # vis=false 不画：它在盒表里是为了滚回来能复原，不是为了上屏
+            if b.get("vis") is False:
+                hidden += 1
+                continue
+            img = paint_box(img, boxes, b, W, H)
+        # 选中态在本趟盒全部画完之后再画，否则会被后画的兄弟盖掉
+        # （同 depth 取后画的在上，和命中口径一致）；遮罩下与遮罩上各画各的一趟。
+        d = ImageDraw.Draw(img)
+        for b in group:
+            if b.get("vis") is False:
+                continue
+            draw_sel(d, b)
     if hidden:
         print(f"    （{hidden} 个盒 vis=false，未绘制）")
     return img

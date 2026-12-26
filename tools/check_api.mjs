@@ -16,6 +16,29 @@ const apiPath = join(root, 'probe', 'lumen-moon', '_build', 'js', 'release', 'bu
 const renderDir = join(root, 'assets', 'render');
 const contract = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
 
+// M2-W：盒字段表只有**一个**可写来源——契约里的 `array<{...}>`。
+// 此前 22f/24f/29i/30h 各自硬写「27 字段」「`frac` 收尾」，于是每加一个字段就要改四处，
+// 漏改的代价是「门禁红但代码对」（E91 录入的反例又多一条）。这里统一成：
+// 「每个盒的键序列 == 契约列出的名字序列」——加字段只改契约，判据自动跟随。
+const ctrFields = (() => {
+  const m = contract.renderShape.boxes.match(/array<\{([^}]*)\}>/);
+  return m ? m[1].split(',').map((s) => s.trim()) : [];
+})();
+// 盒形状（键集合 + 顺序）是否与契约逐项相同；空盒表判 false（别让「零盒」蒙过去）
+// 收文本也收已解析的对象（回包本来就常被先 JSON.parse 过一次）
+const shapeOk = (x) => {
+  let boxes;
+  try { boxes = typeof x === 'string' ? JSON.parse(x).boxes : x.boxes; } catch { return false; }
+  if (!Array.isArray(boxes) || !boxes.length || !ctrFields.length) return false;
+  return boxes.every((b) => {
+    const k = Object.keys(b);
+    return k.length === ctrFields.length && k.every((e, i) => e === ctrFields[i]);
+  });
+};
+// 字段相对顺序（只问「A 在 B 前面」，不问具体下标）
+const fieldBefore = (a, b) => ctrFields.indexOf(a) >= 0 && ctrFields.indexOf(a) < ctrFields.indexOf(b);
+const lastField = () => ctrFields[ctrFields.length - 1];
+
 // 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
 // 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
 vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
@@ -1148,17 +1171,19 @@ const pSrc = (v, t) =>
     : bad(`22e prog 动了布局：${JSON.stringify([a, b, c])}`);
 }
 
-// 22f 字段序：`prog` 紧跟 `on`（M2-P 起 `frac` 接在 `prog` 之后，见 24f），且版本与契约一致。
+// 22f 字段序：`prog` 在 `on` 之后、`frac` 在 `prog` 之后（顺序读契约，不硬写下标），
+//     且整条盒形状必须与契约逐字段一致；版本与契约一致。
 {
   const doc = lumen_render(pSrc(50, 100));
-  const tailOk = /"on":(true|false),"prog":\d+,"frac":\d+\}/.test(doc);
+  const shape = shapeOk(doc);
+  const orderOk = fieldBefore('on', 'prog') && fieldBefore('prog', 'frac');
   // M2-Q：**不再硬写版本号**。硬写的守卫每 bump 一次就要改一处，
   // 漏改的代价是「门禁红但代码对」——比不写守卫更坏。版本一致性由「runtime == 契约」表达。
   const vCtr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8')).apiVersion;
   const vOk = JSON.parse(doc).version === vCtr;
-  tailOk && vOk
-    ? ok(`22f 字段序与版本：prog 在 on 之后、frac 在 prog 之后收尾；version=${vCtr} == 契约`)
-    : bad(`22f 字段序或版本不对：${JSON.stringify([tailOk, vOk])}`);
+  shape && orderOk && vOk
+    ? ok(`22f 字段序与版本：on→prog→frac（按契约序）；盒 ${ctrFields.length} 字段全等；version=${vCtr} == 契约`)
+    : bad(`22f 字段序或版本不对：${JSON.stringify([shape, orderOk, vOk])}`);
 }
 
 // 22g canvas 侧必须引用盒里的 `prog`。
@@ -1451,15 +1476,17 @@ const fOf = (v, lo, hi) => (hi <= lo ? 0 : v <= lo ? 0 : v >= hi ? 1000 : Math.r
     : bad(`24e 缺省与 schema default 漂移：schema=${JSON.stringify(dflt)} 期望=[${exp0},${exp50}] 实得=[${got0},${got50}]`);
 }
 
-// 24f 字段序与版本：`frac` 紧跟 `prog` 且是盒的最后一个字段；version 与契约一致（读契约，不硬写）。
+// 24f 字段序与版本：`frac` 紧随 `prog`，且 `frac` 之后只剩契约里排在它后面的字段
+//     （M2-W 加了 `mask`，所以这里**不许**再假定 `frac` 是收尾）；version 与契约一致。
 {
   const doc = lumen_render(sSrc(', value: 50'));
-  const tailOk = /"on":(true|false),"prog":\d+,"frac":\d+\}/.test(doc);
+  const shape = shapeOk(doc);
+  const orderOk = fieldBefore('prog', 'frac');
   const vDoc = JSON.parse(doc).version;
   const vCtr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8')).apiVersion;
-  tailOk && vDoc === vCtr
-    ? ok(`24f 字段序与版本：frac 紧随 prog 收尾；version=${vDoc} == 契约`)
-    : bad(`24f 字段序或版本不对：${JSON.stringify([tailOk, vDoc, vCtr])}`);
+  shape && orderOk && vDoc === vCtr
+    ? ok(`24f 字段序与版本：frac 紧随 prog（收尾字段=${lastField()}）；version=${vDoc} == 契约`)
+    : bad(`24f 字段序或版本不对：${JSON.stringify([shape, orderOk, vDoc, vCtr])}`);
 }
 
 // 24g 与 `prog` 互不污染（E78）：同屏 ProgressBar(value:40) + Slider(value:90)，
@@ -2226,16 +2253,22 @@ const GRID9 = ['TopLeft', 'TopCenter', 'TopRight', 'CenterLeft', 'Center',
 }
 
 // 29i 契约同步：E91——不钉死全局版本号与全局条数（一升级就误红，改着改着就成了
-//     「为了让它绿而改断言」）。只断：盒形状仍 27 字段、规则数不缩水、第 38 条还在讲 align 与 free。
+//     「为了让它绿而改断言」）。只断：盒形状（键序列）与契约逐项相同、规则数不缩水、
+//     第 38 条还在讲 align 与 free。
 {
   const fields = contract.renderShape.boxes.match(/array<\{([^}]*)\}>/);
   const n = fields ? fields[1].split(',').length : -1;
   const r38 = contract.dispatchRules[37] || '';
-  const okAll = n === 27 && contract.dispatchRules.length >= 38
+  const doc = lumen_render([
+    'Column { id: "root", spacing: 8 }',
+    'Image { id: "a", parent_id: "root", width: Px(60), height: Px(40), src: "p" }',
+  ].join('\n'));
+  const shape = shapeOk(doc);
+  const okAll = n === ctrFields.length && shape && contract.dispatchRules.length >= 38
     && r38.includes('align') && r38.includes('free');
   okAll
-    ? ok(`29i 契约同步：${contract.apiVersion} / 盒 ${n} 字段 / 规则 ${contract.dispatchRules.length} 条`)
-    : bad(`29i 契约不同步：字段=${n} 规则=${contract.dispatchRules.length} 38条=${r38.includes('align')}`);
+    ? ok(`29i 契约同步：${contract.apiVersion} / 盒 ${n} 字段（实测形状全等）/ 规则 ${contract.dispatchRules.length} 条`)
+    : bad(`29i 契约不同步：字段=${n} 实测形状=${shape} 规则=${contract.dispatchRules.length} 38条=${r38.includes('align')}`);
 }
 
 // 29k 主轴偏移的基准是**内容区**（扣 padding 与 title 高），不是整个盒子。
@@ -2375,15 +2408,17 @@ const s30Ge = (a, b) => {
     : bad(`30g 语料被误伤：Named=${named}（应 ≥6）拒绝=${rej} ink 盒=${ink}（应 ≥7）`);
 }
 
-// 30h 契约同步（E91：不钉死版本号与条数）：第 39 条在、讲色板与自由解析、盒仍 27 字段。
+// 30h 契约同步（E91：不钉死版本号与条数）：第 39 条在、讲色板与自由解析、
+//     盒形状与契约逐项相同（字段表只有契约这一个可写来源）。
 {
   const f = contract.renderShape.boxes.match(/array<\{([^}]*)\}>/);
   const n = f ? f[1].split(',').length : -1;
   const vOk = s30Ge(contract.apiVersion, '1.24.0');
   const rOk = s30Rule.includes('色板') && s30Rule.includes('解析与校验读同一份');
-  vOk && rOk && n === 27
-    ? ok(`30h 契约同步：${contract.apiVersion} / 第 39 条在 / 盒 ${n} 字段`)
-    : bad(`30h 契约不同步：v>=1.24.0=${vOk} 第39条=${rOk} 字段=${n}`);
+  const shape = shapeOk(s30Render(', color: Named("primary")'));
+  vOk && rOk && n === ctrFields.length && shape
+    ? ok(`30h 契约同步：${contract.apiVersion} / 第 39 条在 / 盒 ${n} 字段（实测形状全等）`)
+    : bad(`30h 契约不同步：v>=1.24.0=${vOk} 第39条=${rOk} 字段=${n} 实测形状=${shape}`);
 }
 
 // 30i **同源性**（E92 的机器化）：契约里列的名字 = 真能解析的名字，一个不多一个不少。
@@ -2396,6 +2431,149 @@ const s30Ge = (a, b) => {
   good.length === s30Names.length && fake.length === 4
     ? ok(`30i 同源：契约列 ${s30Names.length} 名全部可解析，4 个近似错名全部被拒`)
     : bad(`30i 同源破裂：契约 ${s30Names.length} 名中可解析 ${good.length}，近似错名被拒 ${fake.length}/4`);
+}
+
+// ===== 第 31 段：M2-W `Dialog.mask`（整屏级遮罩）=====
+// 这一段判的是「闸门已完备的字段有没有真接到盒里」，外加「绘制层的分趟口径」这条
+// 源码审计（E93：遮罩不许靠盒序，必须靠 parent 链）。
+const s31Render = (doc) => JSON.parse(lumen_render(doc));
+const s31Doc = (extra) => [
+  'Column { id: "root", padding: 12 }',
+  'Dialog { id: "d", parent_id: "root", title: "删？"' + extra + ' }',
+  'Text { id: "body", parent_id: "d", text: "正文" }',
+].join('\n');
+const s31Box = (extra) => s31Render(s31Doc(extra)).boxes.find((b) => b.id === 'd');
+
+// 31a `mask: true` 真的进盒（起点：27 字段里根本没有 mask）
+{
+  const d = s31Box(', mask: true');
+  d && d.mask === true
+    ? ok('31a mask:true 进盒：d.mask=true')
+    : bad(`31a mask:true 没进盒：d=${JSON.stringify(d)}`);
+}
+
+// 31b 「没写」与 `mask:false` 必须等价，且都不遮罩
+{
+  const a = s31Box(''), b = s31Box(', mask: false');
+  a && b && a.mask === false && b.mask === false
+    ? ok('31b 缺省与 false 都不遮罩')
+    : bad(`31b 遮罩默认值不对：不写=${a && a.mask} false=${b && b.mask}`);
+}
+
+// 31c 遮罩**不改几何**（E86）：四坐标与不写时逐项相同
+{
+  const a = s31Box(''), b = s31Box(', mask: true');
+  const same = a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+  same
+    ? ok(`31c mask 不改几何：(${b.x},${b.y},${b.w},${b.h})`)
+    : bad(`31c mask 动了几何：不写=(${a && a.x},${a && a.y},${a && a.w},${a && a.h}) mask=(${b && b.x},${b && b.y},${b && b.w},${b && b.h})`);
+}
+
+// 31d 非 Dialog 写 `mask` 仍被闸门拒（本段零改动，这条是防「顺手放宽闸门」）
+{
+  const r = s31Render([
+    'Column { id: "root" }',
+    'Text { id: "t", parent_id: "root", text: "x", mask: true }',
+  ].join('\n'));
+  const hit = r.diags.some((d) => d.code === 'E1a' && String(d.msg).includes('mask'));
+  hit ? ok('31d 非 Dialog 写 mask 被拒（E1a）') : bad(`31d 闸门漏了：${JSON.stringify(r.diags)}`);
+}
+
+// 31e `mask: 1` / `mask: yes` 仍被闸门拒（E1b）
+{
+  const bads = [', mask: 1', ', mask: yes'].filter((e) => {
+    const r = s31Render(s31Doc(e));
+    return r.rejected === 1 && r.diags.some((d) => d.code === 'E1b' && String(d.msg).includes('mask'));
+  });
+  bads.length === 2 ? ok('31e 非 bool 的 mask 被拒（E1b ×2）') : bad(`31e 只拒了 ${bads.length}/2`);
+}
+
+// 31f 语料 `05_dialog` 的 confirm 带遮罩，且**全屏只有它一个**
+{
+  const c = s31Render(JSON.parse(lumen_corpus()).find((s) => s.name === '05_dialog').source);
+  const on = c.boxes.filter((b) => b.mask === true).map((b) => b.id);
+  on.length === 1 && on[0] === 'confirm'
+    ? ok('31f 语料 confirm 带遮罩，且全屏唯一（不叠 alpha）')
+    : bad(`31f 语料遮罩不对：${JSON.stringify(on)}`);
+}
+
+// 31g E93 源码审计：canvas 侧必须是「parent 链可达性分趟」，不许在 Dialog 分支里就地铺。
+//     为什么必须审源码：像素判据只能证明「画了」，证明不了「怎么决定画在哪」——
+//     靠盒序的实现同样能画出正确的 05_dialog，只是遇到非末位 Dialog 就漏。
+{
+  const js = readFileSync(join(root, 'assets/render', 'lumen_canvas.js'), 'utf8');
+  const hasSplit = /function maskSplit\s*\(/.test(js);
+  const walksParent = /p\s*=\s*a\.parent|b\.parent/.test(js);
+  // Dialog 分支里不许出现 fillRect/rgba：那是「就地铺一层」的写法
+  const i = js.indexOf("case 'Dialog':");
+  const j = i >= 0 ? js.indexOf('case ', i + 6) : -1;
+  const branch = i >= 0 ? js.slice(i, j > i ? j : i + 400) : '';
+  const inBranch = /fillRect|rgba|MASK_FILL/.test(branch);
+  const py = readFileSync(join(root, 'tools', 'paint_layout.py'), 'utf8');
+  const pySplit = /def mask_split\s*\(/.test(py);
+  const pyBlend = /Image\.blend\([\s\S]{0,200}?MASK_ALPHA/.test(py);
+  hasSplit && walksParent && !inBranch && pySplit && pyBlend
+    ? ok('31g E93 分趟：两侧都按 parent 链分趟，Dialog 分支里没有就地铺遮罩')
+    : bad(`31g E93 分趟不合规：js分趟=${hasSplit} 走parent=${walksParent} Dialog分支就地铺=${inBranch} py分趟=${pySplit} py blend=${pyBlend}`);
+}
+
+// 31h 两侧遮罩常量必须逐值对齐（E87 的同精神：同一件事只有一处值）。
+//     为什么单独一条：像素判据只能证明「有东西变暗了」——两侧各自取不同的 alpha 或颜色，
+//     Pillow 侧的判据照样绿（它只看自己那张图），于是「两个后端一致」就变成了巧合。
+{
+  const js = readFileSync(join(root, 'assets/render', 'lumen_canvas.js'), 'utf8');
+  const py = readFileSync(join(root, 'tools', 'paint_layout.py'), 'utf8');
+  const mj = js.match(/MASK_FILL\s*=\s*'rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)'/);
+  const mp = py.match(/MASK_INK\s*=\s*\((\d+),\s*(\d+),\s*(\d+)\)/);
+  const ma = py.match(/MASK_ALPHA\s*=\s*([\d.]+)/);
+  const okAll = !!mj && !!mp && !!ma
+    && mj[1] === mp[1] && mj[2] === mp[2] && mj[3] === mp[3]
+    && parseFloat(mj[4]) === parseFloat(ma[1]);
+  okAll
+    ? ok(`31h 遮罩常量两侧同值：rgb(${mj[1]},${mj[2]},${mj[3]}) alpha=${mj[4]}`)
+    : bad(`31h 遮罩常量不一致：js=${JSON.stringify(mj && mj.slice(1))} py_ink=${JSON.stringify(mp && mp.slice(1))} py_alpha=${ma && ma[1]}`);
+}
+
+// 31i **行为判据**（不是源码审计）：把 canvas 的 `maskSplit` 直接加载进 node，
+//     喂一组刻意构造的盒表，断言分组。这是全段唯一能区分「分趟实现对了」与
+//     「分趟写成了只看一层 / 只看自己」的判据——源码审计（31g）只能看到语法还在。
+//     盒表刻意含：遮罩 Dialog、它的直接子、它的 depth=2 后代、一个**不相关的兄弟**
+//     （兄弟必须留在遮罩下那一组里，否则遮罩就没盖到它）。
+{
+  const fakeWin = {};
+  new Function('window', readFileSync(join(root, 'assets/render', 'lumen_canvas.js'), 'utf8'))(fakeWin);
+  const ms = fakeWin.LumenCanvas && fakeWin.LumenCanvas.maskSplit;
+  let res = 'LumenCanvas.maskSplit 没导出';
+  let good = false;
+  if (typeof ms === 'function') {
+    const boxes = [
+      { id: 'root', kind: 'Column', parent: '', x: 0, y: 0, w: 360, h: 300, mask: false, vis: true },
+      { id: 'bg', kind: 'Text', parent: 'root', x: 8, y: 8, w: 100, h: 20, mask: false, vis: true },
+      { id: 'dlg', kind: 'Dialog', parent: 'root', x: 40, y: 60, w: 240, h: 160, mask: true, vis: true },
+      { id: 'sub', kind: 'Column', parent: 'dlg', x: 56, y: 96, w: 200, h: 100, mask: false, vis: true },
+      { id: 'deep', kind: 'Text', parent: 'sub', x: 60, y: 110, w: 120, h: 20, mask: false, vis: true },
+      { id: 'sib', kind: 'Text', parent: 'root', x: 8, y: 260, w: 100, h: 20, mask: false, vis: true },
+    ];
+    const r = ms(boxes);
+    const outerIds = r ? r.outer.map((b) => b.id) : [];
+    const innerIds = r ? r.inner.map((b) => b.id) : [];
+    good = !!r
+      && outerIds.join(',') === 'root,bg,sib'
+      && innerIds.join(',') === 'dlg,sub,deep';
+    res = `outer=[${outerIds}] inner=[${innerIds}]`;
+  }
+  good
+    ? ok(`31i 分趟行为：${res}（兄弟留在遮罩下、depth=2 后代浮在遮罩上）`)
+    : bad(`31i 分趟行为不对：${res}`);
+}
+
+// 31j 没有遮罩时 `maskSplit` 必须返回 null（否则单趟路径被绕过，既有像素会变）。
+{
+  const fakeWin = {};
+  new Function('window', readFileSync(join(root, 'assets/render', 'lumen_canvas.js'), 'utf8'))(fakeWin);
+  const ms = fakeWin.LumenCanvas.maskSplit;
+  const none = ms([{ id: 'a', kind: 'Text', parent: '', x: 0, y: 0, w: 10, h: 10, mask: false, vis: true }]);
+  none === null ? ok('31j 无遮罩时返回 null（单趟路径不变）') : bad(`31j 无遮罩仍分趟：${JSON.stringify(none)}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

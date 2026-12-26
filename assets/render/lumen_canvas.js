@@ -13,7 +13,12 @@
         // M2-J 禁用态：三种灰度，不看 tone
         DIS_BG = '#f1f5f9', DIS_INK = '#94a3b8', DIS_LINE = '#cbd5e1',
         // M2-R：次级文本（ListTile 的副行与尾随）。(107,114,128) 与 Pillow 侧同值。
-        MUTED_INK = '#6b7280';
+        MUTED_INK = '#6b7280',
+        // M2-W：`Dialog.mask` 的遮罩。色 = INK (17,24,39)，透明度 0.45 ——
+        // Pillow 侧 `Image.blend(..., (17,24,39), 0.45)` 是同一件事的两个写法。
+        // 0.45 不是审美：白底 (248,250,252) 混完约 (144,148,159)，与底色差 104，
+        // 远大于 check_paint 的 NEAR_TOL=26，所以像素判据能精确判而不是 near 判。
+        MASK_FILL = 'rgba(17,24,39,0.45)';
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   function rr(ctx, x, y, w, h, r, fill, stroke) {
@@ -246,6 +251,30 @@
     ctx.restore();
   }
 
+  // M2-W：整屏级遮罩的分趟（E93）。
+  // **不许**在 `case 'Dialog'` 里就地铺一层——那会隐式依赖「Dialog 之后没有非后代盒」
+  // 这个盒序事实，而盒序是布局核的实现细节、契约里没有。这里改成沿 `parent` 链
+  // 上溯到根判可达性：凡祖先里有遮罩 Dialog 的盒，都属于「盖在遮罩之上」的那一趟。
+  // 返回 null = 本屏没有遮罩，调用方走原来的单趟（既有像素逐字节不变）。
+  function maskSplit(boxes) {
+    const ids = new Set(boxes.filter(b => b.mask === true && b.vis !== false).map(b => b.id));
+    if (!ids.size) return null;
+    const idx = CLIP_INDEX || new Map(boxes.map(b => [b.id, b]));
+    const under = (b) => {
+      let p = b.parent, guard = 0;
+      while (p && guard++ < 64) {
+        if (ids.has(p)) return true;
+        const a = idx.get(p);
+        if (!a) return false;
+        p = a.parent;
+      }
+      return false;
+    };
+    const outer = [], inner = [];
+    boxes.forEach(b => { (ids.has(b.id) || under(b) ? inner : outer).push(b); });
+    return { outer, inner };
+  }
+
   function figure(doc) {
     const boxes = doc.boxes;
     const W = Math.max(...boxes.map(b => b.x + b.w), 1);
@@ -256,7 +285,17 @@
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
     CLIP_INDEX = new Map(boxes.map(b => [b.id, b]));
-    boxes.forEach(b => drawBox(ctx, b));
+    const split = maskSplit(boxes);
+    if (!split) {
+      boxes.forEach(b => drawBox(ctx, b));
+    } else {
+      split.outer.forEach(b => drawBox(ctx, b));
+      // 同屏多个遮罩只铺一次、不叠 alpha（规格卡 §3.4）：两次 blend 会得到 0.70，
+      // 而「叠几层」在契约里还没定义，先定成一层，两个后端才不会各算各的。
+      ctx.fillStyle = MASK_FILL;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      split.inner.forEach(b => drawBox(ctx, b));
+    }
     CLIP_INDEX = null;
     const vis = boxes.filter(b => b.vis === false).length;
     const fig = document.createElement('figure');
@@ -306,7 +345,9 @@
     return { total, passes: passes2, ms, perScreen: ms / docs.length, quantized: total < 2 };
   }
 
-  window.LumenCanvas = { mount, drawBox, bench };
+  // M2-W：`maskSplit` 也导出——它是唯一「不靠像素也判得了」的纯函数，
+  // check_api 的 31i 直接拿它喂盒表验分组（源码审计只能看到语法，看不到语义）。
+  window.LumenCanvas = { mount, drawBox, bench, maskSplit };
 })();
 
 

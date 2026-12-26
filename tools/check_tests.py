@@ -21,7 +21,7 @@ PROBE = ROOT / "probe" / "lumen-moon"
 FORCED_PACKAGES = {
     "walkzzz/lumen-moon/cmd/api": 72,
 }
-DEFAULT_MIN_TESTS = 231
+DEFAULT_MIN_TESTS = 240
 
 TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
 

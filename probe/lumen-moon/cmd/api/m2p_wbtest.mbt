@@ -76,8 +76,8 @@ test "A42 非 Slider 恒 0 且真语料零污染" {
     "ProgressBar { id: \"p\", parent_id: \"root\", value: 40, total: 100 }",
   ].join("\n")
   let g = lumen_render(src)
-  assert_eq(count_of(g, "\"frac\":0}"), 4)
-  assert_eq(count_of(g, "\"frac\":4"), 0)
+  assert_eq(m2w_field_count(g, "frac", "0"), 4)
+  assert_eq(m2w_field_count(g, "frac", "4"), 0)
   let mut screens = 0
   for pair in @lib.corpus() {
     let mut src2 = ""
@@ -91,7 +91,7 @@ test "A42 非 Slider 恒 0 且真语料零污染" {
     }
     let doc = lumen_render(src2)
     let boxes = count_of(doc, "\"kind\":\"")
-    let zero = count_of(doc, "\"frac\":0}")
+    let zero = m2w_field_count(doc, "frac", "0")
     assert_true(boxes > 0)
     assert_eq(zero, boxes)
     screens = screens + 1
@@ -121,5 +121,5 @@ test "A43 frac 与 prog 互不污染" {
   assert_eq(box_field(a, "s", "h"), box_field(b, "s", "h"))
   // 差异键恰好 {frac, prog?}——prog 都是 0 所以只差 frac；用整串比较兜住「多改了什么」
   assert_true(a != b)
-  assert_eq(count_of(b, "\"frac\":900}"), 1)
+  assert_eq(m2w_field_count(b, "frac", "900"), 1)
 }

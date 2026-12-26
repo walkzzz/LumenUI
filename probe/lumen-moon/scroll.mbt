@@ -166,6 +166,7 @@ fn copy_box(b : Box, y : Int) -> Box {
     on: b.on,
     prog: b.prog,
     frac: b.frac,
+      mask: b.mask,
   }
 }
 
@@ -199,6 +200,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
     on: b.on,
     prog: b.prog,
     frac: b.frac,
+      mask: b.mask,
   }
 }
 

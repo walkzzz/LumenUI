@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-W Dialog.mask 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1200px; }
+  #grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-W · <code>Dialog.mask</code> 真画一层遮罩，且<b>深度后代也浮在上面</b></h1>
+<p class="sub">六格对照。第 1 格不写 <code>mask</code>（屏上无遮罩）、第 2 格 <code>mask: true</code>（背景变暗、对话框仍纯白）、第 3 格在对话框里再套一层容器（<code>depth=2</code> 的后代必须浮在遮罩之上）、第 4 格在 Dialog 之后放一个兄弟（遮罩必须漏不掉它——靠盒序的实现会在这一格画错）、第 5 格是真实语料 <code>05_dialog</code>（它本来就写着 <code>mask: true</code>，本段接通后整屏变暗）、第 6 格是嵌套遮罩（同屏两个 <code>mask</code> 只铺一次，不叠 alpha）。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const base = [
+    'Column { id: "root", spacing: 8, padding: 14 }',
+    'Text { id: "t1", parent_id: "root", text: "背景：这是一段普通内容", size: 14 }',
+    'Text { id: "t2", parent_id: "root", text: "背景：第二行", size: 14 }',
+  ];
+  const dlgNoMask = [
+    'Dialog { id: "d", parent_id: "root", title: "确认删除？" }',
+    'Text { id: "body", parent_id: "d", text: "操作不可撤销", size: 14 }',
+  ];
+  const dlgMask = [
+    'Dialog { id: "d", parent_id: "root", title: "确认删除？", mask: true }',
+    'Text { id: "body", parent_id: "d", text: "操作不可撤销", size: 14 }',
+  ];
+
+  const cases = [];
+
+  // 1 不写 mask
+  cases.push(['① 不写 mask — 无遮罩', base.concat(dlgNoMask).join('\n')]);
+
+  // 2 mask: true
+  cases.push(['② mask: true — 背景变暗', base.concat(dlgMask).join('\n')]);
+
+  // 3 depth=2 后代
+  cases.push(['③ 对话框内套一层（depth=2 后代）', base.concat([
+    'Dialog { id: "d", parent_id: "root", title: "确认删除？", mask: true }',
+    'Column { id: "in", parent_id: "d", spacing: 4 }',
+    'Text { id: "l1", parent_id: "in", text: "深两层也要浮在遮罩上", size: 13 }',
+    'Text { id: "l2", parent_id: "in", text: "第二行", size: 13 }',
+  ]).join('\n')]);
+
+  // 4 Dialog 之后还有兄弟
+  cases.push(['④ Dialog 之后的兄弟 — 必须也被盖住', base.concat([
+    'Dialog { id: "d", parent_id: "root", title: "确认删除？", mask: true }',
+    'Text { id: "body", parent_id: "d", text: "操作不可撤销", size: 14 }',
+    'Text { id: "after", parent_id: "root", text: "我是 Dialog 之后的兄弟", size: 14 }',
+  ]).join('\n')]);
+
+  // 5 真实语料
+  const corpus = JSON.parse(window.lumen_corpus());
+  const s5 = corpus.find((s) => s.name === '05_dialog');
+  cases.push(['⑤ 真实语料 05_dialog — 本来就写了 mask', s5.source]);
+
+  // 6 嵌套两个遮罩
+  cases.push(['⑥ 同屏两个遮罩 — 只铺一次', base.concat([
+    'Dialog { id: "d1", parent_id: "root", title: "第一层", mask: true }',
+    'Dialog { id: "d2", parent_id: "d1", title: "第二层", mask: true }',
+    'Text { id: "body", parent_id: "d2", text: "不叠 alpha", size: 13 }',
+  ]).join('\n')]);
+
+  const screens = [], lines = [];
+  let boxes = 0, rejected = 0, masked = 0;
+  for (const [name, src] of cases) {
+    const d = JSON.parse(window.lumen_render(src));
+    boxes += d.boxes.length;
+    rejected += d.rejected;
+    masked += d.boxes.filter((b) => b.mask).length;
+    screens.push({ screen: name, boxes: d.boxes });
+    if (d.rejected) for (const g of d.diags) lines.push(name + '  →  ' + g.code + '  ' + g.msg);
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.unshift('');
+  lines.unshift('屏数 ' + cases.length + ' · 盒合计 ' + boxes + ' · 拒绝 ' + rejected
+    + ' · 带遮罩的盒 ' + masked + ' · API ' + window.lumen_version());
+  lines.splice(1, 0, '盒字段 28 个（mask 是第 28）；遮罩色 #111827 / alpha 0.45，与 Pillow 侧 Image.blend 同值');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

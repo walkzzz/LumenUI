@@ -1324,6 +1324,15 @@
       "status": "closed",
       "resolution": "规则：BASE 基线须满足同组件跨字段约束（Tabs 带 count:32 让 active 两候选都合法）。回归：审计 REJECT 0、VISION 56、BLIND 9；检查器 check_ledger RESULT OK",
       "closed_at": "2026-12-26T15:26:24Z"
+    },
+    {
+      "severity": "major",
+      "stage": "RETRO",
+      "summary": "台账 found_phase 错标：D56（M2-S 用删功能补覆盖率，VERIFY 阶段发现）被写成 post-release，让 e 从 0 变成 0.011、H 从 0.3626 掉到 0.3469——一个字符串字段动了 4.4% 的权重；项目从未上线",
+      "target": "project",
+      "found_at": "2026-12-26T15:37:08Z",
+      "found_phase": "pre-release",
+      "detail": "# D76：台账 `found_phase` 错标，让 `H` 凭空掉了 0.0155\n\n## 现象\n\nM2-Z 收口时 `.csiv/metrics.json` 末条：\n\n```\nH = 0.3469 healthy   p=1.0  c=1.0  d=4.91(carried)  e=0.011  tau=0.2848\nnormalized: p=1.0  c=1.0  d=0.491  e=0.055  tau=0.003956\nweightsUsed: p=0.1667  c=0.2778  d=0.1667  e=0.2778  tau=0.1111\n```\n\n而 M2-Q 收口时 `e = 0`、`H = 0.3626`。中间四段 `H` 一直是 0.3626，到 M2-R 之后开始掉。\n\n`e` 从 0 变成 0.011，意味着 91 条可判记录里有 1 条被标成 `post-release`（上线后才发现）。\n**但本项目从未上线**（R1 未解除、无发布记录、`docs/准立项书` 里 kill 条件还在等拍板）。\n\n## 定位\n\n```\n$objs | Where { $_.found_phase -eq 'post-release' }\n→ 1 条：severity=major  stage=VERIFY  status=closed\n  summary: M2-S 用删功能补覆盖率：named_ink 删掉 primary 映射后 Named(\"primary\") 静默等价于没写…\n  found_at: 2026-12-26T12:58:11Z\n  closed_at: 2026-12-26T13:10:03Z\n```\n\n这是 **D56**（M2-S 为了把覆盖率从 0.806 提到 0.9623，删掉 `named_ink` 里四条语义色映射）。\n它在 `VERIFY` 阶段被发现（M2-U 收官后重跑全量审计时），修在 M2-V，**全程在 pre-release 内部**。\n\n## 根因\n\n1. `记录问题.py` 的 `found_phase` **只在显式设 `CSIV_FOUND_AT` 时写入**，且合法值里同时存在\n   `pre-release` 与 `post-release`，填错既不报错也无校验。\n2. 下游 `度量.py` 把 `post-release` **无条件当「逃逸」计入 `e` 的分子**，\n   没有「项目是否上线」这个前提检查 —— 于是 `post-release` 成了一个可以被误填出来的值。\n3. `found_phase` 的权重链路极短：一个字符串 → `e` → `ê = e/0.2` → 权重 0.2778 → `H`。\n   **改一个字符串，`H` 动 0.0155（4.4% 的权重）。**\n\n## 代价量化\n\n```\nΔH = -0.2778 × (0.011 / 0.2) = -0.2778 × 0.055 = -0.01528\n```\n\n即 `H` 从 0.3626 掉到 0.3469 **全部**来自这一条错标（`d`/`p`/`c` 三段没动，`τ` 项只有 4e-4 量级）。\n\n## 处置（本轮）\n\n**不改已提交观测**——与 `p` 口径纠偏时的处置一致（保留原始值 + 标断，改历史等于篡改原始观测）：\n\n- 在本条 detail 与 `设计概要.md` §10.1 / §13W.9 / §11 三处标注「`e=0.011` 是错标，回填后应 ≈0.3622」；\n- 本条记为 open，作为**下一轮回填 `found_phase` 并重算 `度量.py`** 的待办。\n\n## 沉淀判据（方向）\n\n**项目未上线时 `e` 必须恒为 0；`post-release` 出现即报红。**\n`e` 的分母里不该存在「不可能发生的阶段」——一个指标的分母如果允许不可能的值进入，\n它就不再是「逃逸率」，而是「字段填写正确率」的补数。\n\n同族：D29（`found_phase` 被 `事后复盘.py` 抹掉）、D31（`at` 字段根本不存在，τ 结构性不可测）。\n三条合起来是一条教训：**台账的元字段（`at`/`found_at`/`found_phase`/`closed_at`）是度量链的输入，\n它们必须被当代码一样校验，不能当注释一样随手填。**\n"
     }
   ]
 }

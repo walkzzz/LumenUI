@@ -1,0 +1,5 @@
+{
+  "p": 1.0,
+  "tau": 0.014,
+  "note": "M2-Q（Slider 拖动：drag 段 → 比例反解 + step 吸附，API 1.19.0）。p 按度量.py 正统口径（通过÷执行）：moon test 178/178 + cmd/api 72/72 = 250/250 → 1.0。起点实验 exp_m2q.mjs / exp_m2q_b.mjs：点 Slider 完全不产生动作（五种坐标 state 恒空）、drag 段被当未知段原样透传、step 字段存在且闸门管（E1b）但对 frac 零影响、value 段能改 frac、重复段先到者赢、未知段追加在尾部。设计拍板：drag=id:frac 与 scroll 完整同构（不用 @，~N 转义是 value 段文本专用），frac 是盒内千分比（几何归宿主、语义归库），比例→值的三件事（min/max 反解、step 吸附、钳位）全在 with_drag，drag 存在即覆盖同 id 的 value。先红：m2q_wbtest.mbt 首次编译报 5 条 error，全部是「with_drag 未定义」「UiState 无 drag 字段」——纯结构缺失构成的先红。实现后 176/176 一次全绿（A50-A56 七条全中）。收尾：moon test 178/178、cmd/api 72/72、check_tests 基线 178/72、check_api 129 项 RESULT OK（新增 25a-25k 十一条）、check_paint 37 项红 0（新增 sl_snap 两项吸附态像素）、11 屏 96 盒 0 拒绝、pages=3 errors=0、gate.py 8 道全绿。变异 mut_m2q.py 八处首跑全 CAUGHT（MUT-1 25b、MUT-2/3 25c、MUT-4 25d、MUT-5 25k、MUT-6 25g、MUT-7 25f、MUT-8 25h）——M2-P 之后第一次变异首跑 8/8。c=1.0（47/47 可测新增行；515 新增行里 468 行落在采不到的位置）。两件记账：① check_api 22f/24f 硬写版本号 1.18.0，bump 后两处红而代码正确（M2-O 只修了 21f，坏味道搬进了注释），已改读契约 + 新增 25f 三来源比对；② 25h 第一版判据判不出解析期钳位（目标实现与兜底实现都满足同一断言，MUT-8 会 MISS），已加回包 state 文本断言。另删了一段不可执行代码：with_drag 的 cand < lo 分支（off>=0、snapped>=0 下恒不成立），删后 coverage 由 46/49 升到 47/47。"
+}

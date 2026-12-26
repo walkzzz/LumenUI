@@ -1037,9 +1037,9 @@ for (const c of corpus) {
     : bad(`21e 真语料被本段污染：${JSON.stringify([eBad, eBoxes, eOff.slice(0, 6), eDis.slice(0, 6)])}`);
 
   // 21f 版本一致：render 回包的 version 必须等于契约 apiVersion。
-  //     这里**读契约比**、不硬写版本号——硬写的守卫在 24f（最新一段，
-  //     写死了 1.18.0 并同时比对契约）。老段落跟着契约走，免得每段 bump 都要改 N 处。
-  //     且 state 段的顺序是 hidden→selected→checked→disabled→scroll→value。
+  //     这里**读契约比**、不硬写版本号。M2-Q 顺手把 22f/24f 的硬写也清了——
+  //     硬写守卫每 bump 一次要改 N 处，漏改的代价是「门禁红但代码对」。
+  //     且 state 段的顺序是 hidden→selected→checked→disabled→scroll→value→drag。
   const vR = JSON.parse(lumen_render([
     'Column { id: "root", spacing: 8, padding: 12 }',
     'Checkbox { id: "cb", parent_id: "root", label: "甲", checked: true }',
@@ -1152,9 +1152,12 @@ const pSrc = (v, t) =>
 {
   const doc = lumen_render(pSrc(50, 100));
   const tailOk = /"on":(true|false),"prog":\d+,"frac":\d+\}/.test(doc);
-  const vOk = JSON.parse(doc).version === '1.18.0';
+  // M2-Q：**不再硬写版本号**。硬写的守卫每 bump 一次就要改一处，
+  // 漏改的代价是「门禁红但代码对」——比不写守卫更坏。版本一致性由「runtime == 契约」表达。
+  const vCtr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8')).apiVersion;
+  const vOk = JSON.parse(doc).version === vCtr;
   tailOk && vOk
-    ? ok(`22f 字段序与版本：prog 在 on 之后、frac 在 prog 之后收尾；version=1.18.0`)
+    ? ok(`22f 字段序与版本：prog 在 on 之后、frac 在 prog 之后收尾；version=${vCtr} == 契约`)
     : bad(`22f 字段序或版本不对：${JSON.stringify([tailOk, vOk])}`);
 }
 
@@ -1448,13 +1451,13 @@ const fOf = (v, lo, hi) => (hi <= lo ? 0 : v <= lo ? 0 : v >= hi ? 1000 : Math.r
     : bad(`24e 缺省与 schema default 漂移：schema=${JSON.stringify(dflt)} 期望=[${exp0},${exp50}] 实得=[${got0},${got50}]`);
 }
 
-// 24f 字段序与版本：`frac` 紧跟 `prog` 且是盒的最后一个字段；version 与契约一致。
+// 24f 字段序与版本：`frac` 紧跟 `prog` 且是盒的最后一个字段；version 与契约一致（读契约，不硬写）。
 {
   const doc = lumen_render(sSrc(', value: 50'));
   const tailOk = /"on":(true|false),"prog":\d+,"frac":\d+\}/.test(doc);
   const vDoc = JSON.parse(doc).version;
   const vCtr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8')).apiVersion;
-  tailOk && vDoc === '1.18.0' && vDoc === vCtr
+  tailOk && vDoc === vCtr
     ? ok(`24f 字段序与版本：frac 紧随 prog 收尾；version=${vDoc} == 契约`)
     : bad(`24f 字段序或版本不对：${JSON.stringify([tailOk, vDoc, vCtr])}`);
 }
@@ -1523,6 +1526,160 @@ const fOf = (v, lo, hi) => (hi <= lo ? 0 : v <= lo ? 0 : v >= hi ? 1000 : Math.r
   readOk && hardOk
     ? ok('24j canvas 侧 Slider 读 b.frac，且不再写死 x + w / 2（源码审计）')
     : bad(`24j canvas 侧 Slider 仍写死：read=${readOk} noHardcode=${hardOk}；体=${body.replace(/\s+/g, ' ').slice(0, 140)}`);
+}
+
+// ---------------- 25 M2-Q：Slider 拖动（drag 段 → 刻度值反解） ----------------
+// `drag` 不是动词，是**状态段**：宿主手里有盒表，把指针位置折成「盒内千分比」写进 state，
+// 库再反解成刻度值（min/max 反解 → step 吸附 → 钳位）。边界切在「几何归宿主、语义归库」（E80）。
+//
+// 这一段要钉七件事：
+// ① 只改 `frac`、不动几何（拖动是值的变化，不是布局输入）；
+// ② `step` 吸附**可见**——输入比例与最终 `frac` 允许不相等（E81）；
+// ③ `min/max` 真参与反解；④ 缺省 `step=1` 与 schema `default` 一致（E75 第三载体）；
+// ⑤ `drag` 覆盖 `value`（段序 value→drag）；⑥ 越界钳在解析期；⑦ 非 Slider 无效但段保留。
+const dragOf = (src, state) => fracOf(lumen_dispatch(src, state, -1, -1));
+
+// 25a 控制变量：只改 drag 的比例，差异键集合恰好 ["frac"]。
+{
+  const a = boxOf(lumen_dispatch(sSrc(', value: 50'), 'drag=t:200', -1, -1), 't');
+  const b = boxOf(lumen_dispatch(sSrc(', value: 50'), 'drag=t:600', -1, -1), 't');
+  if (!a || !b) {
+    bad('25a 目标盒 t 不存在：本段判据失效');
+  } else {
+    const diff = Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+    diff.length === 1 && diff[0] === 'frac' && a.frac === 200 && b.frac === 600
+      ? ok(`25a 控制变量：只改 drag 比例，差异键恰好 ["frac"]（${a.frac} vs ${b.frac}）`)
+      : bad(`25a 差异键或值不对：${JSON.stringify([diff, a.frac, b.frac])}`);
+  }
+}
+
+// 25b 比例直通（step 缺省 1）：缺省单调下比例应原样回来——但那是**算出来的相等**，
+//     不是恒等搬运；25c 的吸附会证明这一点。
+{
+  const got = [0, 250, 500, 1000].map((f) => dragOf(sSrc(', value: 50'), `drag=t:${f}`));
+  JSON.stringify(got) === JSON.stringify([0, 250, 500, 1000])
+    ? ok(`25b drag 比例直通（step=1）：0/250/500/1000 → ${JSON.stringify(got)}`)
+    : bad(`25b 比例直通不对：${JSON.stringify(got)}`);
+}
+
+// 25c step 吸附必须可见（E81）：输入 720 得 700、730 得 750、724 得 700（不是 720）。
+//     任何「把输入比例原样写进 frac」的实现都会在 720/step5 这一行红。
+{
+  const src5 = sSrc(', value: 50, step: 5');
+  const got = [720, 730, 724, 0, 1000].map((f) => dragOf(src5, `drag=t:${f}`));
+  const src10 = sSrc(', value: 50, step: 10');
+  const got10 = [720, 780].map((f) => dragOf(src10, `drag=t:${f}`));
+  const snapVisible = got[0] !== 720 && got[1] !== 730 && got[2] !== 724;
+  JSON.stringify(got) === JSON.stringify([700, 750, 700, 0, 1000]) &&
+  JSON.stringify(got10) === JSON.stringify([700, 800]) &&
+  snapVisible
+    ? ok(`25c step 吸附可见：step5 720→700、730→750、724→700；step10 720→700、780→800`)
+    : bad(`25c 吸附不对或不可见：got=${JSON.stringify(got)} got10=${JSON.stringify(got10)} visible=${snapVisible}`);
+}
+
+// 25d min/max 真参与反解：[0,200]@685 → 137 → 685；[10,20] step3 @500 → 15 → 吸附 16 → 600。
+{
+  const got = [
+    dragOf(sSrc(', value: 0, min: 0, max: 200'), 'drag=t:685'),
+    dragOf(sSrc(', value: 10, min: 10, max: 20, step: 3'), 'drag=t:500'),
+  ];
+  JSON.stringify(got) === JSON.stringify([685, 600])
+    ? ok(`25d min/max 反解：[0,200]@685→685、[10,20]step3@500→600（吸附到 16）`)
+    : bad(`25d min/max 没参与：${JSON.stringify(got)}`);
+}
+
+// 25e 缺省对齐 schema `default`（E75 的第三个载体）：`step` 不写必须与 `step: 1` 逐字节同盒。
+{
+  const sc = JSON.parse(readFileSync(join(root, 'schema', 'lumen-schema.json'), 'utf8'));
+  const sl = sc.components.find((c) => c.name === 'Slider');
+  const dflt = Object.fromEntries(
+    sl.fields.filter((f) => f.default !== undefined).map((f) => [f.name, f.default]),
+  );
+  const a = boxOf(lumen_dispatch(sSrc(', value: 50'), 'drag=t:720', -1, -1), 't');
+  const b = boxOf(lumen_dispatch(sSrc(', value: 50, step: 1'), 'drag=t:720', -1, -1), 't');
+  const same = a && b && JSON.stringify(a) === JSON.stringify(b);
+  dflt.step === 1 && dflt.min === 0 && dflt.max === 100 && same && a.frac === 720
+    ? ok(`25e 缺省对齐 schema：step=${dflt.step} min=${dflt.min} max=${dflt.max}，不写 step 与 step:1 逐字节同盒`)
+    : bad(`25e 缺省漂移或不同盒：dflt=${JSON.stringify(dflt)} same=${same} frac=${a && a.frac}`);
+}
+
+// 25f 段序 + 版本：`drag` 排在 `value` 之后、`unknown` 之前；版本**三个来源**必须一致——
+//     runtime `lumen_version()`、契约 `apiVersion`、源码常量 `API_VERSION`。
+//     只比前两个是同义反复（runtime 就返回常量），加上源码文本比对才能抓「改了常量忘了改契约」
+//     （本次实测就有：契约 bump 到 1.19.0 而 22f/24f 还硬写 1.18.0，门禁先红在别处）。
+{
+  const st = lumen_dispatch(sSrc(', value: 50'), 'drag=t:720;foo=bar;value=x:1', -1, -1);
+  const s = JSON.parse(st).state;
+  const orderOk = /value=x:1;drag=t:720;foo=bar$/.test(s);
+  const vCtr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8')).apiVersion;
+  const vOk = lumen_version() === vCtr;
+  const apiSrc = readFileSync(join(root, 'probe', 'lumen-moon', 'cmd', 'api', 'api.mbt'), 'utf8');
+  const mm = apiSrc.match(/const API_VERSION\s*:\s*String\s*=\s*"([^"]+)"/);
+  const srcOk = !!mm && mm[1] === vCtr;
+  orderOk && vOk && srcOk
+    ? ok(`25f 段序与版本：state="${s}"；runtime/契约/源码常量三处一致 = ${vCtr}`)
+    : bad(`25f 段序或版本不对：state="${s}" order=${orderOk} runtime=${lumen_version()} 契约=${vCtr} 源码=${mm && mm[1]}`);
+}
+
+// 25g drag 覆盖 value（段序 value→drag，两个书写方向都必须 drag 赢）。
+{
+  const got = [
+    dragOf(sSrc(', value: 50'), 'value=t:10;drag=t:720'),
+    dragOf(sSrc(', value: 50'), 'drag=t:720;value=t:10'),
+  ];
+  JSON.stringify(got) === JSON.stringify([720, 720])
+    ? ok(`25g drag 覆盖 value：两个书写方向都是 720（不是 100）`)
+    : bad(`25g 覆盖方向不对：${JSON.stringify(got)}`);
+}
+
+// 25h 越界钳在**解析期**：[0,1000]。断言分两层——
+//     frac 落在端点上（端到端行为），且**回包 state 里的数字已被规范化**（`-1` 写回成 `0`）。
+//     为什么第二层不可省：只判 frac 的话，「不钳位 + 靠后续钳位兜底」也绿——
+//     那等于允许库把宿主的野值原样吐回去，宿主自己看不见输入被纠正（与 scroll 段 `0 不写` 同理）。
+{
+  const j1 = JSON.parse(lumen_dispatch(sSrc(', value: 50'), 'drag=t:-1', -1, -1));
+  const j2 = JSON.parse(lumen_dispatch(sSrc(', value: 50'), 'drag=t:2000', -1, -1));
+  const f1 = (j1.boxes.find((b) => b.id === 't') || {}).frac;
+  const f2 = (j2.boxes.find((b) => b.id === 't') || {}).frac;
+  f1 === 0 && f2 === 1000 && j1.state === 'drag=t:0' && j2.state === 'drag=t:1000'
+    ? ok(`25h 越界钳在解析期：-1→frac 0 且 state 规范化成 drag=t:0，2000→1000`)
+    : bad(`25h 越界没钳或 state 未规范化：${JSON.stringify([f1, f2, j1.state, j2.state])}`);
+}
+
+// 25k 反解必须 half-up，不许截断：`min:0 max:3` + 50% → raw = 1.5 → 2 → frac 667。
+//     截断实现（`(frac*span)/1000`，丢掉 +500）会给 1 → 333。这条与 24h 同源（E79 的整数口径），
+//     但载体不同：24h 钉的是 `frac_of` 的除法，这条钉 `with_drag` 的反解。
+{
+  const got = dragOf(sSrc(', value: 0, min: 0, max: 3'), 'drag=t:500');
+  got === 667
+    ? ok(`25k 反解 half-up：min0 max3 @50% → 1.5 → 2 → frac 667（截断会给 333）`)
+    : bad(`25k 反解不是 half-up：frac=${got}（截断会得 333）`);
+}
+
+// 25i 非 Slider 无效但段保留：指向 Button / 不存在 id 的 drag 不改任何盒，且回包 state 里还在。
+{
+  const srcB = [
+    'Column { id: "root", spacing: 8, padding: 16 }',
+    'Button { id: "b", parent_id: "root", label: "x" }',
+    'Slider { id: "t", parent_id: "root", value: 50 }',
+  ].join('\n');
+  const j1 = JSON.parse(lumen_dispatch(srcB, 'drag=b:200', -1, -1));
+  const j2 = JSON.parse(lumen_dispatch(srcB, 'drag=zzz:200', -1, -1));
+  const f1 = (j1.boxes.find((b) => b.id === 't') || {}).frac;
+  const f2 = (j2.boxes.find((b) => b.id === 't') || {}).frac;
+  f1 === 500 && f2 === 500 && j1.state === 'drag=b:200' && j2.state === 'drag=zzz:200'
+    ? ok(`25i 非 Slider 无效且段保留：frac 仍 500，state 里 drag 原样在`)
+    : bad(`25i 非 Slider 被误改或被删：${JSON.stringify([f1, f2, j1.state, j2.state])}`);
+}
+
+// 25j 拖动只改值不改布局：x/y/w/h 逐字段相同（几何不能因为拖一下就变）。
+{
+  const a = boxOf(lumen_dispatch(sSrc(', value: 50'), 'drag=t:0', -1, -1), 't');
+  const b = boxOf(lumen_dispatch(sSrc(', value: 50'), 'drag=t:1000', -1, -1), 't');
+  const geo = (o) => JSON.stringify([o.x, o.y, o.w, o.h]);
+  a && b && geo(a) === geo(b) && a.frac !== b.frac
+    ? ok(`25j 拖动不动几何：两端 ${geo(a)} 相同，frac ${a.frac}≠${b.frac}`)
+    : bad(`25j 拖动改了布局：${geo(a)} vs ${geo(b)}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

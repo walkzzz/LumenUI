@@ -135,6 +135,16 @@ fn set_field(
 }
 
 ///|
+fn lookup_drag(drags : Array[(String, Int)], id : String) -> Int? {
+  for d in drags {
+    if d.0 == id {
+      return Some(d.1)
+    }
+  }
+  None
+}
+
+///|
 /// 状态注入：TextField 的 value 换状态值；带 `text_from` 的节点把文本换成被绑字段的当前值。
 ///
 /// 绑定口径分两种，别混：
@@ -170,6 +180,62 @@ pub fn with_values(nodes : Array[Node], values : Array[(String, String)]) -> Arr
           }
           fields = set_field(fields, "text", v)
         }
+      }
+    }
+    out.push({ kind: n.kind, id: n.id, parent: n.parent, fields })
+  }
+  out
+}
+
+///|
+/// M2-Q：拖动注入。把「盒内千分比」翻成**刻度值**再写回节点 `value`，
+/// 后续 `frac_of` 会重算出吸附后的比例——所以最终 `frac` 与输入比例允许不相等（E81）。
+///
+/// 三件事全在这里，因为只有这里同时握有「比例」和「组件的三个字段」：
+/// 1. `min/max` 反解：`raw = lo + round(frac * span / 1000)`；
+/// 2. `step` 吸附：`v = lo + round((raw - lo) / step) * step`；
+/// 3. 钳位：`[lo, hi]`。
+///
+/// 退化区间（`hi <= lo`）给 `lo`，与 `frac_of` 同口径——不许把 0 宽的量程当满格。
+/// 非 `Slider` 的条目**什么也不做**（但段仍留在状态里，库不替宿主删数据）。
+///
+/// **为什么是比例不是坐标**（E80）：坐标要几何才折得出值，而几何在布局之后、
+/// 状态解析在布局之前。宿主手里有盒表，算比例是纯几何；比例 → 值要 `min/max/step`，
+/// 那是组件语义。边界就切在这里——几何归宿主，语义归库（ADR-008 同一条线）。
+pub fn with_drag(nodes : Array[Node], drags : Array[(String, Int)]) -> Array[Node] {
+  if drags.length() == 0 {
+    return nodes
+  }
+  let out : Array[Node] = []
+  for n in nodes {
+    let mut fields = n.fields
+    if n.kind == "Slider" {
+      match lookup_drag(drags, n.id) {
+        Some(frac) => {
+          let lo = int_field(n.fields, "min", 0)
+          let hi = int_field(n.fields, "max", 100)
+          let step = int_field(n.fields, "step", 1)
+          let v = if hi <= lo {
+            lo
+          } else {
+            let span = hi - lo
+            let raw = lo + (frac * span + 500) / 1000
+            let off = raw - lo
+            let snapped = if step <= 1 { off } else { ((off + step / 2) / step) * step }
+            let cand = lo + snapped
+            // 只钳上界：`cand < lo` 不可能发生（`off >= 0`、`snapped >= 0`、`step >= 1`），
+            // 写一个永不执行的分支等于留一块没人能证明对的代码（与 `prog_of` 只钳上界同一条理由）。
+            // 上界**会**被踩到：吸附是向上取整，`min:0 max:10 step:6` + frac 1000 时
+            // raw=10 → snapped=12 → cand=12 > hi。
+            if cand > hi {
+              hi
+            } else {
+              cand
+            }
+          }
+          fields = set_field(fields, "value", v.to_string())
+        }
+        None => ()
       }
     }
     out.push({ kind: n.kind, id: n.id, parent: n.parent, fields })
@@ -220,6 +286,7 @@ pub fn apply_input(
         checked: st.checked,
         disabled: st.disabled,
         unknown: st.unknown,
+        drag: st.drag,
       }
       let hook = str_field(n.fields, "on_change")
       if hook == "" {
@@ -243,7 +310,7 @@ pub fn input(nodes : Array[Node], state : String, target : String, text : String
   let visible = filter_hidden(nodes, st0.hidden)
   let (handled, raw) = apply_input(visible, st0, target, text)
   let st = if handled { raw } else { st0 }
-  let base = layout_screen(with_values(visible, st.value))
+  let base = layout_screen(with_drag(with_values(visible, st.value), st.drag))
   let next : UiState = {
     hidden: st.hidden,
     selected: st.selected,
@@ -252,6 +319,7 @@ pub fn input(nodes : Array[Node], state : String, target : String, text : String
     checked: st.checked,
     disabled: st.disabled,
     unknown: st.unknown,
+        drag: st.drag,
   }
   let boxes = mark_view(apply_scroll(base, next.scroll), next.selected, next.checked, next.disabled)
   {

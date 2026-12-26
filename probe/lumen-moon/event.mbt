@@ -78,10 +78,30 @@ pub struct UiState {
   /// 这条链路在结构上无法表达——宿主改不了声明。这是 M2-G 修 `sel`、M2-L 修 `on` 之后同一个病第三次出现。
   /// **危险的默认**：这一段缺失 = 没有任何人被禁用 = 全可用。宿主必须把 render 回的 state 递回来。
   disabled : Array[String]
+  /// M2-Q：正在被拖的滑块（id → 盒内千分比 `[0,1000]`）。**瞬态**：
+  /// 宿主 pointermove 时反复写同一段、只改数字；抬手时把这段删掉就是「拖动结束」——
+  /// 不另设「dragend」事件，因为「段在不在」本身就够表达了。
+  ///
+  /// 它是 `value` 段的**上游**：存在时覆盖同 id 的 `value`。理由是精度——
+  /// 手指的位置是千分比，刻度值要经过 `step` 吸附才是值；拿吸附后的值反推位置会丢手指信息。
+  /// **危险面**：`drag` 与 `value` 可能不一致（宿主只改一个）。定死以 `drag` 为准，
+  /// 且 `with_drag` 每次都会把结果写回节点 `value`，所以「不一致」不会漏到绘制层。
+  drag : Array[(String, Int)]
   /// M2-L：不认识的段原样留着。库无权替宿主删他的数据——
   /// 宿主写了 `foo=bar`（或把 `checked` 拼错），库至少要让它在回包里还在，
   /// 宿主自己看得见。**这是弱诊断：靠自证，不靠报错**（强诊断要等 dispatchShape 加 diags）。
   unknown : Array[String]
+}
+
+///|
+/// 同一个 id 只收第一次出现的（与 `has_val`/`in_list` 同口径：先到者赢）。
+fn has_drag(drag : Array[(String, Int)], id : String) -> Bool {
+  for d in drag {
+    if d.0 == id {
+      return true
+    }
+  }
+  false
 }
 
 ///|
@@ -92,6 +112,7 @@ pub fn parse_state(state : String) -> UiState {
   let value : Array[(String, String)] = []
   let checked : Array[String] = []
   let disabled : Array[String] = []
+  let drag : Array[(String, Int)] = []
   let unknown : Array[String] = []
   for seg in state.split(";") {
     let s = seg.to_string()
@@ -155,6 +176,35 @@ pub fn parse_state(state : String) -> UiState {
                 }
               }
             }
+          } else if key == "drag" {
+            // M2-Q：`drag=s:720`——与 scroll 完全同构（`id:整数`，`,` 分隔）。
+            // 越界在**解析期**就钳到 `[0,1000]`：比例的定义域是盒内千分比，
+            // 钳位不依赖任何组件字段，所以这里能做、也该在这里做。
+            // 吸附与 `min/max` 钳位**不能**在这里做——它们要 `Slider` 的三个字段，
+            // 而解析发生在布局之前（E80 的那条线）。那是 `with_drag` 的事。
+            for v in vals {
+              match v.find(":") {
+                None => ()
+                Some(c) => {
+                  let id = v[:c].to_owned()
+                  match to_int(v[c + 1:].to_owned()) {
+                    None => ()
+                    Some(n) => {
+                      let clamped = if n < 0 {
+                        0
+                      } else if n > 1000 {
+                        1000
+                      } else {
+                        n
+                      }
+                      if !has_drag(drag, id) {
+                        drag.push((id, clamped))
+                      }
+                    }
+                  }
+                }
+              }
+            }
           } else {
             // M2-L：不认识的段留着，不替宿主删。拼错的 `checked`、别人家的扩展字段都在这里。
             unknown.push(s)
@@ -163,7 +213,7 @@ pub fn parse_state(state : String) -> UiState {
       }
     }
   }
-  { hidden, selected, scroll, value, checked, disabled, unknown }
+  { hidden, selected, scroll, value, checked, disabled, drag, unknown }
 }
 
 ///|
@@ -230,6 +280,24 @@ pub fn encode_state(st : UiState) -> String {
     }
     s = s + "value=" + vs
   }
+  // M2-Q：drag 段排在 value 之后。**与 scroll 不同，`0` 不省**——
+  // scroll 的 0 等于「回顶部」（段消失），而 `drag=s:0` 是「拖到了最左」，
+  // 省掉它就等于把手指按在左端这件事抹了。
+  let mut ds = ""
+  let mut first_d = true
+  for e in st.drag {
+    if !first_d {
+      ds = ds + ","
+    }
+    first_d = false
+    ds = ds + e.0 + ":" + e.1.to_string()
+  }
+  if ds != "" {
+    if s != "" {
+      s = s + ";"
+    }
+    s = s + "drag=" + ds
+  }
   // M2-L：未知段接在最后，原样写回。**这一段的存在本身就是「库没替你删」的证据**——
   // 宿主拼错 `checked`、或塞了别家的扩展段，只要回包里还在，他自己就看得见。
   for u in st.unknown {
@@ -249,7 +317,8 @@ pub fn parse_hidden(state : String) -> Array[String] {
 
 ///|
 pub fn hidden_state(hidden : Array[String]) -> String {
-  encode_state({ hidden, selected: [], scroll: [], value: [], checked: [], disabled: [], unknown: [] })
+  encode_state({ hidden, selected: [], scroll: [], value: [], checked: [], disabled: [], unknown: [],
+    drag: [] })
 }
 
 ///|
@@ -324,7 +393,7 @@ fn select_one(nodes : Array[Node], st : UiState, target : String) -> UiState {
     }
   }
   kept.push(target)
-  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown }
+  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown, drag: st.drag }
 }
 
 ///|
@@ -335,7 +404,7 @@ fn drop_selected(st : UiState, target : String) -> UiState {
       kept.push(s)
     }
   }
-  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown }
+  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown, drag: st.drag }
 }
 
 ///|
@@ -445,6 +514,7 @@ pub fn init_state(nodes : Array[Node]) -> UiState {
     checked: init_checked(nodes),
     disabled: init_disabled(nodes),
     unknown: [],
+    drag: [],
   }
 }
 
@@ -497,7 +567,7 @@ fn apply_step(
 ) -> (Bool, UiState) {
   let (verb, target) = split_verb(action)
   if verb == "unselect" {
-    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown })
+    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown, drag: st.drag })
   }
   if target == "" {
     return (false, st)
@@ -547,6 +617,7 @@ fn apply_step(
         checked: next,
         disabled: st.disabled,
         unknown: st.unknown,
+        drag: st.drag,
       },
     )
   }
@@ -594,6 +665,7 @@ fn apply_step(
         checked: st.checked,
         disabled: next,
         unknown: st.unknown,
+        drag: st.drag,
       },
     )
   }
@@ -605,7 +677,7 @@ fn apply_step(
     if !in_list(next, target) {
       next.push(target)
     }
-    return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
+    return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown, drag: st.drag })
   }
   if verb == "show" {
     // M2-F：`show` 的语义从「删掉 hidden 里的这个 id」改成「让它真的可见」。
@@ -623,7 +695,7 @@ fn apply_step(
         kept.push(h)
       }
     }
-    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
+    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown, drag: st.drag })
   }
   if verb == "toggle" {
     let kept : Array[String] = []
@@ -638,7 +710,7 @@ fn apply_step(
     if !had {
       kept.push(target)
     }
-    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown })
+    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value, checked: st.checked, disabled: [], unknown: st.unknown, drag: st.drag })
   }
   if verb == "select" {
     return (true, select_one(nodes, st, target))
@@ -683,7 +755,7 @@ fn apply_step(
               cur + v
             }
             next.push((cid, nv))
-            return (true, { hidden: st.hidden, selected: st.selected, scroll: next, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown })
+            return (true, { hidden: st.hidden, selected: st.selected, scroll: next, value: st.value, checked: st.checked, disabled: st.disabled, unknown: st.unknown, drag: st.drag })
           }
         }
       }
@@ -771,7 +843,7 @@ pub fn dispatch(
 ) -> Dispatch {
   let st0 = parse_state(state)
   // M2-C：值在布局**之前**注入——回显会改文本宽度，所以它必须参与测量，不能事后改盒
-  let visible = with_values(filter_hidden(nodes, st0.hidden), st0.value)
+  let visible = with_drag(with_values(filter_hidden(nodes, st0.hidden), st0.value), st0.drag)
   // 先按无滚动布局，再钳位（能滚多远取决于几何），最后才平移——顺序不能换
   let base = layout_screen(visible)
   let st : UiState = {
@@ -782,6 +854,7 @@ pub fn dispatch(
     checked: st0.checked,
     disabled: st0.disabled,
     unknown: st0.unknown,
+    drag: st0.drag,
   }
   let boxes = mark_view(apply_scroll(base, st.scroll), st.selected, st.checked, st.disabled)
   match hit_test(boxes, x, y) {
@@ -897,7 +970,7 @@ pub fn dispatch(
         let (aok, araw) = apply_action(nodes, action, st_after_change)
         (aok || toggled, araw)
       }
-      let base2 = layout_screen(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value))
+      let base2 = layout_screen(with_drag(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value), next_raw.drag))
       let next : UiState = {
         hidden: next_raw.hidden,
         selected: next_raw.selected,
@@ -906,6 +979,7 @@ pub fn dispatch(
         checked: next_raw.checked,
         disabled: next_raw.disabled,
         unknown: next_raw.unknown,
+        drag: next_raw.drag,
       }
       let out : Dispatch = {
         hit: true,

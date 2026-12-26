@@ -1,8 +1,8 @@
 {
-  "task_id": "M2P",
+  "task_id": "M2Q",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T11:04:07Z",
+  "finished_at": "2026-12-26T11:21:23Z",
   "counts": {
     "blocker": 0,
     "major": 5,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 7,
-  "closed": 73,
+  "closed": 75,
   "closed_counts": {
     "blocker": 0,
-    "major": 36,
+    "major": 38,
     "minor": 37,
     "nit": 0
   },
-  "total_all": 80,
+  "total_all": 82,
   "blocking": true,
   "issues": [
     {
@@ -958,6 +958,30 @@
       "status": "closed",
       "resolution": "21f 改为读 schema/api-contract.json 的 apiVersion 比对（不硬写），硬写守卫集中在最新段 24f 的检查器；规则入准出判据",
       "closed_at": "2026-12-26T11:04:03Z"
+    },
+    {
+      "severity": "major",
+      "stage": "test",
+      "summary": "check_api 22f/24f 硬写版本号 1.18.0：bump 到 1.19.0 后两处红而代码正确（M2-O 只修了 21f，坏味道搬进了注释）",
+      "target": "check_api",
+      "found_at": "2026-12-26T11:19:47Z",
+      "found_phase": null,
+      "detail": "M2-Q 实测：把 API_VERSION 从 1.18.0 bump 到 1.19.0 之后，check_api 的共同两道门同时红，\n而**代码完全正确**——\n\n  FAIL 22f 字段序或版本不对：[true,false]\n  FAIL 24f 字段序或版本不对：[true,\"1.19.0\",\"1.19.0\"]\n\n原因：22f 与 24f 里都硬写了字符串 `'1.18.0'`：\n\n  22f: const vOk = JSON.parse(doc).version === '1.18.0';\n  24f: tailOk && vDoc === '1.18.0' && vDoc === vCtr\n\n24f 的报错三元组最能说明问题：runtime 与契约**已经一致**（都是 1.19.0），\n唯一不成立的是那个硬写常量。\n\n这是 M2-O 段已经踩过、当时只修了 21f 一半的同一处病灶：21f 改成读契约后，\n注释里还写着「硬写的守卫在 24f（写死了 1.18.0）」——把一处坏味道从代码搬进了注释，\n下一段照旧红。\n\n修复：\n1. 22f 改为读契约 `apiVersion`；\n2. 24f 删掉硬写项，只比 `vDoc === vCtr`；\n3. 21f 注释同步改口径；\n4. 新增 25f 的**三来源**比对（runtime `lumen_version()` / 契约 `apiVersion` /\n   源码文本 `const API_VERSION : String = \"…\"`）——只比前两个是同义反复\n   （runtime 就返回那个常量），加上源码文本才能抓「改了常量忘了改契约」。\n\n判据增量：E82 —— 版本号只能有**一个**可写来源（源码常量），其余全部引用比对；\n门禁里任何「硬写版本号」的断言都算检验器缺陷。\n",
+      "status": "closed",
+      "resolution": "门禁 22f/24f 改为读契约 apiVersion 比对，不再硬写；新增 25f 三来源比对（runtime/契约/源码常量 API_VERSION）",
+      "closed_at": "2026-12-26T11:19:54Z"
+    },
+    {
+      "severity": "major",
+      "stage": "test",
+      "summary": "25h 第一版判据判不出解析期钳位：目标实现与兜底实现都满足同一个断言，MUT-8 会 MISS",
+      "target": "check_api",
+      "found_at": "2026-12-26T11:19:47Z",
+      "found_phase": null,
+      "detail": "M2-Q：第 25 段（drag）写完后自查，发现 25h 的第一版判不出「解析期钳位」是否存在。\n\n第一版断言只判端到端结果：\n\n  dragOf(src, 'drag=t:-1')   === 0\n  dragOf(src, 'drag=t:2000') === 1000\n\n反例（实测，MUT-8）：把 parse_state 里的钳位整段删掉（`let clamped = n`），\n`-1` 会走 raw = 0 + (-1*100+500)/1000 = 0 → 钳 lo → 0；\n`2000` 走 raw = 0 + (2000*100+500)/1000 = 200 → 钳 hi → 100。\n**两个断言仍然绿**——因为 with_drag 的最终钳位与 frac_of 的两端钳死把野值兜住了。\n\n也就是说：第一版 25h 测的是「端到端不越界」，不是「解析期钳没钳」。\n这两件事都值得测，但只有前者会被写进判据说明，后者被悄悄漏掉——\n一条比「没有判据」更坏的判据：它看起来在管，其实不管。\n\n修复：25h 增加第二层断言，判**回包 state 的文本**：\n\n  j1.state === 'drag=t:0'      // 宿主写 -1，库规范化后回给他 0\n  j2.state === 'drag=t:1000'\n\n这层才有意义：它判的是「库把宿主的野值原样吐回去，还是纠正后再回」。\n宿主拿回 `drag=t:-1` 时没有任何线索知道这个值越界了；拿回 `drag=t:0` 就知道被纠正过。\n与 scroll 段「偏移 0 不写段」是同一族口径：回包是宿主能看见的唯一事实。\n\n改后 MUT-8 立刻 CAUGHT：\n\n  FAIL 25h 越界没钳或 state 未规范化：[0,1000,\"drag=t:-1\",\"drag=t:2000\"]\n\n判据增量：E83 —— 一条判据若同时被「目标实现」与「兜底实现」满足，它就没在判目标；\n必须找到只有目标实现才成立的那一层（这里：回包文本），否则这条判据算未成立。\n",
+      "status": "closed",
+      "resolution": "门禁 25h 增加回包 state 文本断言 drag=t:0 / drag=t:1000；变异 MUT-8（去掉解析期钳位）由 MISS 转 CAUGHT",
+      "closed_at": "2026-12-26T11:19:54Z"
     }
   ]
 }

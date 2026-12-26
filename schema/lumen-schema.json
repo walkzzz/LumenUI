@@ -526,7 +526,8 @@
           "name": "step",
           "kind": "KInt",
           "lo": 1,
-          "hi": 100
+          "hi": 100,
+          "default": 1
         },
         {
           "name": "on_change",

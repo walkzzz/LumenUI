@@ -771,9 +771,7 @@ M2-L 让开关点得动了，但点动之后什么也不发生：`on_change` 写
   进度就看不见了。只有填充段吃 tone。
 - `tone` 不进状态串、不影响布局。
 
-**这一族还没做**：`Slider` 拖动（`Slider.value` 的「收了没人读」已由 M2-P 做掉，剩下的是
-拖动本身：`drag` 动词 + 连续 hit-test + `step` 吸附）·
-`Button.loading` · `Tabs.active` · `Dialog.on_close` · canvas 侧的**像素级**判据（现在只有
+**这一族还没做**：`Button.loading` · `Tabs.active` · `Dialog.on_close` · canvas 侧的**像素级**判据（现在只有
 23i/23j 源码审计 + 23f 色表一致，都是弱判据）· `tone × en` 的派生色（禁用态现在统一灰化、不看 tone）·
 全局主题 / palette 注入。
 
@@ -821,7 +819,7 @@ M2-L 让开关点得动了，但点动之后什么也不发生：`on_change` 写
 → 差 1 像素。语料宽度全偶数，25 项像素断言一直绿。已改整数 half-up `(w*prog+500)//1000`，
 并造 `Column{width:41}` + `ProgressBar{value:25}` 的分歧点用例（E79）。
 
-**这一族还没做**：`Slider` 拖动（`drag` 动词 + 连续 hit-test + `step` 吸附）· `Button.loading` ·
+**这一族还没做**：`Button.loading` ·
 `Tabs.active` · `Dialog.on_close` · canvas 侧的**像素级**判据（`frac` 现在只有 24j 源码审计）·
 `tone × en` 派生色 · 全局主题/palette。
 
@@ -832,3 +830,34 @@ M2-L 让开关点得动了，但点动之后什么也不发生：`on_change` 写
 判据纪律新增一条：**E79**（跨语言像素宽度必须用整数算术，不得依赖任一侧的 `round()`）。
 先红纪律本段第一次做到干净：新增判据 22 条、先红 4 条、**4 条全是真的**；但同一纪律没覆盖到
 变异脚本（首跑 8/10，两条假 MISS 都是脚本的错——变异体不构成语义变更 / 判据通道绑错）。
+
+### M2-Q `Slider` 拖动：`drag` 段 → 比例反解 + `step` 吸附（API 1.19.0）
+
+**一段话**：宿主在 `pointermove` 时写 `drag=s:720`（盒内千分比），库把它翻成刻度值
+（`min/max` 反解 → `step` 吸附 → 钳位）写回节点 `value`；`frac_of` 重算出吸附后的位置。
+抬手删段即结束。`UiState` 加第八段 `drag`（`id:整数`，与 `scroll` 完整同构）。
+
+**为什么切在比例上**：绝对坐标要先有几何才折得出值，而几何在布局后、状态解析在布局前
+（E80）。宿主只做除法（它有盒表），库只做语义（它有 `min`/`max`/`step`）。
+
+**吸附必须可见**：`step:5` + 72% → 70 → `frac=700`。输入与产物不相等是正确行为（E81）。
+若期望「输入 720 得 720」，等于要求库不吸附——`step` 又变成收了没人执行的字段。
+
+**实现**：`input.mbt` 新增 `with_drag(nodes, drags)`，排在 `with_values` 之后（drag 覆盖 value）；
+`event.mbt` 的 `parse_state`/`encode_state` 加 `drag` 段（段序 `…value→drag→unknown`，
+`0` **不省**，与 `scroll` 相反是因为「拖到最左」本身就是信息）；`dispatch`/`input` 两条链
+都串上 `with_drag`；`schema` 给 `Slider.step` 补 `default: 1`；`api-contract.json` 到 34 条
+`dispatchRules` + 8 条 `inputRules`。
+
+**本段数字**：`moon test` **178/178** · `cmd/api` 72/72 · `check_tests` 178/72 ·
+`check_api` **129 项** RESULT OK（新增 25a–25k 十一条）· `check_paint` **37 项**红 0
+（新增 `sl_snap` 两项）· 11 屏 96 盒 0 拒绝 · `gate.py` 8 道全绿 · 变异 **8/8 CAUGHT（首跑全中）** ·
+`c=1.0`（47/47）· `H=0.3626 healthy`（第四次同值，H 不感知功能增长）。
+
+**两处检验器缺陷**：① 22f/24f 硬写版本号，bump 后红而代码正确（M2-P 只修了 21f 并把坏味道
+写进注释）；② 25h 第一版判不出解析期钳位（目标实现与兜底实现都满足同一断言，MUT-8 会 MISS）。
+另删 `with_drag` 的 `cand < lo` 不可执行分支，覆盖率 46/49 → 47/47。
+
+判据纪律新增四条：**E80**（坐标折算分两段：宿主给比例、库给语义）· **E81**（吸附必须可见，
+最终 `frac` 允许 ≠ 输入比例）· **E82**（版本号只能有一个可写来源）· **E83**（判据必须能区分
+目标实现与兜底实现）。

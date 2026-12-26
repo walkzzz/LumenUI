@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-Q Slider 拖动 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1150px; }
+  #grid { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  b.hot { color: #b91c1c; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-Q · 拖动的「比例 → 刻度值」真的走通了</h1>
+<p class="sub">宿主只给<b>盒内千分比</b>（<code>drag=s:720</code>），库负责反解：<code>min/max</code> 反解 → <code>step</code> 吸附 → 钳位。所以 <b class="hot">第 ④ 格输入 720、最终落 700</b> 是正确行为——那个差不等于 bug，它是 <code>step:5</code> 吸附的可见证据（判据 E81）。第 ⑥ 格 250 在 <code>step:10</code> 下吸到 300，第 ⑦ 格换刻度区间 <code>10..20</code> 后 50% 吸到 16（=600）。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const sl = (cap, extra) => [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Text { id: "cap", parent_id: "root", text: "' + cap + '", size: 13 }',
+    'Slider { id: "s", parent_id: "root"' + extra + ' }',
+  ].join('\n');
+
+  // [标题, 声明片段, state]
+  const cases = [
+    ['① 声明 value:50（对照，无 drag）', ', value: 50', ''],
+    ['② drag=s:0（拖到最左）', ', value: 50', 'drag=s:0'],
+    ['③ drag=s:720（step 缺省 1）', ', value: 50', 'drag=s:720'],
+    ['④ drag=s:720 step:5 → 吸附 700', ', value: 50, step: 5', 'drag=s:720'],
+    ['⑤ drag=s:730 step:5 → 吸附 750', ', value: 50, step: 5', 'drag=s:730'],
+    ['⑥ drag=s:250 step:10 → 吸附 300', ', value: 50, step: 10', 'drag=s:250'],
+    ['⑦ min:10 max:20 step:3 + drag=s:500 → 600', ', value: 10, min: 10, max: 20, step: 3', 'drag=s:500'],
+    ['⑧ drag=s:1000（拖到最右）', ', value: 50', 'drag=s:1000'],
+  ];
+
+  const screens = [], lines = [];
+  let boxes = 0, over = 0;
+  for (const [name, extra, st] of cases) {
+    const src = sl(name, extra);
+    const doc = st ? window.lumen_dispatch(src, st, -1, -1) : window.lumen_render(src);
+    const r = JSON.parse(doc);
+    const t = r.boxes.find((b) => b.id === 's') || {};
+    boxes += r.boxes.length;
+    if (t.frac < 0 || t.frac > 1000) over += 1;
+    screens.push({ screen: name + ' → frac=' + JSON.stringify(t.frac), boxes: r.boxes });
+    lines.push(
+      name.padEnd(42) + ' frac=' + String(t.frac).padEnd(6) + ' state=' + JSON.stringify(r.state)
+    );
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.push('');
+  lines.push('屏数 ' + cases.length + ' · 越界 ' + over + ' · 盒合计 ' + boxes + ' · API ' + window.lumen_version());
+  lines.push('drag 段：比例 → raw = lo + half(frac*span/1000) → 吸附到 step → 钳 [lo,hi] → 写回 value → frac 重算');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

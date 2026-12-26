@@ -1,0 +1,678 @@
+# 事后复盘报告 · M2Q
+
+- 时间: 2026-12-26T11:21:23Z  档位: M  未关问题: 7（已关闭 75，台账共 82）
+- 严重度: 阻塞 0 / 重大 5 / 次要 2 / 建议 0
+- 是否阻断自我迭代: 是（存在未关闭的阻塞/重大问题）
+
+| # | 严重度 | 阶段 | 归属 | 摘要 |
+|---|--------|------|------|------|
+| 1 | major | METRICS | skill | 关闭问题.py 关闭时不写 closed_at，MTTR τ 结构性不可测 |
+| 2 | major | METRICS | skill | 度量.py 在 H 不可测（status=insufficient-data）时拒绝 --write：metrics.json 的 history 恒为空，趋势与 H 无法回溯 |
+| 3 | major | VERIFY | tools/check_api.mjs | 门禁 17a 与用例 S20 判「诊断有没有点名某个 id」时用单字母 id 做子串断言，而父 id tabs 本身就含字母 a，msg.includes('a') 恒真：变异 MUT-3 把占位者 id 从 msg 里删掉后两条判据仍然全绿，MUT 存活 |
+| 4 | major | METRICS | tools/mttr.py | τ 结构性不可测不是缺数据而是字段名断层：度量.py 的 derive_mttr 只解析 at，记录问题.py 写的是 found_at（54 条全是时间戳），且其 note 写成「台账缺 closed_at」而实际 closed_at 有 49 条、缺的是记录时刻——方向说反 |
+| 5 | major | GATE | schema/lumen-schema.json | Button 不在 containers 里但闸门允许挂子（往 Button 里挂 Text → rejected=0 无诊断），与「Button 是叶子」的说法不符 |
+| 6 | minor | SKILL | skill | sync_publish --mode audit 的 AUD-7 未过：理论覆盖 47/48，GATEEFFECT 未钉住，另有 EFF-001..005 悬空用例 |
+| 7 | minor | METRICS | project | 台账 21 条历史记录无 found_phase，逃逸率 e 只能给 ePartial 不许驱动 H（本轮新增 2 条已带 pre-release） |
+
+## 明细
+
+### ISS-issuesjsonl-122326a0 [major] METRICS
+
+关闭问题.py 关闭时不写 closed_at，MTTR τ 结构性不可测
+
+```
+
+```
+- 来源: issues.jsonl  建议: （无）
+
+### ISS-issuesjsonl-ae392105 [major] METRICS
+
+度量.py 在 H 不可测（status=insufficient-data）时拒绝 --write：metrics.json 的 history 恒为空，趋势与 H 无法回溯
+
+```
+
+```
+- 来源: issues.jsonl  建议: （无）
+
+### ISS-issuesjsonl-1e597ae8 [major] VERIFY
+
+门禁 17a 与用例 S20 判「诊断有没有点名某个 id」时用单字母 id 做子串断言，而父 id tabs 本身就含字母 a，msg.includes('a') 恒真：变异 MUT-3 把占位者 id 从 msg 里删掉后两条判据仍然全绿，MUT 存活
+
+```
+utf-8", errors="replace")
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def rebuild():
+    rc, _ = run("moon build --target js --release", LIB)
+    if rc != 0:
+        return False
+    shutil.copyfile(API_JS, API_DST)
+    return True
+
+
+def main():
+    src = open(CHECK, encoding="utf-8").read()
+    bak = CHECK + ".mutbak"
+    shutil.copyfile(CHECK, bak)
+    caught_all = True
+    try:
+        for name, old, new in MUTS:
+            if src.count(old) != 1:
+                print(f"SETUP-FAIL {name}：锚点出现 {src.count(old)} 次（必须恰好 1 次）")
+                caught_all = False
+                continue
+            open(CHECK, "w", encoding="utf-8").write(src.replace(old, new))
+            if not rebuild():
+                print(f"SETUP-FAIL {name}：变异体编译失败（说明这类回归已被类型系统挡住，也算一种保护）")
+                open(CHECK, "w", encoding="utf-8").write(src)
+                continue
+            rc_t, out_t = run("moon test", LIB)
+            rc_a, out_a = run("node tools/check_api.mjs", ROOT)
+            red_t = rc_t != 0
+            red_a = ("RESULT FAIL" in out_a) or rc_a != 0
+            verdict = "CAUGHT" if (red_t and red_a) else ("HALF" if (red_t or red_a) else "SURVIVED")
+            if verdict != "CAUGHT":
+                caught_all = False
+            tests = [l.strip() for l in out_t.splitlines() if "Total tests" in l]
+            fails = [l.strip() for l in out_a.splitlines() if l.startswith("FAIL")]
+            print(f"{verdict} {name}")
+            print(f"  moon test : {tests[
+```
+- 来源: issues.jsonl  建议: （无）
+
+### ISS-issuesjsonl-3aca091a [major] METRICS
+
+τ 结构性不可测不是缺数据而是字段名断层：度量.py 的 derive_mttr 只解析 at，记录问题.py 写的是 found_at（54 条全是时间戳），且其 note 写成「台账缺 closed_at」而实际 closed_at 有 49 条、缺的是记录时刻——方向说反
+
+```
+"""查台账里时间字段的真相：τ 到底缺哪一个，缺的能不能补（不许编造）。"""
+import json
+import io
+from collections import Counter
+
+rows = [json.loads(l) for l in io.open(r"D:\forMoonbit365\LumenUI\.csiv\issues.jsonl", encoding="utf-8") if l.strip()]
+print("条数", len(rows))
+keys = Counter()
+for r in rows:
+    for k in r:
+        keys[k] += 1
+print("\n字段出现次数：")
+for k, v in sorted(keys.items(), key=lambda x: -x[1]):
+    print(f"  {k:22s} {v}")
+
+def nonempty(k):
+    return sum(1 for r in rows if r.get(k) not in (None, "", [], {}))
+
+print("\n非空计数：")
+for k in ("at", "closed_at", "found_at", "found_phase", "resolution", "status", "severity", "stage", "ts", "time", "created_at"):
+    print(f"  {k:14s} {nonempty(k)}")
+
+print("\n前 3 条原样：")
+for r in rows[:3]:
+    print(" ", json.dumps(r, ensure_ascii=False)[:400])
+
+```
+- 来源: issues.jsonl  建议: （无）
+
+### ISS-issuesjsonl-d0c193ce [major] GATE
+
+Button 不在 containers 里但闸门允许挂子（往 Button 里挂 Text → rejected=0 无诊断），与「Button 是叶子」的说法不符
+
+```
+Text 写 enabled → rejected=1 diags=["E1a:Text 无字段 `enabled`"]
+enabled: "no" → rejected=1 diags=["E1b"]
+往 Button 里挂子 → rejected=0 diags=[]
+
+```
+- 来源: issues.jsonl  建议: （无）
+
+### ISS-issuesjsonl-b5f153d4 [minor] SKILL
+
+sync_publish --mode audit 的 AUD-7 未过：理论覆盖 47/48，GATEEFFECT 未钉住，另有 EFF-001..005 悬空用例
+
+```
+
+```
+- 来源: issues.jsonl  建议: （无）
+
+### ISS-issuesjsonl-5c29fff0 [minor] METRICS
+
+台账 21 条历史记录无 found_phase，逃逸率 e 只能给 ePartial 不许驱动 H（本轮新增 2 条已带 pre-release）
+
+```
+
+```
+- 来源: issues.jsonl  建议: （无）
+
+## 已关闭（不计入上面统计，列出来供核对）
+
+| # | 严重度 | 阶段 | 摘要 | 处置 |
+|---|--------|------|------|------|
+| 1 | major | METRICS | 项目未纳入 git，cΔ 无变更集可算，H 结构上不可达 | 已修：D:/forMoonbit365/LumenUI 执行 git init 并做基线提交 d8f17dc（85 文件、工作区干净）；cDelta 采集链（覆盖率报告 + git diff -U0）自下一个变更提交起可产出数值，M0-B  |
+| 2 | major | PROTOCOL | 旧口径把 ..DEFAULT_COLUMN 判 E0，导致 02_product_list 整屏无根、画不出 | 已修：parse.mbt 新增 strip_spreads（CR-001/N4），展开按 schema 默认值补齐；由 T07（改写后）与 L14 钉住，02 屏从 0 盒变 9 盒 |
+| 3 | major | LAYOUT | Row 的自动高度算成了子宽累加，03_detail 被撑到 360x968 | 已修：sizeof 的 Row 分支改为 max(child h)+2pad+title_h；由 L18（Row 自动高度取最高子节点）钉住，03_detail 968→466 |
+| 4 | major | M1-A | moon test 默认不收集 foreign_library 包的测试，cmd/api 的 A01-A04 静默漏跑 | 新增门禁 tools/check_tests.py：默认包集 0 失败且用例数≥48 基线、cmd/api 必须能被 -p 跑起且≥4、含测试的包全部登记；正反双向验证（临时摘掉 api_wbtest.mbt 时 rc=2，恢复后 rc=0 |
+| 5 | major | M+B | 宿主用 lumen_layout+lumen_check 两次跨界取数，且接口无版本号：产物与页面版本错配时只会安静画出错几何，无检出力 | 已修：cmd/api 增 lumen_version()+lumen_render()（一次回包带 version/mounted/rejected/deferred/boxes/diags），live.js/play.js 全部改单次调用 |
+| 6 | major | M+C | hit_path 用「矩形包含」推祖先：重叠兄弟被当成祖先，05_dialog 给出 root/bg/confirm/row2/acts/ok 假链 | 已修：Box 增声明 parent（layout_json 同步输出），hit_path 沿 parent 回溯再反转；A06 断言 (60,70) 命中 ok 且 path 自洽；check_api 第 7 段「每屏最深盒中心均命中同深度 |
+| 7 | major | M+D | on_tap 原只挂在 Button/ListTile 上，容器一律 E1a 拒绝：冒泡这条路在真实 schema 下走不通 | 已修并沉淀：schema 的 on_tap 进入 common（CR-003），check_api 第 8 段用「容器 on_tap 可执行」的 A10 用例钉住冒泡（handler=acts），逐行闸门 62/63 与 8 屏 62 盒均 |
+| 8 | major | M2-A | 两段式采集覆盖率会读陈旧计数，静默产出残缺 coverage.xml（event.mbt 整类缺失，cΔ 假低 0.67） | 已修：.csiv/cov_m2a.sh 每段前 rm -f _build/moonbit_coverage_*.txt，两段各出 xml，tools/merge_coverage.py 按行取或并规范化路径；同一份代码 cΔ 由 0.666 |
+| 9 | major | M2-B | ScrollView 在 schema 里没有 padding 字段，语料写 padding:0 被 E1a 拒导致整屏挂不上 | 已修：CR-005 给 ScrollView 补 padding 字段（KInt 0-96，默认 0），fieldsTotal 306→307，schema_gen 重生成；门禁 node tools/check_api.mjs 10 屏  |
+| 10 | major | M2-B | hit_test 没按 clip 求交，滚出视口的半行压住下面的兄弟盒；lumen_hittest 还漏过一次 apply_scroll | 已修：hit_test 对带 clip 的盒先与裁剪祖先求交再判包含；lumen_hittest 补 apply_scroll；用例 B07 钉住（tap 60,122 -> go，旧实现为 c），门禁 tools/check_api.mj |
+| 11 | major | SPECIFY | 契约 20 个组件里没有任何输入类，01_login 的手机号/密码是 ListTile 假装的 | CR-006 加 TextField（value/placeholder/max_chars/on_change）+ Text.text_from，fieldsTotal 307→324（python tools/gen_schema.py |
+| 12 | major | TASK | lumen_input 写进 pub fn 但漏进 moon.pkg exports，js 产物里没有该导出 | cmd/api/moon.pkg 的 exports 加 "lumen_input"；copy 后浏览器里 globalThis.lumen_input=function（.csiv/probe_api.html 实测 version=1. |
+| 13 | major | VERIFY | play.js 的 ?type= 读取写在 const params 之前（TDZ），整页白板且 file:// 只报 Script error. | play.js 的 ?type= 读取移到 const params 之后；play.html 加全局 error 监听把异常写进诊断框。实测 form_typed.png 里 bio 由灰占位符变墨色「写代码的人」、state=value |
+| 14 | major | VERIFY | 受控输入只在为验证自造的 11_form 上成立，真实首屏 01_login 仍是 ListTile+focus_phone 假装，六轮未被发现 | 01_login 迁 TextField（10 行 / 100 盒）+ 回显行 + submit 换 hide:hint；沉淀物：门禁第 12 段 12a-12c（E35-E37，check_api.mjs）+ S10/S11 + A08/ |
+| 15 | major | VERIFY | 密码框把输入原样画在屏上：TextField 没有任何字段能表达「这是密码」，M2-D 交付了一个错的东西 | CR-007 加 TextField.secure（fieldsTotal 325）+ Box.sec；掩码在库的 field_text 里做（按码点/先截断后掩码/空值走占位符）；API 1.7.0。沉淀物：用例 S12/S13、A11/ |
+| 16 | major | M2-F | 09_tabs 初始态三面板同时可见（.csiv/d24_tabs.md） | E45/E47 门禁 15a/15d 钉首帧与同源；init_state 折 visible:false+selected:true；play.js 写死初态删除；build_viewer 双后端一致兜底 |
+| 17 | major | EXPLORE | M2-F 前 5 轮实验语料自带三处错（漏 parent_id / 子挂叶子 / 用旧态坐标），连出两个假缺陷 | 实验语料纪律三条 + check_api 14 段的 boxIn/click helper + m2f_center 函数化 |
+| 18 | major | VERIFY | variant: Ghost 声明了但 Box 没有 tone/variant 字段，三个标签画成同一种实心蓝（.csiv/d26_variant.md） | Box.tone + tone_of 落地（Button 四值精确映射，非 Button 空串），layout_json 吐 tone，两份绘制后端按 tone 四路取色；API 升 1.10.0；门禁第 16 段 16a-16f 钉住（四 |
+| 19 | major | VERIFY | 门禁 16f 初版用真语料 10_feed 断言滚动复制保住 tone，但 10_feed 的两个按钮挂在 root 下、不走 copy_box；变异 MUT-3 把 copy_box 改坏后仍全绿——判据测的不是它自称在测的路径 | 门禁第 16 段 16f 改判据：用构造语料（ScrollView 内含 inner_ghost/inner_danger，点 pull 真滚 96）断言 tone 仍为 ghost/danger 且 y 已平移，规则写进规格卡 §8.4「 |
+| 20 | major | VERIFY | 事后复盘.py 重建 issues.json 只搬 id/summary/severity/stage/status/target/resolution/detail，丢掉 found_at/found_phase/closed_at：jsonl 里 44 条有 found_phase、47 条有 closed_at，json 里全是 0，于是 e 永远 tagged=0（被判成没有一条带发现阶段）而 τ 永远不可测 | 在项目侧加门禁 tools/check_ledger.py（规则：派生视图不许比真相源少字段，found_at/found_phase/closed_at/resolution 四项逐项比条数，少一条即 RESULT FAIL 退 3）+  |
+| 21 | major | SETUP | 真语料 04_settings 第 3 行长期被 E1a 拒（Text 无 padding），且门禁逐行统计 100/101 与 T09 的 bad<=4 把它写成了基线——缺陷被驯化成期望 | 修语料而非放宽闸门：padding 交给 Row 容器承载、双份语料同改；门禁第 18e 段「11 屏全盘 rejected===0」与逐行 102/102、T09 的 bad==0 三道用例共同钉住，盒数 94→96 |
+| 22 | major | GATE | Switch 永远画成「开着」：绘制层无 on 分支，on:false 得到开且无任何视觉线索 | 已修：lumen_canvas.js 与 paint_layout.py 的 Switch 分支改为按 b.on 取轨道色与圆钮位置（PRIMARY+右 / TRACK_OFF+左）。两侧色值统一到 #cbd5e1=(203,213,225 |
+| 23 | major | GATE | Checkbox 永远空框：checked:true 与 false 画同一个框，checked 语义只到解析层没到像素 | 已修：两侧 Checkbox 分支按 b.on 画主色方块+两段折线白勾（joint=curve）或空框。门禁与用例两条：第 19a 段控制变量用例（同 label 只改 checked，差异键集合必须恰好等于 [on]）、第 19d 段（ |
+| 24 | major | GATE | gate.py 没有任何构建步骤：check_api/build_viewer 读上一次构建的产物，mark_checked 改成恒 false 时 check_api 仍 RESULT OK（只 moon test 红）——已补第 0 道 build_js | 门禁补第 0 道 build_js：每次跑门禁先 moon build js 再拷产物到 assets/render/lumen_api.js，check_api/build_viewer 不再读上一次构建的残留；用例侧由 MUT-1/2  |
+| 25 | major | VERIFY | 变异脚本被中断或并发时会把源码留在变异态：layout.mbt 停在 on=false、.bak 遗留，两进程同跑时文件在 in_list_of/false/true 间反复跳，moon test 时绿时红 | 变异检验改成 .csiv/mut_m2l2.py：带编号一次一处串行、原文只存内存不落 .bak、finally 必恢复；门禁收尾强制 moon clean + 全量重跑，否则红绿都不可信 |
+| 26 | major | GATE | 变异检验的原地改写不可恢复：.bak 被沙箱吞掉、源码停在变异态，恢复后 _build 缓存仍指向变异体，出现「源码正确但 moon test 红 3 条」的假红信号，必须 moon clean 才现原形 | 同上：内存恢复 + 单条串行 + 收尾 moon clean 全量重跑三道规则，写进准出判据 E63 作为规则沉淀 |
+| 27 | major | GATE | 跨边界判据未核对真实签名与回包字段：20d 把 dispatch 第三个参数当动作串（真签名是 dispatch(source,state,x,y)），20e 断言了只有 render 才有的 rejected 字段 | 20d 改成只测跨边界真能观察到的行为（点 Switch 翻、点 Button/Text 不翻、两开关互不影响），三动词幂等交 S26c 独占；20e 改用 state 与盒数。规则：写跨边界判据前先抄真实签名与回包字段清单，并入 E55  |
+| 28 | major | GATE | 变异脚本被外部 kill 后源码停在变异态，且启动时无自检（E67 只约束 finally） | mut_m2m.py 增加 selfheal()：启动遍历 7 个变异，变异体在而原串不在就定点反向替换；恢复后强制重建两 target 与 api.js。判据升为 E69（自愈责任落在启动时，不只 finally）。检查器：python  |
+| 29 | major | GATE | check_api 18 段在语料被整行拒时解引用 undefined 崩溃，红行数 0（假绿风险） | check_api.mjs 18a/21b/21c/21d 全部加空保护并显式 bad；dis1r 提到块外允许 null、18d 加前置断言。判据 E70：门禁取不到被测对象必须自己报红。门禁用例：重跑 MUT-7 现在输出 FAIL 1 |
+| 30 | major | VERIFY | 变异脚本跨变异产物污染制造假 CAUGHT（canvas 侧变异读到上一条 .mbt 变异的残留产物） | 变异脚本每条变异前强制重建产物（源码与产物每次观测同源），已落进脚本注释作为规则；并新增判据「同一变异批量跑与单独跑结论必须一致」，重跑 8 条后 MUT-7 由门禁 22g 点名，红行原文含 ProgressBar 分支体，不再是残留产物 |
+| 31 | major | GATE | canvas 侧绘制比例无任何判据：写死 0.4 时 8 道门禁全绿（MUT-7 MISS） | check_api 新增 22g 检查器（源码审计，明确标注弱判据）：canvas 的 ProgressBar 分支体必须含 b.prog，否则红并打印分支体；MUT-7 检验器从 check_paint 改到 check_api，重跑 C |
+| 32 | major | RETRO | 度量项 p 被误用多轮：填的是「首轮走红率」，正确定义是「通过率」，历史 H 系统性低估约 0.05-0.10 | 本段起 p 按度量.py 的 LABELS「通过率 = 通过 ÷ 执行（跳过不计）」填（本轮 225/225 → 1.0），H 由 0.2272 纠正为 0.3626；历史条目不回填并在设计概要 §10 标注口径断层与不可横向比较；新增规则 |
+| 33 | major | RETRO | schema 的 default 不进生成代码也无运行时消费者，靠门禁 23e 才成为契约 | 新增门禁 23e：读 schema 的 default 与盒表实测缺省逐组件比对，对不上即红；default 从此具备门禁约束力 |
+| 34 | major | GATE | check_tests.py 的 DEFAULT_MIN_TESTS 停在 148 而多轮记录声称 161，闸门有 13 个用例余量 | 阈值改为 165 与 cmd/api 68，改完实测 check_tests.py 输出 PASS 165/165 与 PASS 68/68，规则：声称改基线必须附实测输出行 |
+| 35 | major | test | M2-P 变异脚本自身两处缺陷：MUT-5 变异体没构成语义变更（假 MISS）、MUT-10 判据通道绑错（该走 check_api 却只跑 moon test） | 变异脚本改为：变异体必须构成语义变更（MUT-5 改分子）、判据通道按唯一能看见它的门绑定（MUT-10 走 check_api），并对 .mbt 变异强制先重建产物；重跑 11 条全 CAUGHT，用例已覆盖 |
+| 36 | major | defect | Pillow 侧 ProgressBar 填充宽度用 round()（银行家舍入），与 canvas 的 Math.round 在奇数宽度+.5 比例时分叉 1 像素；语料宽度全偶数一直掩盖 | Pillow 侧改为整数 half-up (w*prog+500)//1000；check_paint 新增 41 宽 + prog=250 的分歧点用例，断言半像素点(10.5)是主色；变异 MUT-11 换回 round() 立刻红；规 |
+| 37 | major | test | check_api 22f/24f 硬写版本号 1.18.0：bump 到 1.19.0 后两处红而代码正确（M2-O 只修了 21f，坏味道搬进了注释） | 门禁 22f/24f 改为读契约 apiVersion 比对，不再硬写；新增 25f 三来源比对（runtime/契约/源码常量 API_VERSION） |
+| 38 | major | test | 25h 第一版判据判不出解析期钳位：目标实现与兜底实现都满足同一个断言，MUT-8 会 MISS | 门禁 25h 增加回包 state 文本断言 drag=t:0 / drag=t:1000；变异 MUT-8（去掉解析期钳位）由 MISS 转 CAUGHT |
+| 39 | minor | SCHEMA | schema 源用 JSON 而非立项书写明的 YAML，无法写注释 | 已处置：规格卡-M0-A §三 ADR-001 记录选型依据（JSON 零依赖）与复评条件；不是缺陷而是决策 |
+| 40 | minor | TEST | FK 未派生 Eq/Debug，assert_eq 编译失败导致首轮红灯不是行为红灯 | 已修：给 FK 加 #derive(Eq, Debug)；由 T02（断言 id.k == KStr）钉住，编译期缺派生即红 |
+| 41 | minor | LEX | MoonBit String[i] 返回 UInt16 而非 Char，词法层全部改写为码点比较 | 已修：词法层全部改码点比较（is_space/is_word/is_digit 按 32/97/48 判定），由 T05/T06/T15/T16 等解析用例集体钉住；README 与阶段0附录A.7 记录踩坑 |
+| 42 | minor | LAYOUT | Row 内 Text 默认撑满可用宽，08_profile 画布溢出到 1008x1303 | 已修：Row 内 Text 改取内在宽度（字数×字号，夹 [20,可用宽]），emit 收显式尺寸；由 L13、L15 钉住（08_profile 1008→360 宽） |
+| 43 | minor | TOOLING | cobertura 里是 basename，git diff 是仓库相对路径，cΔ 直接算成不可测 | 已处置：在 .csiv/cov.sh 里给 basename 补 probe/lumen-moon/ 前缀后再算 cΔ，产出 c=0.7402；口径写进规格卡 M0-B §六 |
+| 44 | minor | LANG | MoonBit 没有 Array<T> 写法，必须 Array[T]，否则 [3002] | 已修：layout.mbt 全量改 Array[T]；编译错误 [3002] 由 moon test 全绿钉住（37/37） |
+| 45 | minor | TOOLING | moon test -enable-coverage 被拒，必须双横线 --enable-coverage | 已处置：改用 --enable-coverage 双横线，生成 .csiv/coverage.xml 并据此算 cΔ；命令写进 cov.sh 可复现 |
+| 46 | minor | LAYOUT | Dialog 子内容从内容区顶部开始，按钮压住标题文字 | 已修：新增 title_h_of，Dialog 有标题时内容区下移 30；由 L19 钉住，05_dialog 标题不再被按钮压住 |
+| 47 | minor | TOOLS | 内置浏览器标签页 viewport=0x0，screenshot 报 BUA page viewport unavailable | 已处置：取证改用 Chrome --headless=new --screenshot，命令写入 M0-C 段与 README，可复现 |
+| 48 | minor | M0-D | 抽出 lumen_canvas.js 后 viewer.html 漏引该脚本，离线页白屏 | viewer.html 补引 lumen_canvas.js 并置于 viewer.js 之前，canvas_8screens.png 复核 8 屏/62 盒/越界 0 |
+| 49 | minor | M0-D | 页面内运行靠劫持 console.log 取结果，非稳定接口 | M1-A 已给布局核装上导出符号：cmd/api 以 foreign_library + options(link js iife) 导出 lumen_layout/lumen_check/lumen_corpus，页面改调 window. |
+| 50 | minor | M0-D | Dialog 覆盖层尺寸未定：宽撑满全屏、高与画布差 14px | CR-002/B13：Dialog 宽=min(父宽,max_width 缺省 320)，在 Stack 内水平+竖直居中；L20 用例钉住（含窄父级反向）；05 屏由 360x122@(0,0) 改为 320x122@(20,7)，moo |
+| 51 | minor | M1-A | js 导出默认 esm 格式在 file:// 下被 CORS 拦，页面无法双击打开 | cmd/api 改用 format=iife（globalThis 导出），live/play 两页复核可 file:// 直开；check_pages.py 增加 lumen_api.js 加载顺序校验 |
+| 52 | minor | M+B | PowerShell 里 node ... / Select-Object -First N 会提前掐断上游进程，$LASTEXITCODE 读到 0，反向验证看起来像没失败 | 已沉淀：docs/规格卡-M1-B-单次调用与版本.md 第三节写明反向验证必须先 / Out-String 再取 $LASTEXITCODE（并附首次误读 rc=0 的实测）；本轮全部反向验证已按此口径取得真实 rc=2 |
+| 53 | minor | M+C | 单趟解析只省 0.7% 时间（2.42→2.40 ms/8 屏），不值当性能卖点 | 已沉淀为规则：docs/规格卡-M1-C 第二节给出 2.40 vs 2.42 ms 对照并写明「不许当性能优化卖点，价值是几何与诊断同源」，避免下次有人拿它做提速结论 |
+| 54 | minor | M+D | A11 首版用例让按钮 toggle 自己：点一次按钮消失，第二次无处可点，往返用例前提就错了 | 已修并沉淀：A11 改为 toggle:panel 的开关往返用例，断言 state 由 hidden=panel 回到空串且 panel 盒回到盒子表；规格卡 M1-D 第三节记录该前提错误 |
+| 55 | minor | M2-A | 语料 09_tabs 首版把面板平铺成兄弟，隐藏标题文本后列表行仍留在屏幕上 | 已修：09_tabs 每个面板包一层 Column，藏容器即藏子树（盒数 15→8）；判据 E22 + 用例 A17/A19 |
+| 56 | minor | TASK | regen_layouts.ps1 把屏数写死 1..10，加第 11 屏后静默少落一份 | tools/regen_layouts.ps1 改成 for(;;) 循环、layout <n> 回 error 才停，并打印 total screens；实测输出 11 屏（layout_11_form.json boxes=10 ph= |
+| 57 | minor | VERIFY | 11g 门禁用例拿 max_chars=10 的 bio 测 13 码点串，被合法截断判成失败 | 用例改用刚好 10 个字且含全部五个分隔符的 a~;b,c:d=e，实测 PASS 值内转义：state=value=bio:a~0~1b~2c~3d~4e，回读 label 一字不差。沉淀物：准出判据 E34 写明「先按码点截断、后转义」 |
+| 58 | minor | RELEASE | live.html 逐屏渐进绘制，Chrome 无头 --virtual-time-budget=6000 抢跑，只截到第一屏（28KB） | Chrome 无头预算 6000→20000；沉淀物：README「M2-D 首屏真输入」节的截图坑 + 判据「stats 行必须写 11 屏」，实测 canvas_live.png 172KB/11 屏/盒合计 100 |
+| 59 | minor | VERIFY | check_tests.py 基线写 93/41，实际默认包集 96（foreign_library 已被默认收集） | 基线改 DEFAULT_MIN_TESTS=96 与 cmd/api 41；沉淀物：check_tests.py 自身「所有含测试的包都已登记」+ 本文件 rc=0 输出 96/41（按脚本收集口径复核，不用心算单包数） |
+| 60 | minor | VERIFY | A10 数盒用 count_of 数 "id": 把回包头部的 hit id 也算进去（10!=9） | 改用 boxes_part(r) 只数盒表；沉淀物：cmd/api/m2d_wbtest.mbt 的 A10（41/41 绿）+ 门禁 12c 同口径（数 boxes.length） |
+| 61 | minor | VERIFY | A05 把 "version":"1.6.0" 写死在断言里，升版就用例红——判据抄了产物里的常量 | 断言改成 count_of(one, "\"version\":\"" + lumen_version() + "\"")，从产物自证不抄常量。沉淀物：api_wbtest.mbt A05 新写法（旧断言在升版时实测必红，新断言绿） |
+| 62 | minor | VERIFY | S13 期望「max_chars 10 注入 13 码点得 10 个点」实测 12 个：截断只在输入侧，with_values 可注入任意长 | 显示层也按 max_chars 钳一次（field_text 内 trunc_chars），对合法输入无影响。沉淀物：用例 S13（emoji 4 码点→4 点、超长注入被钳）+ 门禁 13c（9 码点 + max_chars 4 → 4  |
+| 63 | minor | VERIFY | 门禁 13c 首版拿「Column 上写 secure:true 应被忽略」当判据，实际 check 拒整行、lumen_input 返回 rejected，用例自己崩 | 判据改成「相邻非 secure 框一个点都没有」，同时钉作用域与截断顺序。沉淀物：check_api.mjs 第 13 段 13c 现写法（守卫值与断言都在同一段） |
+| 64 | minor | VERIFY | apply_action 收的是过滤后的可见树，show 在可见树上问不出「目标是否存在」「谁挡着它」 | dispatch 改传完整 AST + 契约第 20 条 + A12/A17/A19 回归绿 |
+| 65 | minor | VERIFY | A13 首版又用无状态 center_of 取坐标（同一坑第二次），红在 handled 而非语义 | m2f_center(src,hidden,id) 函数化 + 门禁 14 段统一 helper |
+| 66 | minor | VERIFY | selected:true 没有分组校验：两个同父兄弟都写就两个都亮（实测 state=selected=a,b），M2-A 的 select 动作却互斥 | check_file 加 sel_groups 跨行约束：同父第二个 selected:true 整行拒（rejected+1 + diag E-SELGROUP，msg 点名父 id 与占位者 id），顶层不参与、selected:fal |
+| 67 | minor | VERIFY | 规格卡 M2-H 写「variant 大小写不敏感，GHOST 也认」，实测语法闸门整行拒绝（rejected=1，节点不进盒表），tone_of 里的 to_lower 归一化永不执行 | 规格卡 §2.5/§5/§8.2 改成实情（variant 精确拼写，GHOST 整行被 check 拒），tone_of 删掉永不执行的 to_lower 并加注释说明闸门更早更严；门禁 16d「GHOST 被闸门整行拒绝（不静默回落 p |
+| 68 | minor | VERIFY | A21 数回包里 "en":false 出现次数得 2!=1：回包合法地同时含派发结果与盒表，判据对象选错（E55 第四次） | 用例改为带前缀上下文的定点匹配 ("hit":true,"id":"del")，E55 增补「同一字段在回包内合法多次出现」这一变种 |
+| 69 | minor | VERIFY | E55 第五次：首判未做控制变量，把 label 差异当成 checked 生效的证据 | 已固化为判据规则：准出判据 E59 第五条——判「两盒差异来自哪个字段」必须控制变量，且必须同时断言差异键集合恰好等于目标字段，只断言 a.on != b.on 不够（那还是「有差异就算对」）。落到资产：check_api 19a 的 di |
+| 70 | minor | VERIFY | 口径变更未同步旧用例：M2-K 的 S25b 用空 state 触发滚动，在「state 是唯一真相」下空 state 等于全关，用例失效 | S25b 改走真实链路（先 encode_state(init_state(nodes)) 再递回 dispatch）；规则：口径变更时必须先全量找出依赖旧口径的用例并改到新链路，否则全绿只是巧合，并入 E63 |
+| 71 | minor | VERIFY | 21d 判据把 toggle 语义写成连点两次不变；A29/A30 的 en 计数误判字段定义域 | 21d 改为断言副作用不漂移（第一次 checked=agree;disabled=submit，取消后 disabled=submit 且 en 仍 false）；A29/A30 的 en:true 计数改为 3 并注明 en 对每个盒都 |
+| 72 | minor | VERIFY | A33/A34/A35 用盒尾切片数 prog，被 root 干扰（该字段对每个盒都存在） | A33/A34 改用 box_field 按 id 取值并额外断言 root 的 prog=0；A35 改遍历 @lib.corpus() 与断言屏数==11 的用例，不再硬编码屏名；口径补进 E55 判据纪律「字段定义域」规则一条 |
+| 73 | minor | VERIFY | A38 断言错误码写错：E1b 应为 E1a（E1a=组件无该字段，E1b=值非法） | A38 三条断言改用 E1a（实测 diags 而来）；判据纪律加规则：断言错误码前必须实跑一次看真实 diags，不许凭记忆选码 |
+| 74 | minor | gate | check_api 24j 源码审计未剥注释，被分支里那句「原来写死在 x + w / 2」的注释骗成 FAIL（假阳） | 24j 判前先剥 // 注释；检查器已修，并在注释里留下首次 FAIL 原文作回归用例 |
+| 75 | minor | retro | check_api 21f/22f 把 API 版本硬写在断言里，每个里程碑 bump 都要手改 N 处；已把 21f 改为读契约比对 | 21f 改为读 schema/api-contract.json 的 apiVersion 比对（不硬写），硬写守卫集中在最新段 24f 的检查器；规则入准出判据 |
+
+### 已关闭明细
+
+#### ISS-issuesjsonl-5adbc597 [major] METRICS（closed）
+
+项目未纳入 git，cΔ 无变更集可算，H 结构上不可达
+
+- 处置: 已修：D:/forMoonbit365/LumenUI 执行 git init 并做基线提交 d8f17dc（85 文件、工作区干净）；cDelta 采集链（覆盖率报告 + git diff -U0）自下一个变更提交起可产出数值，M0-B 的准出判据 E3 强制 --derive-c 必须给数，给不出即 FAIL
+
+#### ISS-issuesjsonl-dc8b3ac2 [major] PROTOCOL（closed）
+
+旧口径把 ..DEFAULT_COLUMN 判 E0，导致 02_product_list 整屏无根、画不出
+
+- 处置: 已修：parse.mbt 新增 strip_spreads（CR-001/N4），展开按 schema 默认值补齐；由 T07（改写后）与 L14 钉住，02 屏从 0 盒变 9 盒
+
+#### ISS-issuesjsonl-3917f6bd [major] LAYOUT（closed）
+
+Row 的自动高度算成了子宽累加，03_detail 被撑到 360x968
+
+- 处置: 已修：sizeof 的 Row 分支改为 max(child h)+2pad+title_h；由 L18（Row 自动高度取最高子节点）钉住，03_detail 968→466
+
+#### ISS-issuesjsonl-5f43658f [major] M1-A（closed）
+
+moon test 默认不收集 foreign_library 包的测试，cmd/api 的 A01-A04 静默漏跑
+
+- 处置: 新增门禁 tools/check_tests.py：默认包集 0 失败且用例数≥48 基线、cmd/api 必须能被 -p 跑起且≥4、含测试的包全部登记；正反双向验证（临时摘掉 api_wbtest.mbt 时 rc=2，恢复后 rc=0）。覆盖率流程固化为「moon test --enable-coverage + moon test -p cmd/api --enable-coverage」，见 .csiv/cov_m1a3.sh
+
+#### ISS-issuesjsonl-d62e6269 [major] M+B（closed）
+
+宿主用 lumen_layout+lumen_check 两次跨界取数，且接口无版本号：产物与页面版本错配时只会安静画出错几何，无检出力
+
+- 处置: 已修：cmd/api 增 lumen_version()+lumen_render()（一次回包带 version/mounted/rejected/deferred/boxes/diags），live.js/play.js 全部改单次调用；schema/api-contract.json 绑定版本，tools/check_api.mjs 版本失配即 rc=2（实测契约改 9.9.9 → RESULT FAIL errors=1 rc=2）；用例 A05 钉住「一次调用==layout+check」与坏源码 0 盒+E1c；B1–B6 判据见 docs/规格卡-M1-B-单次调用与版本.md
+
+#### ISS-issuesjsonl-2238bb04 [major] M+C（closed）
+
+hit_path 用「矩形包含」推祖先：重叠兄弟被当成祖先，05_dialog 给出 root/bg/confirm/row2/acts/ok 假链
+
+- 处置: 已修：Box 增声明 parent（layout_json 同步输出），hit_path 沿 parent 回溯再反转；A06 断言 (60,70) 命中 ok 且 path 自洽；check_api 第 7 段「每屏最深盒中心均命中同深度且 path 自洽」把 8 屏全量钉住，改前实测 RESULT FAIL errors=1
+
+#### ISS-issuesjsonl-e7b2ad68 [major] M+D（closed）
+
+on_tap 原只挂在 Button/ListTile 上，容器一律 E1a 拒绝：冒泡这条路在真实 schema 下走不通
+
+- 处置: 已修并沉淀：schema 的 on_tap 进入 common（CR-003），check_api 第 8 段用「容器 on_tap 可执行」的 A10 用例钉住冒泡（handler=acts），逐行闸门 62/63 与 8 屏 62 盒均未回归
+
+#### ISS-issuesjsonl-54812219 [major] M2-A（closed）
+
+两段式采集覆盖率会读陈旧计数，静默产出残缺 coverage.xml（event.mbt 整类缺失，cΔ 假低 0.67）
+
+- 处置: 已修：.csiv/cov_m2a.sh 每段前 rm -f _build/moonbit_coverage_*.txt，两段各出 xml，tools/merge_coverage.py 按行取或并规范化路径；同一份代码 cΔ 由 0.6667 回到 1.00；判据 E23
+
+#### ISS-issuesjsonl-b1561401 [major] M2-B（closed）
+
+ScrollView 在 schema 里没有 padding 字段，语料写 padding:0 被 E1a 拒导致整屏挂不上
+
+- 处置: 已修：CR-005 给 ScrollView 补 padding 字段（KInt 0-96，默认 0），fieldsTotal 306→307，schema_gen 重生成；门禁 node tools/check_api.mjs 10 屏 87 盒 RESULT OK 钉住，用例 B01-B06 六条同时转绿
+
+#### ISS-issuesjsonl-47ebcea0 [major] M2-B（closed）
+
+hit_test 没按 clip 求交，滚出视口的半行压住下面的兄弟盒；lumen_hittest 还漏过一次 apply_scroll
+
+- 处置: 已修：hit_test 对带 clip 的盒先与裁剪祖先求交再判包含；lumen_hittest 补 apply_scroll；用例 B07 钉住（tap 60,122 -> go，旧实现为 c），门禁 tools/check_api.mjs 10h PASS 半行不压兄弟，判据 E29 记录反向验证
+
+#### ISS-issuesjsonl-1f85a9cb [major] SPECIFY（closed）
+
+契约 20 个组件里没有任何输入类，01_login 的手机号/密码是 ListTile 假装的
+
+- 处置: CR-006 加 TextField（value/placeholder/max_chars/on_change）+ Text.text_from，fieldsTotal 307→324（python tools/gen_schema.py 幂等产出，schema/manifest.json 已核对）；第 11 屏 11_form 专门验输入。沉淀物：api_wbtest I01–I07、lumen_wbtest S04–S07、check_api 第 11 段 11a–11h、准出判据 E30–E34
+
+#### ISS-issuesjsonl-75973b29 [major] TASK（closed）
+
+lumen_input 写进 pub fn 但漏进 moon.pkg exports，js 产物里没有该导出
+
+- 处置: cmd/api/moon.pkg 的 exports 加 "lumen_input"；copy 后浏览器里 globalThis.lumen_input=function（.csiv/probe_api.html 实测 version=1.6.0 screens=11）。沉淀物：check_api.mjs 的 need 表列全 8 个导出，缺一个即 RESULT FAIL
+
+#### ISS-issuesjsonl-7dcfef6a [major] VERIFY（closed）
+
+play.js 的 ?type= 读取写在 const params 之前（TDZ），整页白板且 file:// 只报 Script error.
+
+- 处置: play.js 的 ?type= 读取移到 const params 之后；play.html 加全局 error 监听把异常写进诊断框。实测 form_typed.png 里 bio 由灰占位符变墨色「写代码的人」、state=value=bio:写代码的人。沉淀物：play.html 的 error 兜底（白板不再无解释）+ 规格卡 §11 记下「file:// 读不到真堆栈要用本地 http」
+
+#### ISS-issuesjsonl-2f99128a [major] VERIFY（closed）
+
+受控输入只在为验证自造的 11_form 上成立，真实首屏 01_login 仍是 ListTile+focus_phone 假装，六轮未被发现
+
+- 处置: 01_login 迁 TextField（10 行 / 100 盒）+ 回显行 + submit 换 hide:hint；沉淀物：门禁第 12 段 12a-12c（E35-E37，check_api.mjs）+ S10/S11 + A08/A09/A10 + docs/准出判据.md E35-E37
+
+#### ISS-issuesjsonl-094d2137 [major] VERIFY（closed）
+
+密码框把输入原样画在屏上：TextField 没有任何字段能表达「这是密码」，M2-D 交付了一个错的东西
+
+- 处置: CR-007 加 TextField.secure（fieldsTotal 325）+ Box.sec；掩码在库的 field_text 里做（按码点/先截断后掩码/空值走占位符）；API 1.7.0。沉淀物：用例 S12/S13、A11/A12、门禁第 13 段 13a-13c、准出判据 E38-E40
+
+#### ISS-issuesjsonl-e5dcc4df [major] M2-F（closed）
+
+09_tabs 初始态三面板同时可见（.csiv/d24_tabs.md）
+
+- 处置: E45/E47 门禁 15a/15d 钉首帧与同源；init_state 折 visible:false+selected:true；play.js 写死初态删除；build_viewer 双后端一致兜底
+
+#### ISS-issuesjsonl-108dc8d6 [major] EXPLORE（closed）
+
+M2-F 前 5 轮实验语料自带三处错（漏 parent_id / 子挂叶子 / 用旧态坐标），连出两个假缺陷
+
+- 处置: 实验语料纪律三条 + check_api 14 段的 boxIn/click helper + m2f_center 函数化
+
+#### ISS-issuesjsonl-a7587b0d [major] VERIFY（closed）
+
+variant: Ghost 声明了但 Box 没有 tone/variant 字段，三个标签画成同一种实心蓝（.csiv/d26_variant.md）
+
+- 处置: Box.tone + tone_of 落地（Button 四值精确映射，非 Button 空串），layout_json 吐 tone，两份绘制后端按 tone 四路取色；API 升 1.10.0；门禁第 16 段 16a-16f 钉住（四值齐/缺省与空串/几何不变/精确拼写/真语料配色/滚动复制不丢），变异检验 .csiv/mut_m2h.py 三处全被抓；视觉证据 dialog_tone.png 与 tabs_tone.png
+
+#### ISS-issuesjsonl-030441e2 [major] VERIFY（closed）
+
+门禁 16f 初版用真语料 10_feed 断言滚动复制保住 tone，但 10_feed 的两个按钮挂在 root 下、不走 copy_box；变异 MUT-3 把 copy_box 改坏后仍全绿——判据测的不是它自称在测的路径
+
+- 处置: 门禁第 16 段 16f 改判据：用构造语料（ScrollView 内含 inner_ghost/inner_danger，点 pull 真滚 96）断言 tone 仍为 ghost/danger 且 y 已平移，规则写进规格卡 §8.4「判据必须覆盖它自称在测的那条路径」；变异检验 .csiv/mut_m2h.py 把 copy_box 的 tone 改成常量即 FAIL 滚动复制丢了 tone，三处变异全被抓
+
+#### ISS-issuesjsonl-15310d9b [major] VERIFY（closed）
+
+事后复盘.py 重建 issues.json 只搬 id/summary/severity/stage/status/target/resolution/detail，丢掉 found_at/found_phase/closed_at：jsonl 里 44 条有 found_phase、47 条有 closed_at，json 里全是 0，于是 e 永远 tagged=0（被判成没有一条带发现阶段）而 τ 永远不可测
+
+- 处置: 在项目侧加门禁 tools/check_ledger.py（规则：派生视图不许比真相源少字段，found_at/found_phase/closed_at/resolution 四项逐项比条数，少一条即 RESULT FAIL 退 3）+ 回填工具 tools/repair_ledger.py（只补缺不改值、只从 jsonl 搬、按 summary 全等匹配，52/52 命中无重复，匹配不上整体拒绝写盘）；回填后 check_ledger RESULT OK，度量 e 从 tagged=0 变成 44/52=84.6% 可判、e=0.0、H 首次非空 0.3853
+
+#### ISS-issuesjsonl-ef3a5379 [major] SETUP（closed）
+
+真语料 04_settings 第 3 行长期被 E1a 拒（Text 无 padding），且门禁逐行统计 100/101 与 T09 的 bad<=4 把它写成了基线——缺陷被驯化成期望
+
+- 处置: 修语料而非放宽闸门：padding 交给 Row 容器承载、双份语料同改；门禁第 18e 段「11 屏全盘 rejected===0」与逐行 102/102、T09 的 bad==0 三道用例共同钉住，盒数 94→96
+
+#### ISS-issuesjsonl-e999e4ed [major] GATE（closed）
+
+Switch 永远画成「开着」：绘制层无 on 分支，on:false 得到开且无任何视觉线索
+
+- 处置: 已修：lumen_canvas.js 与 paint_layout.py 的 Switch 分支改为按 b.on 取轨道色与圆钮位置（PRIMARY+右 / TRACK_OFF+左）。两侧色值统一到 #cbd5e1=(203,213,225)，未沿用 py 侧 BORDER=(209,213,219)。判据两条：check_api 第 19b（on:true→true、on:false→false、不写→false 默认关）与 check_paint 四态像素「Switch 关着是灰轨道 / 开在右关在左」（12 项）；变异 MUT-4 把 paint 的 on 写死 True，check_paint 立刻红，证明该门禁真的守这条。
+
+#### ISS-issuesjsonl-722129da [major] GATE（closed）
+
+Checkbox 永远空框：checked:true 与 false 画同一个框，checked 语义只到解析层没到像素
+
+- 处置: 已修：两侧 Checkbox 分支按 b.on 画主色方块+两段折线白勾（joint=curve）或空框。门禁与用例两条：第 19a 段控制变量用例（同 label 只改 checked，差异键集合必须恰好等于 [on]）、第 19d 段（同父两个 checked 合法、rejected=0），第 7 道门禁 check_paint 四态像素「Checkbox 勾上是主色填充 / 没勾不是主色」；变异检验 MUT-1/MUT-2 把 on_of 写死 true/false，19a 分别报 [true,true,[]] 与 [false,false,[]]，证明该门禁真的守这条。
+
+#### ISS-issuesjsonl-2e521035 [major] GATE（closed）
+
+gate.py 没有任何构建步骤：check_api/build_viewer 读上一次构建的产物，mark_checked 改成恒 false 时 check_api 仍 RESULT OK（只 moon test 红）——已补第 0 道 build_js
+
+- 处置: 门禁补第 0 道 build_js：每次跑门禁先 moon build js 再拷产物到 assets/render/lumen_api.js，check_api/build_viewer 不再读上一次构建的残留；用例侧由 MUT-1/2 复验（改实现不重建时 check_api 必红）
+
+#### ISS-issuesjsonl-6a43573a [major] VERIFY（closed）
+
+变异脚本被中断或并发时会把源码留在变异态：layout.mbt 停在 on=false、.bak 遗留，两进程同跑时文件在 in_list_of/false/true 间反复跳，moon test 时绿时红
+
+- 处置: 变异检验改成 .csiv/mut_m2l2.py：带编号一次一处串行、原文只存内存不落 .bak、finally 必恢复；门禁收尾强制 moon clean + 全量重跑，否则红绿都不可信
+
+#### ISS-issuesjsonl-a8008f80 [major] GATE（closed）
+
+变异检验的原地改写不可恢复：.bak 被沙箱吞掉、源码停在变异态，恢复后 _build 缓存仍指向变异体，出现「源码正确但 moon test 红 3 条」的假红信号，必须 moon clean 才现原形
+
+- 处置: 同上：内存恢复 + 单条串行 + 收尾 moon clean 全量重跑三道规则，写进准出判据 E63 作为规则沉淀
+
+#### ISS-issuesjsonl-08e7a9d6 [major] GATE（closed）
+
+跨边界判据未核对真实签名与回包字段：20d 把 dispatch 第三个参数当动作串（真签名是 dispatch(source,state,x,y)），20e 断言了只有 render 才有的 rejected 字段
+
+- 处置: 20d 改成只测跨边界真能观察到的行为（点 Switch 翻、点 Button/Text 不翻、两开关互不影响），三动词幂等交 S26c 独占；20e 改用 state 与盒数。规则：写跨边界判据前先抄真实签名与回包字段清单，并入 E55 条文
+
+#### ISS-issuesjsonl-c0562d2f [major] GATE（closed）
+
+变异脚本被外部 kill 后源码停在变异态，且启动时无自检（E67 只约束 finally）
+
+- 处置: mut_m2m.py 增加 selfheal()：启动遍历 7 个变异，变异体在而原串不在就定点反向替换；恢复后强制重建两 target 与 api.js。判据升为 E69（自愈责任落在启动时，不只 finally）。检查器：python .csiv/mut_m2m.py 7 全链复跑 7/7 CAUGHT
+
+#### ISS-issuesjsonl-d00701ed [major] GATE（closed）
+
+check_api 18 段在语料被整行拒时解引用 undefined 崩溃，红行数 0（假绿风险）
+
+- 处置: check_api.mjs 18a/21b/21c/21d 全部加空保护并显式 bad；dis1r 提到块外允许 null、18d 加前置断言。判据 E70：门禁取不到被测对象必须自己报红。门禁用例：重跑 MUT-7 现在输出 FAIL 18a 目标盒 sub 根本不存在（rejected=1）
+
+#### ISS-issuesjsonl-b9565068 [major] VERIFY（closed）
+
+变异脚本跨变异产物污染制造假 CAUGHT（canvas 侧变异读到上一条 .mbt 变异的残留产物）
+
+- 处置: 变异脚本每条变异前强制重建产物（源码与产物每次观测同源），已落进脚本注释作为规则；并新增判据「同一变异批量跑与单独跑结论必须一致」，重跑 8 条后 MUT-7 由门禁 22g 点名，红行原文含 ProgressBar 分支体，不再是残留产物的间接红
+
+#### ISS-issuesjsonl-08d91bcc [major] GATE（closed）
+
+canvas 侧绘制比例无任何判据：写死 0.4 时 8 道门禁全绿（MUT-7 MISS）
+
+- 处置: check_api 新增 22g 检查器（源码审计，明确标注弱判据）：canvas 的 ProgressBar 分支体必须含 b.prog，否则红并打印分支体；MUT-7 检验器从 check_paint 改到 check_api，重跑 CAUGHT
+
+#### ISS-issuesjsonl-041a8ccf [major] RETRO（closed）
+
+度量项 p 被误用多轮：填的是「首轮走红率」，正确定义是「通过率」，历史 H 系统性低估约 0.05-0.10
+
+- 处置: 本段起 p 按度量.py 的 LABELS「通过率 = 通过 ÷ 执行（跳过不计）」填（本轮 225/225 → 1.0），H 由 0.2272 纠正为 0.3626；历史条目不回填并在设计概要 §10 标注口径断层与不可横向比较；新增规则「填任何度量项前先读度量.py 的 LABELS 与 sign，口头别名不算」
+
+#### ISS-issuesjsonl-99e789d5 [major] RETRO（closed）
+
+schema 的 default 不进生成代码也无运行时消费者，靠门禁 23e 才成为契约
+
+- 处置: 新增门禁 23e：读 schema 的 default 与盒表实测缺省逐组件比对，对不上即红；default 从此具备门禁约束力
+
+#### ISS-issuesjsonl-10dc3de1 [major] GATE（closed）
+
+check_tests.py 的 DEFAULT_MIN_TESTS 停在 148 而多轮记录声称 161，闸门有 13 个用例余量
+
+- 处置: 阈值改为 165 与 cmd/api 68，改完实测 check_tests.py 输出 PASS 165/165 与 PASS 68/68，规则：声称改基线必须附实测输出行
+
+#### ISS-issuesjsonl-6a10edb8 [major] test（closed）
+
+M2-P 变异脚本自身两处缺陷：MUT-5 变异体没构成语义变更（假 MISS）、MUT-10 判据通道绑错（该走 check_api 却只跑 moon test）
+
+- 处置: 变异脚本改为：变异体必须构成语义变更（MUT-5 改分子）、判据通道按唯一能看见它的门绑定（MUT-10 走 check_api），并对 .mbt 变异强制先重建产物；重跑 11 条全 CAUGHT，用例已覆盖
+
+#### ISS-issuesjsonl-510df20e [major] defect（closed）
+
+Pillow 侧 ProgressBar 填充宽度用 round()（银行家舍入），与 canvas 的 Math.round 在奇数宽度+.5 比例时分叉 1 像素；语料宽度全偶数一直掩盖
+
+- 处置: Pillow 侧改为整数 half-up (w*prog+500)//1000；check_paint 新增 41 宽 + prog=250 的分歧点用例，断言半像素点(10.5)是主色；变异 MUT-11 换回 round() 立刻红；规则 E79 入准出判据
+
+#### ISS-issuesjsonl-e0c38c60 [major] test（closed）
+
+check_api 22f/24f 硬写版本号 1.18.0：bump 到 1.19.0 后两处红而代码正确（M2-O 只修了 21f，坏味道搬进了注释）
+
+- 处置: 门禁 22f/24f 改为读契约 apiVersion 比对，不再硬写；新增 25f 三来源比对（runtime/契约/源码常量 API_VERSION）
+
+#### ISS-issuesjsonl-39c243c2 [major] test（closed）
+
+25h 第一版判据判不出解析期钳位：目标实现与兜底实现都满足同一个断言，MUT-8 会 MISS
+
+- 处置: 门禁 25h 增加回包 state 文本断言 drag=t:0 / drag=t:1000；变异 MUT-8（去掉解析期钳位）由 MISS 转 CAUGHT
+
+#### ISS-issuesjsonl-bb3610cb [minor] SCHEMA（closed）
+
+schema 源用 JSON 而非立项书写明的 YAML，无法写注释
+
+- 处置: 已处置：规格卡-M0-A §三 ADR-001 记录选型依据（JSON 零依赖）与复评条件；不是缺陷而是决策
+
+#### ISS-issuesjsonl-980eecf4 [minor] TEST（closed）
+
+FK 未派生 Eq/Debug，assert_eq 编译失败导致首轮红灯不是行为红灯
+
+- 处置: 已修：给 FK 加 #derive(Eq, Debug)；由 T02（断言 id.k == KStr）钉住，编译期缺派生即红
+
+#### ISS-issuesjsonl-3bc4d505 [minor] LEX（closed）
+
+MoonBit String[i] 返回 UInt16 而非 Char，词法层全部改写为码点比较
+
+- 处置: 已修：词法层全部改码点比较（is_space/is_word/is_digit 按 32/97/48 判定），由 T05/T06/T15/T16 等解析用例集体钉住；README 与阶段0附录A.7 记录踩坑
+
+#### ISS-issuesjsonl-584f8cd9 [minor] LAYOUT（closed）
+
+Row 内 Text 默认撑满可用宽，08_profile 画布溢出到 1008x1303
+
+- 处置: 已修：Row 内 Text 改取内在宽度（字数×字号，夹 [20,可用宽]），emit 收显式尺寸；由 L13、L15 钉住（08_profile 1008→360 宽）
+
+#### ISS-issuesjsonl-692c84bf [minor] TOOLING（closed）
+
+cobertura 里是 basename，git diff 是仓库相对路径，cΔ 直接算成不可测
+
+- 处置: 已处置：在 .csiv/cov.sh 里给 basename 补 probe/lumen-moon/ 前缀后再算 cΔ，产出 c=0.7402；口径写进规格卡 M0-B §六
+
+#### ISS-issuesjsonl-3f564314 [minor] LANG（closed）
+
+MoonBit 没有 Array<T> 写法，必须 Array[T]，否则 [3002]
+
+- 处置: 已修：layout.mbt 全量改 Array[T]；编译错误 [3002] 由 moon test 全绿钉住（37/37）
+
+#### ISS-issuesjsonl-66384786 [minor] TOOLING（closed）
+
+moon test -enable-coverage 被拒，必须双横线 --enable-coverage
+
+- 处置: 已处置：改用 --enable-coverage 双横线，生成 .csiv/coverage.xml 并据此算 cΔ；命令写进 cov.sh 可复现
+
+#### ISS-issuesjsonl-d0c5240b [minor] LAYOUT（closed）
+
+Dialog 子内容从内容区顶部开始，按钮压住标题文字
+
+- 处置: 已修：新增 title_h_of，Dialog 有标题时内容区下移 30；由 L19 钉住，05_dialog 标题不再被按钮压住
+
+#### ISS-issuesjsonl-8ac14729 [minor] TOOLS（closed）
+
+内置浏览器标签页 viewport=0x0，screenshot 报 BUA page viewport unavailable
+
+- 处置: 已处置：取证改用 Chrome --headless=new --screenshot，命令写入 M0-C 段与 README，可复现
+
+#### ISS-issuesjsonl-91c7d198 [minor] M0-D（closed）
+
+抽出 lumen_canvas.js 后 viewer.html 漏引该脚本，离线页白屏
+
+- 处置: viewer.html 补引 lumen_canvas.js 并置于 viewer.js 之前，canvas_8screens.png 复核 8 屏/62 盒/越界 0
+
+#### ISS-issuesjsonl-39e440dd [minor] M0-D（closed）
+
+页面内运行靠劫持 console.log 取结果，非稳定接口
+
+- 处置: M1-A 已给布局核装上导出符号：cmd/api 以 foreign_library + options(link js iife) 导出 lumen_layout/lumen_check/lumen_corpus，页面改调 window.lumen_layout(source)；门禁 tools/check_api.mjs 自动判 8/8 逐字段一致 + 62/63 逐行闸门
+
+#### ISS-issuesjsonl-b60502d2 [minor] M0-D（closed）
+
+Dialog 覆盖层尺寸未定：宽撑满全屏、高与画布差 14px
+
+- 处置: CR-002/B13：Dialog 宽=min(父宽,max_width 缺省 320)，在 Stack 内水平+竖直居中；L20 用例钉住（含窄父级反向）；05 屏由 360x122@(0,0) 改为 320x122@(20,7)，moon test 42/42
+
+#### ISS-issuesjsonl-a431bf8e [minor] M1-A（closed）
+
+js 导出默认 esm 格式在 file:// 下被 CORS 拦，页面无法双击打开
+
+- 处置: cmd/api 改用 format=iife（globalThis 导出），live/play 两页复核可 file:// 直开；check_pages.py 增加 lumen_api.js 加载顺序校验
+
+#### ISS-issuesjsonl-f557bdfe [minor] M+B（closed）
+
+PowerShell 里 node ... | Select-Object -First N 会提前掐断上游进程，$LASTEXITCODE 读到 0，反向验证看起来像没失败
+
+- 处置: 已沉淀：docs/规格卡-M1-B-单次调用与版本.md 第三节写明反向验证必须先 | Out-String 再取 $LASTEXITCODE（并附首次误读 rc=0 的实测）；本轮全部反向验证已按此口径取得真实 rc=2
+
+#### ISS-issuesjsonl-12e26fa9 [minor] M+C（closed）
+
+单趟解析只省 0.7% 时间（2.42→2.40 ms/8 屏），不值当性能卖点
+
+- 处置: 已沉淀为规则：docs/规格卡-M1-C 第二节给出 2.40 vs 2.42 ms 对照并写明「不许当性能优化卖点，价值是几何与诊断同源」，避免下次有人拿它做提速结论
+
+#### ISS-issuesjsonl-3e705938 [minor] M+D（closed）
+
+A11 首版用例让按钮 toggle 自己：点一次按钮消失，第二次无处可点，往返用例前提就错了
+
+- 处置: 已修并沉淀：A11 改为 toggle:panel 的开关往返用例，断言 state 由 hidden=panel 回到空串且 panel 盒回到盒子表；规格卡 M1-D 第三节记录该前提错误
+
+#### ISS-issuesjsonl-017727af [minor] M2-A（closed）
+
+语料 09_tabs 首版把面板平铺成兄弟，隐藏标题文本后列表行仍留在屏幕上
+
+- 处置: 已修：09_tabs 每个面板包一层 Column，藏容器即藏子树（盒数 15→8）；判据 E22 + 用例 A17/A19
+
+#### ISS-issuesjsonl-11e830a9 [minor] TASK（closed）
+
+regen_layouts.ps1 把屏数写死 1..10，加第 11 屏后静默少落一份
+
+- 处置: tools/regen_layouts.ps1 改成 for(;;) 循环、layout <n> 回 error 才停，并打印 total screens；实测输出 11 屏（layout_11_form.json boxes=10 ph=2）与 total screens: 11。沉淀物：check_api 的屏数/盒数断言（11 屏 97 盒）与 build_viewer 的 11 屏期望
+
+#### ISS-issuesjsonl-a3cb1611 [minor] VERIFY（closed）
+
+11g 门禁用例拿 max_chars=10 的 bio 测 13 码点串，被合法截断判成失败
+
+- 处置: 用例改用刚好 10 个字且含全部五个分隔符的 a~;b,c:d=e，实测 PASS 值内转义：state=value=bio:a~0~1b~2c~3d~4e，回读 label 一字不差。沉淀物：准出判据 E34 写明「先按码点截断、后转义」；check_api 11g 注释留因
+
+#### ISS-issuesjsonl-f30d55db [minor] RELEASE（closed）
+
+live.html 逐屏渐进绘制，Chrome 无头 --virtual-time-budget=6000 抢跑，只截到第一屏（28KB）
+
+- 处置: Chrome 无头预算 6000→20000；沉淀物：README「M2-D 首屏真输入」节的截图坑 + 判据「stats 行必须写 11 屏」，实测 canvas_live.png 172KB/11 屏/盒合计 100
+
+#### ISS-issuesjsonl-7a8ec479 [minor] VERIFY（closed）
+
+check_tests.py 基线写 93/41，实际默认包集 96（foreign_library 已被默认收集）
+
+- 处置: 基线改 DEFAULT_MIN_TESTS=96 与 cmd/api 41；沉淀物：check_tests.py 自身「所有含测试的包都已登记」+ 本文件 rc=0 输出 96/41（按脚本收集口径复核，不用心算单包数）
+
+#### ISS-issuesjsonl-02c5b7ff [minor] VERIFY（closed）
+
+A10 数盒用 count_of 数 "id": 把回包头部的 hit id 也算进去（10!=9）
+
+- 处置: 改用 boxes_part(r) 只数盒表；沉淀物：cmd/api/m2d_wbtest.mbt 的 A10（41/41 绿）+ 门禁 12c 同口径（数 boxes.length）
+
+#### ISS-issuesjsonl-36819380 [minor] VERIFY（closed）
+
+A05 把 "version":"1.6.0" 写死在断言里，升版就用例红——判据抄了产物里的常量
+
+- 处置: 断言改成 count_of(one, "\"version\":\"" + lumen_version() + "\"")，从产物自证不抄常量。沉淀物：api_wbtest.mbt A05 新写法（旧断言在升版时实测必红，新断言绿）
+
+#### ISS-issuesjsonl-1cbfb640 [minor] VERIFY（closed）
+
+S13 期望「max_chars 10 注入 13 码点得 10 个点」实测 12 个：截断只在输入侧，with_values 可注入任意长
+
+- 处置: 显示层也按 max_chars 钳一次（field_text 内 trunc_chars），对合法输入无影响。沉淀物：用例 S13（emoji 4 码点→4 点、超长注入被钳）+ 门禁 13c（9 码点 + max_chars 4 → 4 个点）
+
+#### ISS-issuesjsonl-6c0785e1 [minor] VERIFY（closed）
+
+门禁 13c 首版拿「Column 上写 secure:true 应被忽略」当判据，实际 check 拒整行、lumen_input 返回 rejected，用例自己崩
+
+- 处置: 判据改成「相邻非 secure 框一个点都没有」，同时钉作用域与截断顺序。沉淀物：check_api.mjs 第 13 段 13c 现写法（守卫值与断言都在同一段）
+
+#### ISS-issuesjsonl-8f1492f8 [minor] VERIFY（closed）
+
+apply_action 收的是过滤后的可见树，show 在可见树上问不出「目标是否存在」「谁挡着它」
+
+- 处置: dispatch 改传完整 AST + 契约第 20 条 + A12/A17/A19 回归绿
+
+#### ISS-issuesjsonl-cd6d4746 [minor] VERIFY（closed）
+
+A13 首版又用无状态 center_of 取坐标（同一坑第二次），红在 handled 而非语义
+
+- 处置: m2f_center(src,hidden,id) 函数化 + 门禁 14 段统一 helper
+
+#### ISS-issuesjsonl-9e4b80bd [minor] VERIFY（closed）
+
+selected:true 没有分组校验：两个同父兄弟都写就两个都亮（实测 state=selected=a,b），M2-A 的 select 动作却互斥
+
+- 处置: check_file 加 sel_groups 跨行约束：同父第二个 selected:true 整行拒（rejected+1 + diag E-SELGROUP，msg 点名父 id 与占位者 id），顶层不参与、selected:false 不占组；用例 S20/S21/S22 与 A19/A20 钉住，门禁第 17 段 17a-17c 钉住，变异检验 .csiv/mut_m2i.py 三处全被抓；契约升 1.11.0（rejected 语义含语义冲突）；视觉证据 selgroup_accept.png
+
+#### ISS-issuesjsonl-48072c7d [minor] VERIFY（closed）
+
+规格卡 M2-H 写「variant 大小写不敏感，GHOST 也认」，实测语法闸门整行拒绝（rejected=1，节点不进盒表），tone_of 里的 to_lower 归一化永不执行
+
+- 处置: 规格卡 §2.5/§5/§8.2 改成实情（variant 精确拼写，GHOST 整行被 check 拒），tone_of 删掉永不执行的 to_lower 并加注释说明闸门更早更严；门禁 16d「GHOST 被闸门整行拒绝（不静默回落 primary）」钉住该口径，规格与实现不再分叉
+
+#### ISS-issuesjsonl-8251944c [minor] VERIFY（closed）
+
+A21 数回包里 "en":false 出现次数得 2!=1：回包合法地同时含派发结果与盒表，判据对象选错（E55 第四次）
+
+- 处置: 用例改为带前缀上下文的定点匹配 ("hit":true,"id":"del")，E55 增补「同一字段在回包内合法多次出现」这一变种
+
+#### ISS-issuesjsonl-27c9d104 [minor] VERIFY（closed）
+
+E55 第五次：首判未做控制变量，把 label 差异当成 checked 生效的证据
+
+- 处置: 已固化为判据规则：准出判据 E59 第五条——判「两盒差异来自哪个字段」必须控制变量，且必须同时断言差异键集合恰好等于目标字段，只断言 a.on != b.on 不够（那还是「有差异就算对」）。落到资产：check_api 19a 的 diffKeys.length===1 && diffKeys[0]==='on'、exp_m2k3.mjs 的控制变量版；规格卡 §5 S25c 写明。
+
+#### ISS-issuesjsonl-b552ea46 [minor] VERIFY（closed）
+
+口径变更未同步旧用例：M2-K 的 S25b 用空 state 触发滚动，在「state 是唯一真相」下空 state 等于全关，用例失效
+
+- 处置: S25b 改走真实链路（先 encode_state(init_state(nodes)) 再递回 dispatch）；规则：口径变更时必须先全量找出依赖旧口径的用例并改到新链路，否则全绿只是巧合，并入 E63
+
+#### ISS-issuesjsonl-c137c989 [minor] VERIFY（closed）
+
+21d 判据把 toggle 语义写成连点两次不变；A29/A30 的 en 计数误判字段定义域
+
+- 处置: 21d 改为断言副作用不漂移（第一次 checked=agree;disabled=submit，取消后 disabled=submit 且 en 仍 false）；A29/A30 的 en:true 计数改为 3 并注明 en 对每个盒都存在。规则：判计数前先确认字段定义域，已补进 E55 附注与门禁 21a-21d
+
+#### ISS-issuesjsonl-5281f2e4 [minor] VERIFY（closed）
+
+A33/A34/A35 用盒尾切片数 prog，被 root 干扰（该字段对每个盒都存在）
+
+- 处置: A33/A34 改用 box_field 按 id 取值并额外断言 root 的 prog=0；A35 改遍历 @lib.corpus() 与断言屏数==11 的用例，不再硬编码屏名；口径补进 E55 判据纪律「字段定义域」规则一条
+
+#### ISS-issuesjsonl-c6bdd375 [minor] VERIFY（closed）
+
+A38 断言错误码写错：E1b 应为 E1a（E1a=组件无该字段，E1b=值非法）
+
+- 处置: A38 三条断言改用 E1a（实测 diags 而来）；判据纪律加规则：断言错误码前必须实跑一次看真实 diags，不许凭记忆选码
+
+#### ISS-issuesjsonl-a3a8f249 [minor] gate（closed）
+
+check_api 24j 源码审计未剥注释，被分支里那句「原来写死在 x + w / 2」的注释骗成 FAIL（假阳）
+
+- 处置: 24j 判前先剥 // 注释；检查器已修，并在注释里留下首次 FAIL 原文作回归用例
+
+#### ISS-issuesjsonl-4c687fa6 [minor] retro（closed）
+
+check_api 21f/22f 把 API 版本硬写在断言里，每个里程碑 bump 都要手改 N 处；已把 21f 改为读契约比对
+
+- 处置: 21f 改为读 schema/api-contract.json 的 apiVersion 比对（不硬写），硬写守卫集中在最新段 24f 的检查器；规则入准出判据

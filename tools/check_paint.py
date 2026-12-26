@@ -56,6 +56,10 @@ SRC = "\n".join([
     'Slider { id: "sl_0", parent_id: "root", value: 0 }',
     'Slider { id: "sl_50", parent_id: "root", value: 50 }',
     'Slider { id: "sl_100", parent_id: "root", value: 100 }',
+    # M2-Q：拖动吸附后的最终态。`step: 5` + value 70 是 `drag=…:72x` 吸附的**产物**——
+    # 钉它等于钉「库算出来的刻度值真的被画到了正确位置」，而不只是「state 里数字变了」。
+    # 70% 处必须是主色（已走过段 + 拇指），85% 处仍是空槽。
+    'Slider { id: "sl_snap", parent_id: "root", value: 70, step: 5 }',
     # M2-P（跨语言舍入）：宽度**奇数**的进度条，prog=250 正好卡在 .5。
     #     为什么是 250 不是 500：Pillow 侧的 `w` 已乘 SCALE（41→82），
     #     82*500/1000 = 41 是整数，分歧不出现；82*250/1000 = 20.5 才是分歧点
@@ -177,6 +181,10 @@ def main():
         ("Slider value:50 右段仍是空槽", near(pxp("sl_50", 0.8), MUTED)),
         ("Slider value:100 右端 95% 处是主色", near(pxp("sl_100", 0.95), PRIMARY)),
         ("Slider value:100 左段也是主色", near(pxp("sl_100", 0.2), PRIMARY)),
+        # M2-Q：吸附后的最终态（step:5 + value:70，即 drag 把 72% 吸到 70% 的产物）。
+        #   70% 处是主色、85% 处仍是空槽——两条一起才能区分「画到 70%」与「又画回中点」。
+        ("Slider 吸附态 value:70 的 70% 处是主色", near(pxp("sl_snap", 0.70), PRIMARY)),
+        ("Slider 吸附态 value:70 的 85% 处仍是空槽", near(pxp("sl_snap", 0.85), MUTED)),
         # M2-P（E79 跨语言舍入）：奇数宽度(41) + prog=250 的分歧点。
         #   Pillow 侧 w 已乘 SCALE=2 → 82 像素，82*250/1000 = 20.5。
         #   整数 half-up → pw=21，填充覆盖像素 32..53；银行家舍入 → pw=20，覆盖 32..52。

@@ -1,0 +1,29 @@
+Pillow 侧 ProgressBar 的填充宽度用 round() —— Python 银行家舍入与 canvas 的 Math.round 分叉
+
+【现象】
+tools/paint_layout.py 的 ProgressBar 分支原来写：
+    pw = round(w * int(b.get("prog") or 0) / 1000)
+canvas 侧是：
+    const pw = Math.round(w * (b.prog || 0) / 1000);
+
+Python 的 round() 是「四舍六入五取偶」（银行家舍入），JS 的 Math.round 是「.5 进位」。
+精确落在 .5 时两侧差 1：
+    Pillow w 已乘 SCALE=2（逻辑 41 → 82 像素）、prog=250 → 82*250/1000 = 20.5
+      → Python round = 20，JS Math.round = 21。
+
+【为什么一直没发现】
+语料与 check_paint 的盒宽度全是偶数，prog 也多是 500/1000 这种整除值，
+20.5 这种精确 .5 从未出现过。M2-N 立「两侧不许各自算比例」时只钉了「读哪个字段」，
+没钉「怎么舍入」——E72 管住了来源，没管住算法。
+
+【影响面】
+只有 1 像素宽度差，属于观感级；但它是「两侧同源」这个总承诺上的一个真实裂缝：
+同一份盒表，两个后端画出来的像素宽度不同，而且只在特定宽度+特定比例下出现——
+这类缺陷靠人眼看永远发现不了。
+
+【处置】
+1. Pillow 侧改成整数 half-up：pw = (w * prog + 500) // 1000，与 Math.round 对正数逐值等价。
+2. check_paint 新增两个盒专门造分歧点：Column{width:41} + ProgressBar{value:25,total:100}
+   （prog=250 → 像素 20.5），断言用户坐标 10.5（像素 53）必须是主色 —— 只有 half-up 覆盖到。
+3. 变异 MUT-11 把 Pillow 侧换回 round()，该断言立刻红（已实测 CAUGHT）。
+4. 判据 E79：跨语言像素宽度必须用整数算术，禁止依赖任一侧的 round()。

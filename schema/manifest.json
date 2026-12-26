@@ -4,7 +4,7 @@
   "containers": 6,
   "fieldsTotal": 348,
   "anims": 25,
-  "sourceSha256": "61e7ff2d7fe1e94b2ef840f2b05e867d7c9681994a3c753a05a2ee0bd114e63c",
+  "sourceSha256": "3fdb08ca423ddcd5d0881808a5477f5a83917be25ca6dddbf58eecfca056bd9a",
   "generatedSha256": "de736e99704c313d9ce39260ba9c3190e9d81b043d4a68c99d74342bb0ec05fb",
   "generator": "tools/gen_schema.py"
 }

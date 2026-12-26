@@ -51,6 +51,17 @@ SRC = "\n".join([
     'ProgressBar { id: "pg_neutral", parent_id: "root", value: 40, total: 100, tone: Neutral }',
     'Badge { id: "bd_def", parent_id: "root", text: "3" }',
     'Badge { id: "bd_pri", parent_id: "root", text: "3", tone: Primary }',
+    # M2-P：滑块三态（0 / 50 / 100）——原来拇指写死在 x + w/2，三态画出来一模一样。
+    # 判据的关键是「中点灰不灰」：value:0 时中点必须是空槽（MUTED），value:50 才是主色。
+    'Slider { id: "sl_0", parent_id: "root", value: 0 }',
+    'Slider { id: "sl_50", parent_id: "root", value: 50 }',
+    'Slider { id: "sl_100", parent_id: "root", value: 100 }',
+    # M2-P（跨语言舍入）：宽度**奇数**的进度条，prog=250 正好卡在 .5。
+    #     为什么是 250 不是 500：Pillow 侧的 `w` 已乘 SCALE（41→82），
+    #     82*500/1000 = 41 是整数，分歧不出现；82*250/1000 = 20.5 才是分歧点
+    #     （JS Math.round → 21，Python round() 银行家舍入 → 20）。这一条专为 E79 造。
+    'Column { id: "r_odd", parent_id: "root", width: 41 }',
+    'ProgressBar { id: "pg_odd", parent_id: "r_odd", value: 25, total: 100 }',
 ])
 
 DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
@@ -154,6 +165,26 @@ def main():
         # Badge：缺省必须是改动前那个红（#ef4444），tone:Primary 才变蓝
         ("Badge 缺省是 #ef4444 红", near(px("bd_def", 5, 5), TONE["danger"])),
         ("Badge tone:Primary 是主色", near(px("bd_pri", 5, 5), TONE["primary"])),
+        # M2-P：滑块位置真被读。三条断言合起来才是「看得出区别」：
+        #   ① value:0 的中点必须是空槽——若拇指还写死在中点，这条立刻红；
+        #   ② value:0 的左端是拇指（主色圆点）；
+        #   ③ value:100 的右端 95% 处已被走过（主色），左段也是主色。
+        ("Slider value:0 中点仍是空槽", near(pxp("sl_0", 0.5), MUTED)),
+        ("Slider value:0 中点不是主色", not near(pxp("sl_0", 0.5), PRIMARY, 60)),
+        ("Slider value:0 拇指在左端", near(px("sl_0", 4, 16), PRIMARY)),
+        ("Slider value:50 中点是主色（拇指在这）", near(pxp("sl_50", 0.5), PRIMARY)),
+        ("Slider value:50 左段是主色", near(pxp("sl_50", 0.2), PRIMARY)),
+        ("Slider value:50 右段仍是空槽", near(pxp("sl_50", 0.8), MUTED)),
+        ("Slider value:100 右端 95% 处是主色", near(pxp("sl_100", 0.95), PRIMARY)),
+        ("Slider value:100 左段也是主色", near(pxp("sl_100", 0.2), PRIMARY)),
+        # M2-P（E79 跨语言舍入）：奇数宽度(41) + prog=250 的分歧点。
+        #   Pillow 侧 w 已乘 SCALE=2 → 82 像素，82*250/1000 = 20.5。
+        #   整数 half-up → pw=21，填充覆盖像素 32..53；银行家舍入 → pw=20，覆盖 32..52。
+        #   采样用户坐标 dx=10.5（= 像素 53）是唯一分歧点。
+        ("ProgressBar 奇数宽度 prog=250 半像素点(10.5)是主色（half-up）",
+         by.get("pg_odd", {}).get("w") == 41 and near(px("pg_odd", 10.5, 16), PRIMARY)),
+        ("ProgressBar 奇数宽度 prog=250 左段(5)是主色",
+         by.get("pg_odd", {}).get("w") == 41 and near(px("pg_odd", 5, 16), PRIMARY)),
     ]
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:

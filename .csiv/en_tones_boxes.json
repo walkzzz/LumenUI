@@ -1,6 +1,6 @@
 {
  "screen": "M2-J 禁用灰化（Pillow 侧）",
- "nodes": 19,
+ "nodes": 24,
  "boxes": [
   {
    "id": "root",
@@ -9,7 +9,7 @@
    "x": 0,
    "y": 0,
    "w": 360,
-   "h": 606,
+   "h": 774,
    "depth": 0,
    "label": "",
    "src": "",
@@ -22,7 +22,8 @@
    "tone": "",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "r_dan",
@@ -44,7 +45,8 @@
    "tone": "",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "dan_on",
@@ -66,7 +68,8 @@
    "tone": "danger",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "dan_off",
@@ -88,7 +91,8 @@
    "tone": "danger",
    "en": false,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "r_pri",
@@ -110,7 +114,8 @@
    "tone": "",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "pri_on",
@@ -132,7 +137,8 @@
    "tone": "primary",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "pri_off",
@@ -154,7 +160,8 @@
    "tone": "primary",
    "en": false,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "cb_on",
@@ -176,7 +183,8 @@
    "tone": "",
    "en": true,
    "on": true,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "cb_off",
@@ -198,7 +206,8 @@
    "tone": "",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "sw_on",
@@ -220,7 +229,8 @@
    "tone": "",
    "en": true,
    "on": true,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "sw_off",
@@ -242,7 +252,8 @@
    "tone": "",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "pg_0",
@@ -264,7 +275,8 @@
    "tone": "primary",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "pg_40",
@@ -286,7 +298,8 @@
    "tone": "primary",
    "en": true,
    "on": false,
-   "prog": 400
+   "prog": 400,
+   "frac": 0
   },
   {
    "id": "pg_100",
@@ -308,7 +321,8 @@
    "tone": "primary",
    "en": true,
    "on": false,
-   "prog": 1000
+   "prog": 1000,
+   "frac": 0
   },
   {
    "id": "pg_danger",
@@ -330,7 +344,8 @@
    "tone": "danger",
    "en": true,
    "on": false,
-   "prog": 400
+   "prog": 400,
+   "frac": 0
   },
   {
    "id": "pg_warn",
@@ -352,7 +367,8 @@
    "tone": "warning",
    "en": true,
    "on": false,
-   "prog": 400
+   "prog": 400,
+   "frac": 0
   },
   {
    "id": "pg_neutral",
@@ -374,7 +390,8 @@
    "tone": "neutral",
    "en": true,
    "on": false,
-   "prog": 400
+   "prog": 400,
+   "frac": 0
   },
   {
    "id": "bd_def",
@@ -396,7 +413,8 @@
    "tone": "danger",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
   },
   {
    "id": "bd_pri",
@@ -418,7 +436,123 @@
    "tone": "primary",
    "en": true,
    "on": false,
-   "prog": 0
+   "prog": 0,
+   "frac": 0
+  },
+  {
+   "id": "sl_0",
+   "kind": "Slider",
+   "parent": "root",
+   "x": 16,
+   "y": 600,
+   "w": 328,
+   "h": 32,
+   "depth": 1,
+   "label": "",
+   "src": "",
+   "size": 16,
+   "sel": false,
+   "vis": true,
+   "clip": "",
+   "ph": false,
+   "sec": false,
+   "tone": "",
+   "en": true,
+   "on": false,
+   "prog": 0,
+   "frac": 0
+  },
+  {
+   "id": "sl_50",
+   "kind": "Slider",
+   "parent": "root",
+   "x": 16,
+   "y": 642,
+   "w": 328,
+   "h": 32,
+   "depth": 1,
+   "label": "",
+   "src": "",
+   "size": 16,
+   "sel": false,
+   "vis": true,
+   "clip": "",
+   "ph": false,
+   "sec": false,
+   "tone": "",
+   "en": true,
+   "on": false,
+   "prog": 0,
+   "frac": 500
+  },
+  {
+   "id": "sl_100",
+   "kind": "Slider",
+   "parent": "root",
+   "x": 16,
+   "y": 684,
+   "w": 328,
+   "h": 32,
+   "depth": 1,
+   "label": "",
+   "src": "",
+   "size": 16,
+   "sel": false,
+   "vis": true,
+   "clip": "",
+   "ph": false,
+   "sec": false,
+   "tone": "",
+   "en": true,
+   "on": false,
+   "prog": 0,
+   "frac": 1000
+  },
+  {
+   "id": "r_odd",
+   "kind": "Column",
+   "parent": "root",
+   "x": 16,
+   "y": 726,
+   "w": 41,
+   "h": 32,
+   "depth": 1,
+   "label": "",
+   "src": "",
+   "size": 16,
+   "sel": false,
+   "vis": true,
+   "clip": "",
+   "ph": false,
+   "sec": false,
+   "tone": "",
+   "en": true,
+   "on": false,
+   "prog": 0,
+   "frac": 0
+  },
+  {
+   "id": "pg_odd",
+   "kind": "ProgressBar",
+   "parent": "r_odd",
+   "x": 16,
+   "y": 726,
+   "w": 41,
+   "h": 32,
+   "depth": 2,
+   "label": "",
+   "src": "",
+   "size": 16,
+   "sel": false,
+   "vis": true,
+   "clip": "",
+   "ph": false,
+   "sec": false,
+   "tone": "primary",
+   "en": true,
+   "on": false,
+   "prog": 250,
+   "frac": 0
   }
  ]
 }

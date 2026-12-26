@@ -119,11 +119,19 @@
         ctx.fillStyle = WHITE; ctx.fill();
         text(ctx, label, x + 48 * S, cy - 7 * S, 14, INK); return;
       }
-      case 'Slider':
-        ctx.fillStyle = MUTED; ctx.fillRect(x, y + h / 2 - 2 * S, w, 4 * S);
+      case 'Slider': {
+        // M2-P：`frac` 是位置千分比（0..1000），由 MoonBit 侧按 `value/min/max` 折出。
+        // 原来这里把拇指写死在 `x + w / 2`——`value: 0` 和 `value: 100` 画出来一模一样，
+        // 写不写那个数没人看得出来。
+        // 槽恒灰（灰=未填充，同 ProgressBar 的语汇），只有「已走过」的段和拇指吃 PRIMARY；
+        // 但两个字段不合并：`prog` 归 total（进度），`frac` 归 min/max（位置）。
+        const fw = Math.round(w * (b.frac || 0) / 1000);
+        rr(ctx, x, y + h / 2 - 2 * S, w, 4 * S, 2 * S, MUTED);
+        if (fw > 0) rr(ctx, x, y + h / 2 - 2 * S, fw, 4 * S, 2 * S, PRIMARY);
         ctx.beginPath();
-        ctx.arc(x + w / 2, y + h / 2, 8 * S, 0, Math.PI * 2);
+        ctx.arc(x + fw, y + h / 2, 8 * S, 0, Math.PI * 2);
         ctx.fillStyle = PRIMARY; ctx.fill(); return;
+      }
       case 'Tabs':
         ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h);
         ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - 2 * S, w, 2 * S); return;

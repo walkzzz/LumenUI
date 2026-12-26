@@ -1,0 +1,747 @@
+diff --git a/assets/render/lumen_canvas.js b/assets/render/lumen_canvas.js
+index 0b720e7..4367fcc 100644
+--- a/assets/render/lumen_canvas.js
++++ b/assets/render/lumen_canvas.js
+@@ -119,11 +119,19 @@
+         ctx.fillStyle = WHITE; ctx.fill();
+         text(ctx, label, x + 48 * S, cy - 7 * S, 14, INK); return;
+       }
+-      case 'Slider':
+-        ctx.fillStyle = MUTED; ctx.fillRect(x, y + h / 2 - 2 * S, w, 4 * S);
++      case 'Slider': {
++        // M2-P：`frac` 是位置千分比（0..1000），由 MoonBit 侧按 `value/min/max` 折出。
++        // 原来这里把拇指写死在 `x + w / 2`——`value: 0` 和 `value: 100` 画出来一模一样，
++        // 写不写那个数没人看得出来。
++        // 槽恒灰（灰=未填充，同 ProgressBar 的语汇），只有「已走过」的段和拇指吃 PRIMARY；
++        // 但两个字段不合并：`prog` 归 total（进度），`frac` 归 min/max（位置）。
++        const fw = Math.round(w * (b.frac || 0) / 1000);
++        rr(ctx, x, y + h / 2 - 2 * S, w, 4 * S, 2 * S, MUTED);
++        if (fw > 0) rr(ctx, x, y + h / 2 - 2 * S, fw, 4 * S, 2 * S, PRIMARY);
+         ctx.beginPath();
+-        ctx.arc(x + w / 2, y + h / 2, 8 * S, 0, Math.PI * 2);
++        ctx.arc(x + fw, y + h / 2, 8 * S, 0, Math.PI * 2);
+         ctx.fillStyle = PRIMARY; ctx.fill(); return;
++      }
+       case 'Tabs':
+         ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h);
+         ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - 2 * S, w, 2 * S); return;
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 53c3eb1..c51b3dc 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.17.0"
++const API_VERSION : String = "1.18.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+index 791c5b0..064b195 100644
+--- a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+@@ -14,14 +14,14 @@ test "A23 跨界 on 两态都出现在盒表里" {
+   assert_true(out.contains("{\"id\":\"cb\""))
+   assert_true(out.contains("\"checked\"") == false)
+   // cb 的尾部必须是 on:true
+-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0}"))
++  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0,\"frac\":0}"))
+   // sw 的尾部必须是 on:false
+-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0}"))
++  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
+   // root 是 Column，恒 false
+   assert_true(out.contains("\"id\":\"root\",\"kind\":\"Column\""))
+   // 版本断言随契约升：这里钉的是「与 schema/api-contract.json 同步」，
+   // 不是历史值——真正防漂移的是 check_api.mjs 的版本一致性那一段（读契约文件比）。
+-  assert_true(lumen_version() == "1.17.0")
++  assert_true(lumen_version() == "1.18.0")
+ }
+ 
+ ///|
+@@ -33,7 +33,7 @@ test "A24 不写 checked/on 时恒 false，且 Switch 不许默认成开" {
+   )
+   // 两个都没写 → 都是 on:false
+   assert_true(out.contains("\"id\":\"c\",\"kind\":\"Checkbox\""))
+-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0}"))
++  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
+   // 盒表里不许出现任何 on:true
+   assert_true(out.contains("\"on\":true") == false)
+ }
+diff --git a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+index d40d5d5..2fd65be 100644
+--- a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+@@ -10,12 +10,12 @@ test "A25 checked 段穿过边界" {
+   // 递进 checked=cb：盒表里 cb 开
+   let out = lumen_dispatch(src, "checked=cb", -1, -1)
+   assert_true(out.contains("\"id\":\"cb\",\"kind\":\"Checkbox\""))
+-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0}"))
++  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0,\"frac\":0}"))
+   // 递进不含 checked 的 state：同一个声明变成关（声明只是初值）
+   let out2 = lumen_dispatch(src, "hidden=nope", -1, -1)
+-  assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0}"))
++  assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
+   // 版本
+-  assert_true(lumen_version() == "1.17.0")
++  assert_true(lumen_version() == "1.18.0")
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/cmd/api/m2n_wbtest.mbt b/probe/lumen-moon/cmd/api/m2n_wbtest.mbt
+index 36a1bb4..0fabe68 100644
+--- a/probe/lumen-moon/cmd/api/m2n_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2n_wbtest.mbt
+@@ -57,7 +57,9 @@ test "A35 非 ProgressBar 恒 0 且真语料零污染" {
+   ].join("\n")
+   let g = lumen_render(src)
+   // 四个盒（root/t/b/s）全部 prog 0——含 Slider：它可交互，值归 state 不归声明
+-  assert_eq(count_of(g, "\"prog\":0}"), 4)
++  // M2-P：判定改成前缀 `"prog":0,`——Slider 现在有 `frac`（这里 value:50 → 500），
++  //       它的 `prog` 仍是 0，但盒尾不再是 `"prog":0}`。断言的是 prog，不该被新字段连带。
++  assert_eq(count_of(g, "\"prog\":0,"), 4)
+   assert_eq(count_of(g, "\"prog\":5"), 0)
+   // 11 屏：每个屏的每个盒都是 prog 0（屏名从语料里取，不硬编码）
+   let mut screens = 0
+@@ -73,7 +75,7 @@ test "A35 非 ProgressBar 恒 0 且真语料零污染" {
+     }
+     let doc = lumen_render(src2)
+     let boxes = count_of(doc, "\"kind\":\"")
+-    let zero = count_of(doc, "\"prog\":0}")
++    let zero = count_of(doc, "\"prog\":0,")
+     assert_true(boxes > 0)
+     assert_eq(zero, boxes)
+     screens = screens + 1
+diff --git a/probe/lumen-moon/cmd/api/m2p_wbtest.mbt b/probe/lumen-moon/cmd/api/m2p_wbtest.mbt
+new file mode 100644
+index 0000000..f0e7a32
+--- /dev/null
++++ b/probe/lumen-moon/cmd/api/m2p_wbtest.mbt
+@@ -0,0 +1,125 @@
++///|
++/// M2-P `Slider.value` 真参与绘制（API 层）。规格卡：docs/规格卡-M2-P-slider-value.md
++///
++/// 要钉的事实：`Slider` 的 `value`/`min`/`max` 从「收了没人读」变成「盒里有千分比位置」。
++/// 这是 M2-N 亲手留下的坑：当时定「非 ProgressBar 恒 0，含 Slider——它可交互，值归 state
++/// 不归声明」。理由对，但掩盖了「连初始值都没画」——写 `value: 80`，滑块仍在正中间。
++///
++/// `frac` 与 `prog` 是两个字段：归约规则不同（`min/max` vs `total`），注入面不同
++/// （Slider 吃 state、ProgressBar 不吃）。合并会让「谁决定这个数」变模糊。
++
++///|
++/// `extra` 直接拼在 `, parent_id: "root"` 之后，方便测 min/max。
++fn m2p_src(extra : String) -> String {
++  "Column { id: \"root\", spacing: 8, padding: 16 }\n" +
++  "Slider { id: \"s\", parent_id: \"root\"" +
++  extra +
++  " }"
++}
++
++///|
++/// A40 三态：0 / 50 / 100 → 0 / 500 / 1000（缺省 min=0、max=100）。
++test "A40 frac 三态" {
++  assert_eq(box_field(lumen_render(m2p_src(", value: 0")), "s", "frac"), "0")
++  assert_eq(box_field(lumen_render(m2p_src(", value: 50")), "s", "frac"), "500")
++  assert_eq(box_field(lumen_render(m2p_src(", value: 100")), "s", "frac"), "1000")
++}
++
++///|
++/// A41 边界：min/max 归约、min==max 除零、越界钳位、四舍五入。
++test "A41 frac 边界" {
++  // min:0 max:1000 value:500 → 500（与缺省无关，必须真按 min/max 算）
++  assert_eq(
++    box_field(lumen_render(m2p_src(", value: 500, min: 0, max: 1000")), "s", "frac"),
++    "500",
++  )
++  // min:20 max:80 value:50 → (50-20)*1000/60 = 500
++  assert_eq(
++    box_field(lumen_render(m2p_src(", value: 50, min: 20, max: 80")), "s", "frac"),
++    "500",
++  )
++  // min:20 max:80 value:20 → 0（左端不是「value=0」而是「value=min」）
++  assert_eq(
++    box_field(lumen_render(m2p_src(", value: 20, min: 20, max: 80")), "s", "frac"),
++    "0",
++  )
++  // min:20 max:80 value:80 → 1000
++  assert_eq(
++    box_field(lumen_render(m2p_src(", value: 80, min: 20, max: 80")), "s", "frac"),
++    "1000",
++  )
++  // min == max：除零保护给 0，不许崩、也不许当成满格
++  assert_eq(box_field(lumen_render(m2p_src(", value: 50, min: 7, max: 7")), "s", "frac"), "0")
++  // value 低于 min → 钳 0；高于 max → 钳 1000
++  assert_eq(
++    box_field(lumen_render(m2p_src(", value: 0, min: 20, max: 80")), "s", "frac"),
++    "0",
++  )
++  assert_eq(
++    box_field(lumen_render(m2p_src(", value: 100, min: 20, max: 80")), "s", "frac"),
++    "1000",
++  )
++  // 1/3 → 333、2/3 → 667（四舍五入）
++  assert_eq(box_field(lumen_render(m2p_src(", value: 1, min: 0, max: 3")), "s", "frac"), "333")
++  assert_eq(box_field(lumen_render(m2p_src(", value: 2, min: 0, max: 3")), "s", "frac"), "667")
++  // 不写 value：缺省 0 → 落在左端
++  assert_eq(box_field(lumen_render(m2p_src("")), "s", "frac"), "0")
++}
++
++///|
++/// A42 边界与零污染：非 Slider 恒 0；11 屏真语料里一个非零都没有。
++test "A42 非 Slider 恒 0 且真语料零污染" {
++  let src = [
++    "Column { id: \"root\", spacing: 8, padding: 16 }",
++    "Text { id: \"t\", parent_id: \"root\", text: \"说明\" }",
++    "Button { id: \"b\", parent_id: \"root\", label: \"确定\" }",
++    "ProgressBar { id: \"p\", parent_id: \"root\", value: 40, total: 100 }",
++  ].join("\n")
++  let g = lumen_render(src)
++  assert_eq(count_of(g, "\"frac\":0}"), 4)
++  assert_eq(count_of(g, "\"frac\":4"), 0)
++  let mut screens = 0
++  for pair in @lib.corpus() {
++    let mut src2 = ""
++    let mut head = true
++    for line in pair.1 {
++      if !head {
++        src2 = src2 + "\n"
++      }
++      head = false
++      src2 = src2 + line
++    }
++    let doc = lumen_render(src2)
++    let boxes = count_of(doc, "\"kind\":\"")
++    let zero = count_of(doc, "\"frac\":0}")
++    assert_true(boxes > 0)
++    assert_eq(zero, boxes)
++    screens = screens + 1
++  }
++  assert_eq(screens, 11)
++}
++
++///|
++/// A43 E78 互不污染：Slider 的 `prog` 恒 0、ProgressBar 的 `frac` 恒 0；
++/// 且 `frac` 不动几何（E77 的一半）。
++test "A43 frac 与 prog 互不污染" {
++  let sl = lumen_render(m2p_src(", value: 90"))
++  assert_eq(box_field(sl, "s", "prog"), "0")
++  assert_eq(box_field(sl, "s", "frac"), "900")
++  let pb = lumen_render([
++    "Column { id: \"root\", spacing: 8, padding: 16 }",
++    "ProgressBar { id: \"p\", parent_id: \"root\", value: 40, total: 100 }",
++  ].join("\n"))
++  assert_eq(box_field(pb, "p", "prog"), "400")
++  assert_eq(box_field(pb, "p", "frac"), "0")
++  // 几何不随 frac 变：只换 value，x/y/w/h 逐字段相同
++  let a = lumen_render(m2p_src(", value: 10"))
++  let b = lumen_render(m2p_src(", value: 90"))
++  assert_eq(box_field(a, "s", "x"), box_field(b, "s", "x"))
++  assert_eq(box_field(a, "s", "y"), box_field(b, "s", "y"))
++  assert_eq(box_field(a, "s", "w"), box_field(b, "s", "w"))
++  assert_eq(box_field(a, "s", "h"), box_field(b, "s", "h"))
++  // 差异键恰好 {frac, prog?}——prog 都是 0 所以只差 frac；用整串比较兜住「多改了什么」
++  assert_true(a != b)
++  assert_eq(count_of(b, "\"frac\":900}"), 1)
++}
+diff --git a/probe/lumen-moon/input.mbt b/probe/lumen-moon/input.mbt
+index 90e88e8..15bf96e 100644
+--- a/probe/lumen-moon/input.mbt
++++ b/probe/lumen-moon/input.mbt
+@@ -146,7 +146,10 @@ pub fn with_values(nodes : Array[Node], values : Array[(String, String)]) -> Arr
+   let out : Array[Node] = []
+   for n in nodes {
+     let mut fields = n.fields
+-    if n.kind == "TextField" {
++    // M2-P：Slider 也吃 state 的 `value` 段——它的值是数字字符串，`set_field` 直接设即可
++    // （闸门管的是源码，state 注入不过闸门）。没有这一支，`frac` 就只能来自声明，
++    // 拖动段落地时得再改一次；有了它，拖动只需要往 `value` 段里写数。
++    if n.kind == "TextField" || n.kind == "Slider" {
+       match lookup_val(values, n.id) {
+         Some(v) => fields = set_field(fields, "value", v)
+         None => ()
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index 9e8ce73..401f33f 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -53,6 +53,11 @@ pub struct Box {
+   /// 为什么 `0` 是安全的默认（与 `on` 恒 `false` 同理）：`0` = 「没有进度」，
+   /// 写成别的默认值等于替页面编造进度。
+   prog : Int
++  /// M2-P：`Slider` 的**位置**千分比（0..1000），接在 `prog` 之后。
++  /// 与 `prog` 是两个字段：归约规则不同（`min/max` vs `total`），注入面也不同
++  /// （Slider 吃 state 的 `value` 段、ProgressBar 不吃）。合并会让「谁决定这个数」变模糊，
++  /// 而 E72 立的正是「`prog` 只来自声明」。非 `Slider` 恒 0（E78：两者互不污染）。
++  frac : Int
+ }
+ 
+ ///|
+@@ -155,6 +160,35 @@ fn prog_of(node : Node) -> Int {
+ /// `ProgressBar` 缺省 `primary`（原来填充恒 PRIMARY 蓝），
+ /// `Badge` 缺省 `danger`（原来底色恒 #ef4444 红）。
+ /// 这两个缺省同时写进 schema 的 `default`，并由门禁断言两边一致（E75）。
++///|
++/// M2-P：`Slider` 的位置千分比。口径：
++/// 1. 非 Slider 恒 0（含 ProgressBar——它的位置另有 `prog`，E78 钉两者不串味）；
++/// 2. 读的是**注入后的** `value` 字段：首帧是声明值，`dispatch` 路径上是 state `value` 段的值
++///    （`with_values` 在布局前注入，与 M2-C 给 TextField 做的是同一件事，本段只把注入面
++///    从 TextField 扩到 Slider）；
++/// 3. `max <= min` 给 0（除零保护，且不许把退化区间当满格）；
++/// 4. 两端先钳死，剩下的除法只处理正数——避免负数除法的取整方向问题，
++///    也让「钳过之后一定在 (0,1000) 内」成为可读的不变量（不再多一层钳位，不留死代码）。
++fn frac_of(node : Node) -> Int {
++  if node.kind != "Slider" {
++    return 0
++  }
++  let v = int_field(node.fields, "value", 0)
++  let lo = int_field(node.fields, "min", 0)
++  let hi = int_field(node.fields, "max", 100)
++  if hi <= lo {
++    return 0
++  }
++  if v <= lo {
++    return 0
++  }
++  if v >= hi {
++    return 1000
++  }
++  ((v - lo) * 1000 + (hi - lo) / 2) / (hi - lo)
++}
++
++///|
+ fn tone_of(node : Node) -> String {
+   if node.kind == "Button" {
+     let raw = str_field(node.fields, "variant")
+@@ -629,6 +663,7 @@ fn emit(
+     en: enabled_of(node),
+     on: on_of(node),
+     prog: prog_of(node),
++    frac: frac_of(node),
+     src: str_field(node.fields, "src"),
+     size: int_field(node.fields, "size", 16),
+     sel: false,
+@@ -827,6 +862,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
+       (if b.on { "true" } else { "false" }) +
+       ",\"prog\":" +
+       b.prog.to_string() +
++      ",\"frac\":" +
++      b.frac.to_string() +
+       "}"
+   }
+   s + "]"
+@@ -989,6 +1026,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
+       en: b.en,
+       on,
+       prog: b.prog,
++      frac: b.frac,
+     })
+   }
+   out
+@@ -1032,6 +1070,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box]
+       en,
+       on: b.on,
+       prog: b.prog,
++      frac: b.frac,
+     })
+   }
+   out
+@@ -1080,6 +1119,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
+     en: b.en,
+     on: b.on,
+     prog: b.prog,
++    frac: b.frac,
+     })
+   }
+   out
+diff --git a/probe/lumen-moon/scroll.mbt b/probe/lumen-moon/scroll.mbt
+index 187ecb0..51d20ff 100644
+--- a/probe/lumen-moon/scroll.mbt
++++ b/probe/lumen-moon/scroll.mbt
+@@ -159,6 +159,7 @@ fn copy_box(b : Box, y : Int) -> Box {
+       en: b.en,
+     on: b.on,
+     prog: b.prog,
++    frac: b.frac,
+   }
+ }
+ 
+@@ -185,6 +186,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
+       en: b.en,
+     on: b.on,
+     prog: b.prog,
++    frac: b.frac,
+   }
+ }
+ 
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index 7a55512..4b9a488 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -1,5 +1,5 @@
+ {
+-  "apiVersion": "1.17.0",
++  "apiVersion": "1.18.0",
+   "note": "1.17.0（M2-O）：盒里的 `tone` 从「只有 Button 有」扩到 `ProgressBar` / `Badge` 的 `tone4`。此前 `Badge`/`ProgressBar` 的 `tone` 字段闸门严格校验（`tone: Danger2` 整行拒）、五种写法盒表却**逐字节相同**、两侧颜色写死（Badge #ef4444、ProgressBar 主色）。口径：产物 `tone` 是**颜色角色**不是声明枚举（守 ADR-008），角色集 = variant4 ∪ tone4 = primary/secondary/ghost/neutral/warning/danger；Button 读 `variant`，ProgressBar/Badge 读 `tone`，其余组件空串。越域由闸门挡（`Button { tone: … }` → `E1a: Button 无字段 tone`），因此不写越域校验、不做大小写归一化。缺省必须与改动前像素一致：ProgressBar 缺省 primary、Badge 缺省 danger（= #ef4444），两个缺省同时写进 lumen-schema 的 `default`，由门禁断言「盒表缺省 == schema default」，否则 default 只是文档不是契约。`ProgressBar` 的**槽恒灰**（灰 = 未填充，不是「中性」），只有填充段吃 tone。`tone` 不进状态串、不影响布局。",
+   "exports": [
+     "lumen_version",
+@@ -17,7 +17,7 @@
+     "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
+     "deferred": "int",
+     "state": "string 这一帧使用的紧凑状态串 v6（段序 hidden→selected→checked→disabled→scroll→value，未知段接末尾）。首帧由声明折出：`visible:false` → hidden、`selected:true` → selected、`Checkbox.checked`/`Switch.on` → checked、`enabled:false`（Button/Checkbox/Switch）→ disabled。**宿主必须把这一串原样递回 dispatch/input**：`hidden`/`selected`/`checked`/`disabled` 四段的语义都是「列出来的就是处于该状态的」，缺段等于「一个都没有」——包括 `disabled` 缺段等于全可用。",
+-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型；`tone` = 颜色角色（绘制语汇，不是声明枚举）：`primary|secondary|ghost|neutral|warning|danger`；Button 由 `variant` 折出（primary/secondary/ghost/danger），ProgressBar 与 Badge 由 `tone` 折出（primary/neutral/warning/danger），其余组件为空串。缺省 = ProgressBar `primary`、Badge `danger`（与改 tone 之前的像素一致）。**同名的 `tone` 在两类组件上来源不同，宿主不要按 kind 之外的东西猜**；末尾 `prog` 是 ProgressBar 的进度千分比（0..1000，其余恒 0）。",
++    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on,prog,frac}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型；`tone` = 颜色角色（绘制语汇，不是声明枚举）：`primary|secondary|ghost|neutral|warning|danger`；Button 由 `variant` 折出（primary/secondary/ghost/danger），ProgressBar 与 Badge 由 `tone` 折出（primary/neutral/warning/danger），其余组件为空串。缺省 = ProgressBar `primary`、Badge `danger`（与改 tone 之前的像素一致）。**同名的 `tone` 在两类组件上来源不同，宿主不要按 kind 之外的东西猜**；末尾 `prog` 是 ProgressBar 的进度千分比（0..1000，其余恒 0）、`frac` 是 Slider 的位置千分比（0..1000，其余恒 0）。两者**不合并**：`prog` 归 `total`（做完了多少），`frac` 归 `min/max`（走到哪了），归约规则与注入面都不同（Slider 吃 state 的 `value` 段，ProgressBar 不吃）。`frac` 两端先钳死再折算，`max<=min` 给 0；缺省 `min=0/max=100/value=0`（与 schema `default` 同源）。",
+     "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
+   },
+   "hitShape": {
+@@ -94,4 +94,4 @@
+     "secure 只改显示文本（按码点掩成 •），不改状态串里的明文，也不改几何",
+     "`input` 回的盒同样带 `prog`，且与同声明的 `render` 逐字节一致（输入不改进度）。"
+   ]
+-}
+\ No newline at end of file
++}
+diff --git a/schema/lumen-schema.json b/schema/lumen-schema.json
+index 291c6f2..67c610c 100644
+--- a/schema/lumen-schema.json
++++ b/schema/lumen-schema.json
+@@ -505,19 +505,22 @@
+           "name": "min",
+           "kind": "KInt",
+           "lo": 0,
+-          "hi": 1000
++          "hi": 1000,
++          "default": 0
+         },
+         {
+           "name": "max",
+           "kind": "KInt",
+           "lo": 0,
+-          "hi": 1000
++          "hi": 1000,
++          "default": 100
+         },
+         {
+           "name": "value",
+           "kind": "KInt",
+           "lo": 0,
+-          "hi": 1000
++          "hi": 1000,
++          "default": 0
+         },
+         {
+           "name": "step",
+@@ -623,4 +626,4 @@
+       ]
+     }
+   ]
+-}
+\ No newline at end of file
++}
+diff --git a/schema/manifest.json b/schema/manifest.json
+index 4492097..c99ae36 100644
+--- a/schema/manifest.json
++++ b/schema/manifest.json
+@@ -4,7 +4,7 @@
+   "containers": 6,
+   "fieldsTotal": 348,
+   "anims": 25,
+-  "sourceSha256": "61e7ff2d7fe1e94b2ef840f2b05e867d7c9681994a3c753a05a2ee0bd114e63c",
++  "sourceSha256": "3fdb08ca423ddcd5d0881808a5477f5a83917be25ca6dddbf58eecfca056bd9a",
+   "generatedSha256": "de736e99704c313d9ce39260ba9c3190e9d81b043d4a68c99d74342bb0ec05fb",
+   "generator": "tools/gen_schema.py"
+ }
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index d7b9a99..e87479c 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -1036,7 +1036,9 @@ for (const c of corpus) {
+     ? ok(`21e 真语料零副作用：11 屏 0 拒绝 ${eBoxes} 盒 0 个 en=false、0 个 disabled 段`)
+     : bad(`21e 真语料被本段污染：${JSON.stringify([eBad, eBoxes, eOff.slice(0, 6), eDis.slice(0, 6)])}`);
+ 
+-  // 21f 版本一致：render 回包的 version 必须等于契约 apiVersion（1.17.0），
++  // 21f 版本一致：render 回包的 version 必须等于契约 apiVersion。
++  //     这里**读契约比**、不硬写版本号——硬写的守卫在 24f（最新一段，
++  //     写死了 1.18.0 并同时比对契约）。老段落跟着契约走，免得每段 bump 都要改 N 处。
+   //     且 state 段的顺序是 hidden→selected→checked→disabled→scroll→value。
+   const vR = JSON.parse(lumen_render([
+     'Column { id: "root", spacing: 8, padding: 12 }',
+@@ -1052,7 +1054,8 @@ for (const c of corpus) {
+       vPos = p;
+     }
+   }
+-  (vR.version === '1.17.0' && vR.state === 'checked=cb;disabled=b' && vOrder)
++  (vR.version === JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8')).apiVersion &&
++    vR.state === 'checked=cb;disabled=b' && vOrder)
+     ? ok(`21f 版本与段序：version=${vR.version} state="${vR.state}"（段序合规）`)
+     : bad(`21f 版本或段序不对：${JSON.stringify([vR.version, vR.state, vOrder])}`);
+ 
+@@ -1145,13 +1148,13 @@ const pSrc = (v, t) =>
+     : bad(`22e prog 动了布局：${JSON.stringify([a, b, c])}`);
+ }
+ 
+-// 22f 字段序：`prog` 必须是盒的最后一个字段（紧跟 on），且版本与契约一致。
++// 22f 字段序：`prog` 紧跟 `on`（M2-P 起 `frac` 接在 `prog` 之后，见 24f），且版本与契约一致。
+ {
+   const doc = lumen_render(pSrc(50, 100));
+-  const tailOk = /"on":(true|false),"prog":\d+\}/.test(doc);
+-  const vOk = JSON.parse(doc).version === '1.17.0';
++  const tailOk = /"on":(true|false),"prog":\d+,"frac":\d+\}/.test(doc);
++  const vOk = JSON.parse(doc).version === '1.18.0';
+   tailOk && vOk
+-    ? ok(`22f 字段序与版本：prog 在 on 之后且是末字段；version=1.17.0`)
++    ? ok(`22f 字段序与版本：prog 在 on 之后、frac 在 prog 之后收尾；version=1.18.0`)
+     : bad(`22f 字段序或版本不对：${JSON.stringify([tailOk, vOk])}`);
+ }
+ 
+@@ -1351,6 +1354,177 @@ const ROLE = ['primary', 'secondary', 'ghost', 'neutral', 'warning', 'danger'];
+         `ProgressBar 体=${progBody.replace(/\s+/g, ' ').slice(0, 110)}`);
+ }
+ 
++// ---------------- 24 M2-P：Slider.value 真参与绘制（frac） ----------------
++// `frac` 是 Slider 的**位置**千分比，与 ProgressBar 的 `prog`（进度千分比）并列但不同源：
++// prog 归 total，frac 归 min/max。这一段的判据要钉住五件事：
++// ① 盒表真随 value 变；② min/max 真参与（不是把 value 当千分比用）；③ 退化区间不崩；
++// ④ 缺省与 schema `default` 一致（E75 的第二个载体）；⑤ 与 prog 互不污染（E78）。
++const sSrc = (extra) => [
++  'Column { id: "root", spacing: 8, padding: 16 }',
++  `Slider { id: "t", parent_id: "root"${extra} }`,
++].join('\n');
++const fracOf = (doc) => {
++  const b = boxOf(doc, 't');
++  return b ? b.frac : null;
++};
++// 与 MoonBit `frac_of` 同口径的参考实现：两端先钳死，再 half-up 四舍五入。
++// 只用来算「按 schema default 应该得到多少」，不作为实现来源（实现必须是 MoonBit 那支）。
++const fOf = (v, lo, hi) => (hi <= lo ? 0 : v <= lo ? 0 : v >= hi ? 1000 : Math.round(((v - lo) * 1000) / (hi - lo)));
++
++// 24a 控制变量：只改 value，差异键集合恰好 ["frac"]——钉「frac 只影响自己，不动布局」。
++{
++  const a = boxOf(lumen_render(sSrc(', value: 0')), 't');
++  const b = boxOf(lumen_render(sSrc(', value: 60')), 't');
++  if (!a || !b) {
++    bad('24a 目标盒 t 不存在：本段判据失效');
++  } else {
++    const diff = Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
++    diff.length === 1 && diff[0] === 'frac' && a.frac === 0 && b.frac === 600
++      ? ok(`24a 控制变量：只改 value，差异键恰好 ["frac"]（${a.frac} vs ${b.frac}）`)
++      : bad(`24a 差异键或值不对：${JSON.stringify([diff, a.frac, b.frac])}`);
++  }
++}
++
++// 24b 三态 + 缺省：不写 == value:0 == min（左端），不是中点。
++//     原来拇指写死在 x + w/2，所以「缺省 500」才是改动前的像素——但那是假的：
++//     一个没写 value 的滑块没有位置可言，落在左端才是它的语义。语料零 Slider（24g），
++//     所以这个选择不动任何已有屏幕的像素。
++{
++  const got = [
++    fracOf(lumen_render(sSrc(''))),
++    fracOf(lumen_render(sSrc(', value: 0'))),
++    fracOf(lumen_render(sSrc(', value: 50'))),
++    fracOf(lumen_render(sSrc(', value: 100'))),
++  ];
++  JSON.stringify(got) === JSON.stringify([0, 0, 500, 1000])
++    ? ok(`24b 三态与缺省：不写=0、0=0、50=500、100=1000`)
++    : bad(`24b 三态不对：${JSON.stringify(got)}`);
++}
++
++// 24c min/max 真参与：value 是**刻度值**不是千分比。
++//     若实现偷懒把 value 当千分比，`min:0 max:1000 value:500` 仍是 500（看不出），
++//     但 `min:20 max:80 value:50` 会算成 50 而不是 500——这一条专门区分这两种实现。
++{
++  const got = [
++    fracOf(lumen_render(sSrc(', min: 0, max: 1000, value: 500'))),
++    fracOf(lumen_render(sSrc(', min: 20, max: 80, value: 50'))),
++    fracOf(lumen_render(sSrc(', min: 20, max: 80, value: 20'))),
++    fracOf(lumen_render(sSrc(', min: 20, max: 80, value: 80'))),
++  ];
++  JSON.stringify(got) === JSON.stringify([500, 500, 0, 1000])
++    ? ok(`24c min/max 真参与：0..1000@500=500、20..80@50=500、@20=0（左端是 min 不是 0）、@80=1000`)
++    : bad(`24c min/max 没参与或口径不对：${JSON.stringify(got)}`);
++}
++
++// 24d 退化区间不许崩、不许当满格：max==min、max<min 都给 0。
++{
++  const got = [
++    fracOf(lumen_render(sSrc(', min: 100, max: 100, value: 50'))),
++    fracOf(lumen_render(sSrc(', min: 200, max: 50, value: 100'))),
++    fracOf(lumen_render(sSrc(', min: 100, max: 100, value: 100'))),
++  ];
++  JSON.stringify(got) === JSON.stringify([0, 0, 0])
++    ? ok(`24d 退化区间给 0：max==min / max<min 都不崩不当满格`)
++    : bad(`24d 退化区间处理不对：${JSON.stringify(got)}`);
++}
++
++// 24e 缺省对齐 schema `default`（E75 的第二个载体）。
++//     为什么要这条：`min/max/value` 的缺省在 MoonBit 里是**硬编码**（0/100/0），
++//     schema 里也写了一份 `default`。两份一旦漂移，「缺省」就有两个真相。
++//     M2-O 的 23e 只覆盖了 `tone`；这里把 Slider 的三条 default 也钉上：
++//     期望值**从 schema 读出来算**，不是在本文件里重写 100。
++{
++  const sc = JSON.parse(readFileSync(join(root, 'schema', 'lumen-schema.json'), 'utf8'));
++  const sf = (sc.components.find((c) => c.name === 'Slider') || { fields: [] }).fields;
++  const dflt = {};
++  for (const f of sf) if (f.default !== undefined) dflt[f.name] = f.default;
++  const have = ['min', 'max', 'value'].every((k) => typeof dflt[k] === 'number');
++  const exp0 = have ? fOf(dflt.value, dflt.min, dflt.max) : -1;
++  const exp50 = have ? fOf(50, dflt.min, dflt.max) : -1;
++  const got0 = fracOf(lumen_render(sSrc('')));
++  const got50 = fracOf(lumen_render(sSrc(', value: 50')));
++  have && got0 === exp0 && got50 === exp50
++    ? ok(`24e 缺省与 schema default 一致：min=${dflt.min} max=${dflt.max} value=${dflt.value} → ${got0} / 50→${got50}`)
++    : bad(`24e 缺省与 schema default 漂移：schema=${JSON.stringify(dflt)} 期望=[${exp0},${exp50}] 实得=[${got0},${got50}]`);
++}
++
++// 24f 字段序与版本：`frac` 紧跟 `prog` 且是盒的最后一个字段；version 与契约一致。
++{
++  const doc = lumen_render(sSrc(', value: 50'));
++  const tailOk = /"on":(true|false),"prog":\d+,"frac":\d+\}/.test(doc);
++  const vDoc = JSON.parse(doc).version;
++  const vCtr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8')).apiVersion;
++  tailOk && vDoc === '1.18.0' && vDoc === vCtr
++    ? ok(`24f 字段序与版本：frac 紧随 prog 收尾；version=${vDoc} == 契约`)
++    : bad(`24f 字段序或版本不对：${JSON.stringify([tailOk, vDoc, vCtr])}`);
++}
++
++// 24g 与 `prog` 互不污染（E78）：同屏 ProgressBar(value:40) + Slider(value:90)，
++//     各自的千分比只落在自己字段上；真语料 96 盒 frac 全 0。
++{
++  const both = [
++    'Column { id: "root", spacing: 8, padding: 16 }',
++    'ProgressBar { id: "p", parent_id: "root", value: 40 }',
++    'Slider { id: "t", parent_id: "root", value: 90 }',
++  ].join('\n');
++  const r = JSON.parse(lumen_render(both));
++  const pb = r.boxes.find((b) => b.id === 'p');
++  const sb = r.boxes.find((b) => b.id === 't');
++  const pair =
++    pb && sb ? [pb.prog, pb.frac, sb.prog, sb.frac] : [];
++  let total = 0, dirty = 0;
++  for (const c of corpus) {
++    for (const b of JSON.parse(lumen_render(c.source)).boxes) {
++      total += 1;
++      if (b.frac !== 0) dirty += 1;
++    }
++  }
++  JSON.stringify(pair) === JSON.stringify([400, 0, 0, 900]) && total === 96 && dirty === 0
++    ? ok(`24g 与 prog 互不污染：p.prog=400/p.frac=0、s.prog=0/s.frac=900；语料 ${total} 盒 frac 全 0`)
++    : bad(`24g 字段串味或语料被污染：${JSON.stringify([pair, total, dirty])}`);
++}
++
++// 24h 四舍五入 half-up（E79）：max:16 value:1 → 62.5 → 63。
++//     银行家舍入（Python round / 四舍六入五取偶）会给 62——这正是 Pillow 侧
++//     不能用 round()、必须用整数算术 (w*f+500)//1000 的原因。这条钉 MoonBit 侧的口径。
++{
++  const got = [
++    fracOf(lumen_render(sSrc(', min: 0, max: 16, value: 1'))),
++    fracOf(lumen_render(sSrc(', min: 0, max: 16, value: 15'))),
++    fracOf(lumen_render(sSrc(', min: 0, max: 3, value: 1'))),
++  ];
++  JSON.stringify(got) === JSON.stringify([63, 938, 333])
++    ? ok(`24h half-up 舍入：1/16=62.5→63、15/16=937.5→938、1/3=333`)
++    : bad(`24h 舍入口径不对（银行家舍入会给 62）：${JSON.stringify(got)}`);
++}
++
++// 24i state 的 `value` 段能推动 frac（`with_values` 从 TextField 扩到 Slider）。
++//     没有这一支，拖动段落地时要再改一次布局；有了它，拖动只需往 value 段写数。
++{
++  const st = lumen_dispatch(sSrc(', value: 10'), 'value=t:70', -1, -1);
++  const sb = JSON.parse(st).boxes.find((b) => b.id === 't');
++  const decl = fracOf(lumen_render(sSrc(', value: 10')));
++  sb && sb.frac === 700 && decl === 100
++    ? ok(`24i state 推动 frac：声明 10→100、注入 value=t:70→700`)
++    : bad(`24i state 没推动 frac：${JSON.stringify([sb && sb.frac, decl])}`);
++}
++
++// 24j canvas 侧必须真读盒里的 `frac`（源码审计，弱判据）。
++//     与 22g/23i 同型：像素级的 canvas 断言还没有（要等两侧渲染一致性那件事），
++//     但少了这条，canvas 把拇指写死中点时门禁仍会全绿。
++{
++  const js = readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8');
++  const i = js.indexOf("case 'Slider'");
++  // 先剥注释：本段的注释里就写着「原来把拇指写死在 `x + w / 2`」，
++  // 不剥的话判据会被自己的注释骗到（已实测：24j 首次跑 FAIL，原因就是注释）。
++  const body = (i < 0 ? '' : js.slice(i, js.indexOf('return;', i))).replace(/\/\/[^\n]*/g, '');
++  const readOk = /b\.frac/.test(body);
++  const hardOk = !/x\s*\+\s*w\s*\/\s*2/.test(body);
++  readOk && hardOk
++    ? ok('24j canvas 侧 Slider 读 b.frac，且不再写死 x + w / 2（源码审计）')
++    : bad(`24j canvas 侧 Slider 仍写死：read=${readOk} noHardcode=${hardOk}；体=${body.replace(/\s+/g, ' ').slice(0, 140)}`);
++}
++
+ console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+ process.exit(fail === 0 ? 0 : 2);
+ 
+diff --git a/tools/check_paint.py b/tools/check_paint.py
+index a2cc621..d57fed2 100644
+--- a/tools/check_paint.py
++++ b/tools/check_paint.py
+@@ -51,6 +51,11 @@ SRC = "\n".join([
+     'ProgressBar { id: "pg_neutral", parent_id: "root", value: 40, total: 100, tone: Neutral }',
+     'Badge { id: "bd_def", parent_id: "root", text: "3" }',
+     'Badge { id: "bd_pri", parent_id: "root", text: "3", tone: Primary }',
++    # M2-P：滑块三态（0 / 50 / 100）——原来拇指写死在 x + w/2，三态画出来一模一样。
++    # 判据的关键是「中点灰不灰」：value:0 时中点必须是空槽（MUTED），value:50 才是主色。
++    'Slider { id: "sl_0", parent_id: "root", value: 0 }',
++    'Slider { id: "sl_50", parent_id: "root", value: 50 }',
++    'Slider { id: "sl_100", parent_id: "root", value: 100 }',
+ ])
+ 
+ DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
+@@ -154,6 +159,18 @@ def main():
+         # Badge：缺省必须是改动前那个红（#ef4444），tone:Primary 才变蓝
+         ("Badge 缺省是 #ef4444 红", near(px("bd_def", 5, 5), TONE["danger"])),
+         ("Badge tone:Primary 是主色", near(px("bd_pri", 5, 5), TONE["primary"])),
++        # M2-P：滑块位置真被读。三条断言合起来才是「看得出区别」：
++        #   ① value:0 的中点必须是空槽——若拇指还写死在中点，这条立刻红；
++        #   ② value:0 的左端是拇指（主色圆点）；
++        #   ③ value:100 的右端 95% 处已被走过（主色），左段也是主色。
++        ("Slider value:0 中点仍是空槽", near(pxp("sl_0", 0.5), MUTED)),
++        ("Slider value:0 中点不是主色", not near(pxp("sl_0", 0.5), PRIMARY, 60)),
++        ("Slider value:0 拇指在左端", near(px("sl_0", 4, 16), PRIMARY)),
++        ("Slider value:50 中点是主色（拇指在这）", near(pxp("sl_50", 0.5), PRIMARY)),
++        ("Slider value:50 左段是主色", near(pxp("sl_50", 0.2), PRIMARY)),
++        ("Slider value:50 右段仍是空槽", near(pxp("sl_50", 0.8), MUTED)),
++        ("Slider value:100 右端 95% 处是主色", near(pxp("sl_100", 0.95), PRIMARY)),
++        ("Slider value:100 左段也是主色", near(pxp("sl_100", 0.2), PRIMARY)),
+     ]
+     bad = [n for n, ok in checks if not ok]
+     for n, ok in checks:
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index 0638fa9..e65d929 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
+ 
+ # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
+ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 68,
++    "walkzzz/lumen-moon/cmd/api": 72,
+ }
+-DEFAULT_MIN_TESTS = 165
++DEFAULT_MIN_TESTS = 169
+ 
+ TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
+ 
+diff --git a/tools/paint_layout.py b/tools/paint_layout.py
+index 2afc598..e0e0fa3 100644
+--- a/tools/paint_layout.py
++++ b/tools/paint_layout.py
+@@ -157,8 +157,16 @@ def draw_box(d, b):
+             d.text((x + 48 * SCALE, cy - 8 * SCALE), label, font=font(14 * SCALE), fill=INK)
+         return
+     if k == "Slider":
+-        d.line([x, y + h / 2, x + w, y + h / 2], fill=MUTED, width=4 * SCALE)
+-        d.ellipse((x + w / 2 - 8 * SCALE, y + h / 2 - 8 * SCALE, x + w / 2 + 8 * SCALE, y + h / 2 + 8 * SCALE), fill=PRIMARY)
++        # M2-P：`frac` 是位置千分比（0..1000）。原来拇指写死在 x + w / 2。
++        # 这一侧**不许自己算比例**（同 ProgressBar 的理由：两侧各自算，舍入会分叉）。
++        # 舍入显式 half-up：Python 的 round() 是银行家舍入（.5 取偶），
++        # 与 JS 的 Math.round（.5 进位）在 .5 处分歧——这里用整数算术，
++        # 与 canvas 侧 `Math.round(w * frac / 1000)` 逐值相同（E79）。
++        fw = (w * int(b.get("frac") or 0) + 500) // 1000
++        rounded(d, (x, y + h / 2 - 2 * SCALE, x + w, y + h / 2 + 2 * SCALE), 2 * SCALE, fill=MUTED)
++        if fw > 0:
++            rounded(d, (x, y + h / 2 - 2 * SCALE, x + fw, y + h / 2 + 2 * SCALE), 2 * SCALE, fill=PRIMARY)
++        d.ellipse((x + fw - 8 * SCALE, y + h / 2 - 8 * SCALE, x + fw + 8 * SCALE, y + h / 2 + 8 * SCALE), fill=PRIMARY)
+         return
+     if k == "Tabs":
+         d.rectangle(r, fill=WHITE)

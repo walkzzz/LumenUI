@@ -505,19 +505,22 @@
           "name": "min",
           "kind": "KInt",
           "lo": 0,
-          "hi": 1000
+          "hi": 1000,
+          "default": 0
         },
         {
           "name": "max",
           "kind": "KInt",
           "lo": 0,
-          "hi": 1000
+          "hi": 1000,
+          "default": 100
         },
         {
           "name": "value",
           "kind": "KInt",
           "lo": 0,
-          "hi": 1000
+          "hi": 1000,
+          "default": 0
         },
         {
           "name": "step",

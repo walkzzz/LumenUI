@@ -146,7 +146,10 @@ pub fn with_values(nodes : Array[Node], values : Array[(String, String)]) -> Arr
   let out : Array[Node] = []
   for n in nodes {
     let mut fields = n.fields
-    if n.kind == "TextField" {
+    // M2-P：Slider 也吃 state 的 `value` 段——它的值是数字字符串，`set_field` 直接设即可
+    // （闸门管的是源码，state 注入不过闸门）。没有这一支，`frac` 就只能来自声明，
+    // 拖动段落地时得再改一次；有了它，拖动只需要往 `value` 段里写数。
+    if n.kind == "TextField" || n.kind == "Slider" {
       match lookup_val(values, n.id) {
         Some(v) => fields = set_field(fields, "value", v)
         None => ()

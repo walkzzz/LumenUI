@@ -157,8 +157,16 @@ def draw_box(d, b):
             d.text((x + 48 * SCALE, cy - 8 * SCALE), label, font=font(14 * SCALE), fill=INK)
         return
     if k == "Slider":
-        d.line([x, y + h / 2, x + w, y + h / 2], fill=MUTED, width=4 * SCALE)
-        d.ellipse((x + w / 2 - 8 * SCALE, y + h / 2 - 8 * SCALE, x + w / 2 + 8 * SCALE, y + h / 2 + 8 * SCALE), fill=PRIMARY)
+        # M2-P：`frac` 是位置千分比（0..1000）。原来拇指写死在 x + w / 2。
+        # 这一侧**不许自己算比例**（同 ProgressBar 的理由：两侧各自算，舍入会分叉）。
+        # 舍入显式 half-up：Python 的 round() 是银行家舍入（.5 取偶），
+        # 与 JS 的 Math.round（.5 进位）在 .5 处分歧——这里用整数算术，
+        # 与 canvas 侧 `Math.round(w * frac / 1000)` 逐值相同（E79）。
+        fw = (w * int(b.get("frac") or 0) + 500) // 1000
+        rounded(d, (x, y + h / 2 - 2 * SCALE, x + w, y + h / 2 + 2 * SCALE), 2 * SCALE, fill=MUTED)
+        if fw > 0:
+            rounded(d, (x, y + h / 2 - 2 * SCALE, x + fw, y + h / 2 + 2 * SCALE), 2 * SCALE, fill=PRIMARY)
+        d.ellipse((x + fw - 8 * SCALE, y + h / 2 - 8 * SCALE, x + fw + 8 * SCALE, y + h / 2 + 8 * SCALE), fill=PRIMARY)
         return
     if k == "Tabs":
         d.rectangle(r, fill=WHITE)
@@ -171,7 +179,11 @@ def draw_box(d, b):
         # M2-O：槽恒灰——灰的意思是「未填充」，不是「中性」。`tone: Neutral` 若把整条刷灰，
         # 进度就看不见了。只有填充段吃 tone。
         rounded(d, r, h / 2, fill=MUTED)
-        pw = round(w * int(b.get("prog") or 0) / 1000)
+        # 舍入必须与 canvas 侧 `Math.round(w * prog / 1000)` 逐值相同。
+        # 原来这里写 `round(...)`——Python 的 round 是**银行家舍入**（.5 取偶），
+        # JS 的 Math.round 是 .5 进位：宽度为奇数、prog=500 时两侧差 1 像素（41→20 vs 21）。
+        # 语料里宽度全是偶数，所以一直没暴露；M2-P 用整数 half-up 消除这个分歧（E79）。
+        pw = (w * int(b.get("prog") or 0) + 500) // 1000
         if pw > 0:
             rounded(d, (x, y, x + pw, y + h), h / 2,
                     fill=TONE.get(b.get("tone") or "", TONE["primary"]))

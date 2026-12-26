@@ -53,6 +53,11 @@ pub struct Box {
   /// 为什么 `0` 是安全的默认（与 `on` 恒 `false` 同理）：`0` = 「没有进度」，
   /// 写成别的默认值等于替页面编造进度。
   prog : Int
+  /// M2-P：`Slider` 的**位置**千分比（0..1000），接在 `prog` 之后。
+  /// 与 `prog` 是两个字段：归约规则不同（`min/max` vs `total`），注入面也不同
+  /// （Slider 吃 state 的 `value` 段、ProgressBar 不吃）。合并会让「谁决定这个数」变模糊，
+  /// 而 E72 立的正是「`prog` 只来自声明」。非 `Slider` 恒 0（E78：两者互不污染）。
+  frac : Int
 }
 
 ///|
@@ -155,6 +160,35 @@ fn prog_of(node : Node) -> Int {
 /// `ProgressBar` 缺省 `primary`（原来填充恒 PRIMARY 蓝），
 /// `Badge` 缺省 `danger`（原来底色恒 #ef4444 红）。
 /// 这两个缺省同时写进 schema 的 `default`，并由门禁断言两边一致（E75）。
+///|
+/// M2-P：`Slider` 的位置千分比。口径：
+/// 1. 非 Slider 恒 0（含 ProgressBar——它的位置另有 `prog`，E78 钉两者不串味）；
+/// 2. 读的是**注入后的** `value` 字段：首帧是声明值，`dispatch` 路径上是 state `value` 段的值
+///    （`with_values` 在布局前注入，与 M2-C 给 TextField 做的是同一件事，本段只把注入面
+///    从 TextField 扩到 Slider）；
+/// 3. `max <= min` 给 0（除零保护，且不许把退化区间当满格）；
+/// 4. 两端先钳死，剩下的除法只处理正数——避免负数除法的取整方向问题，
+///    也让「钳过之后一定在 (0,1000) 内」成为可读的不变量（不再多一层钳位，不留死代码）。
+fn frac_of(node : Node) -> Int {
+  if node.kind != "Slider" {
+    return 0
+  }
+  let v = int_field(node.fields, "value", 0)
+  let lo = int_field(node.fields, "min", 0)
+  let hi = int_field(node.fields, "max", 100)
+  if hi <= lo {
+    return 0
+  }
+  if v <= lo {
+    return 0
+  }
+  if v >= hi {
+    return 1000
+  }
+  ((v - lo) * 1000 + (hi - lo) / 2) / (hi - lo)
+}
+
+///|
 fn tone_of(node : Node) -> String {
   if node.kind == "Button" {
     let raw = str_field(node.fields, "variant")
@@ -629,6 +663,7 @@ fn emit(
     en: enabled_of(node),
     on: on_of(node),
     prog: prog_of(node),
+    frac: frac_of(node),
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
     sel: false,
@@ -827,6 +862,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       (if b.on { "true" } else { "false" }) +
       ",\"prog\":" +
       b.prog.to_string() +
+      ",\"frac\":" +
+      b.frac.to_string() +
       "}"
   }
   s + "]"
@@ -989,6 +1026,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       en: b.en,
       on,
       prog: b.prog,
+      frac: b.frac,
     })
   }
   out
@@ -1032,6 +1070,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       en,
       on: b.on,
       prog: b.prog,
+      frac: b.frac,
     })
   }
   out
@@ -1080,6 +1119,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
     en: b.en,
     on: b.on,
     prog: b.prog,
+    frac: b.frac,
     })
   }
   out

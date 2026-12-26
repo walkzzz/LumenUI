@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-P Slider.value 接入 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1150px; }
+  #grid { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  b.hot { color: #b91c1c; }
+</style>
+</head>
+<body>
+<h1>M2-P · <code>Slider.value</code> 真的决定了拇指在哪</h1>
+<p class="sub">同一份声明换 <code>value</code> 的九格：前三格是缺省与两端，第四到第六格是 25/50/75，第七、第八格换成别的刻度区间（<code>min:20 max:80</code>、<code>min:0 max:1000</code>），第九格是<b>声明 <code>value:10</code> 但 state 注入 <code>value=s:70</code></b>。改之前：<b class="hot">拇指写死在 <code>x + w/2</code>，<code>value:0</code> 与 <code>value:100</code> 盒表逐字节相同</b>——滑块永远停在正中间，写不写那个数没人看得出来。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const sl = (cap, extra) => [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Text { id: "cap", parent_id: "root", text: "' + cap + '", size: 13 }',
+    'Slider { id: "s", parent_id: "root"' + extra + ' }',
+  ].join('\n');
+
+  // [标题, 声明片段, 是否注入 state]
+  const cases = [
+    ['① 不写 value（缺省）', '', null],
+    ['② value: 0', ', value: 0', null],
+    ['③ value: 100', ', value: 100', null],
+    ['④ value: 25', ', value: 25', null],
+    ['⑤ value: 50', ', value: 50', null],
+    ['⑥ value: 75', ', value: 75', null],
+    ['⑦ min:20 max:80 value:50', ', min: 20, max: 80, value: 50', null],
+    ['⑧ min:0 max:1000 value:333', ', min: 0, max: 1000, value: 333', null],
+    ['⑨ 声明 value:10 + state value=s:70', ', value: 10', 'value=s:70'],
+  ];
+
+  const screens = [], lines = [];
+  for (const [name, extra, st] of cases) {
+    const src = sl(name, extra);
+    const doc = st ? window.lumen_dispatch(src, st, -1, -1) : window.lumen_render(src);
+    const r = JSON.parse(doc);
+    const target = r.boxes.find((b) => b.id === 's') || {};
+    screens.push({ screen: name + ' → frac=' + JSON.stringify(target.frac), boxes: r.boxes });
+    lines.push(name.padEnd(34) + ' frac=' + String(target.frac).padEnd(6) +
+      ' prog=' + String(target.prog).padEnd(4) + ' w=' + target.w);
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.push('');
+  lines.push('版本 API=' + window.lumen_version() + ' · frac = (value - min) * 1000 / (max - min)，两端先钳死、half-up 取整');
+  lines.push('缺省 min=0 / max=100 / value=0 → frac=0（左端）；max<=min → 0（退化区间不当满格）');
+  lines.push('frac 与 prog 不合并：prog 归 total（进度），frac 归 min/max（位置）；两侧绘制都只读盒里的 frac');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

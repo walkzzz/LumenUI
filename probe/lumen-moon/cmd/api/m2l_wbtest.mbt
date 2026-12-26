@@ -10,12 +10,12 @@ test "A25 checked 段穿过边界" {
   // 递进 checked=cb：盒表里 cb 开
   let out = lumen_dispatch(src, "checked=cb", -1, -1)
   assert_true(out.contains("\"id\":\"cb\",\"kind\":\"Checkbox\""))
-  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0}"))
+  assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":true,\"prog\":0,\"frac\":0}"))
   // 递进不含 checked 的 state：同一个声明变成关（声明只是初值）
   let out2 = lumen_dispatch(src, "hidden=nope", -1, -1)
-  assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0}"))
+  assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
   // 版本
-  assert_true(lumen_version() == "1.17.0")
+  assert_true(lumen_version() == "1.18.0")
 }
 
 ///|

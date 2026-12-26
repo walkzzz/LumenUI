@@ -771,7 +771,8 @@ M2-L 让开关点得动了，但点动之后什么也不发生：`on_change` 写
   进度就看不见了。只有填充段吃 tone。
 - `tone` 不进状态串、不影响布局。
 
-**这一族还没做**：`Slider` 拖动（`Slider.value` 也是「收了没人读」，与 M2-N 的 ProgressBar 同型）·
+**这一族还没做**：`Slider` 拖动（`Slider.value` 的「收了没人读」已由 M2-P 做掉，剩下的是
+拖动本身：`drag` 动词 + 连续 hit-test + `step` 吸附）·
 `Button.loading` · `Tabs.active` · `Dialog.on_close` · canvas 侧的**像素级**判据（现在只有
 23i/23j 源码审计 + 23f 色表一致，都是弱判据）· `tone × en` 的派生色（禁用态现在统一灰化、不看 tone）·
 全局主题 / palette 注入。
@@ -789,3 +790,45 @@ M2-L 让开关点得动了，但点动之后什么也不发生：`on_change` 写
 
 判据纪律新增两条：**E75**（`default` 必须有门禁断言） · **E76**（颜色角色由绘制层独占，
 声明枚举不得进绘制层）。
+
+## M2-P `Slider.value` 真参与绘制（API 1.18.0）
+
+`Slider` 的 `value`/`min`/`max` 从 M0 起就在 schema 里，但**连初始值都没画**：
+`value:0` 与 `value:100` 的盒**逐字节相同**，两侧都把拇指写死在 `x + w/2`，
+`min:0 max:1000 value:500` 与 `value:50` 盒也相同。用户写 `value: 80`，滑块仍在正中间。
+
+这是「收了却没人执行」的**第六例**，也是 M2-N 亲手留下的：M2-N 定「非 ProgressBar 恒 0，
+含 Slider——它可交互，值归 state 不归声明」。理由对（拖动确实该归 state），但它掩盖了
+「首帧总得有个位置，而那个位置只能是声明值」。
+
+要点：
+
+- **`Box.frac : Int` 千分比**，追加在 `prog` 之后（盒 21 字段）。`frac = (v-min)*1000/(max-min)`，
+  两端先钳死、再对正数 half-up；`max <= min` → 0；缺省 `min=0 / max=100 / value=0`。
+- **不与 `prog` 合并**：`prog` 归 `total`（进度），`frac` 归 `min/max`（位置）；注入面也不同
+  （Slider 吃 state 的 `value` 段，ProgressBar 不吃）。合并省一个字段，代价是「谁决定这个数」变模糊。
+- **`frac` 取注入后的字段**：`with_values` 的判断从 `n.kind == "TextField"` 扩到
+  `|| n.kind == "Slider"`（4 行）。这不是新机制——M2-C 给 TextField 就是这么做的；
+  不扩也能过 A40–A43，但门禁 24i 会红，而那条判据是为「拖动段不用再改布局」立的。
+- **缺省 `frac=0` 而不是 500**：M2-O 立的「缺省必须等于改动前像素」有个前提——改动前那个像素
+  得有意义。没写 `value` 的滑块没有位置可言，落在左端（`value==min`）才是语义。语料零 Slider
+  （96 盒实测全 0），所以不动任何已有屏幕。
+- **不动 `init_state`**：声明值不折进 `value` 段（零契约破坏，`with_values(…, [])` 回落声明值
+  已经正确）。折出留给拖动段。
+
+**本段撞出的一处真裂缝**：`paint_layout.py` 的 ProgressBar 原来用 `round()`——Python 是
+**银行家舍入**、JS `Math.round` 是 `.5` 进位；Pillow 侧 `w` 已乘 `SCALE=2`，`82*250/1000 = 20.5`
+→ 差 1 像素。语料宽度全偶数，25 项像素断言一直绿。已改整数 half-up `(w*prog+500)//1000`，
+并造 `Column{width:41}` + `ProgressBar{value:25}` 的分歧点用例（E79）。
+
+**这一族还没做**：`Slider` 拖动（`drag` 动词 + 连续 hit-test + `step` 吸附）· `Button.loading` ·
+`Tabs.active` · `Dialog.on_close` · canvas 侧的**像素级**判据（`frac` 现在只有 24j 源码审计）·
+`tone × en` 派生色 · 全局主题/palette。
+
+**本段数字**：`moon test` 169/169 · `cmd/api` 72/72 · `check_tests` 169/72 · `check_api` 24 段 RESULT OK ·
+`check_paint` 35 项红 0（新增 8 项 Slider 像素 + 2 项跨语言舍入）· 11 屏 96 盒 0 拒绝且 `frac` 全 0 ·
+`gate.py` 8 道全绿 · 变异 **11/11 CAUGHT** · `c=1.0`（10/10）· `H=0.3626 healthy`。
+
+判据纪律新增一条：**E79**（跨语言像素宽度必须用整数算术，不得依赖任一侧的 `round()`）。
+先红纪律本段第一次做到干净：新增判据 22 条、先红 4 条、**4 条全是真的**；但同一纪律没覆盖到
+变异脚本（首跑 8/10，两条假 MISS 都是脚本的错——变异体不构成语义变更 / 判据通道绑错）。

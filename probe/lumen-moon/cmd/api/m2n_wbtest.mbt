@@ -57,7 +57,9 @@ test "A35 非 ProgressBar 恒 0 且真语料零污染" {
   ].join("\n")
   let g = lumen_render(src)
   // 四个盒（root/t/b/s）全部 prog 0——含 Slider：它可交互，值归 state 不归声明
-  assert_eq(count_of(g, "\"prog\":0}"), 4)
+  // M2-P：判定改成前缀 `"prog":0,`——Slider 现在有 `frac`（这里 value:50 → 500），
+  //       它的 `prog` 仍是 0，但盒尾不再是 `"prog":0}`。断言的是 prog，不该被新字段连带。
+  assert_eq(count_of(g, "\"prog\":0,"), 4)
   assert_eq(count_of(g, "\"prog\":5"), 0)
   // 11 屏：每个屏的每个盒都是 prog 0（屏名从语料里取，不硬编码）
   let mut screens = 0
@@ -73,7 +75,7 @@ test "A35 非 ProgressBar 恒 0 且真语料零污染" {
     }
     let doc = lumen_render(src2)
     let boxes = count_of(doc, "\"kind\":\"")
-    let zero = count_of(doc, "\"prog\":0}")
+    let zero = count_of(doc, "\"prog\":0,")
     assert_true(boxes > 0)
     assert_eq(zero, boxes)
     screens = screens + 1

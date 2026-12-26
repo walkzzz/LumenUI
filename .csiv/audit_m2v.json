@@ -1,0 +1,658 @@
+{
+ "version": "1.24.0",
+ "rows": [
+  {
+   "kind": "Column",
+   "field": "spacing",
+   "status": "VISION",
+   "val": "3/300",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Column",
+   "field": "align",
+   "status": "VISION",
+   "val": "TopLeft/TopCenter",
+   "at": "c1",
+   "keys": [
+    "x"
+   ]
+  },
+  {
+   "kind": "Column",
+   "field": "padding",
+   "status": "VISION",
+   "val": "3/300",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Row",
+   "field": "spacing",
+   "status": "VISION",
+   "val": "3/300",
+   "at": "c2",
+   "keys": [
+    "x"
+   ]
+  },
+  {
+   "kind": "Row",
+   "field": "align",
+   "status": "VISION",
+   "val": "TopLeft/TopCenter",
+   "at": "c1",
+   "keys": [
+    "x"
+   ]
+  },
+  {
+   "kind": "Row",
+   "field": "padding",
+   "status": "VISION",
+   "val": "3/300",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Stack",
+   "field": "padding",
+   "status": "VISION",
+   "val": "3/300",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "ScrollView",
+   "field": "padding",
+   "status": "VISION",
+   "val": "3/64",
+   "at": "c1",
+   "keys": [
+    "x",
+    "y",
+    "w",
+    "vis"
+   ]
+  },
+  {
+   "kind": "ScrollView",
+   "field": "direction",
+   "status": "BLIND",
+   "val": "Vertical/Horizontal"
+  },
+  {
+   "kind": "ScrollView",
+   "field": "scrollbar",
+   "status": "BLIND",
+   "val": "Auto/Hidden"
+  },
+  {
+   "kind": "ScrollView",
+   "field": "bounce",
+   "status": "BLIND",
+   "val": "true/false"
+  },
+  {
+   "kind": "ScrollView",
+   "field": "parallax",
+   "status": "SKIP",
+   "note": "no-variant"
+  },
+  {
+   "kind": "Text",
+   "field": "text",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Text",
+   "field": "size",
+   "status": "VISION",
+   "val": "8/100",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Text",
+   "field": "weight",
+   "status": "VISION",
+   "val": "100/900",
+   "at": "k",
+   "keys": [
+    "wt"
+   ]
+  },
+  {
+   "kind": "Text",
+   "field": "color",
+   "status": "VISION",
+   "val": "Named(\"primary\")/Named(\"danger\")",
+   "at": "k",
+   "keys": [
+    "ink"
+   ]
+  },
+  {
+   "kind": "Text",
+   "field": "max_lines",
+   "status": "VISION",
+   "val": "3/100",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Text",
+   "field": "text_from",
+   "status": "SKIP",
+   "note": "bind"
+  },
+  {
+   "kind": "Button",
+   "field": "label",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Button",
+   "field": "variant",
+   "status": "VISION",
+   "val": "Primary/Secondary",
+   "at": "k",
+   "keys": [
+    "tone"
+   ]
+  },
+  {
+   "kind": "Button",
+   "field": "enabled",
+   "status": "VISION",
+   "val": "true/false",
+   "at": "k",
+   "keys": [
+    "en"
+   ]
+  },
+  {
+   "kind": "Button",
+   "field": "loading",
+   "status": "BLIND",
+   "val": "true/false"
+  },
+  {
+   "kind": "Image",
+   "field": "src",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "src"
+   ]
+  },
+  {
+   "kind": "Image",
+   "field": "fit",
+   "status": "VISION",
+   "val": "Cover/Contain",
+   "at": "k",
+   "keys": [
+    "fit"
+   ]
+  },
+  {
+   "kind": "Image",
+   "field": "radius",
+   "status": "VISION",
+   "val": "3/100",
+   "at": "k",
+   "keys": [
+    "radius"
+   ]
+  },
+  {
+   "kind": "Divider",
+   "field": "thickness",
+   "status": "VISION",
+   "val": "3/16",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Divider",
+   "field": "color",
+   "status": "VISION",
+   "val": "Named(\"primary\")/Named(\"danger\")",
+   "at": "k",
+   "keys": [
+    "ink"
+   ]
+  },
+  {
+   "kind": "Divider",
+   "field": "inset",
+   "status": "BLIND",
+   "val": "3/100"
+  },
+  {
+   "kind": "ListTile",
+   "field": "title",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "ListTile",
+   "field": "subtitle",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "sub"
+   ]
+  },
+  {
+   "kind": "ListTile",
+   "field": "trailing",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "tr"
+   ]
+  },
+  {
+   "kind": "Dialog",
+   "field": "title",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Dialog",
+   "field": "closable",
+   "status": "BLIND",
+   "val": "true/false"
+  },
+  {
+   "kind": "Dialog",
+   "field": "mask",
+   "status": "BLIND",
+   "val": "true/false"
+  },
+  {
+   "kind": "Dialog",
+   "field": "on_close",
+   "status": "SKIP",
+   "note": "bind"
+  },
+  {
+   "kind": "Card",
+   "field": "title",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Card",
+   "field": "padding",
+   "status": "VISION",
+   "val": "3/300",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Card",
+   "field": "radius",
+   "status": "BLIND",
+   "val": "3/64"
+  },
+  {
+   "kind": "Card",
+   "field": "elevation",
+   "status": "BLIND",
+   "val": "3/24"
+  },
+  {
+   "kind": "Badge",
+   "field": "text",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Badge",
+   "field": "tone",
+   "status": "VISION",
+   "val": "Primary/Neutral",
+   "at": "k",
+   "keys": [
+    "tone"
+   ]
+  },
+  {
+   "kind": "Badge",
+   "field": "max",
+   "status": "BLIND",
+   "val": "3/900"
+  },
+  {
+   "kind": "Avatar",
+   "field": "src",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "src"
+   ]
+  },
+  {
+   "kind": "Avatar",
+   "field": "size",
+   "status": "VISION",
+   "val": "8/200",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Avatar",
+   "field": "shape",
+   "status": "BLIND",
+   "val": "Circle/Rounded"
+  },
+  {
+   "kind": "Icon",
+   "field": "name",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Icon",
+   "field": "size",
+   "status": "VISION",
+   "val": "8/100",
+   "at": "root",
+   "keys": [
+    "h"
+   ]
+  },
+  {
+   "kind": "Icon",
+   "field": "color",
+   "status": "VISION",
+   "val": "Named(\"primary\")/Named(\"danger\")",
+   "at": "k",
+   "keys": [
+    "ink"
+   ]
+  },
+  {
+   "kind": "Checkbox",
+   "field": "checked",
+   "status": "VISION",
+   "val": "true/false",
+   "at": "k",
+   "keys": [
+    "on"
+   ]
+  },
+  {
+   "kind": "Checkbox",
+   "field": "label",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Checkbox",
+   "field": "enabled",
+   "status": "VISION",
+   "val": "true/false",
+   "at": "k",
+   "keys": [
+    "en"
+   ]
+  },
+  {
+   "kind": "Checkbox",
+   "field": "on_change",
+   "status": "SKIP",
+   "note": "bind"
+  },
+  {
+   "kind": "Switch",
+   "field": "on",
+   "status": "VISION",
+   "val": "true/false",
+   "at": "k",
+   "keys": [
+    "on"
+   ]
+  },
+  {
+   "kind": "Switch",
+   "field": "label",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Switch",
+   "field": "enabled",
+   "status": "VISION",
+   "val": "true/false",
+   "at": "k",
+   "keys": [
+    "en"
+   ]
+  },
+  {
+   "kind": "Switch",
+   "field": "on_change",
+   "status": "SKIP",
+   "note": "bind"
+  },
+  {
+   "kind": "Slider",
+   "field": "min",
+   "status": "VISION",
+   "val": "3/900",
+   "at": "k",
+   "keys": [
+    "frac"
+   ]
+  },
+  {
+   "kind": "Slider",
+   "field": "max",
+   "status": "VISION",
+   "val": "3/900",
+   "at": "k",
+   "keys": [
+    "frac"
+   ]
+  },
+  {
+   "kind": "Slider",
+   "field": "value",
+   "status": "VISION",
+   "val": "3/900",
+   "at": "k",
+   "keys": [
+    "frac"
+   ]
+  },
+  {
+   "kind": "Slider",
+   "field": "step",
+   "status": "SKIP",
+   "note": "interaction"
+  },
+  {
+   "kind": "Slider",
+   "field": "on_change",
+   "status": "SKIP",
+   "note": "bind"
+  },
+  {
+   "kind": "Tabs",
+   "field": "active",
+   "status": "BLIND",
+   "val": "3/32"
+  },
+  {
+   "kind": "Tabs",
+   "field": "count",
+   "status": "BLIND",
+   "val": "3/32"
+  },
+  {
+   "kind": "Tabs",
+   "field": "on_change",
+   "status": "SKIP",
+   "note": "bind"
+  },
+  {
+   "kind": "ProgressBar",
+   "field": "value",
+   "status": "VISION",
+   "val": "3/100",
+   "at": "k",
+   "keys": [
+    "prog"
+   ]
+  },
+  {
+   "kind": "ProgressBar",
+   "field": "total",
+   "status": "VISION",
+   "val": "3/100",
+   "at": "k",
+   "keys": [
+    "prog"
+   ]
+  },
+  {
+   "kind": "ProgressBar",
+   "field": "tone",
+   "status": "VISION",
+   "val": "Primary/Neutral",
+   "at": "k",
+   "keys": [
+    "tone"
+   ]
+  },
+  {
+   "kind": "Toast",
+   "field": "text",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "Toast",
+   "field": "duration",
+   "status": "BLIND",
+   "val": "3/900"
+  },
+  {
+   "kind": "Toast",
+   "field": "position",
+   "status": "BLIND",
+   "val": "Top/Center"
+  },
+  {
+   "kind": "TextField",
+   "field": "value",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "TextField",
+   "field": "placeholder",
+   "status": "VISION",
+   "val": "\"换一个文本\"/\"再换一个\"",
+   "at": "k",
+   "keys": [
+    "label"
+   ]
+  },
+  {
+   "kind": "TextField",
+   "field": "max_chars",
+   "status": "SKIP",
+   "note": "interaction"
+  },
+  {
+   "kind": "TextField",
+   "field": "on_change",
+   "status": "SKIP",
+   "note": "bind"
+  },
+  {
+   "kind": "TextField",
+   "field": "secure",
+   "status": "VISION",
+   "val": "true/false",
+   "at": "k",
+   "keys": [
+    "sec"
+   ]
+  }
+ ]
+}

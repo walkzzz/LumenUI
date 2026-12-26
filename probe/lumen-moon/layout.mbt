@@ -433,17 +433,50 @@ fn ink_of_raw(raw : String) -> String {
 /// 色表**只有这一份**（E87）。加一个 named 只改这里，两侧绘制都自动跟随。
 /// 值对齐绘制层既有常量：`on_surface_variant` = `MUTED_INK`、`error` = `DANGER`。
 ///
-/// 只收**语料里真的出现过**的两个名字。M2-S 的第一版还写了 primary/on_surface/outline/surface
-/// 四条「以后大概会用到」的映射——那四行变更覆盖率实测为 0，即**没有任何路径能执行到**。
-/// 「永不执行的分支就是永远没被检验的代码」：删掉，等语料真的用到再补（那时会带上用例）。
+/// 色表**只有这一份**（E87），而且**解析与校验都读它**（M2-V 加严）：
+/// `named_ink` 用它出色、`check_file` 用它判「这个名字收不收」。
+/// 校验与解析共用一份，才不会出现「闸门更松」的漂移——那种漂移一定朝「写了没反馈」的方向走。
+///
+/// **M2-S 的教训写在下面，别重犯**：上一版只收语料里出现的两个名字，
+/// 理由是「永不执行的分支就是永远没被检验的代码」，于是删掉了 primary 等四条映射。
+/// 结果 `Named("primary")` 变得**静默等价于没写**——那是本项目最贵的一类缺陷，
+/// 而且是我们自己造的。**覆盖率缺口要用用例补，不许用删功能补**（E92）。
+pub fn palette() -> Array[(String, String)] {
+  [
+    ("primary", "#2563eb"),
+    ("on_primary", "#ffffff"),
+    ("secondary", "#4f46e5"),
+    ("surface", "#ffffff"),
+    ("on_surface", "#111827"),
+    ("surface_variant", "#eef2ff"),
+    ("on_surface_variant", "#6b7280"),
+    ("outline", "#cbd5e1"),
+    ("error", "#dc2626"),
+    ("on_error", "#ffffff"),
+    ("danger", "#dc2626"),
+    ("warning", "#f59e0b"),
+  ]
+}
+
+///|
 fn named_ink(name : String) -> String {
-  if name == "on_surface_variant" {
-    "#6b7280"
-  } else if name == "error" {
-    "#dc2626"
-  } else {
-    ""
+  for pair in palette() {
+    if pair.0 == name {
+      return pair.1
+    }
   }
+  ""
+}
+
+///|
+/// 这个名字收不收（`check_file` 用）。与 `named_ink` 读同一份 `palette()`。
+pub fn is_named_color(name : String) -> Bool {
+  for pair in palette() {
+    if pair.0 == name {
+      return true
+    }
+  }
+  false
 }
 
 ///|

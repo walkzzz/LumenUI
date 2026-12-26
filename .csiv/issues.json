@@ -1,8 +1,8 @@
 {
-  "task_id": "M2U",
+  "task_id": "M2V",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T12:54:31Z",
+  "finished_at": "2026-12-26T13:11:28Z",
   "counts": {
     "blocker": 0,
     "major": 5,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 7,
-  "closed": 81,
+  "closed": 84,
   "closed_counts": {
     "blocker": 0,
-    "major": 44,
-    "minor": 37,
+    "major": 45,
+    "minor": 39,
     "nit": 0
   },
-  "total_all": 88,
+  "total_all": 91,
   "blocking": true,
   "issues": [
     {
@@ -651,7 +651,10 @@
       "target": "tools/check_api.mjs",
       "found_at": "2026-12-26T06:52:09Z",
       "found_phase": "pre-release",
-      "detail": "utf-8\", errors=\"replace\")\n    return p.returncode, (p.stdout or \"\") + (p.stderr or \"\")\n\n\ndef rebuild():\n    rc, _ = run(\"moon build --target js --release\", LIB)\n    if rc != 0:\n        return False\n    shutil.copyfile(API_JS, API_DST)\n    return True\n\n\ndef main():\n    src = open(CHECK, encoding=\"utf-8\").read()\n    bak = CHECK + \".mutbak\"\n    shutil.copyfile(CHECK, bak)\n    caught_all = True\n    try:\n        for name, old, new in MUTS:\n            if src.count(old) != 1:\n                print(f\"SETUP-FAIL {name}：锚点出现 {src.count(old)} 次（必须恰好 1 次）\")\n                caught_all = False\n                continue\n            open(CHECK, \"w\", encoding=\"utf-8\").write(src.replace(old, new))\n            if not rebuild():\n                print(f\"SETUP-FAIL {name}：变异体编译失败（说明这类回归已被类型系统挡住，也算一种保护）\")\n                open(CHECK, \"w\", encoding=\"utf-8\").write(src)\n                continue\n            rc_t, out_t = run(\"moon test\", LIB)\n            rc_a, out_a = run(\"node tools/check_api.mjs\", ROOT)\n            red_t = rc_t != 0\n            red_a = (\"RESULT FAIL\" in out_a) or rc_a != 0\n            verdict = \"CAUGHT\" if (red_t and red_a) else (\"HALF\" if (red_t or red_a) else \"SURVIVED\")\n            if verdict != \"CAUGHT\":\n                caught_all = False\n            tests = [l.strip() for l in out_t.splitlines() if \"Total tests\" in l]\n            fails = [l.strip() for l in out_a.splitlines() if l.startswith(\"FAIL\")]\n            print(f\"{verdict} {name}\")\n            print(f\"  moon test : {tests[-1] if tests else '(无总行)'}\")\n            for f in fails[:3]:\n                print(f\"  gate      : {f[:150]}\")\n            print(f\"  抓住方    : {'moon test' if red_t else '-'} / {'check_api' if red_a else '-'}\")\n            open(CHECK, \"w\", encoding=\"utf-8\").write(src)\n    finally:\n        open(CHECK, \"w\", encoding=\"utf-8\").write(src)\n        os.remove(bak)\n        rebuild()\n    print(\"VERDICT\", \"ALL-CAUGHT\" if caught_all else \"NOT-ALL-CAUGHT\")\n    return 0 if caught_all else 3\n\n\nsys.exit(main())\n"
+      "detail": "utf-8\", errors=\"replace\")\n    return p.returncode, (p.stdout or \"\") + (p.stderr or \"\")\n\n\ndef rebuild():\n    rc, _ = run(\"moon build --target js --release\", LIB)\n    if rc != 0:\n        return False\n    shutil.copyfile(API_JS, API_DST)\n    return True\n\n\ndef main():\n    src = open(CHECK, encoding=\"utf-8\").read()\n    bak = CHECK + \".mutbak\"\n    shutil.copyfile(CHECK, bak)\n    caught_all = True\n    try:\n        for name, old, new in MUTS:\n            if src.count(old) != 1:\n                print(f\"SETUP-FAIL {name}：锚点出现 {src.count(old)} 次（必须恰好 1 次）\")\n                caught_all = False\n                continue\n            open(CHECK, \"w\", encoding=\"utf-8\").write(src.replace(old, new))\n            if not rebuild():\n                print(f\"SETUP-FAIL {name}：变异体编译失败（说明这类回归已被类型系统挡住，也算一种保护）\")\n                open(CHECK, \"w\", encoding=\"utf-8\").write(src)\n                continue\n            rc_t, out_t = run(\"moon test\", LIB)\n            rc_a, out_a = run(\"node tools/check_api.mjs\", ROOT)\n            red_t = rc_t != 0\n            red_a = (\"RESULT FAIL\" in out_a) or rc_a != 0\n            verdict = \"CAUGHT\" if (red_t and red_a) else (\"HALF\" if (red_t or red_a) else \"SURVIVED\")\n            if verdict != \"CAUGHT\":\n                caught_all = False\n            tests = [l.strip() for l in out_t.splitlines() if \"Total tests\" in l]\n            fails = [l.strip() for l in out_a.splitlines() if l.startswith(\"FAIL\")]\n            print(f\"{verdict} {name}\")\n            print(f\"  moon test : {tests[-1] if tests else '(无总行)'}\")\n            for f in fails[:3]:\n                print(f\"  gate      : {f[:150]}\")\n            print(f\"  抓住方    : {'moon test' if red_t else '-'} / {'check_api' if red_a else '-'}\")\n            open(CHECK, \"w\", encoding=\"utf-8\").write(src)\n    finally:\n        open(CHECK, \"w\", encoding=\"utf-8\").write(src)\n        os.remove(bak)\n        rebuild()\n    print(\"VERDICT\", \"ALL-CAUGHT\" if caught_all else \"NOT-ALL-CAUGHT\")\n    return 0 if caught_all else 3\n\n\nsys.exit(main())\n",
+      "status": "closed",
+      "resolution": "M2-V 段内实证封闭：E-SELGROUP 的 msg 改成泛化文案后 check_api 的 17a 判据立即红（RESULT FAIL errors=1）、moon test 的用例 S20 在 m2i_wbtest.mbt:40 的 contains 断言红；两条判据现在都用完整 token（tabs / tab_first / 反向 tab_second），单字母子串恒真的旧写法已被替换，沉淀为门禁 17a + 用例 S20 的双向断言",
+      "closed_at": "2026-12-26T13:12:45Z"
     },
     {
       "severity": "major",
@@ -660,7 +663,10 @@
       "target": "tools/mttr.py",
       "found_at": "2026-12-26T06:54:40Z",
       "found_phase": "pre-release",
-      "detail": "\"\"\"查台账里时间字段的真相：τ 到底缺哪一个，缺的能不能补（不许编造）。\"\"\"\nimport json\nimport io\nfrom collections import Counter\n\nrows = [json.loads(l) for l in io.open(r\"D:\\forMoonbit365\\LumenUI\\.csiv\\issues.jsonl\", encoding=\"utf-8\") if l.strip()]\nprint(\"条数\", len(rows))\nkeys = Counter()\nfor r in rows:\n    for k in r:\n        keys[k] += 1\nprint(\"\\n字段出现次数：\")\nfor k, v in sorted(keys.items(), key=lambda x: -x[1]):\n    print(f\"  {k:22s} {v}\")\n\ndef nonempty(k):\n    return sum(1 for r in rows if r.get(k) not in (None, \"\", [], {}))\n\nprint(\"\\n非空计数：\")\nfor k in (\"at\", \"closed_at\", \"found_at\", \"found_phase\", \"resolution\", \"status\", \"severity\", \"stage\", \"ts\", \"time\", \"created_at\"):\n    print(f\"  {k:14s} {nonempty(k)}\")\n\nprint(\"\\n前 3 条原样：\")\nfor r in rows[:3]:\n    print(\" \", json.dumps(r, ensure_ascii=False)[:400])\n"
+      "detail": "\"\"\"查台账里时间字段的真相：τ 到底缺哪一个，缺的能不能补（不许编造）。\"\"\"\nimport json\nimport io\nfrom collections import Counter\n\nrows = [json.loads(l) for l in io.open(r\"D:\\forMoonbit365\\LumenUI\\.csiv\\issues.jsonl\", encoding=\"utf-8\") if l.strip()]\nprint(\"条数\", len(rows))\nkeys = Counter()\nfor r in rows:\n    for k in r:\n        keys[k] += 1\nprint(\"\\n字段出现次数：\")\nfor k, v in sorted(keys.items(), key=lambda x: -x[1]):\n    print(f\"  {k:22s} {v}\")\n\ndef nonempty(k):\n    return sum(1 for r in rows if r.get(k) not in (None, \"\", [], {}))\n\nprint(\"\\n非空计数：\")\nfor k in (\"at\", \"closed_at\", \"found_at\", \"found_phase\", \"resolution\", \"status\", \"severity\", \"stage\", \"ts\", \"time\", \"created_at\"):\n    print(f\"  {k:14s} {nonempty(k)}\")\n\nprint(\"\\n前 3 条原样：\")\nfor r in rows[:3]:\n    print(\" \", json.dumps(r, ensure_ascii=False)[:400])\n",
+      "status": "closed",
+      "resolution": "M2-V 实测封闭：τ 统一走项目侧的检查器 tools/mttr.py（读 found_at 与 closed_at，跳过低于 major、仍开着、时间倒挂三类），本段实测 τ=0.0164 小时 / 样本 45 条，并把该值写进 obs 由度量.py 采信；同时定下门禁纪律：每次度量必须带实测 tau，度量.py 的 derive_mttr 缺口按用户拍板不修技能本体",
+      "closed_at": "2026-12-26T13:12:51Z"
     },
     {
       "severity": "major",
@@ -1054,6 +1060,42 @@
       "status": "closed",
       "resolution": "检查器修复：28j 改为 ge(apiVersion,'1.22.0') + 模板存在性 + 规则存在性（不钉精确条数），并沉淀 E91「判据不许钉全局版本号与全局计数，只钉我引入的东西还在」；回归证据 check_api RESULT OK 且后续加段不再误红",
       "closed_at": "2026-12-26T12:54:15Z"
+    },
+    {
+      "severity": "major",
+      "stage": "VERIFY",
+      "summary": "M2-S 用删功能补覆盖率：named_ink 删掉 primary 映射后 Named(\"primary\") 静默等价于没写，Text.color 在 1.23.0 的全量审计里仍判 BLIND（我们自己造的「闸门认、链路不认」）",
+      "target": "project",
+      "found_at": "2026-12-26T12:58:11Z",
+      "found_phase": "post-release",
+      "detail": "M2-S 为了把变更覆盖率从 0.806 提到 0.9623，删掉了 `named_ink` 里四条语义色映射。\n其中 `primary` 是用户会写的名字——删掉之后 `Named(\"primary\")` **静默变成「没写」**（与空串等价，不报错、不生效）。\n\n【现象】\nM2-U 收官后在 API 1.23.0 上重跑全量审计（`.csiv/exp_m2r_audit.mjs`），\n`Text.color` 仍被判 **BLIND**，比对的正是 `Named(\"primary\")` 与 `Named(\"danger\")`。\n\n`Text.color` 是 M2-S 已经做过的字段（1.21.0，有 A68–A85 十八条用例）。它不该是 BLIND。\n查下去：这两个名字都不在 `named_ink` 的表里 → 都返回 `\"\"` → 两个变体与 base 逐字节相同。\n\n【根因：用「删功能」补覆盖率】\nM2-S 当时写的注释还在：\n\n    只收**语料里真的出现过**的两个名字。M2-S 的第一版还写了 primary/on_surface/outline/surface\n    四条「以后大概会用到」的映射——那四行变更覆盖率实测为 0，即**没有任何路径能执行到**。\n    「永不执行的分支就是永远没被检验的代码」：删掉，等语料真的用到再补（那时会带上用例）。\n\n**前半句对，结论错。** 正确区分是：\n\n| 类型 | 例子 | 正确处置 |\n| --- | --- | --- |\n| **死代码** | 重复钳位的 `hex_digit`、同一 `match` 的冗余臂 | **删**（它永远执行不到） |\n| **活代码没测** | `named_ink(\"primary\")` 的映射 | **补用例**，不许删（用户写了就该生效） |\n\n`primary` 是 M3 风格语义色的**第一个名字**，不是\"以后大概会用到\"的猜测。\n删掉它等于**把一个 API 承诺悄悄撤了**，而且撤得毫无痕迹：\n`Named(\"primary\")` 照旧通过闸门、照旧进 `node.fields`、照旧不生效、照旧不报错。\n这正是本项目一直在打的「闸门认、链路不认」——只不过这次是**我们自己造的**。\n\n【为什么审计没早发现】\n审计（BLIND 判法）是 M2-R 的产物，M2-S 之后我只看了「覆盖率数字变好」，\n没有在 M2-S 收尾时重跑审计。**审计是唯一能发现「字段被静默摘掉」的检查器**，\n它必须跟着每个里程碑跑，而不是一次性实验。\n\n【处置（M2-V）】\n1. 补齐一套语义色板（`primary`/`on_primary`/`secondary`/`surface`/`on_surface`/`surface_variant`/\n   `on_surface_variant`/`outline`/`error`/`on_error`），与绘制层既有常量对齐；\n2. **未知名不再静默**：`Named(\"不存在\")` 由 `check_file` 直接给诊断并拒绝（E1a），\n   让\"写了个不支持的名字\"立刻可见，而不是等价于没写；\n3. 每条映射都带用例（这次不许再用「没人用」当删除理由）；覆盖率用**补用例**提，不用删功能提。\n\n【判据增量（E92）】\n**覆盖率缺口优先用用例补；只许删「永远执行不到的代码」，不许删「可达但没人测的代码」。**\n删之前必须回答：这条分支在**协议上可达**吗？\n- 可达（用户能写出来、应该生效）→ 补用例，覆盖率会因「执行到了」而上升；\n- 不可达（同一条件的第二臂、被前一行完全吸收的分支）→ 删，并说明为什么不可达。\n\n判据：变更覆盖率上升的同时，**审计的 BLIND 数不许增加**。两者必须一起看。\n",
+      "status": "closed",
+      "resolution": "M2-V 修复并加严：palette() 成为唯一天色表（12 名），named_ink 与 check.mbt 的 KColor 分支读同一份，未知名一律闸门拒（E1b，诊断含「色板」与名字）；用例 A106-A113 七条钉住「能过闸门的名字 = 真能解析的名字」；门禁 check_api 第 30 段 30a-30i 九条（含 30i 从契约抠名字做同源性反向抽样）；变异 11/11 CAUGHT（MUT-1 就是本条缺陷复现）；新增判据 E92「覆盖率缺口优先用用例补，只许删永远执行不到的代码」，本段实测 c=1.0 且 BLIND 不增",
+      "closed_at": "2026-12-26T13:10:03Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-V",
+      "summary": "E91 的反例在 M2-V 又出现两处：m2k/m2l wbtest 钉死 1.23.0、check_api 29i 钉死版本与规则条数，升级即误红，红点不指向本段任何真实风险",
+      "target": "project",
+      "found_at": "2026-12-26T13:10:23Z",
+      "found_phase": "pre-release",
+      "detail": "# M2-V 过程中：E91 的反例又被写了两处\n\n判据 E91（M2-U 沉淀）说的是：**判据不许钉全局版本号与全局计数**——一升级就误红，\n改着改着就变成「为了让它绿而改断言」。\n\nM2-V 一升级到 1.24.0，立刻红了三处，全是历史遗留的钉死写法：\n\n```\n$ moon test --target js\n[walkzzz/lumen-moon] test cmd/api/m2k_wbtest.mbt:24 (\"A23 ...\") failed\n[walkzzz/lumen-moon] test cmd/api/m2l_wbtest.mbt:18 (\"A25 ...\") failed\n$ node tools/check_api.mjs\nFAIL 29i 契约不同步：v=false 字段=27 规则=39 38条=true\n```\n\n- `m2k_wbtest.mbt:24` / `m2l_wbtest.mbt:18`：`assert_true(lumen_version() == \"1.23.0\")`\n- `check_api.mjs` 29i：`contract.apiVersion === '1.23.0' && dispatchRules.length === 38`\n\n## 为什么这算问题而不是「正常的维护成本」\n\nE91 已经写明这类断言的**红不是因为功能坏了**，而是因为断言记录了「当时的快照」。\n它的风险不是多改几行，而是养成一种习惯：版本一升就来改断言。改到第三次，\n遇到真红（比如颜色错了）也会下意识先改断言——那时判据就死了。\n\n而且这三处的**红没有一条指向 M2-V 的真实风险**。\nM2-V 的真实风险是「未知名静默」，29i 一个字都没提。\n\n## 修法（已落地）\n\n- `m2k_wbtest.mbt` / `m2l_wbtest.mbt`：只断形状（`contains(\".\")`、`length >= 5`），\n  并注明「真正防漂移的是 check_api 的版本一致性段」。\n- 29i：`n === 27 && dispatchRules.length >= 38 && r38 含 align/free`，\n  **不读 apiVersion 的等值**，只输出当前值供人看。\n- 30h：用 `s30Ge()` 做数字比较——注意 `'1.9.0' >= '1.24.0'` 在字符串字典序下是 `true`，\n  所以「改成 >=」时**不能直接拿字符串比**，否则新的写法比钉死更糟（假绿）。\n\n## 顺带一条判断\n\n同一个纪律（E91）在 M2-U 沉淀、M2-V 又踩两次，说明**沉淀进文档不等于有人会读**。\n真正的解法是把它变成机器判据——这次 30h/29i 改完后，下一段升级不会再红；\n但如果下一段新写的判据又钉死版本号，仍然会重演。\n这也是为什么 E92 要写成「机器化判据」（30i 从契约抠名字做同源比对），而不是再写一段散文。\n",
+      "status": "closed",
+      "resolution": "M2-V 已修：m2k/m2l wbtest 改为只断形状，check_api 29i 改为 n==27 && rules>=38 && 第38条存在性，30h 改用 s30Ge 做数字比较（字符串字典序会把 1.9.0 判成大于 1.24.0，新写法比钉死更糟）；沉淀为检查器 s30Ge + 判据 E91 反例清单扩到 7 处",
+      "closed_at": "2026-12-26T13:10:28Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-V",
+      "summary": "变异检验里的产物同步噪声会冒充目标红：MUT-9 首条红是 js 与 native 盒表不一致（因变异只重建 js），与变异内容无关，已改为只认目标判据红行并单列噪声计数",
+      "target": "project",
+      "found_at": "2026-12-26T13:10:23Z",
+      "found_phase": "pre-release",
+      "detail": "# M2-V 变异首跑：噪声红会冒充目标红\n\n`mut_m2v.py` 首跑 11/11 CAUGHT，但**其中一条的红因是错的**：\n\n```\nCAUGHT MUT-9 → 30a/30g 语料与色板\n        check_api:FAIL 01_login: js 与 native 不一致（js 9 盒 / native 10 盒）\n```\n\nMUT-9 是「`is_named_color` 恒 false（过严）」，它的靶子是 30a（色板全不出色）与\n30g（语料被误拒）。但 gate 报出的**第一条**红是「js 与 native 盒表不一致」——\n因为变异只重建了 js 产物，native 落盘的 `assets/layouts/layout_*.json` 还是旧版。\n\n这条红证明的是「产物没同步」，不是「语义被改」。按 E88（变异必须挂在真能看见它的门上）\n与 E90（先证明行为真的变了），拿它当 CAUGHT 的理由是站不住的：\n**只要任何一条变异让 js 盒表变了，这条红一定在**，它与变异内容无关。\n\n## 更麻烦的一层\n\n我先按「补一条 native 重建」去修，跑了 `--native`，结果**仍然红**：\n因为 `check_api` 比的不是 native 二进制，是**落盘的 layout_*.json**，\n而落盘要跑 `tools/regen_layouts.ps1`。变异脚本里做这件事等于把一个变异变成一次全量重生成，\n而且跑完还得再重生成回来——循环套循环，成本与风险都不划算。\n\n## 结论：噪声要显式排除，不能假装它是证据\n\n判据改成：**只认目标判据的红行**，把产物同步类红单独计数并打印，不计入 CAUGHT：\n\n```python\nNOISE = (\"js 与 native\", \"native 与 js\", \"盒表不一致\")\nhits  = [l for l in fa if not any(k in l for k in NOISE)]\n```\n\n重跑 11/11 CAUGHT，且每条的**第一红都落在靶子上**（30a/30b/30c/30d/30e/27c/A106/A107/A108）。\nMUT-9 现在的干净红是：\n\n```\nFAIL 好源码被误拒（rejected=1）        ← 语料里 6 处 Named 全被拒，正是「过严」\n（另有 6 条产物同步噪声红，不计）\n```\n\n## 沉淀\n\n这不是新判据，是 E88/E90 的补充条款：**门禁里同时有「目标判据」与「一致性判据」时，\n变异只能认前者**。一致性判据（js==native、与落盘 json 比）天生对任何产物变更敏感，\n它在变异场景里不提供信息，只提供噪声——而噪声混进证据，比没有证据更糟，\n因为它会让一条 MISS 看起来像 CAUGHT。\n\n同类情形还有一处将来会撞上：任何变异都会让 `check_pages` / `regen_layouts` 的口径漂移。\n变异脚本若图省事把「所有门都跑一遍，任一红即 CAUGHT」，那变异检验就退化成\n「产物一致性检验」，MS 会虚高到接近 100%，失去意义。\n",
+      "status": "closed",
+      "resolution": "M2-V 已修：mut_m2v.py 增加 NOISE 过滤，只认目标判据红行（30x/27x/m2v_wbtest）并把产物同步类红单列计数，不计入 CAUGHT；沉淀为变异脚本的口径规则（E88/E90 补充：门禁同时含目标判据与一致性判据时，变异只认前者）",
+      "closed_at": "2026-12-26T13:10:28Z"
     }
   ]
 }

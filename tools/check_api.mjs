@@ -1860,13 +1860,16 @@ const s27Diff = (a, b) => {
     : bad(`27c named 解析不对：${a.ink}/${b.ink} clean=${clean}`);
 }
 
-// 27d 解不出来就空串（不猜）：未知 named、非 #rrggbb 的引号色值，一律回落缺省墨色。
+// 27d 解不出来就空串（不猜）：**合法的写法但解不出具体色**才走这条。
 //     这条防的是「实现里给个兜底颜色」——那会让「写了但写错」看起来像是生效了。
+//     M2-V 改了口径：`Named("nope")` 从「回落空串」升级为「闸门拒」（见 30d 与 A73），
+//     所以这里只留仍属「合法写法、只是解不出」的那类——带引号但非 #rrggbb 的值（如 "red"）。
+//     不是判据放松：那个名字的「静默」被更严的规则接管了，比回落空串强。
 {
-  const a = s27Obj(', color: Named("nope")');
-  const b = s27Obj(', color: "red"');
+  const a = s27Obj(', color: "red"');
+  const b = s27Obj(', color: "#12345"');
   a.ink === '' && b.ink === ''
-    ? ok('27d 未知色回落空串')
+    ? ok('27d 合法但解不出的色值回落空串（"red" / "#12345"）')
     : bad(`27d 未知色没回落：${JSON.stringify([a.ink, b.ink])}`);
 }
 
@@ -2222,17 +2225,17 @@ const GRID9 = ['TopLeft', 'TopCenter', 'TopRight', 'CenterLeft', 'Center',
         : bad('29h 绘制层出现了 align/cross_ 逻辑');
 }
 
-// 29i 契约同步：1.23.0 / 盒仍 27 字段 / 38 条规则 / 第 38 条讲 align 与 free。
+// 29i 契约同步：E91——不钉死全局版本号与全局条数（一升级就误红，改着改着就成了
+//     「为了让它绿而改断言」）。只断：盒形状仍 27 字段、规则数不缩水、第 38 条还在讲 align 与 free。
 {
   const fields = contract.renderShape.boxes.match(/array<\{([^}]*)\}>/);
   const n = fields ? fields[1].split(',').length : -1;
   const r38 = contract.dispatchRules[37] || '';
-  const vOk = contract.apiVersion === '1.23.0';
-  const okAll = vOk && n === 27 && contract.dispatchRules.length === 38
+  const okAll = n === 27 && contract.dispatchRules.length >= 38
     && r38.includes('align') && r38.includes('free');
   okAll
     ? ok(`29i 契约同步：${contract.apiVersion} / 盒 ${n} 字段 / 规则 ${contract.dispatchRules.length} 条`)
-    : bad(`29i 契约不同步：v=${vOk} 字段=${n} 规则=${contract.dispatchRules.length} 38条=${r38.includes('align')}`);
+    : bad(`29i 契约不同步：字段=${n} 规则=${contract.dispatchRules.length} 38条=${r38.includes('align')}`);
 }
 
 // 29k 主轴偏移的基准是**内容区**（扣 padding 与 title 高），不是整个盒子。
@@ -2262,6 +2265,138 @@ const GRID9 = ['TopLeft', 'TopCenter', 'TopRight', 'CenterLeft', 'Center',
     : bad('29j 缺省回归了');
 }
 
+
+// ===== 第 30 段：M2-V 语义色板与「未知名不再静默」（API 1.24.0）=====
+// 这一段的靶子不是「功能没做」，而是**我们自己造的「闸门认、链路不认」第八例**：
+// 1.21.0（M2-S）为了把变更覆盖率从 0.806 提到 0.9623，删掉了 `named_ink` 里
+// primary/on_surface/outline/surface 四条映射，理由写得很正当——「永不执行的分支就是
+// 永远没被检验的代码」。后果：`Named("primary")` 过闸门、进字段、不生效、不报错。
+// 所以这一段要两条腿：**能过闸门的名字必须恒等于真能解析的名字**（同源），
+// 以及**不在色板里的名字必须被拒**（不再静默）。只有前者会退化成「补了色表但还是静默」，
+// 只有后者会退化成「全拒了，连语料一起拒」。
+
+const s30Doc = (extra) => [
+  'Column { id: "root", spacing: 8, padding: 12 }',
+  'Text { id: "t", parent_id: "root", text: "示例", size: 16' + extra + ' }',
+].join('\n');
+const s30Render = (extra) => JSON.parse(lumen_render(s30Doc(extra)));
+const s30Ink = (extra) => {
+  const b = s30Render(extra).boxes.find((x) => x.id === 't');
+  return b ? b.ink : null;
+};
+// 从契约第 39 条里抠出那串名字——**判据读契约，不读我的记忆**。
+// 契约里既有「12 个名字：a/b/...」也有诊断里的「可用：a/b/...」，两种写法都认。
+const s30Rule = contract.dispatchRules.find((r) => r.startsWith('39.')) || '';
+const s30Listed = (() => {
+  const m = s30Rule.match(/(?:个名字|可用)：([a-z_\/]+)/);
+  return m ? m[1].split('/').map((x) => x.trim()).filter(Boolean) : [];
+})();
+const s30Names = s30Listed.length ? s30Listed : [];
+// E91：版本比较不许用字符串字典序（'1.9.0' >= '1.24.0' 会是 true）
+const s30Ge = (a, b) => {
+  const A = a.split('.').map(Number), B = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (A[i] !== B[i]) return A[i] > B[i];
+  return true;
+};
+
+// 30a 色板 12 名全部出色、都是 #rrggbb，且不是同一个色（防止「全映射到黑」也算过）。
+{
+  const inks = s30Names.map((n) => s30Ink(', color: Named("' + n + '")'));
+  const good = inks.filter((v) => typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v));
+  const uniq = new Set(good);
+  good.length === 12 && s30Names.length === 12 && uniq.size >= 6
+    ? ok(`30a 色板 12 名全部出色（${uniq.size} 个不同色值）`)
+    : bad(`30a 色板不全：名字 ${s30Names.length} 个 / 出色 ${good.length} 个 / 不同色 ${uniq.size} 个 → ${JSON.stringify(inks)}`);
+}
+
+// 30b `Named("primary")` 必须出绘制层那个 PRIMARY（#2563eb），且盒里只留具体值、不留声明名。
+{
+  const r = s30Render(', color: Named("primary")');
+  const b = r.boxes.find((x) => x.id === 't');
+  const inkOk = b && b.ink === '#2563eb';
+  const noName = !JSON.stringify(r.boxes).includes('Named');
+  inkOk && noName && r.rejected === 0
+    ? ok('30b Named("primary") → #2563eb，盒里不出现 Named（E87）')
+    : bad(`30b primary 不对：ink=${b && b.ink} 含Name=${!noName} rejected=${r.rejected}`);
+}
+
+// 30c 别名不许「同义不同值」：danger≡error（#dc2626）、on_primary≡surface≡on_error（#ffffff）。
+//     别名写歪了不会有人发现——直到某天把 danger 用在按钮上，按钮变绿。
+{
+  const g = (n) => s30Ink(', color: Named("' + n + '")');
+  g('danger') === g('error') && g('on_primary') === g('surface') && g('surface') === g('on_error')
+    ? ok(`30c 别名一致：danger=error=${g('danger')} / on_primary=surface=on_error=${g('surface')}`)
+    : bad(`30c 别名漂移：danger=${g('danger')} error=${g('error')} on_primary=${g('on_primary')} surface=${g('surface')} on_error=${g('on_error')}`);
+}
+
+// 30d **核心**：未知名被闸门拒，诊断里既含「色板」也含那个名字，且**不产生盒**。
+//     改前这里是 rej=0 + 盒照出 + ink 空串 —— 静默等价于没写。
+{
+  const r = s30Render(', color: Named("nope_xyz")');
+  const hasBox = r.boxes.some((x) => x.id === 't');
+  const d = r.diags.find((x) => x.code === 'E1b' && x.msg.includes('色板') && x.msg.includes('nope_xyz'));
+  !hasBox && r.rejected === 1 && d
+    ? ok('30d 未知名被拒（E1b，诊断含「色板」与名字，且不出盒）')
+    : bad(`30d 未知名仍静默：出盒=${hasBox} rejected=${r.rejected} diags=${JSON.stringify(r.diags)}`);
+}
+
+// 30e 坏写法不许崩：`Named` 无引号、`Named()` 空名字 —— 都是被拒，不是异常。
+{
+  const a = s30Render(', color: Named');
+  const b = s30Render(', color: Named()');
+  a.rejected === 1 && b.rejected === 1 && a.diags.length > 0 && b.diags.length > 0
+    ? ok('30e `Named` 无引号 / `Named()` 空名 → 拒（不崩）')
+    : bad(`30e 坏写法处理错：Named→${a.rejected} Named()→${b.rejected}`);
+}
+
+// 30f 加严不许误伤既有写法：Rgb / Rgba / 带引号 hex 全绿，且值精确。
+{
+  const rgb = s30Ink(', color: Rgb(214, 48, 49)');
+  const rgba = s30Render(', color: Rgba(1, 2, 3, 0.5)').rejected;
+  const hex = s30Ink(', color: "#abcdef"');
+  rgb === '#d63031' && rgba === 0 && hex === '#abcdef'
+    ? ok(`30f 既有写法不误伤：Rgb=${rgb} Rgba 拒=${rgba} hex=${hex}`)
+    : bad(`30f 误伤了：Rgb=${rgb} Rgba 拒=${rgba} hex=${hex}`);
+}
+
+// 30g 语料零误伤，且 `Named(` 出现次数不许缩水（防「把语料里的 Named 全删了让它绿」）。
+//     起点实测：11 屏、Named 6 处（on_surface_variant ×5 + error ×1）、拒绝 0。
+{
+  let named = 0, rej = 0, ink = 0;
+  for (const s of corpus) {
+    const source = s.source || s;
+    named += (source.split('Named(').length - 1);
+    const r = JSON.parse(lumen_render(source));
+    rej += r.rejected;
+    ink += r.boxes.filter((b) => b.ink).length;
+  }
+  named >= 6 && rej === 0 && ink >= 7
+    ? ok(`30g 语料零误伤：${corpus.length} 屏 / Named ${named} 处 / 拒绝 ${rej} / 有 ink 盒 ${ink}`)
+    : bad(`30g 语料被误伤：Named=${named}（应 ≥6）拒绝=${rej} ink 盒=${ink}（应 ≥7）`);
+}
+
+// 30h 契约同步（E91：不钉死版本号与条数）：第 39 条在、讲色板与自由解析、盒仍 27 字段。
+{
+  const f = contract.renderShape.boxes.match(/array<\{([^}]*)\}>/);
+  const n = f ? f[1].split(',').length : -1;
+  const vOk = s30Ge(contract.apiVersion, '1.24.0');
+  const rOk = s30Rule.includes('色板') && s30Rule.includes('解析与校验读同一份');
+  vOk && rOk && n === 27
+    ? ok(`30h 契约同步：${contract.apiVersion} / 第 39 条在 / 盒 ${n} 字段`)
+    : bad(`30h 契约不同步：v>=1.24.0=${vOk} 第39条=${rOk} 字段=${n}`);
+}
+
+// 30i **同源性**（E92 的机器化）：契约里列的名字 = 真能解析的名字，一个不多一个不少。
+//     判据读契约、读实现，不比我的记忆；任意一边单独改都会红。
+{
+  const good = s30Names.filter((n) => /^#[0-9a-f]{6}$/.test(String(s30Ink(', color: Named("' + n + '")'))));
+  // 反向抽样：造 4 个肯定不在色板里的名字，必须全拒
+  const fake = ['primari', 'Primary', 'on_surfce', 'err'].filter(
+    (n) => s30Render(', color: Named("' + n + '")').rejected === 1);
+  good.length === s30Names.length && fake.length === 4
+    ? ok(`30i 同源：契约列 ${s30Names.length} 名全部可解析，4 个近似错名全部被拒`)
+    : bad(`30i 同源破裂：契约 ${s30Names.length} 名中可解析 ${good.length}，近似错名被拒 ${fake.length}/4`);
+}
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);

@@ -1,5 +1,5 @@
 {
-  "apiVersion": "1.23.0",
+  "apiVersion": "1.24.0",
   "note": "1.17.0（M2-O）：盒里的 `tone` 从「只有 Button 有」扩到 `ProgressBar` / `Badge` 的 `tone4`。此前 `Badge`/`ProgressBar` 的 `tone` 字段闸门严格校验（`tone: Danger2` 整行拒）、五种写法盒表却**逐字节相同**、两侧颜色写死（Badge #ef4444、ProgressBar 主色）。口径：产物 `tone` 是**颜色角色**不是声明枚举（守 ADR-008），角色集 = variant4 ∪ tone4 = primary/secondary/ghost/neutral/warning/danger；Button 读 `variant`，ProgressBar/Badge 读 `tone`，其余组件空串。越域由闸门挡（`Button { tone: … }` → `E1a: Button 无字段 tone`），因此不写越域校验、不做大小写归一化。缺省必须与改动前像素一致：ProgressBar 缺省 primary、Badge 缺省 danger（= #ef4444），两个缺省同时写进 lumen-schema 的 `default`，由门禁断言「盒表缺省 == schema default」，否则 default 只是文档不是契约。`ProgressBar` 的**槽恒灰**（灰 = 未填充，不是「中性」），只有填充段吃 tone。`tone` 不进状态串、不影响布局。",
   "exports": [
     "lumen_version",
@@ -82,7 +82,8 @@
     "`ListTile` 的 `subtitle`/`trailing` 只进盒表的 `sub`/`tr`、不进状态串：副行让高度从 48 变 64（布局核决定，绘制层跟随，E85），尾随只改绘制、不改几何。副行与尾随都不吃 tone/en/on——它们是「同一行的次级文字」，不是独立状态。空串 ≡ 不写。",
     "`Text` 的 `weight` / `color` 折成盒字段 `wt` / `ink`：`wt=0` 表示没写（E86），`ink` 是库侧解析好的 `#rrggbb`（`Named(...)` 由库色表翻译，E87），绘制层只许用具体值、不许出现声明名",
     "`Image` 的 `fit` / `radius` 折成盒字段 `fit` / `radius`：`fit` 是库侧规范化的小写值 `cover|contain|fill`，**空串 = 没写**（缺省表现是铺满）；`radius` 是 0..128 的像素值，**`-1` 必须是没写的哨兵**——`0` 是合法的「直角」，拿 0 当哨兵会让「没写」与「要直角」不可区分（E89）。两者都**不改几何**（布局核不读它们），圆角钳到 `min(w,h)/2` 是绘制层的边界纠正、盒里保留声明值。绘制只有两档可见差异：`contain` 缩进框内居中，`cover`/`fill` 铺满——纯色占位块没有内容与宽高比，`cover` 与 `fill` 画出来逐像素相同，**不承诺可区分**（盒子层面可区分）",
-    "38. `Row`/`Column` 的 `align` 是**九宫格**（TopLeft..BottomRight），**两个轴都生效**：交叉轴决定每个子在交叉轴上靠哪（`Row` 看竖直、`Column` 看水平，早已落地）；主轴决定整排/整列一起靠哪（`Row` 看水平、`Column` 看竖直，M2-U 补齐）。主轴偏移：`total = Σ子尺寸 + spacing*(n-1)`（n=子数，n<=1 时不含 spacing）；`free = max(内容区尺寸 - total, 0)`（**先夹 0**：溢出时偏移恒 0，绝不产生负偏移）；`off = free * k / 2`（整数除法，k = 水平/竖直成分的 0/1/2）。偏移基准是**内容区**（已扣 padding 与 title 高），不是整个盒子。`align` 不写时 k=0，盒与 1.22.0 逐字节相同。`align` 只存在于 Row/Column；Card/Dialog 虽有 `title` 但没有 `align`，所以「带 title 的容器主轴偏移」在协议里不可达（用例 A105 因此改测 padding）。"
+    "38. `Row`/`Column` 的 `align` 是**九宫格**（TopLeft..BottomRight），**两个轴都生效**：交叉轴决定每个子在交叉轴上靠哪（`Row` 看竖直、`Column` 看水平，早已落地）；主轴决定整排/整列一起靠哪（`Row` 看水平、`Column` 看竖直，M2-U 补齐）。主轴偏移：`total = Σ子尺寸 + spacing*(n-1)`（n=子数，n<=1 时不含 spacing）；`free = max(内容区尺寸 - total, 0)`（**先夹 0**：溢出时偏移恒 0，绝不产生负偏移）；`off = free * k / 2`（整数除法，k = 水平/竖直成分的 0/1/2）。偏移基准是**内容区**（已扣 padding 与 title 高），不是整个盒子。`align` 不写时 k=0，盒与 1.22.0 逐字节相同。`align` 只存在于 Row/Column；Card/Dialog 虽有 `title` 但没有 `align`，所以「带 title 的容器主轴偏移」在协议里不可达（用例 A105 因此改测 padding）。",
+    "39. 语义色板是**一份**（`palette()`，12 个名字：primary/on_primary/secondary/surface/on_surface/surface_variant/on_surface_variant/outline/error/on_error/danger/warning），**解析与校验读同一份**：`named_ink` 用它出色，`check_file` 的 `Named(...)` 用它判「这个名字收不收」。因此「能过闸门的名字」恒等于「真能解析的名字」——反过来（闸门松于解析）就是「写了没反馈」，而那种漂移一定朝「静默等价于没写」的方向走。`Named` 里的名字**不在色板内 → 闸门拒**（E1a，诊断里既含「色板」也含那个名字），`Named` 无引号 → 拒；函数级 `ink_of_raw` 对未知名字仍回落空串（不猜），但声明级已不可达。**这条规则是 M2-S 的修复**：1.21.0 为了提覆盖率删掉了 primary/on_surface/outline/surface 四条映射，导致 `Named(\"primary\")` 静默失效；覆盖率缺口必须用用例补，只许删「永远执行不到的代码」（E92）。"
   ],
   "inputShape": {
     "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",

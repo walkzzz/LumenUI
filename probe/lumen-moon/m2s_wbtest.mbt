@@ -73,9 +73,20 @@ test "A72 Named 解析成十六进制" {
 }
 
 ///|
-/// A73 未知 named 回落空串：不猜、不编一个颜色出来（画出来就是缺省墨色）。
-test "A73 未知 named 回落空串" {
-  assert_eq(m2s_box(m2s_boxes(m2s_src(", color: Named(\"nope\")")), "t").ink, "")
+/// A73 未知 named：**M2-V 起被闸门拒**（改前是「静默回落空串」）。
+/// 为什么改：静默回落等于「支持这个颜色」的承诺被悄悄撤回——声明照旧通过、照旧不生效、
+/// 照旧不报错，那正是本项目最贵的一类缺陷（闸门认、链路不认），而且这一条是我们自己造的。
+/// 函数级仍不猜（`ink_of_raw` 返回空串），那是「拿到一个字符串怎么解析」，与「这个声明合不合法」两层。
+test "A73 未知 named 被闸门拒" {
+  let d = check_file(m2s_src(", color: Named(\"nope\")")).diags
+  assert_true(d.length() > 0)
+  let mut hit = false
+  for x in d {
+    if x.msg.contains("色板") {
+      hit = true
+    }
+  }
+  assert_true(hit)
 }
 
 ///|

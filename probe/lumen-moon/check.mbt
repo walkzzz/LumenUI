@@ -178,7 +178,24 @@ fn check_value(spec : FSpec, raw : String) -> String? {
       match call_name(raw) {
         Some(n) =>
           if ["Rgb", "Rgba", "Named"].contains(n) {
-            None
+            if n == "Named" {
+              // M2-V：名字必须在色板里。**校验也读 `palette()`**——与 `named_ink` 同一份，
+              // 否则「能过闸门的名字」会多于「真能解析的名字」，多出来的那部分就是
+              // 「写了没反馈」（本项目最贵的一类缺陷，且这一条还是我们自己造的）。
+              match first_quoted(raw) {
+                Some(nm) =>
+                  if is_named_color(nm) {
+                    None
+                  } else {
+                    Some(
+                      "`\{spec.name}` 的语义色 `\{nm}` 不在色板内（可用：primary/on_primary/secondary/surface/on_surface/surface_variant/on_surface_variant/outline/error/on_error/danger/warning）",
+                    )
+                  }
+                None => Some("`\{spec.name}` 的 `Named(...)` 缺名字")
+              }
+            } else {
+              None
+            }
           } else {
             Some("`\{spec.name}` 的颜色构造器 `\{n}` 不在白名单 [Rgb, Rgba, Named]")
           }

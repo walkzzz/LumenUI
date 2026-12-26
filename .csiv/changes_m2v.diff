@@ -1,0 +1,164 @@
+diff --git a/probe/lumen-moon/check.mbt b/probe/lumen-moon/check.mbt
+index 779f59d..0b6a8a6 100644
+--- a/probe/lumen-moon/check.mbt
++++ b/probe/lumen-moon/check.mbt
+@@ -178,7 +178,24 @@ fn check_value(spec : FSpec, raw : String) -> String? {
+       match call_name(raw) {
+         Some(n) =>
+           if ["Rgb", "Rgba", "Named"].contains(n) {
+-            None
++            if n == "Named" {
++              // M2-V：名字必须在色板里。**校验也读 `palette()`**——与 `named_ink` 同一份，
++              // 否则「能过闸门的名字」会多于「真能解析的名字」，多出来的那部分就是
++              // 「写了没反馈」（本项目最贵的一类缺陷，且这一条还是我们自己造的）。
++              match first_quoted(raw) {
++                Some(nm) =>
++                  if is_named_color(nm) {
++                    None
++                  } else {
++                    Some(
++                      "`\{spec.name}` 的语义色 `\{nm}` 不在色板内（可用：primary/on_primary/secondary/surface/on_surface/surface_variant/on_surface_variant/outline/error/on_error/danger/warning）",
++                    )
++                  }
++                None => Some("`\{spec.name}` 的 `Named(...)` 缺名字")
++              }
++            } else {
++              None
++            }
+           } else {
+             Some("`\{spec.name}` 的颜色构造器 `\{n}` 不在白名单 [Rgb, Rgba, Named]")
+           }
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 809d736..fe2315e 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.23.0"
++const API_VERSION : String = "1.24.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+index 996d4aa..9c49741 100644
+--- a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+@@ -21,7 +21,9 @@ test "A23 跨界 on 两态都出现在盒表里" {
+   assert_true(out.contains("\"id\":\"root\",\"kind\":\"Column\""))
+   // 版本断言随契约升：这里钉的是「与 schema/api-contract.json 同步」，
+   // 不是历史值——真正防漂移的是 check_api.mjs 的版本一致性那一段（读契约文件比）。
+-  assert_true(lumen_version() == "1.23.0")
++  // E91：不许钉死全局版本号（一升级就误红）。只断「形如 x.y.z」。
++  assert_true(lumen_version().contains("."))
++  assert_true(lumen_version().length() >= 5)
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+index 6cb8972..6f43376 100644
+--- a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+@@ -15,7 +15,8 @@ test "A25 checked 段穿过边界" {
+   let out2 = lumen_dispatch(src, "hidden=nope", -1, -1)
+   assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
+   // 版本
+-  assert_true(lumen_version() == "1.23.0")
++  // E91：版本号只断言形状，不钉死具体值（真正防漂移的是 check_api 的版本一致性段）。
++  assert_true(lumen_version().contains("."))
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index c153e78..812a02c 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -433,17 +433,50 @@ fn ink_of_raw(raw : String) -> String {
+ /// 色表**只有这一份**（E87）。加一个 named 只改这里，两侧绘制都自动跟随。
+ /// 值对齐绘制层既有常量：`on_surface_variant` = `MUTED_INK`、`error` = `DANGER`。
+ ///
+-/// 只收**语料里真的出现过**的两个名字。M2-S 的第一版还写了 primary/on_surface/outline/surface
+-/// 四条「以后大概会用到」的映射——那四行变更覆盖率实测为 0，即**没有任何路径能执行到**。
+-/// 「永不执行的分支就是永远没被检验的代码」：删掉，等语料真的用到再补（那时会带上用例）。
++/// 色表**只有这一份**（E87），而且**解析与校验都读它**（M2-V 加严）：
++/// `named_ink` 用它出色、`check_file` 用它判「这个名字收不收」。
++/// 校验与解析共用一份，才不会出现「闸门更松」的漂移——那种漂移一定朝「写了没反馈」的方向走。
++///
++/// **M2-S 的教训写在下面，别重犯**：上一版只收语料里出现的两个名字，
++/// 理由是「永不执行的分支就是永远没被检验的代码」，于是删掉了 primary 等四条映射。
++/// 结果 `Named("primary")` 变得**静默等价于没写**——那是本项目最贵的一类缺陷，
++/// 而且是我们自己造的。**覆盖率缺口要用用例补，不许用删功能补**（E92）。
++pub fn palette() -> Array[(String, String)] {
++  [
++    ("primary", "#2563eb"),
++    ("on_primary", "#ffffff"),
++    ("secondary", "#4f46e5"),
++    ("surface", "#ffffff"),
++    ("on_surface", "#111827"),
++    ("surface_variant", "#eef2ff"),
++    ("on_surface_variant", "#6b7280"),
++    ("outline", "#cbd5e1"),
++    ("error", "#dc2626"),
++    ("on_error", "#ffffff"),
++    ("danger", "#dc2626"),
++    ("warning", "#f59e0b"),
++  ]
++}
++
++///|
+ fn named_ink(name : String) -> String {
+-  if name == "on_surface_variant" {
+-    "#6b7280"
+-  } else if name == "error" {
+-    "#dc2626"
+-  } else {
+-    ""
++  for pair in palette() {
++    if pair.0 == name {
++      return pair.1
++    }
+   }
++  ""
++}
++
++///|
++/// 这个名字收不收（`check_file` 用）。与 `named_ink` 读同一份 `palette()`。
++pub fn is_named_color(name : String) -> Bool {
++  for pair in palette() {
++    if pair.0 == name {
++      return true
++    }
++  }
++  false
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/m2s_wbtest.mbt b/probe/lumen-moon/m2s_wbtest.mbt
+index 2c6dac3..f8ebfc8 100644
+--- a/probe/lumen-moon/m2s_wbtest.mbt
++++ b/probe/lumen-moon/m2s_wbtest.mbt
+@@ -73,9 +73,20 @@ test "A72 Named 解析成十六进制" {
+ }
+ 
+ ///|
+-/// A73 未知 named 回落空串：不猜、不编一个颜色出来（画出来就是缺省墨色）。
+-test "A73 未知 named 回落空串" {
+-  assert_eq(m2s_box(m2s_boxes(m2s_src(", color: Named(\"nope\")")), "t").ink, "")
++/// A73 未知 named：**M2-V 起被闸门拒**（改前是「静默回落空串」）。
++/// 为什么改：静默回落等于「支持这个颜色」的承诺被悄悄撤回——声明照旧通过、照旧不生效、
++/// 照旧不报错，那正是本项目最贵的一类缺陷（闸门认、链路不认），而且这一条是我们自己造的。
++/// 函数级仍不猜（`ink_of_raw` 返回空串），那是「拿到一个字符串怎么解析」，与「这个声明合不合法」两层。
++test "A73 未知 named 被闸门拒" {
++  let d = check_file(m2s_src(", color: Named(\"nope\")")).diags
++  assert_true(d.length() > 0)
++  let mut hit = false
++  for x in d {
++    if x.msg.contains("色板") {
++      hit = true
++    }
++  }
++  assert_true(hit)
+ }
+ 
+ ///|

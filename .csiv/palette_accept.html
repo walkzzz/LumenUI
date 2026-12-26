@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-V 语义色板验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1180px; }
+  #swatch { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+  .sw { width: 116px; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #fff; }
+  .sw .chip { height: 34px; }
+  .sw .nm { font-size: 10.5px; padding: 3px 5px; color: #0f172a; word-break: break-all; }
+  .sw .vl { font-size: 10px; padding: 0 5px 3px; color: #64748b; font-family: ui-monospace, monospace; }
+  #grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-V · 语义色板 12 名生效，且<b>未知名不再静默</b></h1>
+<p class="sub">上面一排是 12 个语义名的实际色值（取自盒里的 <code>ink</code>，与两侧绘制层常量逐条对齐）。下面每格是一个 <code>Text</code>，<code>color: Named(名字)</code>，文字本身就是该色。最后三格是反向：<b>未知名被闸门拒</b>（改前是「通过 + 不生效 + 不报错」）、<code>Named</code> 无引号被拒、<code>Rgb</code> 仍正常（证明不是「全拒了」）。</p>
+<div id="swatch"></div>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const NAMES = ['primary', 'on_primary', 'secondary', 'surface', 'on_surface', 'surface_variant',
+    'on_surface_variant', 'outline', 'error', 'on_error', 'danger', 'warning'];
+
+  const doc = (label, extra) => [
+    'Column { id: "root", spacing: 6, padding: 14 }',
+    'Text { id: "t1", parent_id: "root", text: "Aa 示例", size: 22' + extra + ' }',
+    'Text { id: "t2", parent_id: "root", text: "' + label + '", size: 11' + extra + ' }',
+  ].join('\n');
+
+  // 色带：12 个名字的真实 ink
+  const sw = document.getElementById('swatch');
+  const table = [];
+  for (const n of NAMES) {
+    const d = JSON.parse(window.lumen_render(doc(n, ', color: Named("' + n + '")')));
+    const b = d.boxes.find((x) => x.id === 't1') || {};
+    table.push([n, b.ink || '(空)']);
+    const el = document.createElement('div');
+    el.className = 'sw';
+    el.innerHTML = '<div class="chip" style="background:' + (b.ink || 'transparent') + '"></div>'
+      + '<div class="nm">' + n + '</div><div class="vl">' + (b.ink || '(空)') + '</div>';
+    sw.appendChild(el);
+  }
+
+  // 12 格：每格一个名字
+  const cases = NAMES.map((n) => ['Named("' + n + '")', doc(n, ', color: Named("' + n + '")')]);
+  // 反向三格
+  cases.push(['未知名 Named("nope") — 应被拒', doc('nope', ', color: Named("nope")')]);
+  cases.push(['Named 无引号 — 应被拒', doc('Named', ', color: Named')]);
+  cases.push(['Rgb(214,48,49) — 仍正常', doc('Rgb 214,48,49', ', color: Rgb(214, 48, 49)')]);
+
+  const screens = [], lines = [];
+  let boxes = 0, rejected = 0;
+  const diagText = [];
+  for (const [name, src] of cases) {
+    const d = JSON.parse(window.lumen_render(src));
+    boxes += d.boxes.length;
+    rejected += d.rejected;
+    screens.push({ screen: name, boxes: d.boxes });
+    for (const g of d.diags) diagText.push(name + '  →  ' + g.code + ' @L' + g.line + '  ' + g.msg);
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  const okCount = table.filter(([, v]) => /^#[0-9a-f]{6}$/.test(v)).length;
+  lines.push('');
+  lines.push('屏数 ' + cases.length + ' · 盒合计 ' + boxes + ' · 拒绝 ' + rejected + ' · API ' + window.lumen_version());
+  lines.push('色板：' + okCount + '/12 解析出色值，不同色值 ' + new Set(table.map(([, v]) => v)).size + ' 个');
+  lines.push('别名：danger=' + table.find(([n]) => n === 'danger')[1]
+    + ' = error=' + table.find(([n]) => n === 'error')[1]
+    + '；on_primary=surface=on_error=' + table.find(([n]) => n === 'surface')[1]);
+  lines.push('');
+  lines.push('未知名、无引号两类必须各有 1 条诊断（改前是 0 条、盒照出、不报错）：');
+  for (const t of diagText) lines.push('  ' + t);
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

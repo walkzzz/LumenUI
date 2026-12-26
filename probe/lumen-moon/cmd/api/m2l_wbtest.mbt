@@ -15,7 +15,8 @@ test "A25 checked 段穿过边界" {
   let out2 = lumen_dispatch(src, "hidden=nope", -1, -1)
   assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0,\"frac\":0}"))
   // 版本
-  assert_true(lumen_version() == "1.23.0")
+  // E91：版本号只断言形状，不钉死具体值（真正防漂移的是 check_api 的版本一致性段）。
+  assert_true(lumen_version().contains("."))
 }
 
 ///|

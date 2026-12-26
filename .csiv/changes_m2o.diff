@@ -1,0 +1,696 @@
+diff --git a/assets/render/lumen_canvas.js b/assets/render/lumen_canvas.js
+index 55e04b9..0b720e7 100644
+--- a/assets/render/lumen_canvas.js
++++ b/assets/render/lumen_canvas.js
+@@ -5,6 +5,11 @@
+   const INK = '#111827', MUTED = '#e5e7eb', LINE = '#cbd5e1',
+         PRIMARY = '#2563eb', DANGER = '#dc2626', SECOND_BG = '#eef2ff',
+         WHITE = '#ffffff', SEL = '#4f46e5',
++        // M2-O：`tone4` 的四个颜色角色。**只有 ProgressBar / Badge 用这张表**——
++        // 它们由用户的 `tone:` 驱动。Button 走的仍是 variant 分支里的颜色
++        // （它的 danger 是更深的 #dc2626，大面积填充用）。
++        // danger 取 #ef4444 是为了「引入 tone」不改任何既有像素：Badge 缺省就是这个红。
++        TONE = { primary: PRIMARY, neutral: '#6b7280', warning: '#f59e0b', danger: '#ef4444' },
+         // M2-J 禁用态：三种灰度，不看 tone
+         DIS_BG = '#f1f5f9', DIS_INK = '#94a3b8', DIS_LINE = '#cbd5e1';
+   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
+@@ -86,7 +91,8 @@
+       case 'Icon':
+         rr(ctx, x, y, w, h, 6 * S, MUTED); return;
+       case 'Badge':
+-        rr(ctx, x, y, w, h, 9 * S, '#ef4444'); return;
++        // M2-O：底色来自盒里的 `tone`（原来是写死 #ef4444，`tone: Warning` 毫无反应）。
++        rr(ctx, x, y, w, h, 9 * S, TONE[b.tone] || TONE.danger); return;
+       case 'Checkbox': {
+         // M2-K：`on` 决定勾不勾。原来这里永远画空框——`checked: true` 也是空框。
+         const s = 16 * S, bx = x, by = y + (h - s) / 2;
+@@ -124,9 +130,11 @@
+       case 'ProgressBar': {
+         // M2-N：填充比例只来自盒里的 `prog`（千分比），与 Pillow 侧同一个整数。
+         // 原来这里写死 0.4，`value` 谁也没读。
++        // 槽恒灰：灰的意思是「未填充」，不是「中性」——`tone: Neutral` 若把整条刷灰，
++        // 进度就看不见了。只有填充段吃 tone。
+         rr(ctx, x, y, w, h, h / 2, MUTED);
+         const pw = Math.round(w * (b.prog || 0) / 1000);
+-        if (pw > 0) rr(ctx, x, y, pw, h, h / 2, PRIMARY);
++        if (pw > 0) rr(ctx, x, y, pw, h, h / 2, TONE[b.tone] || TONE.primary);
+         return;
+       }
+       case 'Toast':
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index fb6c67f..53c3eb1 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.16.0"
++const API_VERSION : String = "1.17.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+index a90eb93..791c5b0 100644
+--- a/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2k_wbtest.mbt
+@@ -21,7 +21,7 @@ test "A23 跨界 on 两态都出现在盒表里" {
+   assert_true(out.contains("\"id\":\"root\",\"kind\":\"Column\""))
+   // 版本断言随契约升：这里钉的是「与 schema/api-contract.json 同步」，
+   // 不是历史值——真正防漂移的是 check_api.mjs 的版本一致性那一段（读契约文件比）。
+-  assert_true(lumen_version() == "1.16.0")
++  assert_true(lumen_version() == "1.17.0")
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+index 3c15248..d40d5d5 100644
+--- a/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/m2l_wbtest.mbt
+@@ -15,7 +15,7 @@ test "A25 checked 段穿过边界" {
+   let out2 = lumen_dispatch(src, "hidden=nope", -1, -1)
+   assert_true(out2.contains("\"tone\":\"\",\"en\":true,\"on\":false,\"prog\":0}"))
+   // 版本
+-  assert_true(lumen_version() == "1.16.0")
++  assert_true(lumen_version() == "1.17.0")
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/cmd/api/m2o_wbtest.mbt b/probe/lumen-moon/cmd/api/m2o_wbtest.mbt
+new file mode 100644
+index 0000000..14a3441
+--- /dev/null
++++ b/probe/lumen-moon/cmd/api/m2o_wbtest.mbt
+@@ -0,0 +1,107 @@
++///|
++/// M2-O `tone4` 接入（API 层）。规格卡：docs/规格卡-M2-O-tone4.md
++///
++/// 要钉的事实：`ProgressBar.tone` / `Badge.tone` 从「闸门严格校验但谁也没读」
++/// 变成「进盒表、改像素」。这是「收了却没人执行」的第五例，也是最隐蔽的一例——
++/// 产物字段名叫 `tone`，与 Button 的产物同名，看盒表的人会以为它早就通了。
++///
++/// 产物 `tone` 是**颜色角色**不是声明枚举（守 ADR-008）：
++/// 角色集 = variant4 ∪ tone4 = {primary, secondary, ghost, neutral, warning, danger}。
++/// Button 读 `variant`，ProgressBar/Badge 读 `tone`，其余恒空串。
++
++///|
++/// 拼一屏：一个组件 + 可选后缀（如 `, tone: Warning`）。
++fn m2o_src(kind : String, extra : String) -> String {
++  "Column { id: \"root\", spacing: 8, padding: 16 }\n" +
++  kind +
++  " { id: \"t\", parent_id: \"root\"" +
++  extra +
++  " }"
++}
++
++///|
++/// A36 `ProgressBar.tone` 四态 + 缺省 `Primary`（缺省必须与现状像素一致：原来就是蓝）。
++test "A36 ProgressBar tone 四态与缺省" {
++  assert_eq(box_field(lumen_render(m2o_src("ProgressBar", "")), "t", "tone"), "primary")
++  assert_eq(
++    box_field(lumen_render(m2o_src("ProgressBar", ", tone: Primary")), "t", "tone"),
++    "primary",
++  )
++  assert_eq(
++    box_field(lumen_render(m2o_src("ProgressBar", ", tone: Neutral")), "t", "tone"),
++    "neutral",
++  )
++  assert_eq(
++    box_field(lumen_render(m2o_src("ProgressBar", ", tone: Warning")), "t", "tone"),
++    "warning",
++  )
++  assert_eq(
++    box_field(lumen_render(m2o_src("ProgressBar", ", tone: Danger")), "t", "tone"),
++    "danger",
++  )
++}
++
++///|
++/// A37 `Badge.tone` 四态 + 缺省 `Danger`（现状 `#ef4444` 红，零变化）。
++test "A37 Badge tone 四态与缺省" {
++  // 缺省不是 primary 而是 danger：现在的 Badge 恒红，缺省必须保住这个事实，
++  // 否则「引入 tone」会顺手改掉每一屏的红点颜色。
++  assert_eq(box_field(lumen_render(m2o_src("Badge", ", text: \"3\"")), "t", "tone"), "danger")
++  assert_eq(
++    box_field(lumen_render(m2o_src("Badge", ", text: \"3\", tone: Primary")), "t", "tone"),
++    "primary",
++  )
++  assert_eq(
++    box_field(lumen_render(m2o_src("Badge", ", text: \"3\", tone: Neutral")), "t", "tone"),
++    "neutral",
++  )
++  assert_eq(
++    box_field(lumen_render(m2o_src("Badge", ", text: \"3\", tone: Warning")), "t", "tone"),
++    "warning",
++  )
++}
++
++///|
++/// A38 来源不串味：Button 仍读 `variant`（只有 4 个角色、无 neutral/warning）；
++/// 且越域写法被闸门整行拒——所以 `tone_of` 收不到跨域值，不做归一化是对的。
++test "A38 来源按组件分开，越域由闸门拒" {
++  assert_eq(box_field(lumen_render(m2o_src("Button", ", label: \"确定\"")), "t", "tone"), "primary")
++  assert_eq(
++    box_field(lumen_render(m2o_src("Button", ", label: \"取消\", variant: Ghost")), "t", "tone"),
++    "ghost",
++  )
++  assert_eq(
++    box_field(lumen_render(m2o_src("Button", ", label: \"删\", variant: Danger")), "t", "tone"),
++    "danger",
++  )
++  // Button 没有 tone 字段 → 整行拒；ProgressBar 没有 variant 字段 → 整行拒
++  let r1 = lumen_render(m2o_src("Button", ", label: \"x\", tone: Warning"))
++  assert_eq(count_of(r1, "\"code\":\"E1a\""), 1)
++  let r2 = lumen_render(m2o_src("ProgressBar", ", variant: Ghost"))
++  assert_eq(count_of(r2, "\"code\":\"E1a\""), 1)
++  // 越域但仍是合法枚举拼写也要拒：Badge 写 variant（Badge 无此字段）
++  let r3 = lumen_render(m2o_src("Badge", ", text: \"1\", variant: Ghost"))
++  assert_eq(count_of(r3, "\"code\":\"E1a\""), 1)
++}
++
++///|
++/// A39 `tone` 不影响布局、不进状态串（声明常量不是运行态）。
++test "A39 tone 不动几何、不进 state" {
++  let a = lumen_render(m2o_src("ProgressBar", ", value: 40"))
++  let b = lumen_render(m2o_src("ProgressBar", ", value: 40, tone: Danger"))
++  // 几何逐字段相同
++  assert_eq(box_field(a, "t", "x"), box_field(b, "t", "x"))
++  assert_eq(box_field(a, "t", "y"), box_field(b, "t", "y"))
++  assert_eq(box_field(a, "t", "w"), box_field(b, "t", "w"))
++  assert_eq(box_field(a, "t", "h"), box_field(b, "t", "h"))
++  assert_eq(box_field(a, "t", "prog"), box_field(b, "t", "prog"))
++  // tone 只差这一个键（控制变量：差异键集合恰好等于 {tone}）
++  assert_true(a != b)
++  assert_eq(count_of(a, "\"tone\":\"primary\""), 1)
++  assert_eq(count_of(b, "\"tone\":\"danger\""), 1)
++  // 颜色角色词整份输出里只出现一次（只在盒的 tone 里）——
++  // 若它同时进了 state 段，这里就会变成 2
++  assert_eq(count_of(b, "danger"), 1)
++  // 非 tone 组件仍是空串，且 11 屏语料里 tone 取值只在角色集内
++  assert_eq(box_field(lumen_render(m2o_src("Text", ", text: \"a\"")), "t", "tone"), "")
++}
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index 4ed5978..9e8ce73 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -29,7 +29,8 @@ pub struct Box {
+   /// M2-E：这是个密码框——label 已被掩成 `••••`，宿主不得把它当真值回填。
+   /// 掩码只作用于显示，状态串里的值仍是明文（见规格卡 §2/§8）。
+   sec : Bool
+-  /// M2-H：绘制语汇（primary/secondary/ghost/danger；非 Button 为空串）。
++  /// M2-H/M2-O：绘制语汇（颜色角色）。角色集 primary/secondary/ghost/neutral/warning/danger；
++  /// 只有 Button（读 variant）、ProgressBar / Badge（读 tone）有值，其余为空串。
+   /// 声明侧是 `variant: Primary` 这类枚举，绘制层不该理解组件的声明枚举，所以中间过一层朴素值
+   /// （与 ADR-008 同一条思路：声明归声明、绘制归绘制）。`tone` 不参与布局。
+   tone : String
+@@ -138,19 +139,61 @@ fn prog_of(node : Node) -> Int {
+ }
+ 
+ ///|
++/// M2-O：`tone` 产物是**颜色角色**，不是声明枚举（守 ADR-008）。
++/// 角色集 = variant4 ∪ tone4 = {primary, secondary, ghost, neutral, warning, danger}。
++///
++/// 两个来源按组件分开，绝不混用：
++/// - `Button` 读 `variant`（variant4：Primary/Secondary/Ghost/Danger）；
++/// - `ProgressBar` / `Badge` 读 `tone`（tone4：Primary/Neutral/Warning/Danger）；
++/// - 其余组件空串（不假装有语义）。
++///
++/// 「越域」由闸门挡（`Button { tone: … }` → `E1a: Button 无字段 tone`），
++/// 所以这里收不到跨域值，**不做越域校验**——与 M2-H「不做大小写归一化」同一条理由：
++/// 语法闸门已经拒掉的写法，在绘制侧再写一遍归一化就是永不执行的空话。
++///
++/// 缺省必须与改动前的像素一致（否则「引入 tone」会偷偷改掉每一屏的颜色）：
++/// `ProgressBar` 缺省 `primary`（原来填充恒 PRIMARY 蓝），
++/// `Badge` 缺省 `danger`（原来底色恒 #ef4444 红）。
++/// 这两个缺省同时写进 schema 的 `default`，并由门禁断言两边一致（E75）。
+ fn tone_of(node : Node) -> String {
+-  if node.kind != "Button" {
+-    return ""  }
+-  let raw = str_field(node.fields, "variant")
+-  if raw == "Secondary" {
+-    "secondary"
+-  } else if raw == "Ghost" {
+-    "ghost"
+-  } else if raw == "Danger" {
+-    "danger"
++  if node.kind == "Button" {
++    let raw = str_field(node.fields, "variant")
++    if raw == "Secondary" {
++      "secondary"
++    } else if raw == "Ghost" {
++      "ghost"
++    } else if raw == "Danger" {
++      "danger"
++    } else {
++      // 空（没写 variant）与 Primary 都归主色；非法拼写到不了这里，闸门先拒。
++      "primary"
++    }
++  } else if node.kind == "ProgressBar" {
++    let raw = str_field(node.fields, "tone")
++    if raw == "Neutral" {
++      "neutral"
++    } else if raw == "Warning" {
++      "warning"
++    } else if raw == "Danger" {
++      "danger"
++    } else {
++      // 空与 Primary 都归主色（= 改动前的蓝）
++      "primary"
++    }
++  } else if node.kind == "Badge" {
++    let raw = str_field(node.fields, "tone")
++    if raw == "Primary" {
++      "primary"
++    } else if raw == "Neutral" {
++      "neutral"
++    } else if raw == "Warning" {
++      "warning"
++    } else {
++      // 空与 Danger 都归红（= 改动前的 #ef4444）
++      "danger"
++    }
+   } else {
+-    // 空（没写 variant）与 Primary 都归主色；非法拼写到不了这里，闸门先拒。
+-    "primary"
++    ""
+   }
+ }
+ 
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index cdedf8d..7a55512 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -1,6 +1,6 @@
+ {
+-  "apiVersion": "1.16.0",
+-  "note": "1.16.0（M2-N）：盒表多一个 `prog`——`ProgressBar` 的进度千分比（0..1000），接在盒 JSON 末尾（`on` 之后）。此前 `ProgressBar` 两侧绘制都写死 0.4，`value`/`total` 收了没人读（实验：value=0/40/100 盒表逐字节相同）。口径：`total` 不写按 100；`total <= 0` 给 0（除零保护）；`(value*1000 + total/2)/total` 四舍五入后钳 [0,1000]；非 ProgressBar 恒 0（含 Slider——它可交互，值归 state 不归声明）。**这个整数就是真相**：两侧绘制只许 `w*prog/1000`，不许自己再算比例，否则各自舍入会让「盒表与像素同源」变成巧合。`prog` 不参与布局，不进状态串（它是声明值不是运行态）。",
++  "apiVersion": "1.17.0",
++  "note": "1.17.0（M2-O）：盒里的 `tone` 从「只有 Button 有」扩到 `ProgressBar` / `Badge` 的 `tone4`。此前 `Badge`/`ProgressBar` 的 `tone` 字段闸门严格校验（`tone: Danger2` 整行拒）、五种写法盒表却**逐字节相同**、两侧颜色写死（Badge #ef4444、ProgressBar 主色）。口径：产物 `tone` 是**颜色角色**不是声明枚举（守 ADR-008），角色集 = variant4 ∪ tone4 = primary/secondary/ghost/neutral/warning/danger；Button 读 `variant`，ProgressBar/Badge 读 `tone`，其余组件空串。越域由闸门挡（`Button { tone: … }` → `E1a: Button 无字段 tone`），因此不写越域校验、不做大小写归一化。缺省必须与改动前像素一致：ProgressBar 缺省 primary、Badge 缺省 danger（= #ef4444），两个缺省同时写进 lumen-schema 的 `default`，由门禁断言「盒表缺省 == schema default」，否则 default 只是文档不是契约。`ProgressBar` 的**槽恒灰**（灰 = 未填充，不是「中性」），只有填充段吃 tone。`tone` 不进状态串、不影响布局。",
+   "exports": [
+     "lumen_version",
+     "lumen_render",
+@@ -17,7 +17,7 @@
+     "rejected": "int 未进盒表的行数。两类原因合计：① 语法/闸门（E0/E1a/E1b/E1c）；② 语义冲突（E-SELGROUP：同一 parent_id 下第二个 `selected: true`）。两类都是「整行不挂载」，宿主看到 rejected>0 就该去看 diags，不许猜哪一行被丢了",
+     "deferred": "int",
+     "state": "string 这一帧使用的紧凑状态串 v6（段序 hidden→selected→checked→disabled→scroll→value，未知段接末尾）。首帧由声明折出：`visible:false` → hidden、`selected:true` → selected、`Checkbox.checked`/`Switch.on` → checked、`enabled:false`（Button/Checkbox/Switch）→ disabled。**宿主必须把这一串原样递回 dispatch/input**：`hidden`/`selected`/`checked`/`disabled` 四段的语义都是「列出来的就是处于该状态的」，缺段等于「一个都没有」——包括 `disabled` 缺段等于全可用。",
+-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型；末尾 `prog` 是 ProgressBar 的进度千分比（0..1000，其余恒 0）。",
++    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec,tone,en,on}>。`en` = 能不能点：只有 Button 读 `enabled`（写 false → false，不写或 true → true），非 Button 恒 true——**`en == true` 不代表这个组件支持禁用**，宿主/绘制层要先看 kind。`on` = 这个组件自己的开关是不是开着：`Checkbox` 读 `checked`、`Switch` 读 `on`，**其余组件恒 false**（与 `en` 方向相反：`en` 恒 true 是「不拦」，`on` 恒 false 是「没开」）。`on` 与 `sel` 不同：`sel` 同父互斥选一项，`on` 可以全开。**`on == false` 不代表这是个关着的开关**，先看 kind——与 `en` 的陷阱同型；`tone` = 颜色角色（绘制语汇，不是声明枚举）：`primary|secondary|ghost|neutral|warning|danger`；Button 由 `variant` 折出（primary/secondary/ghost/danger），ProgressBar 与 Badge 由 `tone` 折出（primary/neutral/warning/danger），其余组件为空串。缺省 = ProgressBar `primary`、Badge `danger`（与改 tone 之前的像素一致）。**同名的 `tone` 在两类组件上来源不同，宿主不要按 kind 之外的东西猜**；末尾 `prog` 是 ProgressBar 的进度千分比（0..1000，其余恒 0）。",
+     "diags": "array<{code,line,msg}> 码表：E0 行不可解析 / E1a 未知组件或未知字段 / E1b 字段值不合法 / E1c 引用不成立 / E2 已知但暂未实现（deferred） / E-SELGROUP 同父重复 selected（msg 会点名占位者 id 与父 id）"
+   },
+   "hitShape": {
+@@ -74,7 +74,9 @@
+     "on_change 执行顺序：blocker → toggle → on_change → on_tap。on_change 看到的是**翻转之后**的状态；失败不回滚翻转（翻转是控件语义，on_change 是附加副作用）；宿主写错 id 时点击仍 handled=true、state 如实反映翻转",
+     "disable/enable 动词：只对 Button/Checkbox/Switch 有语义，对其它 kind 或不存在 id 一律 handled=false 且 state 不变；幂等（disable 已禁用的仍 handled=true 且 state 不变）",
+     "disabled 段集合语义：与 hidden 同构——列出来的是禁用的、重复 id 只收一次、空集合不写段；非 Button/Checkbox/Switch 的 id 出现在集合里当没看见（en 恒 true）",
+-    "盒里的 `prog` 是 ProgressBar 的进度千分比（0..1000）：`total` 不写按 100、`total<=0` 给 0、`value>total` 钳 1000、其余组件恒 0；它是声明值，不进状态串，也不影响布局。"
++    "盒里的 `prog` 是 ProgressBar 的进度千分比（0..1000）：`total` 不写按 100、`total<=0` 给 0、`value>total` 钳 1000、其余组件恒 0；它是声明值，不进状态串，也不影响布局。",
++    "盒里的 `tone` 是颜色角色（primary/secondary/ghost/neutral/warning/danger 或空串）：Button 读 `variant`、ProgressBar/Badge 读 `tone`、其余组件恒空串；越域写法由语法闸门整行拒（E1a），所以 `tone` 一定落在角色集内。它是声明值，不进状态串，也不影响布局。",
++    "`tone` 的缺省由 schema 的 `default` 定，不由绘制层定：ProgressBar 缺省 `Primary`（主色）、Badge 缺省 `Danger`（#ef4444，即引入 tone 之前的颜色）。这两条必须与盒表实测缺省一致，门禁会对不上就红——否则 default 只是文档。"
+   ],
+   "inputShape": {
+     "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",
+@@ -92,4 +94,4 @@
+     "secure 只改显示文本（按码点掩成 •），不改状态串里的明文，也不改几何",
+     "`input` 回的盒同样带 `prog`，且与同声明的 `render` 逐字节一致（输入不改进度）。"
+   ]
+-}
++}
+\ No newline at end of file
+diff --git a/schema/lumen-schema.json b/schema/lumen-schema.json
+index 1a9a93e..291c6f2 100644
+--- a/schema/lumen-schema.json
++++ b/schema/lumen-schema.json
+@@ -406,7 +406,8 @@
+         {
+           "name": "tone",
+           "kind": "KEnum",
+-          "enum": "tone4"
++          "enum": "tone4",
++          "default": "Danger"
+         },
+         {
+           "name": "max",
+@@ -569,7 +570,8 @@
+         {
+           "name": "tone",
+           "kind": "KEnum",
+-          "enum": "tone4"
++          "enum": "tone4",
++          "default": "Primary"
+         }
+       ]
+     },
+@@ -621,4 +623,4 @@
+       ]
+     }
+   ]
+-}
++}
+\ No newline at end of file
+diff --git a/schema/manifest.json b/schema/manifest.json
+index 0b2b89c..4492097 100644
+--- a/schema/manifest.json
++++ b/schema/manifest.json
+@@ -4,7 +4,7 @@
+   "containers": 6,
+   "fieldsTotal": 348,
+   "anims": 25,
+-  "sourceSha256": "de6858e49b24064ad52ef8de6f7db0af1e7534537d2810344a2e35157e5704db",
++  "sourceSha256": "61e7ff2d7fe1e94b2ef840f2b05e867d7c9681994a3c753a05a2ee0bd114e63c",
+   "generatedSha256": "de736e99704c313d9ce39260ba9c3190e9d81b043d4a68c99d74342bb0ec05fb",
+   "generator": "tools/gen_schema.py"
+ }
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index d27a002..d7b9a99 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -1036,7 +1036,7 @@ for (const c of corpus) {
+     ? ok(`21e 真语料零副作用：11 屏 0 拒绝 ${eBoxes} 盒 0 个 en=false、0 个 disabled 段`)
+     : bad(`21e 真语料被本段污染：${JSON.stringify([eBad, eBoxes, eOff.slice(0, 6), eDis.slice(0, 6)])}`);
+ 
+-  // 21f 版本一致：render 回包的 version 必须等于契约 apiVersion（1.16.0），
++  // 21f 版本一致：render 回包的 version 必须等于契约 apiVersion（1.17.0），
+   //     且 state 段的顺序是 hidden→selected→checked→disabled→scroll→value。
+   const vR = JSON.parse(lumen_render([
+     'Column { id: "root", spacing: 8, padding: 12 }',
+@@ -1052,7 +1052,7 @@ for (const c of corpus) {
+       vPos = p;
+     }
+   }
+-  (vR.version === '1.16.0' && vR.state === 'checked=cb;disabled=b' && vOrder)
++  (vR.version === '1.17.0' && vR.state === 'checked=cb;disabled=b' && vOrder)
+     ? ok(`21f 版本与段序：version=${vR.version} state="${vR.state}"（段序合规）`)
+     : bad(`21f 版本或段序不对：${JSON.stringify([vR.version, vR.state, vOrder])}`);
+ 
+@@ -1149,9 +1149,9 @@ const pSrc = (v, t) =>
+ {
+   const doc = lumen_render(pSrc(50, 100));
+   const tailOk = /"on":(true|false),"prog":\d+\}/.test(doc);
+-  const vOk = JSON.parse(doc).version === '1.16.0';
++  const vOk = JSON.parse(doc).version === '1.17.0';
+   tailOk && vOk
+-    ? ok(`22f 字段序与版本：prog 在 on 之后且是末字段；version=1.16.0`)
++    ? ok(`22f 字段序与版本：prog 在 on 之后且是末字段；version=1.17.0`)
+     : bad(`22f 字段序或版本不对：${JSON.stringify([tailOk, vOk])}`);
+ }
+ 
+@@ -1174,6 +1174,183 @@ const pSrc = (v, t) =>
+     : bad(`22g canvas 侧把进度比例写死了：${body.replace(/\s+/g, ' ').slice(0, 140)}`);
+ }
+ 
++
++// ---------------- 23 M2-O：tone4 接入（ProgressBar / Badge） ----------------
++// tone 是「颜色角色」不是声明枚举。这一段的判据要同时钉住四件事：
++// ① 盒表真随声明变；② 缺省与 schema default 一致；③ 两侧色表逐值相同；④ 绘制层不认声明枚举。
++const tSrc = (kind, extra) => [
++  'Column { id: "root", spacing: 8, padding: 16 }',
++  `${kind} { id: "t", parent_id: "root"${extra} }`,
++].join('\n');
++const toneOf = (doc) => {
++  const b = boxOf(doc, 't');
++  return b ? b.tone : '(no box)';
++};
++const ROLE = ['primary', 'secondary', 'ghost', 'neutral', 'warning', 'danger'];
++
++// 23a 控制变量：只改 tone，差异键集合恰好 ["tone"]——钉「tone 只影响自己，不动布局」。
++{
++  const a = boxOf(lumen_render(tSrc('ProgressBar', ', value: 40')), 't');
++  const b = boxOf(lumen_render(tSrc('ProgressBar', ', value: 40, tone: Danger')), 't');
++  if (!a || !b) {
++    bad('23a 目标盒 t 不存在：本段判据失效');
++  } else {
++    const diff = Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
++    diff.length === 1 && diff[0] === 'tone' && a.tone === 'primary' && b.tone === 'danger'
++      ? ok(`23a 控制变量：只改 tone，差异键恰好 ["tone"]（${a.tone} vs ${b.tone}）`)
++      : bad(`23a 差异键或值不对：${JSON.stringify([diff, a.tone, b.tone])}`);
++  }
++}
++
++// 23b ProgressBar 四态 + 缺省 primary（原来填充恒蓝，缺省必须还是蓝）。
++{
++  const got = [
++    toneOf(lumen_render(tSrc('ProgressBar', ''))),
++    toneOf(lumen_render(tSrc('ProgressBar', ', tone: Primary'))),
++    toneOf(lumen_render(tSrc('ProgressBar', ', tone: Neutral'))),
++    toneOf(lumen_render(tSrc('ProgressBar', ', tone: Warning'))),
++    toneOf(lumen_render(tSrc('ProgressBar', ', tone: Danger'))),
++  ];
++  JSON.stringify(got) === JSON.stringify(['primary', 'primary', 'neutral', 'warning', 'danger'])
++    ? ok(`23b ProgressBar tone 四态与缺省：${JSON.stringify(got)}`)
++    : bad(`23b ProgressBar tone 不对：${JSON.stringify(got)}`);
++}
++
++// 23c Badge 四态 + 缺省 danger（原来底色恒 #ef4444，缺省必须还是那个红）。
++{
++  const got = [
++    toneOf(lumen_render(tSrc('Badge', ', text: "3"'))),
++    toneOf(lumen_render(tSrc('Badge', ', text: "3", tone: Primary'))),
++    toneOf(lumen_render(tSrc('Badge', ', text: "3", tone: Neutral'))),
++    toneOf(lumen_render(tSrc('Badge', ', text: "3", tone: Warning'))),
++  ];
++  JSON.stringify(got) === JSON.stringify(['danger', 'primary', 'neutral', 'warning'])
++    ? ok(`23c Badge tone 四态与缺省：${JSON.stringify(got)}`)
++    : bad(`23c Badge tone 不对：${JSON.stringify(got)}`);
++}
++
++// 23d 非 tone 组件恒空串；越域写法由闸门整行拒（E1a），所以绘制侧不做越域校验。
++{
++  const empties = ['Text|, text: "a"', 'Card|, title: "c"', 'Checkbox|, label: "k"'].map((x) => {
++    const [k, e] = x.split('|');
++    return toneOf(lumen_render(tSrc(k, e)));
++  });
++  const rej = [
++    lumen_render(tSrc('Button', ', label: "x", tone: Warning')),
++    lumen_render(tSrc('ProgressBar', ', variant: Ghost')),
++    lumen_render(tSrc('Badge', ', text: "1", variant: Ghost')),
++  ].map((d) => (JSON.parse(d).diags || []).filter((g) => g.code === 'E1a').length);
++  const emptyOk = empties.every((t) => t === '');
++  const rejOk = JSON.stringify(rej) === JSON.stringify([1, 1, 1]);
++  emptyOk && rejOk
++    ? ok(`23d 非 tone 组件恒空串、越域被 E1a 整行拒：${JSON.stringify([empties, rej])}`)
++    : bad(`23d 空串或越域拒绝不对：${JSON.stringify([empties, rej])}`);
++}
++
++// 23e 缺省必须等于 schema 的 default（E75）。
++// 少了这一条，schema 的 default 就只是文档——两边各改各的没人管。
++{
++  const schema = JSON.parse(readFileSync(join(root, 'schema', 'lumen-schema.json'), 'utf8'));
++  const want = {};
++  for (const c of schema.components) {
++    for (const f of c.fields) {
++      if (f.name === 'tone' && f.default) want[c.name] = String(f.default).toLowerCase();
++    }
++  }
++  const got = {};
++  for (const kind of ['ProgressBar', 'Badge']) {
++    got[kind] = toneOf(lumen_render(tSrc(kind, kind === 'Badge' ? ', text: "1"' : '')));
++  }
++  const same = Object.keys(want).length === 2 && Object.keys(want).every((k) => want[k] === got[k]);
++  same
++    ? ok(`23e 缺省 == schema default：${JSON.stringify(want)}`)
++    : bad(`23e 缺省与 schema default 不一致：schema=${JSON.stringify(want)} 盒表=${JSON.stringify(got)}`);
++}
++
++// 23f 两侧色表逐值相同：canvas 的 TONE 与 Pillow 的 TONE 必须同一组颜色。
++// 两侧各写一张表是必须的（一个跑在浏览器、一个跑在 Pillow），但值必须相等，否则
++// 「同一份声明在两端长得一样」就成了各自的巧合。
++{
++  const js = readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8');
++  const py = readFileSync(join(root, 'tools', 'paint_layout.py'), 'utf8');
++  const jsPrimary = (js.match(/PRIMARY\s*=\s*'(#[0-9a-fA-F]{6})'/) || [])[1];
++  const pyPrimary = (py.match(/^PRIMARY = \((\d+), (\d+), (\d+)\)/m) || []).slice(1).map(Number);
++  const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
++  const jsTone = {};
++  const jsBlk = ((js.match(/TONE = \{([^}]*)\}/) || [])[1] || '').replace(/'/g, '');
++  for (const m of jsBlk.matchAll(/(\w+):\s*(#[0-9a-fA-F]{6}|PRIMARY)/g)) {
++    jsTone[m[1]] = m[2] === 'PRIMARY' ? hex2rgb(jsPrimary) : hex2rgb(m[2]);
++  }
++  const pyTone = {};
++  const pyBlk = (py.match(/TONE = \{([\s\S]*?)\n\}/) || [])[1] || '';
++  for (const m of pyBlk.matchAll(/"(\w+)":\s*(?:PRIMARY|\((\d+), (\d+), (\d+)\))/g)) {
++    pyTone[m[1]] = m[2] ? [Number(m[2]), Number(m[3]), Number(m[4])] : pyPrimary;
++  }
++  const keys = Object.keys(jsTone).sort();
++  const same =
++    keys.length === 4 &&
++    JSON.stringify(keys) === JSON.stringify(Object.keys(pyTone).sort()) &&
++    keys.every((k) => JSON.stringify(jsTone[k]) === JSON.stringify(pyTone[k]));
++  same
++    ? ok(`23f 两侧色表逐值相同：${keys.map((k) => `${k}=rgb(${jsTone[k]})`).join(' ')}`)
++    : bad(`23f 两侧色表不一致：canvas=${JSON.stringify(jsTone)} pillow=${JSON.stringify(pyTone)}`);
++}
++
++// 23g 真语料零污染：11 屏所有盒的 tone 必须在角色集内；Badge/ProgressBar 之外必须空串。
++{
++  let bads = [], total = 0, colored = 0;
++  for (const c of corpus) {
++    const r = JSON.parse(lumen_render(c.source));
++    for (const b of r.boxes) {
++      total += 1;
++      const okRole = b.tone === '' || ROLE.includes(b.tone);
++      const okKind = b.kind === 'Button' || b.kind === 'ProgressBar' || b.kind === 'Badge'
++        ? true
++        : b.tone === '';
++      if (!okRole || !okKind) bads.push(`${c.name}:${b.kind}#${b.id}=${JSON.stringify(b.tone)}`);
++      if (b.tone !== '') colored += 1;
++    }
++  }
++  bads.length === 0 && total === 96
++    ? ok(`23g 真语料零污染：11 屏 ${total} 盒 tone 全在角色集内（有值的 ${colored} 个全在 Button/ProgressBar/Badge 上）`)
++    : bad(`23g 真语料被污染：${JSON.stringify([total, bads.slice(0, 6)])}`);
++}
++
++// 23h 源码审计（E76）：组件声明枚举的大写拼写不得出现在两侧绘制里。
++// 绘制层只许认颜色角色（小写 primary/secondary/…）；一旦出现 `case 'Warning'` 这种，
++// 就是把声明枚举漏进了绘制层——ADR-008 那层隔离就破了。弱判据，但能挡住最常见的退化。
++{
++  const js = readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8');
++  const py = readFileSync(join(root, 'tools', 'paint_layout.py'), 'utf8');
++  // 只看绘制分支内部（不审 schema/闸门那边的合理出现）
++  const decl = ['Secondary', 'Ghost', 'Neutral', 'Warning'];
++  const hitJs = decl.filter((w) => new RegExp(`['"]${w}['"]`).test(js));
++  const hitPy = decl.filter((w) => new RegExp(`['"]${w}['"]`).test(py));
++  hitJs.length === 0 && hitPy.length === 0
++    ? ok(`23h 绘制层不含声明枚举（E76 弱判据）`)
++    : bad(`23h 绘制层出现声明枚举：canvas=${JSON.stringify(hitJs)} pillow=${JSON.stringify(hitPy)}`);
++}
++
++
++// 23i / 23j canvas 侧必须真读盒里的 `tone`（源码审计）。
++// 这一条是**弱判据**：改个变量名就能骗过去。但它目前是唯一能区分
++// 「canvas 读了 tone」与「canvas 写死颜色」的东西——像素级的 canvas 断言还没有，
++// 那件事要等「两侧渲染一致性」一起做（headless Chrome 里读 canvas 像素回传）。
++// 没有它的话，canvas 写死颜色时 8 道门禁全绿（M2-N 的 MUT-7 就是这么漏的）。
++{
++  const js = readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8');
++  const badgeBody = (js.match(/case 'Badge':([\s\S]*?);\s*return;/) || [])[1] || '';
++  const progIdx = js.indexOf("case 'ProgressBar'");
++  const progBody = progIdx < 0 ? '' : js.slice(progIdx, js.indexOf('return;', progIdx));
++  const bOk = /b\.tone/.test(badgeBody);
++  const pOk = /b\.tone/.test(progBody);
++  bOk && pOk
++    ? ok('23i/23j canvas 侧 Badge 与 ProgressBar 都读 b.tone（源码审计，弱判据）')
++    : bad(`23i/23j canvas 侧没用 b.tone：Badge=${bOk} ProgressBar=${pOk}；` +
++        `Badge 体=${badgeBody.replace(/\s+/g, ' ').slice(0, 90)} ` +
++        `ProgressBar 体=${progBody.replace(/\s+/g, ' ').slice(0, 110)}`);
++}
++
+ console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+ process.exit(fail === 0 ? 0 : 2);
+ 
+diff --git a/tools/check_paint.py b/tools/check_paint.py
+index 08df0b9..a2cc621 100644
+--- a/tools/check_paint.py
++++ b/tools/check_paint.py
+@@ -43,6 +43,14 @@ SRC = "\n".join([
+     'ProgressBar { id: "pg_0", parent_id: "root", value: 0, total: 100 }',
+     'ProgressBar { id: "pg_40", parent_id: "root", value: 40, total: 100 }',
+     'ProgressBar { id: "pg_100", parent_id: "root", value: 100, total: 100 }',
++    # M2-O：tone 真改了像素——同一比例、三种颜色角色 + 槽必须仍是灰。
++    # 槽色是判「tone 有没有越界刷到整条」的唯一杠杆：tone: Neutral 若把槽也刷灰，
++    # 这里 40% 的右段会和左段同色，进度就看不出来了。
++    'ProgressBar { id: "pg_danger", parent_id: "root", value: 40, total: 100, tone: Danger }',
++    'ProgressBar { id: "pg_warn", parent_id: "root", value: 40, total: 100, tone: Warning }',
++    'ProgressBar { id: "pg_neutral", parent_id: "root", value: 40, total: 100, tone: Neutral }',
++    'Badge { id: "bd_def", parent_id: "root", text: "3" }',
++    'Badge { id: "bd_pri", parent_id: "root", text: "3", tone: Primary }',
+ ])
+ 
+ DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
+@@ -50,6 +58,14 @@ DANGER = (220, 38, 38)
+ PRIMARY = (37, 99, 235)
+ TRACK_OFF = (203, 213, 225)  # 关态轨道色，与 lumen_canvas.js 的 LINE 同值
+ MUTED = (229, 231, 235)         # 进度条空槽色，与 lumen_canvas.js 的 MUTED 同值
++# M2-O：tone4 的颜色角色。**必须与 paint_layout.py 的 TONE 和 lumen_canvas.js 的 TONE 同值**；
++# check_api 的 23f 会逐值比对两侧，这里只是把同样四个值抄一份给像素断言用。
++TONE = {
++    "primary": (37, 99, 235),
++    "neutral": (107, 114, 128),
++    "warning": (245, 158, 11),
++    "danger": (239, 68, 68),
++}
+ WHITE = (255, 255, 255)
+ 
+ NEAR_TOL = 26
+@@ -126,6 +142,18 @@ def main():
+         ("ProgressBar 40% 右段仍是灰", near(pxp("pg_40", 0.8), MUTED)),
+         ("ProgressBar 40% 右段不是主色", not near(pxp("pg_40", 0.8), PRIMARY, 60)),
+         ("ProgressBar 100% 右端是主色", near(pxp("pg_100", 0.95), PRIMARY)),
++        # M2-O：tone 真上色——同一比例（40%）、三种角色三个颜色。
++        ("ProgressBar tone:Danger 填充是红", near(pxp("pg_danger", 0.2), TONE["danger"])),
++        ("ProgressBar tone:Warning 填充是琥珀", near(pxp("pg_warn", 0.2), TONE["warning"])),
++        ("ProgressBar tone:Neutral 填充是灰蓝", near(pxp("pg_neutral", 0.2), TONE["neutral"])),
++        # 槽不随 tone 变：三种角色在 80% 处都还是 MUTED。
++        # tone:Neutral 的填充(107,114,128)与槽(229,231,235)差得够远，不会互相冒充。
++        ("ProgressBar tone:Danger 槽仍灰", near(pxp("pg_danger", 0.8), MUTED)),
++        ("ProgressBar tone:Neutral 槽仍灰", near(pxp("pg_neutral", 0.8), MUTED)),
++        ("ProgressBar tone:Neutral 槽不是填充色", not near(pxp("pg_neutral", 0.8), TONE["neutral"], 40)),
++        # Badge：缺省必须是改动前那个红（#ef4444），tone:Primary 才变蓝
++        ("Badge 缺省是 #ef4444 红", near(px("bd_def", 5, 5), TONE["danger"])),
++        ("Badge tone:Primary 是主色", near(px("bd_pri", 5, 5), TONE["primary"])),
+     ]
+     bad = [n for n, ok in checks if not ok]
+     for n, ok in checks:
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index 55336fd..0638fa9 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
+ 
+ # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
+ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 64,
++    "walkzzz/lumen-moon/cmd/api": 68,
+ }
+-DEFAULT_MIN_TESTS = 148
++DEFAULT_MIN_TESTS = 165
+ 
+ TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
+ 
+diff --git a/tools/paint_layout.py b/tools/paint_layout.py
+index efaded0..2afc598 100644
+--- a/tools/paint_layout.py
++++ b/tools/paint_layout.py
+@@ -37,6 +37,17 @@ SEL_BG = (238, 238, 253)
+ WHITE = (255, 255, 255)
+ SCALE = 2  # 2x 超采样，便于看字
+ 
++# M2-O：`tone4` 的四个颜色角色。只有 ProgressBar / Badge 用这张表（由用户的 `tone:` 驱动）；
++# Button 走 variant 分支（danger 是更深的 DANGER）。危险色取 #ef4444 = Badge 的现状色，
++# 这样「引入 tone」不改任何既有像素。
++# **这张表必须与 assets/render/lumen_canvas.js 的 TONE 逐值相同**——门禁 23f 会比对两边的字面量。
++TONE = {
++    "primary": PRIMARY,
++    "neutral": (107, 114, 128),
++    "warning": (245, 158, 11),
++    "danger": (239, 68, 68),
++}
++
+ 
+ def font(px):
+     return ImageFont.truetype(FONT, max(8, int(px)))
+@@ -114,7 +125,8 @@ def draw_box(d, b):
+         rounded(d, r, 6 * SCALE, fill=MUTED)
+         return
+     if k == "Badge":
+-        rounded(d, r, 9 * SCALE, fill=(239, 68, 68))
++        # M2-O：底色来自盒里的 `tone`（原来写死 #ef4444，`tone: Warning` 毫无反应）。
++        rounded(d, r, 9 * SCALE, fill=TONE.get(b.get("tone") or "", TONE["danger"]))
+         return
+     if k == "Checkbox":
+         # M2-K：`on` 决定勾不勾。原来这里永远画空框——`checked: true` 也是空框。
+@@ -156,10 +168,13 @@ def draw_box(d, b):
+         # M2-N：填充比例只来自盒里的 `prog`（千分比）。原来这里写死 0.4——
+         # `value: 0` 和 `value: 100` 画出来一模一样，声明等于没写。
+         # 这一侧**不许自己算比例**：一旦自己算，两侧各自的舍入会让「同源」变成巧合。
++        # M2-O：槽恒灰——灰的意思是「未填充」，不是「中性」。`tone: Neutral` 若把整条刷灰，
++        # 进度就看不见了。只有填充段吃 tone。
+         rounded(d, r, h / 2, fill=MUTED)
+         pw = round(w * int(b.get("prog") or 0) / 1000)
+         if pw > 0:
+-            rounded(d, (x, y, x + pw, y + h), h / 2, fill=PRIMARY)
++            rounded(d, (x, y, x + pw, y + h), h / 2,
++                    fill=TONE.get(b.get("tone") or "", TONE["primary"]))
+         return
+     if k == "Toast":
+         rounded(d, r, 8 * SCALE, fill=(31, 41, 55))

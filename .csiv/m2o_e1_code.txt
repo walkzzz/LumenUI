@@ -1,0 +1,18 @@
+【M2-O 判据码写错】A38 里断言「Button 写 tone 被闸门拒」，用的是
+`count_of(r1, "\"code\":\"E1b\"")`，实测为 0，红行 `0 != 1`。
+
+实测真相（.csiv/exp_m2o_unknown.mjs）：
+- `Button { tone: Warning }`  → `E1a: Button 无字段 tone`
+- `ProgressBar { variant: Ghost }` → `E1a: ProgressBar 无字段 variant`
+- `Text { colour: Primary }`（把 color 拼错）→ `E1a: Text 无字段 colour`
+- `Button { bogus: 1 }` → `E1a: Button 无字段 bogus`
+
+即闸门**两类错误分工**：E1a = 组件没有这个字段（白名单）；E1b = 字段有、但值不合法
+（如 `tone: Danger2` → 「`tone` 不接受 `Danger2`，可选：Primary, Neutral, Warning, Danger」）。
+
+我先前在规格卡 §3.3 与测试里都按 E1b 写，属于「凭印象写判据」：
+错误码也是判据的一部分，写错码的断言在实现正确时也会红、在实现错误时也可能绿
+（只要别处恰好吐了 E1b）。
+
+处置：A38 三条改 E1a，并在规格卡 §6.6 记「E1a/E1b 分工」；
+判据纪律补一条：**断言错误码之前先跑一次看真实 diags，不许凭记忆选码**。

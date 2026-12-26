@@ -744,3 +744,48 @@ M2-L 让开关点得动了，但点动之后什么也不发生：`on_change` 写
   判据形状：同一条变异「批量跑」与「单独跑」结论必须一致。
 - **E73**：度量项定义以 `度量.py` 的 `LABELS`/`sign` 为准。`p` 是「通过率」不是「首轮走红率」，
   方向相反，历史上因此把 H 低估了约 0.075。
+
+## M2-O `tone4` 真参与绘制（API 1.17.0）
+
+`Badge` 与 `ProgressBar` 的 `tone` 字段从 M0 起就在 schema 里，闸门还管得很严
+（`tone: Danger2` / `tone: danger` 都整行拒，报错列出可选值），但**五种写法盒表逐字节相同**、
+`tone` 产物恒空串、两侧颜色写死（Badge `#ef4444`、ProgressBar 主色）。
+
+这是「收了却没人执行」的第五例，也是最隐蔽的一例：产物字段就叫 `tone`，与 Button 的产物同名，
+看盒表的人会以为它早就通了——而 `tone_of` 第一行是 `kind != "Button" → ""`。
+
+要点：
+
+- **产物 `tone` 是颜色角色，不是声明枚举**。角色集 = `variant4 ∪ tone4` =
+  `primary/secondary/ghost/neutral/warning/danger`（6 个）。两套枚举值域不同
+  （`variant4` 有 Secondary/Ghost 无 Neutral/Warning，`tone4` 反过来），
+  **合并成一个词表正是这一层的意义**：绘制层拿到的是「警示色」，不是「用户写了 Warning」。
+- **来源按组件分开**：`Button` 读 `variant`；`ProgressBar`/`Badge` 读 `tone`；其余组件空串。
+- **越域不校验**：`Button { tone: … }` → `E1a`（组件无此字段），`Badge { variant: … }` → 同样 `E1a`。
+  闸门已拒的写法，在 `tone_of` 里再判一次就是永不执行的空话（与 M2-H 删 `to_lower()` 同理）。
+- **缺省等于改动前的像素**：`ProgressBar` 缺省 `primary`（原来是蓝）、`Badge` 缺省 `danger`
+  （原来是 `#ef4444`）。两个缺省写进 schema 的 `default`，并由门禁 **23e** 断言
+  「盒表缺省 == schema default」——否则 `default` 只是注释（`gen_schema.py` 不读它，
+  `generatedSha256` 一字未变可以作证）。
+- **ProgressBar 的槽恒灰**：灰的意思是「未填充」，不是「中性」。`tone: Neutral` 若把整条刷灰，
+  进度就看不见了。只有填充段吃 tone。
+- `tone` 不进状态串、不影响布局。
+
+**这一族还没做**：`Slider` 拖动（`Slider.value` 也是「收了没人读」，与 M2-N 的 ProgressBar 同型）·
+`Button.loading` · `Tabs.active` · `Dialog.on_close` · canvas 侧的**像素级**判据（现在只有
+23i/23j 源码审计 + 23f 色表一致，都是弱判据）· `tone × en` 的派生色（禁用态现在统一灰化、不看 tone）·
+全局主题 / palette 注入。
+
+**本段数字**：`moon test` 165/165 · `cmd/api` 68/68 · `check_tests` 165/68 · `check_api` 23 段 RESULT OK ·
+`check_paint` 25 项红 0（新增 8 项 tone 像素断言）· 11 屏 96 盒 0 拒绝 · `gate.py` 8 道全绿 ·
+变异 **10/10 CAUGHT** · `c=1.0`（25/25）· `H=0.3626 healthy`。
+
+**顺带关掉的两个闸门缺口**（都不在计划里，是施工时撞出来的）：
+
+- `tools/check_tests.py` 的 `DEFAULT_MIN_TESTS` 停在 **148**，而多轮记录声称 161——
+  148 ≤ 165，门禁一直绿，等于**删 13 个用例也不会红**。已改 165。
+- schema 的 `default` 原来**只是文档**：`gen_schema.py` 不生成它、运行时也没人读。
+  现在由 23e 盯住（**E75**）。
+
+判据纪律新增两条：**E75**（`default` 必须有门禁断言） · **E76**（颜色角色由绘制层独占，
+声明枚举不得进绘制层）。

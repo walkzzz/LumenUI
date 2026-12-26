@@ -1,0 +1,21 @@
+【schema 的 default 原来是纯文档】
+
+M2-O 给 `Badge.tone` / `ProgressBar.tone` 写了 `"default": "Danger"/"Primary"`，
+想用「单一来源」把缺省值钉在 schema 里。跑 `python tools/gen_schema.py` 之后：
+
+  {"status":"ok","changed":false,"components":21,"fieldsTotal":348,...}
+
+manifest 的 `sourceSha256` 变了、`generatedSha256` **一个字都没变**。
+说明 `default` 既不进生成的 MoonBit 代码（`schema_gen.mbt` 只有字段名/类型/范围），
+运行时也没人读它——真正决定缺省的是 `tone_of` 里那几个 `else` 分支。
+
+所以「在 schema 里写 default」本身**不构成契约**，它只是一句注释级别的声明。
+两边各改各的不会红，任何门禁也不会发现。
+
+处置：新增门禁 **23e**，读 `schema/lumen-schema.json` 的 `default`，
+与盒表实测缺省逐组件比对（`ProgressBar→primary`、`Badge→danger`），
+对不上就红。这是目前唯一让 `default` 具备约束力的东西。
+
+延伸的问题（未做，记着）：所有 `*_field(fields, key, 缺省)` 的缺省值都还硬编码在
+MoonBit 里（如 `int_field(fields,"size",16)`），它们与 schema 的 `default` 之间
+没有任何自动一致性检查。23e 只覆盖了 tone 一处。这是一条家族性缺口。

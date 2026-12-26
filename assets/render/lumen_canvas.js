@@ -5,6 +5,11 @@
   const INK = '#111827', MUTED = '#e5e7eb', LINE = '#cbd5e1',
         PRIMARY = '#2563eb', DANGER = '#dc2626', SECOND_BG = '#eef2ff',
         WHITE = '#ffffff', SEL = '#4f46e5',
+        // M2-O：`tone4` 的四个颜色角色。**只有 ProgressBar / Badge 用这张表**——
+        // 它们由用户的 `tone:` 驱动。Button 走的仍是 variant 分支里的颜色
+        // （它的 danger 是更深的 #dc2626，大面积填充用）。
+        // danger 取 #ef4444 是为了「引入 tone」不改任何既有像素：Badge 缺省就是这个红。
+        TONE = { primary: PRIMARY, neutral: '#6b7280', warning: '#f59e0b', danger: '#ef4444' },
         // M2-J 禁用态：三种灰度，不看 tone
         DIS_BG = '#f1f5f9', DIS_INK = '#94a3b8', DIS_LINE = '#cbd5e1';
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
@@ -86,7 +91,8 @@
       case 'Icon':
         rr(ctx, x, y, w, h, 6 * S, MUTED); return;
       case 'Badge':
-        rr(ctx, x, y, w, h, 9 * S, '#ef4444'); return;
+        // M2-O：底色来自盒里的 `tone`（原来是写死 #ef4444，`tone: Warning` 毫无反应）。
+        rr(ctx, x, y, w, h, 9 * S, TONE[b.tone] || TONE.danger); return;
       case 'Checkbox': {
         // M2-K：`on` 决定勾不勾。原来这里永远画空框——`checked: true` 也是空框。
         const s = 16 * S, bx = x, by = y + (h - s) / 2;
@@ -124,9 +130,11 @@
       case 'ProgressBar': {
         // M2-N：填充比例只来自盒里的 `prog`（千分比），与 Pillow 侧同一个整数。
         // 原来这里写死 0.4，`value` 谁也没读。
+        // 槽恒灰：灰的意思是「未填充」，不是「中性」——`tone: Neutral` 若把整条刷灰，
+        // 进度就看不见了。只有填充段吃 tone。
         rr(ctx, x, y, w, h, h / 2, MUTED);
         const pw = Math.round(w * (b.prog || 0) / 1000);
-        if (pw > 0) rr(ctx, x, y, pw, h, h / 2, PRIMARY);
+        if (pw > 0) rr(ctx, x, y, pw, h, h / 2, TONE[b.tone] || TONE.primary);
         return;
       }
       case 'Toast':

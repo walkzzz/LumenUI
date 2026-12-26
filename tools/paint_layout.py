@@ -37,6 +37,17 @@ SEL_BG = (238, 238, 253)
 WHITE = (255, 255, 255)
 SCALE = 2  # 2x 超采样，便于看字
 
+# M2-O：`tone4` 的四个颜色角色。只有 ProgressBar / Badge 用这张表（由用户的 `tone:` 驱动）；
+# Button 走 variant 分支（danger 是更深的 DANGER）。危险色取 #ef4444 = Badge 的现状色，
+# 这样「引入 tone」不改任何既有像素。
+# **这张表必须与 assets/render/lumen_canvas.js 的 TONE 逐值相同**——门禁 23f 会比对两边的字面量。
+TONE = {
+    "primary": PRIMARY,
+    "neutral": (107, 114, 128),
+    "warning": (245, 158, 11),
+    "danger": (239, 68, 68),
+}
+
 
 def font(px):
     return ImageFont.truetype(FONT, max(8, int(px)))
@@ -114,7 +125,8 @@ def draw_box(d, b):
         rounded(d, r, 6 * SCALE, fill=MUTED)
         return
     if k == "Badge":
-        rounded(d, r, 9 * SCALE, fill=(239, 68, 68))
+        # M2-O：底色来自盒里的 `tone`（原来写死 #ef4444，`tone: Warning` 毫无反应）。
+        rounded(d, r, 9 * SCALE, fill=TONE.get(b.get("tone") or "", TONE["danger"]))
         return
     if k == "Checkbox":
         # M2-K：`on` 决定勾不勾。原来这里永远画空框——`checked: true` 也是空框。
@@ -156,10 +168,13 @@ def draw_box(d, b):
         # M2-N：填充比例只来自盒里的 `prog`（千分比）。原来这里写死 0.4——
         # `value: 0` 和 `value: 100` 画出来一模一样，声明等于没写。
         # 这一侧**不许自己算比例**：一旦自己算，两侧各自的舍入会让「同源」变成巧合。
+        # M2-O：槽恒灰——灰的意思是「未填充」，不是「中性」。`tone: Neutral` 若把整条刷灰，
+        # 进度就看不见了。只有填充段吃 tone。
         rounded(d, r, h / 2, fill=MUTED)
         pw = round(w * int(b.get("prog") or 0) / 1000)
         if pw > 0:
-            rounded(d, (x, y, x + pw, y + h), h / 2, fill=PRIMARY)
+            rounded(d, (x, y, x + pw, y + h), h / 2,
+                    fill=TONE.get(b.get("tone") or "", TONE["primary"]))
         return
     if k == "Toast":
         rounded(d, r, 8 * SCALE, fill=(31, 41, 55))

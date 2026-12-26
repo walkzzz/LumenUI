@@ -1,8 +1,8 @@
 {
-  "task_id": "M2N",
+  "task_id": "M2O",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T09:27:15Z",
+  "finished_at": "2026-12-26T09:35:45Z",
   "counts": {
     "blocker": 0,
     "major": 5,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 7,
-  "closed": 66,
+  "closed": 69,
   "closed_counts": {
     "blocker": 0,
-    "major": 32,
-    "minor": 34,
+    "major": 34,
+    "minor": 35,
     "nit": 0
   },
-  "total_all": 73,
+  "total_all": 76,
   "blocking": true,
   "issues": [
     {
@@ -874,6 +874,42 @@
       "status": "closed",
       "resolution": "本段起 p 按度量.py 的 LABELS「通过率 = 通过 ÷ 执行（跳过不计）」填（本轮 225/225 → 1.0），H 由 0.2272 纠正为 0.3626；历史条目不回填并在设计概要 §10 标注口径断层与不可横向比较；新增规则「填任何度量项前先读度量.py 的 LABELS 与 sign，口头别名不算」",
       "closed_at": "2026-12-26T09:27:11Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "A38 断言错误码写错：E1b 应为 E1a（E1a=组件无该字段，E1b=值非法）",
+      "target": "tones",
+      "found_at": "2026-12-26T09:35:16Z",
+      "found_phase": "pre-release",
+      "detail": "【M2-O 判据码写错】A38 里断言「Button 写 tone 被闸门拒」，用的是\n`count_of(r1, \"\\\"code\\\":\\\"E1b\\\"\")`，实测为 0，红行 `0 != 1`。\n\n实测真相（.csiv/exp_m2o_unknown.mjs）：\n- `Button { tone: Warning }`  → `E1a: Button 无字段 tone`\n- `ProgressBar { variant: Ghost }` → `E1a: ProgressBar 无字段 variant`\n- `Text { colour: Primary }`（把 color 拼错）→ `E1a: Text 无字段 colour`\n- `Button { bogus: 1 }` → `E1a: Button 无字段 bogus`\n\n即闸门**两类错误分工**：E1a = 组件没有这个字段（白名单）；E1b = 字段有、但值不合法\n（如 `tone: Danger2` → 「`tone` 不接受 `Danger2`，可选：Primary, Neutral, Warning, Danger」）。\n\n我先前在规格卡 §3.3 与测试里都按 E1b 写，属于「凭印象写判据」：\n错误码也是判据的一部分，写错码的断言在实现正确时也会红、在实现错误时也可能绿\n（只要别处恰好吐了 E1b）。\n\n处置：A38 三条改 E1a，并在规格卡 §6.6 记「E1a/E1b 分工」；\n判据纪律补一条：**断言错误码之前先跑一次看真实 diags，不许凭记忆选码**。\n",
+      "status": "closed",
+      "resolution": "A38 三条断言改用 E1a（实测 diags 而来）；判据纪律加规则：断言错误码前必须实跑一次看真实 diags，不许凭记忆选码",
+      "closed_at": "2026-12-26T09:35:24Z"
+    },
+    {
+      "severity": "major",
+      "stage": "RETRO",
+      "summary": "schema 的 default 不进生成代码也无运行时消费者，靠门禁 23e 才成为契约",
+      "target": "tones",
+      "found_at": "2026-12-26T09:35:16Z",
+      "found_phase": "pre-release",
+      "detail": "【schema 的 default 原来是纯文档】\n\nM2-O 给 `Badge.tone` / `ProgressBar.tone` 写了 `\"default\": \"Danger\"/\"Primary\"`，\n想用「单一来源」把缺省值钉在 schema 里。跑 `python tools/gen_schema.py` 之后：\n\n  {\"status\":\"ok\",\"changed\":false,\"components\":21,\"fieldsTotal\":348,...}\n\nmanifest 的 `sourceSha256` 变了、`generatedSha256` **一个字都没变**。\n说明 `default` 既不进生成的 MoonBit 代码（`schema_gen.mbt` 只有字段名/类型/范围），\n运行时也没人读它——真正决定缺省的是 `tone_of` 里那几个 `else` 分支。\n\n所以「在 schema 里写 default」本身**不构成契约**，它只是一句注释级别的声明。\n两边各改各的不会红，任何门禁也不会发现。\n\n处置：新增门禁 **23e**，读 `schema/lumen-schema.json` 的 `default`，\n与盒表实测缺省逐组件比对（`ProgressBar→primary`、`Badge→danger`），\n对不上就红。这是目前唯一让 `default` 具备约束力的东西。\n\n延伸的问题（未做，记着）：所有 `*_field(fields, key, 缺省)` 的缺省值都还硬编码在\nMoonBit 里（如 `int_field(fields,\"size\",16)`），它们与 schema 的 `default` 之间\n没有任何自动一致性检查。23e 只覆盖了 tone 一处。这是一条家族性缺口。\n",
+      "status": "closed",
+      "resolution": "新增门禁 23e：读 schema 的 default 与盒表实测缺省逐组件比对，对不上即红；default 从此具备门禁约束力",
+      "closed_at": "2026-12-26T09:35:24Z"
+    },
+    {
+      "severity": "major",
+      "stage": "GATE",
+      "summary": "check_tests.py 的 DEFAULT_MIN_TESTS 停在 148 而多轮记录声称 161，闸门有 13 个用例余量",
+      "target": "tones",
+      "found_at": "2026-12-26T09:35:16Z",
+      "found_phase": "pre-release",
+      "detail": "【用例基线漂移了多轮没人发现】\n\n改 `tools/check_tests.py` 时以为要改的是 `DEFAULT_MIN_TESTS = 161`（M2-N 的收尾记录写的就是\n「基线 152→161」），实际文件里是 **148**：\n\n  tools/check_tests.py:24: DEFAULT_MIN_TESTS = 148\n\n也就是说 M2-N 那次的替换没命中目标（或从未真正写入），而 M2-N 的总结、提交信息、\n规格卡里都写着「基线 161」。148 ≤ 161 ≤ 165，所以门禁一直是 PASS——\n**「删掉 13 个用例也不会红」**。这是最坏的一类判据缺口：闸门看起来在，实际有 13 个用例的余量。\n\n本次修：`DEFAULT_MIN_TESTS = 165`（= 当前实际执行数），并同步\n`\"walkzzz/lumen-moon/cmd/api\": 64 → 68`。改完 `python tools/check_tests.py` 报\n`PASS 默认包集 165/165`、`PASS cmd/api 68/68`。\n\n教训：**「我以为改了」不是证据**。凡是在总结/提交信息里写「基线已更新」，\n必须附上改完后的实测输出行；本次是我在读文件时偶然发现的，不是判据发现的。\n",
+      "status": "closed",
+      "resolution": "阈值改为 165 与 cmd/api 68，改完实测 check_tests.py 输出 PASS 165/165 与 PASS 68/68，规则：声称改基线必须附实测输出行",
+      "closed_at": "2026-12-26T09:35:24Z"
     }
   ]
 }

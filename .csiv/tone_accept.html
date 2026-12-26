@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-O tone4 接入 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1150px; }
+  #grid { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  b.hot { color: #b91c1c; }
+</style>
+</head>
+<body>
+<h1>M2-O · <code>tone</code> 真的改了颜色，而且改动前就是这四种角色中的两种</h1>
+<p class="sub">两类组件、同一份声明的九格：<b>ProgressBar</b> 固定 <code>value:40</code>，只换 <code>tone</code>（不写 / Primary / Neutral / Warning / Danger）；<b>Badge</b> 只换 <code>tone</code>（不写 / Primary / Neutral / Warning）。改之前：<b class="hot">五种写法盒表逐字节相同、tone 产物恒空串、两侧颜色写死（Badge #ef4444、ProgressBar 主色）</b>。注意第 3 格 <code>Neutral</code>：只有左边 40% 是灰蓝，右边槽仍是灰——槽的意思是「未填充」，不是「中性」。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const pb = (tone) => [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Text { id: "cap", parent_id: "root", text: "ProgressBar ' + (tone || '(缺省)') + '", size: 13 }',
+    'ProgressBar { id: "p", parent_id: "root", value: 40, total: 100' + (tone ? ', tone: ' + tone : '') + ' }',
+  ].join('\n');
+  const bg = (tone) => [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Text { id: "cap", parent_id: "root", text: "Badge ' + (tone || '(缺省)') + '", size: 13 }',
+    'Row { id: "r", parent_id: "root", spacing: 6 }',
+    'Text { id: "t1", parent_id: "r", text: "未读" }',
+    'Badge { id: "b", parent_id: "r", text: "3"' + (tone ? ', tone: ' + tone : '') + ' }',
+  ].join('\n');
+
+  const cases = [
+    ['① ProgressBar 缺省', pb(null)],
+    ['② ProgressBar Primary', pb('Primary')],
+    ['③ ProgressBar Neutral', pb('Neutral')],
+    ['④ ProgressBar Warning', pb('Warning')],
+    ['⑤ ProgressBar Danger', pb('Danger')],
+    ['⑥ Badge 缺省', bg(null)],
+    ['⑦ Badge Primary', bg('Primary')],
+    ['⑧ Badge Neutral', bg('Neutral')],
+    ['⑨ Badge Warning', bg('Warning')],
+  ];
+
+  const screens = [], lines = [];
+  for (const [name, src] of cases) {
+    const r = JSON.parse(window.lumen_render(src));
+    const target = r.boxes.find((b) => b.id === 'p' || b.id === 'b') || {};
+    screens.push({ screen: name + ' → tone=' + JSON.stringify(target.tone), boxes: r.boxes });
+    lines.push(name.padEnd(24) + ' tone=' + String(target.tone).padEnd(9) + ' prog=' + (target.prog === undefined ? '-' : target.prog));
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.push('');
+  lines.push('版本 API=' + window.lumen_version() + ' · 角色集 = variant4 ∪ tone4 = primary/secondary/ghost/neutral/warning/danger');
+  lines.push('Button 读 variant、ProgressBar/Badge 读 tone、其余组件空串；越域写法由闸门 E1a 整行拒');
+  lines.push('缺省：ProgressBar→primary（原来的蓝）、Badge→danger（原来的 #ef4444）；槽恒灰，只有填充段吃 tone');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

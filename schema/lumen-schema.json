@@ -601,6 +601,10 @@
         {
           "name": "on_change",
           "kind": "KBind"
+        },
+        {
+          "name": "secure",
+          "kind": "KBool"
         }
       ]
     }

@@ -154,6 +154,7 @@ fn copy_box(b : Box, y : Int) -> Box {
     vis: b.vis,
     clip: b.clip,
     ph: b.ph,
+    sec: b.sec,
   }
 }
 
@@ -175,6 +176,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
     vis,
     clip,
     ph: b.ph,
+    sec: b.sec,
   }
 }
 

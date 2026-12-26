@@ -199,9 +199,9 @@ CR-005：`ScrollView` 原来没有 `padding` 字段，`padding: 0` 会被 E1a �
 ## M2-C 受控输入（API 1.6.0）
 
 ```powershell
-moon test                                        # 96/96
-moon test -p walkzzz/lumen-moon/cmd/api          # 41/41
-node tools\check_api.mjs                         # 12 段 · 11 屏 100 盒 · RESULT OK
+moon test                                        # 100/100
+moon test -p walkzzz/lumen-moon/cmd/api          # 43/43
+node tools\check_api.mjs                         # 13 段 · 11 屏 100 盒 · RESULT OK
 pwsh -NoProfile -File tools\regen_layouts.ps1                   # 11 屏（屏数自适应，别再写死 1..10）
 python tools\check_pages.py                      # pages=3 errors=0
 ```
@@ -244,7 +244,7 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\form_type
 moon test                                        # 96/96
 moon test -p walkzzz/lumen-moon/cmd/api          # 41/41
 node tools\check_api.mjs                         # 12 段 · 11 屏 100 盒 · RESULT OK
-python tools\check_tests.py                      # 96 / cmd-api 41
+python tools\check_tests.py                      # 100 / cmd-api 43
 python tools\check_pages.py                      # pages=3 errors=0
 ```
 
@@ -268,3 +268,28 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_typ
 
 坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget=6000` 有时只截到第一屏（28KB 那张），
 要 15000–20000 才稳；判据是图里能看到 11 个 `figcaption`（或 stats 行写「屏数 11 · 盒合计 100」）。
+
+## M2-E 密码掩码（API 1.7.0）
+
+```powershell
+moon test                                        # 100/100
+moon test -p walkzzz/lumen-moon/cmd/api          # 43/43
+node tools\check_api.mjs                         # 13 段 · 11 屏 100 盒 · RESULT OK
+```
+
+`TextField` 加 `secure: true` 之后，值在**显示层**被掩成 `•`：一个码点一个点，先按 `max_chars` 截断再掩，
+空值仍显示灰色占位符（空密码不该是一串点）。
+
+- 掩码在库的 `field_text` 里做，**两个绘制后端一行都不用改**——`label` 出来就已经是点。
+- `Box` 新增 `sec`，`apiVersion` 1.6.0 → **1.7.0**：`renderShape` 的字段集变了，宿主必须知道。
+- **掩码不是加密**：`state` 里的值仍是明文，`play.html?type=pwd:12345678` 会把明文写进 URL。
+  `sec` 的唯一含义是「这段显示文本不能当真值回填」。
+
+```powershell
+# 证据：首屏密码框敲 8 位 → 8 个点，账号行不受影响
+chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_typed.png `
+  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html?type=pwd:12345678#01_login"
+```
+
+坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget` 给 15000 仍可能只截到第一屏（28KB 那张就是），
+给 20000–25000 才稳；判据是图里 stats 行写「屏数 11 · 盒合计 100」。

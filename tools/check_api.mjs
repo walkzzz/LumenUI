@@ -416,6 +416,43 @@ for (const c of corpus) {
     ? ok('首屏登录按钮：handled=true、10→9 盒、重复点仍是 9（幂等）')
     : bad(`首屏按钮不对劲：${JSON.stringify([r1.handled, r1.state, r1.boxes.length, r2.boxes.length])}`);
 }
+
+// 13) M2-E 密码掩码：secure 只改显示文本（按码点掩成 •），不改状态、不改几何
+{
+  const login = corpus.find((c) => c.name === '01_login');
+  const base = JSON.parse(lumen_render(login.source)).boxes;
+  const by = (arr, id) => arr.find((b) => b.id === id);
+
+  // 13a 首屏 pwd 是 secure 且空值仍是占位符（空密码不该显示成一串点）
+  const pb = by(base, 'pwd');
+  (pb.sec === true && pb.ph === true && pb.label === '密码（至少 8 位）' &&
+   by(base, 'phone').sec === false)
+    ? ok(`首屏 pwd 已标记 secure，空值仍显示占位符 ${JSON.stringify(pb.label)}`)
+    : bad(`首屏 pwd 的 secure/占位符不对：${JSON.stringify([pb.sec, pb.ph, pb.label])}`);
+
+  // 13b 输入 8 位 → label 8 个点、state 明文、ph=false；几何一格不动
+  const t = JSON.parse(lumen_input(login.source, '', 'pwd', '12345678'));
+  const tp = by(t.boxes, 'pwd');
+  const geomSame = ['root', 'logo', 'title', 'phone', 'pwd', 'submit', 'hint'].every((id) => {
+    const a = by(base, id), b = by(t.boxes, id);
+    return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+  });
+  (tp.label === '••••••••' && tp.sec === true && tp.ph === false &&
+   t.state === 'value=pwd:12345678' && geomSame)
+    ? ok('密码框掩码：8 码点 → 8 个点，state 仍是明文，几何未变')
+    : bad(`掩码不对：${JSON.stringify([tp.label, tp.sec, tp.ph, t.state]).slice(0, 200)}`);
+
+  // 13c secure 只对声明了它的框生效，且「先截断后掩码」：
+  //     max_chars 4 的 secure 框注入 9 码点 → 4 个点；旁边的非 secure 框一个点都不许有
+  const odd = 'Column { id: "root" }\nTextField { id: "a", parent_id: "root", secure: true, max_chars: 4 }\nTextField { id: "b", parent_id: "root", max_chars: 4 }';
+  const o = JSON.parse(lumen_input(odd, '', 'a', 'abcdefghi'));
+  const oa = o.boxes.find((b) => b.id === 'a');
+  const ob = o.boxes.find((b) => b.id === 'b');
+  (oa && ob && oa.label === '••••' && oa.sec === true &&
+   ob.sec === false && o.state === 'value=a:abcd')
+    ? ok('secure 只作用于声明它的框，且先截断（9 码点 + max_chars 4 → 4 个点）')
+    : bad(`secure 作用域或截断顺序错：${JSON.stringify([oa && oa.label, oa && oa.sec, ob && ob.sec, o.state])}`);
+}
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
 

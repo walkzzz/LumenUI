@@ -26,6 +26,9 @@ pub struct Box {
   clip : String
   /// M2-C：label 显示的是占位符而不是值（绘制层据此画灰字），只对 TextField 有意义。
   ph : Bool
+  /// M2-E：这是个密码框——label 已被掩成 `••••`，宿主不得把它当真值回填。
+  /// 掩码只作用于显示，状态串里的值仍是明文（见规格卡 §2/§8）。
+  sec : Bool
 }
 
 ///|
@@ -158,13 +161,33 @@ fn label_of(fields : Array[(String, String)]) -> String {
 ///|
 /// TextField 的显示文本：有值显示值，无值显示占位符（此时盒 ph=true，绘制层画灰）。
 /// 单独一支而不并进 label_of：`value` 在 Slider/ProgressBar 上是数字，混进去会把滑块的 label 改坏。
+/// M2-E：声明了 `secure: true` 的值要在**这里**就掩掉——交给宿主各写一遍必然双后端漂移（见规格卡 §3）。
+/// 顺序是「先按码点截断（field_text 的上游已截）、再掩码」；空值走占位符分支，不画点。
 fn field_text(fields : Array[(String, String)]) -> (String, Bool) {
   let v = str_field(fields, "value")
   if v != "" {
-    (v, false)
+    // 显示层也要按 max_chars 钳一次：宿主可能直接 with_values 注入超长值（规格卡 §5 第 2 条）。
+    // 输入侧（lumen_input）已经截过，这里再截一次不改变任何合法输入的显示。
+    let clipped = trunc_chars(v, int_field(fields, "max_chars", 0))
+    if str_field(fields, "secure") == "true" {
+      (mask_cps(clipped), false)
+    } else {
+      (clipped, false)
+    }
   } else {
     (str_field(fields, "placeholder"), true)
   }
+}
+
+///|
+/// M2-E 掩码：一个码点一个 `•`（U+2022）。按码点而非 UTF-16 码元——
+/// emoji 在 `length()` 里算 2，会画出两倍的点（与 max_chars 的截断口径必须一致）。
+fn mask_cps(s : String) -> String {
+  let mut out = ""
+  for _c in s.iter() {
+    out = out + "\u{2022}"
+  }
+  out
 }
 
 ///|
@@ -417,6 +440,7 @@ fn emit(
       label_of(node.fields)
     },
     ph: node.kind == "TextField" && field_text(node.fields).1,
+    sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
     sel: false,
@@ -606,6 +630,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       esc(b.clip) +
       "\",\"ph\":" +
       (if b.ph { "true" } else { "false" }) +
+      ",\"sec\":" +
+      (if b.sec { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -741,6 +767,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       vis: b.vis,
       clip: b.clip,
       ph: b.ph,
+      sec: b.sec,
     })
   }
   out

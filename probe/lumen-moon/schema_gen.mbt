@@ -189,6 +189,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
       out.push({ name: "placeholder", k: KStr, lo: 0, hi: 0, opts: [] })
       out.push({ name: "max_chars", k: KInt, lo: 0, hi: 512, opts: [] })
       out.push({ name: "on_change", k: KBind, lo: 0, hi: 0, opts: [] })
+      out.push({ name: "secure", k: KBool, lo: 0, hi: 0, opts: [] })
       Some(out)
     }
     _ => None

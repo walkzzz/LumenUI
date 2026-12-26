@@ -7,7 +7,7 @@ pub fn corpus() -> Array[(String, Array[String])] {
       "Image { id: \"logo\", parent_id: \"root\", src: \"asset://logo.png\", width: Px(64), height: Px(64), alignment: Center }",
       "Text { id: \"title\", parent_id: \"root\", text: \"欢迎回来\", size: 24, weight: 600, alignment: Center }",
       "TextField { id: \"phone\", parent_id: \"root\", placeholder: \"手机号（11 位）\", max_chars: 11 }",
-      "TextField { id: \"pwd\", parent_id: \"root\", placeholder: \"密码（至少 8 位）\", max_chars: 32 }",
+      "TextField { id: \"pwd\", parent_id: \"root\", placeholder: \"密码（至少 8 位）\", max_chars: 32, secure: true }",
       "Row { id: \"row_echo\", parent_id: \"root\", spacing: 6 }",
       "Text { id: \"echo_label\", parent_id: \"row_echo\", text: \"账号：\", size: 12 }",
       "Text { id: \"echo_phone\", parent_id: \"row_echo\", text_from: \"phone\", size: 12 }",

@@ -1,209 +1,315 @@
 diff --git "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md" "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
-index d3e27c6..77cb648 100644
+index 77cb648..a79dade 100644
 --- "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
 +++ "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
-@@ -8,7 +8,7 @@
- 
- | 编号 | 判据 | 阈值 | 测法 |
- | :--- | :--- | :--- | :--- |
--| P1 | 基准语料首过率 | **≥ 95%**（98 行最多 4 行失败） | `moon run cmd/main --target native -- check` |
-+| P1 | 基准语料首过率 | **≥ 95%**（101 行最多 4 行失败） | `moon run cmd/main --target native -- check` |
- | P2 | 首过率目标 | ≥ 98%（最多 1 行失败） | 同上 |
- | P3 | 单行解析+校验延迟 p95 | native **≤ 100 µs**；wasm ≤ 150 µs | `-- bench 50000` |
- | P4 | 坏行隔离 | 12 行坏行语料中 **mounted ≥ 9**，且坏行之后的行仍挂载（级联 = 0） | `-- iso` |
-@@ -61,7 +61,7 @@
- | P10 | 与离线路径同源 | 8 屏 / 62 盒 / 越界 0 与 M0-C 一致 | 同上截图 + `canvas_8screens.png` 并排看 |
- | E8 | 离线路径不回归 | `viewer.html` 仍出 8 屏 | 截图复核（D-REG-01 就是这么被发现的） |
- | E9 | 页面装载可自动判 | `python tools\check_pages.py` 输出 `errors=0` | 反向验证：造缺 `lumen_canvas.js` 的页面须 `rc=2` |
--| E10 | 导出函数真可用 | `node tools\check_api.mjs` 输出 `RESULT OK` | 11/11 屏逐字段与 native 一致（含 vis/clip/ph）+ 97/98 逐行闸门 + E1c/E0 负例 |
-+| E10 | 导出函数真可用 | `node tools\check_api.mjs` 输出 `RESULT OK` | 11/11 屏逐字段与 native 一致（含 vis/clip/ph）+ 100/101 逐行闸门 + E1c/E0 负例 |
- 
- 口径提醒：**P9 只证明「布局核能在页面里跑」**，不证明渲染帧率、输入事件、原生窗口。R1 仍未解除。
- 
-@@ -107,3 +107,10 @@
- | E33 | 输入失败面不许污染状态 | 同上输出 `PASS 失败面：非 TextField 与不存在的 id 都不动状态（state 逐字节相同）` 与 `PASS on_change 失败：整次输入回滚（handled=false、state 空串）` | 目标非 `TextField`/不存在 → `handled=false` 且 `state` 与传入逐字节相同；`on_change` 指向未知动词 → 值不写入、状态回滚（原子性）。反向验证：先写值再执行 `on_change` → 失败后状态里残留 `value=…`、`rc=2` |
- | E34 | 值里的分隔符能穿两层转义 | 同上输出 `PASS 值内转义：state=value=bio:a~0~1b~2c~3d~4e，回读 label 一字不差` | 值含 `~ ; , : =` 五符 → 状态串里是 `~0~4`，`lumen_dispatch` 回读的 `label` 与原值全等；URL 里带该状态串再解析仍全等（`~` 不参与 URL 转义）。口径：**先按码点截断、后转义**（E32 优先） |
- 
-+## 附：M2-D 增量判据（2026-12-26 追加，不改上面任何一条的阈值）
+@@ -114,3 +114,15 @@
+ | E35 | 首屏输入可见且不震布局 | `node tools\check_api.mjs` 输出 `PASS 首屏真输入框：phone/pwd 是 TextField（占位符 "手机号（11 位）"），回显为空` 与 `PASS 首屏输入可见：回显 20→132px，其余 7 盒几何未变` | `01_login` 的两个框 kind 必须是 `TextField`、初始 `ph=true`、回显空串；`lumen_input(…,'phone','13800138000')` 后 `state=value=phone:13800138000`、框与回显同步、其余 7 盒 `x/y/w/h` 逐个相等 |
+ | E36 | 首屏 `max_chars` 按码点生效 | `moon test -p walkzzz/lumen-moon/cmd/api` 内 A09 通过（12 位手机号 → 11 位；40 位密码 → 32 位） | 超限输入被截断且 `handled` 仍为 true；截断口径与 E32 相同（码点，不切代理对） |
+ | E37 | 首屏按钮可执行且幂等 | 同上输出 `PASS 首屏登录按钮：handled=true、10→9 盒、重复点仍是 9（幂等）` | 点 `submit` → `handled=true`、`state=hidden=hint`、盒表 10→9；再点一次状态与盒数都不变（不许「每点一次少一个」）。反向验证：动作串写回未知动词 `do_login` → `handled=false`、`rc=2` |
++
++## 附：M2-E 增量判据（2026-12-26 追加，不改上面任何一条的阈值）
 +
 +| 编号 | 判据 | 阈值 | 测法（已实测的按实际输出写） |
 +|---|---|---|---|
-+| E35 | 首屏输入可见且不震布局 | `node tools\check_api.mjs` 输出 `PASS 首屏真输入框：phone/pwd 是 TextField（占位符 "手机号（11 位）"），回显为空` 与 `PASS 首屏输入可见：回显 20→132px，其余 7 盒几何未变` | `01_login` 的两个框 kind 必须是 `TextField`、初始 `ph=true`、回显空串；`lumen_input(…,'phone','13800138000')` 后 `state=value=phone:13800138000`、框与回显同步、其余 7 盒 `x/y/w/h` 逐个相等 |
-+| E36 | 首屏 `max_chars` 按码点生效 | `moon test -p walkzzz/lumen-moon/cmd/api` 内 A09 通过（12 位手机号 → 11 位；40 位密码 → 32 位） | 超限输入被截断且 `handled` 仍为 true；截断口径与 E32 相同（码点，不切代理对） |
-+| E37 | 首屏按钮可执行且幂等 | 同上输出 `PASS 首屏登录按钮：handled=true、10→9 盒、重复点仍是 9（幂等）` | 点 `submit` → `handled=true`、`state=hidden=hint`、盒表 10→9；再点一次状态与盒数都不变（不许「每点一次少一个」）。反向验证：动作串写回未知动词 `do_login` → `handled=false`、`rc=2` |
++| E38 | 密码框显示掩码 | `node tools\check_api.mjs` 输出 `PASS 密码框掩码：8 码点 → 8 个点，state 仍是明文，几何未变` | `01_login` 的 `pwd` 空值时仍是灰占位符且 `sec=true`；输入 8 位后 `label` 恰为 8 个 `•`、`ph=false`、`state=value=pwd:12345678`（明文如实保留）；7 个盒的 `x/y/w/h` 与输入前逐个相等 |
++| E39 | 掩码按码点、先截断后掩码 | `moon test` 的 S13 通过；门禁 13c 输出「9 码点 + max_chars 4 → 4 个点」 | emoji 4 码点 → 4 个点（不是 8 个）；超长注入被 `max_chars` 钳后再掩码；非 `secure` 框一个点都不许有 |
++| E40 | `secure` 不改变协议形状以外的任何东西 | 门禁 13a/13c 通过 + `moon test -p cmd/api` 43/43 | `exports` 仍 8 个、`inputShape` 5 字段不变、`renderShape.boxes` 多 `sec`；`apiVersion` 1.7.0 与产物 `lumen_version()` 一致 |
++
++**M2-E 的诚实边界（写进判据，别当已有）**：掩码不提供机密性。`state` 明文、
++`play.html?type=pwd:xxx` 会把明文写进 URL 与浏览器历史。真宿主必须自己管传输与存储。
++`secure` 只是「别把这段显示文本当真值回填」的信号。
 diff --git a/probe/lumen-moon/README.md b/probe/lumen-moon/README.md
-index cb77851..50ba755 100644
+index 50ba755..72c8b60 100644
 --- a/probe/lumen-moon/README.md
 +++ b/probe/lumen-moon/README.md
 @@ -199,9 +199,9 @@ CR-005：`ScrollView` 原来没有 `padding` 字段，`padding: 0` 会被 E1a 
  ## M2-C 受控输入（API 1.6.0）
  
  ```powershell
--moon test                                        # 91/91
--moon test -p walkzzz/lumen-moon/cmd/api          # 38/38
--node tools\check_api.mjs                         # 11 段 · 11 屏 97 盒 · RESULT OK
-+moon test                                        # 96/96
-+moon test -p walkzzz/lumen-moon/cmd/api          # 41/41
-+node tools\check_api.mjs                         # 12 段 · 11 屏 100 盒 · RESULT OK
+-moon test                                        # 96/96
+-moon test -p walkzzz/lumen-moon/cmd/api          # 41/41
+-node tools\check_api.mjs                         # 12 段 · 11 屏 100 盒 · RESULT OK
++moon test                                        # 100/100
++moon test -p walkzzz/lumen-moon/cmd/api          # 43/43
++node tools\check_api.mjs                         # 13 段 · 11 屏 100 盒 · RESULT OK
  pwsh -NoProfile -File tools\regen_layouts.ps1                   # 11 屏（屏数自适应，别再写死 1..10）
  python tools\check_pages.py                      # pages=3 errors=0
  ```
-@@ -238,4 +238,33 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\form_type
- 要读真堆栈得 `python -m http.server` 起本地 http；`play.html` 现在把 `error` 事件直接贴进诊断框，白板不再无解释。
- `regen_layouts.ps1` 原来写死 `1..10`，加屏后静默少落一份——改成「`layout <n>` 回 `error` 才停」。
+@@ -244,7 +244,7 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\form_type
+ moon test                                        # 96/96
+ moon test -p walkzzz/lumen-moon/cmd/api          # 41/41
+ node tools\check_api.mjs                         # 12 段 · 11 屏 100 盒 · RESULT OK
+-python tools\check_tests.py                      # 96 / cmd-api 41
++python tools\check_tests.py                      # 100 / cmd-api 43
+ python tools\check_pages.py                      # pages=3 errors=0
+ ```
  
-+## M2-D 首屏真输入（API 版本不动）
+@@ -268,3 +268,28 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_typ
  
+ 坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget=6000` 有时只截到第一屏（28KB 那张），
+ 要 15000–20000 才稳；判据是图里能看到 11 个 `figcaption`（或 stats 行写「屏数 11 · 盒合计 100」）。
++
++## M2-E 密码掩码（API 1.7.0）
++
 +```powershell
-+moon test                                        # 96/96
-+moon test -p walkzzz/lumen-moon/cmd/api          # 41/41
-+node tools\check_api.mjs                         # 12 段 · 11 屏 100 盒 · RESULT OK
-+python tools\check_tests.py                      # 96 / cmd-api 41
-+python tools\check_pages.py                      # pages=3 errors=0
++moon test                                        # 100/100
++moon test -p walkzzz/lumen-moon/cmd/api          # 43/43
++node tools\check_api.mjs                         # 13 段 · 11 屏 100 盒 · RESULT OK
 +```
 +
-+M2-C 把受控输入做出来了，但只有一个「为验证而造」的第 11 屏在用。`01_login` 的「手机号/密码」
-+仍然是 `ListTile` + `on_tap: focus_phone`（未知动词 → `handled=false`）——看着像输入框，点了一点反应都没有。
-+这一段就干一件事：把首屏换成真框。
++`TextField` 加 `secure: true` 之后，值在**显示层**被掩成 `•`：一个码点一个点，先按 `max_chars` 截断再掩，
++空值仍显示灰色占位符（空密码不该是一串点）。
 +
-+- `phone` / `pwd` 改 `TextField`（`max_chars` 11 / 32），加一行 `Row { "账号：" + Text(text_from: phone) }` 回显。
-+- `submit` 的 `on_tap` 从 `do_login`（未知动词）换成 `hide:hint`：首屏点得动，状态可回读，**这不是登录实现**。
-+- **API 版本仍是 1.6.0**：没有新导出、新字段、新动词，宿主代码一行都不用改。改语料就升版本号，
-+  等于逼宿主做一次无意义的重协商。
-+- 语料 98 → 101 行，盒 97 → 100（`01_login` 7 → 10）。
++- 掩码在库的 `field_text` 里做，**两个绘制后端一行都不用改**——`label` 出来就已经是点。
++- `Box` 新增 `sec`，`apiVersion` 1.6.0 → **1.7.0**：`renderShape` 的字段集变了，宿主必须知道。
++- **掩码不是加密**：`state` 里的值仍是明文，`play.html?type=pwd:12345678` 会把明文写进 URL。
++  `sec` 的唯一含义是「这段显示文本不能当真值回填」。
 +
 +```powershell
-+# 证据：首屏初始态 vs 输入后（脚本打一次字）
-+chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_initial.png `
-+  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html#01_login"
++# 证据：首屏密码框敲 8 位 → 8 个点，账号行不受影响
 +chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_typed.png `
-+  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html?type=phone:13800138000#01_login"
++  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html?type=pwd:12345678#01_login"
 +```
 +
-+坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget=6000` 有时只截到第一屏（28KB 那张），
-+要 15000–20000 才稳；判据是图里能看到 11 个 `figcaption`（或 stats 行写「屏数 11 · 盒合计 100」）。
++坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget` 给 15000 仍可能只截到第一屏（28KB 那张就是），
++给 20000–25000 才稳；判据是图里 stats 行写「屏数 11 · 盒合计 100」。
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 2bdffd6..5b69c30 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -12,7 +12,7 @@
+ ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+ 
+ /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
+-const API_VERSION : String = "1.6.0"
++const API_VERSION : String = "1.7.0"
+ 
+ fn split_lines(src : String) -> Array[String] {
+   let out : Array[String] = []
+diff --git a/probe/lumen-moon/cmd/api/api_wbtest.mbt b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+index ba5b8d4..7dbb705 100644
+--- a/probe/lumen-moon/cmd/api/api_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+@@ -72,8 +72,8 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
+ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+   let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
+   let one = lumen_render(src)
+-  assert_eq(lumen_version(), "1.6.0")
+-  assert_true(count_of(one, "\"version\":\"1.6.0\"") == 1)
++  assert_eq(lumen_version(), "1.7.0")
++  assert_true(count_of(one, "\"version\":\"" + lumen_version() + "\"") == 1)
+   assert_eq(count_of(one, "\"boxes\":["), 1)
+   assert_eq(count_of(one, "\"diags\":["), 1)
+   assert_eq(count_of(one, "\"id\":"), count_of(lumen_layout(src), "\"id\":"))
+@@ -90,7 +90,7 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+ /// 否则页面只能画不能点。取点全部来自 05_dialog 的真实盒表（native 同源）。
+ test "A06 lumen_hittest 命中深盒/父盒/空白" {
+   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }\nRow { id: \"acts\", parent_id: \"bg\", spacing: 12 }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
+-  assert_eq(lumen_version(), "1.6.0")
++  assert_eq(lumen_version(), "1.7.0")
+   // 按钮实测矩形：0..120 x, 48..92 y（几何取自 native 同源盒表）
+   let hit = lumen_hittest(src, 60, 70)
+   assert_true(count_of(hit, "\"hit\":true") == 1)
+@@ -125,7 +125,7 @@ test "A07 mount_nodes 与 check_file 同源（单趟解析）" {
+ /// 05_dialog 的「删除」按钮 `on_tap: "hide:confirm"`（隐藏对话框 = 关闭它）。
+ test "A08 lumen_dispatch 命中并执行 hide:confirm" {
+   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nDialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\" }\nRow { id: \"acts\", parent_id: \"confirm\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\", on_tap: \"hide:confirm\" }"
+-  assert_eq(lumen_version(), "1.6.0")
++  assert_eq(lumen_version(), "1.7.0")
+   let r = lumen_dispatch(src, "", 60, 70)
+   assert_true(count_of(r, "\"handled\":true") == 1)
+   assert_true(count_of(r, "\"handler\":\"ok\"") == 1)
+@@ -227,7 +227,7 @@ test "A14 lumen_dispatch select 写入选中态" {
+   let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1\" }"
+   let (x, y) = center_of(src, "b1")
+   let r = lumen_dispatch(src, "", x, y)
+-  assert_eq(lumen_version(), "1.6.0")
++  assert_eq(lumen_version(), "1.7.0")
+   assert_true(count_of(r, "\"handled\":true") == 1)
+   assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
+   // root + b1 两个盒，只有 b1 被选中
 diff --git a/probe/lumen-moon/corpus.mbt b/probe/lumen-moon/corpus.mbt
-index 2d1c9c7..4045073 100644
+index 4045073..a7ebb98 100644
 --- a/probe/lumen-moon/corpus.mbt
 +++ b/probe/lumen-moon/corpus.mbt
-@@ -6,9 +6,12 @@ pub fn corpus() -> Array[(String, Array[String])] {
-       "Column { id: \"root\", spacing: 16, padding: 24, width: Pct(100) }",
+@@ -7,7 +7,7 @@ pub fn corpus() -> Array[(String, Array[String])] {
        "Image { id: \"logo\", parent_id: \"root\", src: \"asset://logo.png\", width: Px(64), height: Px(64), alignment: Center }",
        "Text { id: \"title\", parent_id: \"root\", text: \"欢迎回来\", size: 24, weight: 600, alignment: Center }",
--      "ListTile { id: \"phone\", parent_id: \"root\", title: \"手机号\", subtitle: \"请输入 11 位手机号\", on_tap: \"focus_phone\" }",
--      "ListTile { id: \"pwd\", parent_id: \"root\", title: \"密码\", subtitle: \"至少 8 位\", on_tap: \"focus_pwd\" }",
--      "Button { id: \"submit\", parent_id: \"root\", label: \"登录\", variant: Primary, on_tap: \"do_login\", enter: FadeIn }",
-+      "TextField { id: \"phone\", parent_id: \"root\", placeholder: \"手机号（11 位）\", max_chars: 11 }",
-+      "TextField { id: \"pwd\", parent_id: \"root\", placeholder: \"密码（至少 8 位）\", max_chars: 32 }",
-+      "Row { id: \"row_echo\", parent_id: \"root\", spacing: 6 }",
-+      "Text { id: \"echo_label\", parent_id: \"row_echo\", text: \"账号：\", size: 12 }",
-+      "Text { id: \"echo_phone\", parent_id: \"row_echo\", text_from: \"phone\", size: 12 }",
-+      "Button { id: \"submit\", parent_id: \"root\", label: \"登录\", variant: Primary, on_tap: \"hide:hint\", enter: FadeIn }",
-       "Text { id: \"hint\", parent_id: \"root\", text: \"未注册手机号将自动创建账号\", size: 12, color: Named(\"on_surface_variant\"), alignment: Center }",
-     ]),
-     ("02_product_list", [
-diff --git a/probe/lumen-moon/lumen_wbtest.mbt b/probe/lumen-moon/lumen_wbtest.mbt
-index e9d0b4b..63be35c 100644
---- a/probe/lumen-moon/lumen_wbtest.mbt
-+++ b/probe/lumen-moon/lumen_wbtest.mbt
-@@ -97,7 +97,7 @@ test "T08 size 越界必须被拒（E1b）" {
+       "TextField { id: \"phone\", parent_id: \"root\", placeholder: \"手机号（11 位）\", max_chars: 11 }",
+-      "TextField { id: \"pwd\", parent_id: \"root\", placeholder: \"密码（至少 8 位）\", max_chars: 32 }",
++      "TextField { id: \"pwd\", parent_id: \"root\", placeholder: \"密码（至少 8 位）\", max_chars: 32, secure: true }",
+       "Row { id: \"row_echo\", parent_id: \"root\", spacing: 6 }",
+       "Text { id: \"echo_label\", parent_id: \"row_echo\", text: \"账号：\", size: 12 }",
+       "Text { id: \"echo_phone\", parent_id: \"row_echo\", text_from: \"phone\", size: 12 }",
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index 142bfad..7cbcab0 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -26,6 +26,9 @@ pub struct Box {
+   clip : String
+   /// M2-C：label 显示的是占位符而不是值（绘制层据此画灰字），只对 TextField 有意义。
+   ph : Bool
++  /// M2-E：这是个密码框——label 已被掩成 `••••`，宿主不得把它当真值回填。
++  /// 掩码只作用于显示，状态串里的值仍是明文（见规格卡 §2/§8）。
++  sec : Bool
  }
  
  ///|
--test "T09 98 行语料失败行 <= 4（P1 ≥ 95%）" {
-+test "T09 101 行语料失败行 <= 4（P1 ≥ 95%）" {
-   let files = corpus()
-   let mut total = 0
-   let mut bad = 0
-@@ -112,8 +112,8 @@ test "T09 98 行语料失败行 <= 4（P1 ≥ 95%）" {
-     // 每屏至少要挂上 root 之后的第一个子节点
-     assert_true(res.mounted > 0)
+@@ -158,15 +161,35 @@ fn label_of(fields : Array[(String, String)]) -> String {
+ ///|
+ /// TextField 的显示文本：有值显示值，无值显示占位符（此时盒 ph=true，绘制层画灰）。
+ /// 单独一支而不并进 label_of：`value` 在 Slider/ProgressBar 上是数字，混进去会把滑块的 label 改坏。
++/// M2-E：声明了 `secure: true` 的值要在**这里**就掩掉——交给宿主各写一遍必然双后端漂移（见规格卡 §3）。
++/// 顺序是「先按码点截断（field_text 的上游已截）、再掩码」；空值走占位符分支，不画点。
+ fn field_text(fields : Array[(String, String)]) -> (String, Bool) {
+   let v = str_field(fields, "value")
+   if v != "" {
+-    (v, false)
++    // 显示层也要按 max_chars 钳一次：宿主可能直接 with_values 注入超长值（规格卡 §5 第 2 条）。
++    // 输入侧（lumen_input）已经截过，这里再截一次不改变任何合法输入的显示。
++    let clipped = trunc_chars(v, int_field(fields, "max_chars", 0))
++    if str_field(fields, "secure") == "true" {
++      (mask_cps(clipped), false)
++    } else {
++      (clipped, false)
++    }
+   } else {
+     (str_field(fields, "placeholder"), true)
    }
--  assert_eq(total, 98)
--  // 新增的 09_tabs / 10_feed / 11_form 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
-+  assert_eq(total, 101)
-+  // 09_tabs / 10_feed / 11_form / 01_login 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
-   assert_true(bad <= 4)
+ }
+ 
++///|
++/// M2-E 掩码：一个码点一个 `•`（U+2022）。按码点而非 UTF-16 码元——
++/// emoji 在 `length()` 里算 2，会画出两倍的点（与 max_chars 的截断口径必须一致）。
++fn mask_cps(s : String) -> String {
++  let mut out = ""
++  for _c in s.iter() {
++    out = out + "\u{2022}"
++  }
++  out
++}
++
+ ///|
+ /// 叶子默认宽度（无 width 字段时）
+ fn leaf_w(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
+@@ -417,6 +440,7 @@ fn emit(
+       label_of(node.fields)
+     },
+     ph: node.kind == "TextField" && field_text(node.fields).1,
++    sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
+     src: str_field(node.fields, "src"),
+     size: int_field(node.fields, "size", 16),
+     sel: false,
+@@ -606,6 +630,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
+       esc(b.clip) +
+       "\",\"ph\":" +
+       (if b.ph { "true" } else { "false" }) +
++      ",\"sec\":" +
++      (if b.sec { "true" } else { "false" }) +
+       "}"
+   }
+   s + "]"
+@@ -741,6 +767,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
+       vis: b.vis,
+       clip: b.clip,
+       ph: b.ph,
++      sec: b.sec,
+     })
+   }
+   out
+diff --git a/probe/lumen-moon/schema_gen.mbt b/probe/lumen-moon/schema_gen.mbt
+index c287439..f1dbc4f 100644
+--- a/probe/lumen-moon/schema_gen.mbt
++++ b/probe/lumen-moon/schema_gen.mbt
+@@ -189,6 +189,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
+       out.push({ name: "placeholder", k: KStr, lo: 0, hi: 0, opts: [] })
+       out.push({ name: "max_chars", k: KInt, lo: 0, hi: 512, opts: [] })
+       out.push({ name: "on_change", k: KBind, lo: 0, hi: 0, opts: [] })
++      out.push({ name: "secure", k: KBool, lo: 0, hi: 0, opts: [] })
+       Some(out)
+     }
+     _ => None
+diff --git a/probe/lumen-moon/scroll.mbt b/probe/lumen-moon/scroll.mbt
+index cbc0ec7..6f348a8 100644
+--- a/probe/lumen-moon/scroll.mbt
++++ b/probe/lumen-moon/scroll.mbt
+@@ -154,6 +154,7 @@ fn copy_box(b : Box, y : Int) -> Box {
+     vis: b.vis,
+     clip: b.clip,
+     ph: b.ph,
++    sec: b.sec,
+   }
+ }
+ 
+@@ -175,6 +176,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
+     vis,
+     clip,
+     ph: b.ph,
++    sec: b.sec,
+   }
  }
  
 diff --git a/tools/check_api.mjs b/tools/check_api.mjs
-index 5a696a7..2263b37 100644
+index 2263b37..8e9f43c 100644
 --- a/tools/check_api.mjs
 +++ b/tools/check_api.mjs
-@@ -101,9 +101,9 @@ for (const c of corpus) {
-     if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
-   }
- }
--(lines === 98 && passed === 97)
--  ? ok(`逐行闸门 97/98（行数 ${lines}）与 P8 一致`)
--  : bad(`逐行闸门期望 97/98 共 98 行，实得 ${passed}/${lines}`);
-+(lines === 101 && passed === 100)
-+  ? ok(`逐行闸门 100/101（行数 ${lines}）与 P8 一致`)
-+  : bad(`逐行闸门期望 100/101 共 101 行，实得 ${passed}/${lines}`);
- 
- 
- // 7) 命中测试：点得动才算真 UI
-@@ -380,6 +380,42 @@ for (const c of corpus) {
-     ? ok('值随状态保留：点按钮后 state 与 label 都还在')
-     : bad(`值在 dispatch 里丢了：${JSON.stringify([t0.state, after.state])}`);
+@@ -416,6 +416,43 @@ for (const c of corpus) {
+     ? ok('首屏登录按钮：handled=true、10→9 盒、重复点仍是 9（幂等）')
+     : bad(`首屏按钮不对劲：${JSON.stringify([r1.handled, r1.state, r1.boxes.length, r2.boxes.length])}`);
  }
 +
-+// 12) M2-D 首屏真输入：01_login 的两个框必须是 TextField，且输入在首屏就看得见
++// 13) M2-E 密码掩码：secure 只改显示文本（按码点掩成 •），不改状态、不改几何
 +{
 +  const login = corpus.find((c) => c.name === '01_login');
 +  const base = JSON.parse(lumen_render(login.source)).boxes;
-+  const by = (id) => base.find((b) => b.id === id);
++  const by = (arr, id) => arr.find((b) => b.id === id);
 +
-+  // 12a 首屏不再假装：两个框 kind 是 TextField、初始显示占位符、回显是空串
-+  (by('phone').kind === 'TextField' && by('pwd').kind === 'TextField' &&
-+   by('phone').ph === true && by('pwd').ph === true &&
-+   by('echo_phone').label === '')
-+    ? ok(`首屏真输入框：phone/pwd 是 TextField（占位符 ${JSON.stringify(by('phone').label)}），回显为空`)
-+    : bad(`首屏仍是假输入框：${JSON.stringify([by('phone'), by('pwd'), by('echo_phone')]).slice(0, 260)}`);
++  // 13a 首屏 pwd 是 secure 且空值仍是占位符（空密码不该显示成一串点）
++  const pb = by(base, 'pwd');
++  (pb.sec === true && pb.ph === true && pb.label === '密码（至少 8 位）' &&
++   by(base, 'phone').sec === false)
++    ? ok(`首屏 pwd 已标记 secure，空值仍显示占位符 ${JSON.stringify(pb.label)}`)
++    : bad(`首屏 pwd 的 secure/占位符不对：${JSON.stringify([pb.sec, pb.ph, pb.label])}`);
 +
-+  // 12b 输入在首屏可见：值进 state、进框、进回显，其余盒几何一格不动
-+  const typed = JSON.parse(lumen_input(login.source, '', 'phone', '13800138000'));
++  // 13b 输入 8 位 → label 8 个点、state 明文、ph=false；几何一格不动
++  const t = JSON.parse(lumen_input(login.source, '', 'pwd', '12345678'));
++  const tp = by(t.boxes, 'pwd');
 +  const geomSame = ['root', 'logo', 'title', 'phone', 'pwd', 'submit', 'hint'].every((id) => {
-+    const a = by(id), b = typed.boxes.find((x) => x.id === id);
++    const a = by(base, id), b = by(t.boxes, id);
 +    return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 +  });
-+  const echoAfter = typed.boxes.find((b) => b.id === 'echo_phone');
-+  (typed.state === 'value=phone:13800138000' &&
-+   typed.boxes.find((b) => b.id === 'phone').label === '13800138000' &&
-+   echoAfter.label === '13800138000' && echoAfter.w > by('echo_phone').w && geomSame)
-+    ? ok(`首屏输入可见：回显 ${by('echo_phone').w}→${echoAfter.w}px，其余 7 盒几何未变`)
-+    : bad(`首屏输入没生效或震动了布局：${JSON.stringify([typed.state, echoAfter]).slice(0, 260)}`);
++  (tp.label === '••••••••' && tp.sec === true && tp.ph === false &&
++   t.state === 'value=pwd:12345678' && geomSame)
++    ? ok('密码框掩码：8 码点 → 8 个点，state 仍是明文，几何未变')
++    : bad(`掩码不对：${JSON.stringify([tp.label, tp.sec, tp.ph, t.state]).slice(0, 200)}`);
 +
-+  // 12c 首屏按钮可执行：点「登录」→ hidden=hint、10 盒变 9 盒、再点一次仍是 9
-+  const sb = by('submit');
-+  const r1 = JSON.parse(lumen_dispatch(login.source, '', Math.floor(sb.x + sb.w / 2), Math.floor(sb.y + sb.h / 2)));
-+  const r2 = JSON.parse(lumen_dispatch(login.source, 'hidden=hint', Math.floor(sb.x + sb.w / 2), Math.floor(sb.y + sb.h / 2)));
-+  (r1.handled === true && r1.state === 'hidden=hint' && r1.boxes.length === 9 &&
-+   r2.state === 'hidden=hint' && r2.boxes.length === 9)
-+    ? ok('首屏登录按钮：handled=true、10→9 盒、重复点仍是 9（幂等）')
-+    : bad(`首屏按钮不对劲：${JSON.stringify([r1.handled, r1.state, r1.boxes.length, r2.boxes.length])}`);
++  // 13c secure 只对声明了它的框生效，且「先截断后掩码」：
++  //     max_chars 4 的 secure 框注入 9 码点 → 4 个点；旁边的非 secure 框一个点都不许有
++  const odd = 'Column { id: "root" }\nTextField { id: "a", parent_id: "root", secure: true, max_chars: 4 }\nTextField { id: "b", parent_id: "root", max_chars: 4 }';
++  const o = JSON.parse(lumen_input(odd, '', 'a', 'abcdefghi'));
++  const oa = o.boxes.find((b) => b.id === 'a');
++  const ob = o.boxes.find((b) => b.id === 'b');
++  (oa && ob && oa.label === '••••' && oa.sec === true &&
++   ob.sec === false && o.state === 'value=a:abcd')
++    ? ok('secure 只作用于声明它的框，且先截断（9 码点 + max_chars 4 → 4 个点）')
++    : bad(`secure 作用域或截断顺序错：${JSON.stringify([oa && oa.label, oa && oa.sec, ob && ob.sec, o.state])}`);
 +}
  console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
  process.exit(fail === 0 ? 0 : 2);
  
-@@ -388,4 +424,3 @@ process.exit(fail === 0 ? 0 : 2);
- 
- 
- 
--
 diff --git a/tools/check_tests.py b/tools/check_tests.py
-index 0e20ede..c8b7e57 100644
+index c8b7e57..c2b2b6a 100644
 --- a/tools/check_tests.py
 +++ b/tools/check_tests.py
 @@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
  
  # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
  FORCED_PACKAGES = {
--    "walkzzz/lumen-moon/cmd/api": 38,
-+    "walkzzz/lumen-moon/cmd/api": 41,
+-    "walkzzz/lumen-moon/cmd/api": 41,
++    "walkzzz/lumen-moon/cmd/api": 43,
  }
--DEFAULT_MIN_TESTS = 91
-+DEFAULT_MIN_TESTS = 96
+-DEFAULT_MIN_TESTS = 96
++DEFAULT_MIN_TESTS = 100
  
  TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
  

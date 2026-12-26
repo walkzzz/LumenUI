@@ -12,7 +12,7 @@
 ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
-const API_VERSION : String = "1.22.0"
+const API_VERSION : String = "1.23.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

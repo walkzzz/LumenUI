@@ -1,8 +1,8 @@
 {
-  "task_id": "M2T",
+  "task_id": "M2U",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T12:40:25Z",
+  "finished_at": "2026-12-26T12:54:31Z",
   "counts": {
     "blocker": 0,
     "major": 5,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 7,
-  "closed": 79,
+  "closed": 81,
   "closed_counts": {
     "blocker": 0,
-    "major": 42,
+    "major": 44,
     "minor": 37,
     "nit": 0
   },
-  "total_all": 86,
+  "total_all": 88,
   "blocking": true,
   "issues": [
     {
@@ -1030,6 +1030,30 @@
       "status": "closed",
       "resolution": "检验器修复：MUT-5 从 Pillow 侧迁到 canvas 侧（canvas 的 rr() 不钳位会画出半径 128 的弧，行为可观测），靶门改 check_api，28i 增加 jsClamp 断言 Math.min(r0*S, Math.min(iw,ih)/2)；回归证据 mut_m2t.py 全量 10/10 CAUGHT、gate.py 8 道全绿；沉淀物 .csiv/detail_m2t_mut5.md 与判据 E90",
       "closed_at": "2026-12-26T12:40:04Z"
+    },
+    {
+      "severity": "major",
+      "stage": "VERIFY",
+      "summary": "M2-U 变异 MUT-9 首跑 MISS：变异体只改了 free 的条件没改返回体，行为根本没变（无效变异，E90 第二次命中，这次是脚本自己的错）",
+      "target": "project",
+      "found_at": "2026-12-26T12:54:10Z",
+      "found_phase": "pre-release",
+      "detail": "M2-U：变异 MUT-9 首跑 MISS，但真因不是「判据松」也不是「库兜住」，而是**变异体自己写漏了**。\n\n【现象】\n变异体：`Column` 主轴偏移的剩余量按**整盒高度**算（`free = h - raw_total`），\n而不是按内容区（`free = ch - raw_total`，`ch = h - 2*pad - th`）。\n规格卡 §5 预判它会被 A105 抓。实测 **MISS**（check_api 全绿）。\n\n【为什么 MISS】\n第一次写变异时，替换字符串只改了**条件**：\n\n    -      let free = if ch - raw_total > 0 {\n    +      let free = if h - raw_total > 0 {\n             ch - raw_total        ← 返回体没改！\n           } else {\n             0\n           }\n\n`if h - raw_total > 0 { ch - raw_total }` 与原来的 `if ch - raw_total > 0 { ch - raw_total }`\n在 `h > ch` 时**返回值完全相同**（条件只是更松，走同一条分支）。\n即：源码变了，**行为没变**——这是无效变异，任何判据都不可能看见。\n\n【这是 E90 的第二次命中，但形态更糟】\nM2-T 那次（MUT-5）是「底层库把变异兜住了」，属于外部原因，\n判据/门都没错，换变异体即可。\n这次是**变异脚本自己的错**：我以为改了行为，其实只改了一个不影响返回值的条件。\n\nE90 的动作顺序（变异 → **先跑产物、证明行为变了** → 再记分）本该当场拦住它。\n我没做这一步，直接记了 MISS，于是又花了一轮去怀疑判据。\n\n【处置】\n1. 变异体改成同时改条件与返回体，并附注释说明「首跑 MISS 的真因」；\n2. `check_api` 补 **29k**：`Column { padding: 20, align: Center }` + 两个 40 高子 →\n   `a.y` 必须 **110**（内容区算），按整盒算会得 **130**。两个值可分辨，判据能区分目标实现与兜底实现（E83）；\n3. 复跑：MUT-9 **CAUGHT**（`FAIL 29k 基准错：a.y=130`）。\n\n【教训】\n**E90 必须落成脚本动作，而不是一句口号**：`mut_*.py` 里每条变异在跑门之前，\n先取一个可观测值（盒表的 x/y 或像素），与基线比；相同就 `INVALID` 而不是 `MISS`。\n否则「无效变异」会一直伪装成「判据缺口」，把人往错的方向推。\n",
+      "status": "closed",
+      "resolution": "检验器修复：变异体同时改条件与返回体（free 用 h 而非 ch）+ check_api 补 29k 断言 a.y 必须 110（按整盒算会得 130，两值可分辨，E83）；回归证据 mut_m2u.py 全量 10/10 CAUGHT、gate.py 8 道全绿；沉淀物 .csiv/detail_m2u_mut9.md 与 E90 的动作化要求",
+      "closed_at": "2026-12-26T12:54:15Z"
+    },
+    {
+      "severity": "major",
+      "stage": "GATE",
+      "summary": "M2-U 撞出判据脆弱性：28j 钉死 contract.apiVersion === '1.22.0' 与 dispatchRules.length === 37，加一段就误红，红的原因与它想守的东西无关",
+      "target": "project",
+      "found_at": "2026-12-26T12:54:10Z",
+      "found_phase": "pre-release",
+      "detail": "M2-U：门禁判据钉死了全局版本号与精确条数，导致每加一段都要回来改上一段的断言。\n\n【现象】\n`check_api` 28j（M2-T 的契约同步判据）原文：\n\n    const vOk = contract.apiVersion === '1.22.0';\n    const rOk = contract.dispatchRules.length === 37 && ...;\n\nM2-U 把版本升到 1.23.0、规则加到 38 条之后，28j 立刻变红——\n**但 M2-T 的规则一条都没被删、盒模板仍含 fit/radius**，语义完全没退化。\n\n【为什么这是缺陷】\n判据钉的应该是「**我这条规则还在、我这两个字段还在**」，\n而不是「全局版本号恰好等于我写那段代码时的值」。\n钉死版本号带来两类伤害：\n\n1. **每加一段就必须改上一段的断言**——改断言是风险动作，\n   迟早会滑成「为了让它绿而改断言」，那时判据就死了；\n2. **红的原因与它想守的东西无关**——这次红的是版本号，不是「规则被删」，\n   看日志的人会被引到错的方向（第一反应是「M2-T 契约坏了」）。\n\n【处置】\n28j 改成：\n\n    const vOk = ge(contract.apiVersion, '1.22.0');       // 版本 >= 我引入时的版本\n    const tOk = /src,fit,radius,size/.test(...);          // 我的两个字段还在模板里\n    const rOk = dispatchRules.length >= 37\n      && dispatchRules.some(r => r.includes('`fit`') && r.includes('`-1`'));  // 我那条规则还在\n\n改完 28j 绿，且 M2-U 之后每次加段都不用再动它。\n\n【判据增量（E91 候选）】\n**判据不许钉「全局计数」与「全局版本号」**，只能钉：\n- 「我引入的东西还在」（存在性，不是精确条数）；\n- 「不早于我引入时的版本」（`>=`，不是 `==`）；\n- 若要钉精确值，必须说明「这个值只能由我这段代码决定」，否则一定会在下一段误红。\n\n反例清单（本项目已中招）：24f/25f/26f/27h/28j 里的 `=== '1.x.0'` 与 `=== N 条`。\n",
+      "status": "closed",
+      "resolution": "检查器修复：28j 改为 ge(apiVersion,'1.22.0') + 模板存在性 + 规则存在性（不钉精确条数），并沉淀 E91「判据不许钉全局版本号与全局计数，只钉我引入的东西还在」；回归证据 check_api RESULT OK 且后续加段不再误红",
+      "closed_at": "2026-12-26T12:54:15Z"
     }
   ]
 }

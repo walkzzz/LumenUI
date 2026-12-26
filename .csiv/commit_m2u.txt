@@ -1,0 +1,19 @@
+M2-U: Row/Column 的 align 两轴都生效（API 1.23.0）
+
+- 主轴补齐：Row 用 cross_x(水平成分)、Column 用 cross_y(竖直成分)，不新写枚举解析函数
+- 偏移：total=Σ子尺寸+spacing*(n-1)；free=max(内容区-total,0)（先夹 0，溢出时恒 0）；
+  off=free*k/2；基准是内容区（扣 padding 与 title 高），不是整个盒子
+- 起点实测：CenterLeft/Center/CenterRight 在 Row 上给出完全相同的盒表（只有交叉轴落地），
+  九宫格的水平成分被整条丢弃 —— 比「不生效」更难发现（画面确实变了）
+- 语义修正，必须动盒表（不适用 E86）：只有 3 屏 7 个字段变
+  03 price 16->102 / buy 138->224；05 cancel 44->64 / ok 176->196；
+  08 s1 24->30 / s2 118->124 / s3 226->232
+  02 hdr、03 title_row（CenterLeft）与 07 error（撑满 free=0）逐字节不变
+- check_api 第 29 段 29a-29k（11 条，170 项 RESULT OK）；check_tests 下限 223
+- moon test 223/223 双后端；cmd/api 72/72；gate.py 8 道全绿
+- 变异 10/10 CAUGHT（MUT-9 首跑 MISS：变异体只改了 free 的条件没改返回体，行为没变
+  —— E90 第二次命中，形态是脚本自己写漏；补 29k 110 vs 130 可分辨）
+- 判据脆弱性：28j 钉死 apiVersion==='1.22.0' 与 length===37 -> 改 ge(version) + 存在性断言（E91）
+- c=1.0（14/14）；H=0.3626 healthy；台账 88 条/81 闭（2 条登记后关闭）
+- 文档：规格卡 §6 / 准出判据 E91（494->525 行）/ 设计概要 §13R（1229->1339 行）/ README M2-U（1000->1047 行）
+- 验收图 align_accept.png（9 格 2660x3040）+ canvas_live.png 重截（API 1.23.0，03/05/08 屏几何已变）

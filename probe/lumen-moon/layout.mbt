@@ -876,7 +876,29 @@ fn emit(
     let sp = spacing_of(node.fields)
     let al = str_field(node.fields, "align")
     if node.kind == "Row" {
-      let mut cursor = cx
+      // M2-U 主轴（水平）：整排按 align 的**水平**成分落位。
+      // `cross_x` 就是「取水平成分」（Left→0 / Center→1 / Right→2），主轴只是换个轴问同一个函数。
+      // 偏移基准是**内容区**（cx..cx+cw），不是整个盒子。
+      // `free` 先夹 0：溢出时 off 恒 0（贴左），绝不产生负偏移把整排推到画布外。
+      let mut raw = 0
+      let mut cnt = 0
+      for c in cs {
+        let (cwd0, _chd0) = row_child_size(nodes, c, cw, ch)
+        raw = raw + cwd0
+        cnt = cnt + 1
+      }
+      let raw_total = if cnt > 1 {
+        raw + sp * (cnt - 1)
+      } else {
+        raw
+      }
+      let free = if cw - raw_total > 0 {
+        cw - raw_total
+      } else {
+        0
+      }
+      let off = free * cross_x(al) / 2
+      let mut cursor = cx + off
       for c in cs {
         let (cwd, chd) = row_child_size(nodes, c, cw, ch)
         // 主轴溢出保护（B10）：子宽夹到剩余宽度，宁可被裁也不许把画布撑出去
@@ -920,7 +942,27 @@ fn emit(
         }
       }
     } else {
-      let mut cursor = cy
+      // M2-U 主轴（竖直）：整列按 align 的**竖直**成分落位（`cross_y` 就是取竖直成分）。
+      // 基准同样是内容区（cy..cy+ch，已扣掉 padding 与 title 高）。
+      let mut raw = 0
+      let mut cnt = 0
+      for c in cs {
+        let (_cwd0, chd0) = sizeof(nodes, c, cw, ch)
+        raw = raw + chd0
+        cnt = cnt + 1
+      }
+      let raw_total = if cnt > 1 {
+        raw + sp * (cnt - 1)
+      } else {
+        raw
+      }
+      let free = if ch - raw_total > 0 {
+        ch - raw_total
+      } else {
+        0
+      }
+      let off = free * cross_y(al) / 2
+      let mut cursor = cy + off
       for c in cs {
         let (cwd, chd) = sizeof(nodes, c, cw, ch)
         // 子节点自己的 alignment 优先于容器 align（协议 N3：就近原则）

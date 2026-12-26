@@ -2071,16 +2071,197 @@ const s28Diff = (a, b) => {
     : bad(`28i 不齐：canvas=${jsOk}(${[jsFit, jsRad, jsBranch, jsClamp]}) pillow=${pyOk}(${[pyFit, pyRad, pyBranch]}) namedFree=${namedFree}`);
 }
 
-// 28j 契约同步：版本、boxes 模板、dispatchRules 条数与新规则都要在。
+// 28j 契约同步：**本段的规则还在**，盒模板还有本段字段。
+//     **不钉全局版本号，不钉精确条数**：这是判据脆弱性——写死 `=== '1.22.0'` 会让
+//     每加一段就必须回来改上一段的断言，改着改着就变成「为了让它绿而改断言」。
+//     钉应该钉「我这条规则没被人删掉」：版本 >= 1.22.0、模板含我两个字段、规则里有我这一条。
 {
-  const vOk = contract.apiVersion === '1.22.0';
+  const ver = (x) => x.split('.').map(Number);
+  const ge = (a, b) => {
+    const A = ver(a), B = ver(b);
+    for (let i = 0; i < 3; i++) { if (A[i] !== B[i]) return A[i] > B[i]; }
+    return true;
+  };
+  globalThis.__ge = ge;
+  const vOk = ge(contract.apiVersion, '1.22.0');
   const tOk = /src,fit,radius,size/.test(contract.renderShape.boxes);
-  const rOk = contract.dispatchRules.length === 37
+  const rOk = contract.dispatchRules.length >= 37
     && contract.dispatchRules.some((r) => r.includes('`fit`') && r.includes('`-1`'));
   vOk && tOk && rOk
-    ? ok(`28j 契约同步：${contract.apiVersion} / 模板含 fit,radius / 规则 ${contract.dispatchRules.length} 条`)
-    : bad(`28j 契约不同步：v=${vOk} 模板=${tOk} 规则=${rOk}`);
+    ? ok(`28j 契约仍有效：${contract.apiVersion} / 模板含 fit,radius / 规则 ${contract.dispatchRules.length} 条`)
+    : bad(`28j 契约失效：v=${vOk} 模板=${tOk} 规则=${rOk}`);
 }
+
+// ===== 第 29 段：M2-U `Row`/`Column` 的 `align` 两轴都生效（API 1.23.0）=====
+// `align` 是九宫格，九宫格天生两轴。M2-U 之前只落地了**交叉轴**（每个子各自靠哪），
+// **主轴**（整排一起靠哪）一律等于「靠前」——`CenterLeft`/`Center`/`CenterRight` 在 Row 上
+// 给出**完全相同的盒表**，这比「不生效」更难发现（画面确实变了，只是变错了一半）。
+// 下面十条钉：主轴落点 → 与交叉轴正交 → 九宫格 9 值 → 左列不动 → 溢出不为负 →
+// 真实语料对 → CenterLeft 回归 → 绘制层不掺和 → 契约 → 缺省不回归。
+
+const s29Row = (align) => [
+  'Column { id: "root", padding: 0 }',
+  'Row { id: "r", parent_id: "root", width: Px(300), height: Px(120), spacing: 0' + align + ' }',
+  'Image { id: "a", parent_id: "r", width: Px(60), height: Px(40), src: "p" }',
+  'Image { id: "b", parent_id: "r", width: Px(60), height: Px(40), src: "p" }',
+].join('\n');
+const s29Col = (align) => [
+  'Column { id: "root", width: Px(300), height: Px(300), padding: 0' + align + ' }',
+  'Image { id: "a", parent_id: "root", width: Px(60), height: Px(40), src: "p" }',
+  'Image { id: "b", parent_id: "root", width: Px(60), height: Px(40), src: "p" }',
+].join('\n');
+const s29Box = (doc, id) => JSON.parse(lumen_render(doc)).boxes.find((b) => b.id === id) || {};
+const s29AX = (align) => s29Box(s29Row(align), 'a').x;
+const s29AY = (align) => s29Box(s29Row(align), 'a').y;
+const s29CY = (align) => s29Box(s29Col(align), 'a').y;
+const s29CX = (align) => s29Box(s29Col(align), 'a').x;
+const GRID9 = ['TopLeft', 'TopCenter', 'TopRight', 'CenterLeft', 'Center',
+  'CenterRight', 'BottomLeft', 'BottomCenter', 'BottomRight'];
+
+// 29a Row 主轴三档：0 / 90 / 180，且交叉轴 y 三档相同（差异只来自主轴）。
+{
+  const l = s29AX(', align: CenterLeft'), c = s29AX(', align: Center'), r = s29AX(', align: CenterRight');
+  const ys = [s29AY(', align: CenterLeft'), s29AY(', align: Center'), s29AY(', align: CenterRight')];
+  l === 0 && c === 90 && r === 180 && ys[0] === ys[1] && ys[1] === ys[2]
+    ? ok(`29a Row 主轴三档 x=${l}/${c}/${r}，交叉轴 y 恒 ${ys[0]}`)
+    : bad(`29a 主轴不对：x=${[l, c, r]} y=${ys}`);
+}
+
+// 29b Column 主轴三档（余 220）：0 / 110 / 220。
+{
+  const t = s29CY(', align: TopLeft'), m = s29CY(', align: CenterLeft'), b = s29CY(', align: BottomLeft');
+  t === 0 && m === 110 && b === 220
+    ? ok(`29b Column 主轴三档 y=${t}/${m}/${b}`)
+    : bad(`29b Column 主轴不对：y=${[t, m, b]}`);
+}
+
+// 29c 九宫格 9 值在 Row 上恰好给出 3 种 x、在 Column 上恰好 3 种 y，且组合成 3×3 无缺无重。
+{
+  // Row 里：(主轴 x, 交叉轴 y) 必须是 3×3 的 9 个不同点 —— 少一个就说明某两个格子被合并了。
+  const pts = GRID9.map((g) => {
+    const a = s29Box(s29Row(', align: ' + g), 'a');
+    return a.x + '|' + a.y;
+  });
+  // Column 里：主轴 y 只取 3 档、交叉轴 x 只取 3 档。
+  const uy = [...new Set(GRID9.map((g) => s29CY(', align: ' + g)))]
+    .sort((p, q) => p - q).join(',');
+  const ux = [...new Set(GRID9.map((g) => s29CX(', align: ' + g)))]
+    .sort((p, q) => p - q).join(',');
+  const uniq = new Set(pts);
+  uniq.size === 9 && uy === '0,110,220' && ux === '0,120,240'
+    ? ok(`29c 九宫格 9 值 → Row 的 (x,y) 是 9 个不同点；Column 主轴 y∈{${uy}} 交叉轴 x∈{${ux}}`)
+    : bad(`29c 九宫格不对：Row 点数=${uniq.size} 应 9；Column y∈{${uy}} x∈{${ux}}`);
+}
+
+// 29d 左列（*Left）主轴恒 0：`TopLeft`/`CenterLeft`/`BottomLeft` 都不许被推。
+{
+  const z = ['TopLeft', 'CenterLeft', 'BottomLeft'].every((g) => s29AX(', align: ' + g) === 0);
+  const c0 = ['TopLeft', 'CenterLeft', 'BottomLeft'].every((g) => s29CX(', align: ' + g) === 0);
+  z && c0 ? ok('29d 左列主轴恒 0（Row 的 x 与 Column 的 x）')
+          : bad(`29d 左列被推动了：Row=${z} Column=${c0}`);
+}
+
+// 29e 溢出时偏移恒 0（`free` 先夹 0）：子总宽 120 > 容器 100，`CenterRight` 也不许把整排推成负数。
+{
+  const doc = [
+    'Column { id: "root", padding: 0 }',
+    'Row { id: "r", parent_id: "root", width: Px(100), height: Px(60), spacing: 0, align: CenterRight }',
+    'Image { id: "a", parent_id: "r", width: Px(60), height: Px(40), src: "p" }',
+    'Image { id: "b", parent_id: "r", width: Px(60), height: Px(40), src: "p" }',
+  ].join('\n');
+  const a = s29Box(doc, 'a'), b = s29Box(doc, 'b');
+  const okA = a.x === 0 && a.w <= 100;
+  okA ? ok(`29e 溢出时偏移 0 且子宽被夹：a=(${a.x},${a.w}) b=(${b.x},${b.w})`)
+      : bad(`29e 溢出保护失效：a=(${a.x},${a.w})`);
+}
+
+// 29f 真实语料：08_profile 的 stats（align: Center）整排居中；03_detail 的 buy_row（CenterRight）贴右。
+{
+  const find = (name) => corpus.find((c) => c.name === name) || {};
+  const p8 = JSON.parse(lumen_render(find('08_profile').source)).boxes;
+  const row8 = p8.find((b) => b.id === 'stats') || { x: 0, w: 0 };
+  const kids8 = p8.filter((b) => b.parent === 'stats');
+  const leftGap = kids8.length ? Math.min(...kids8.map((b) => b.x)) - row8.x : -1;
+  const rightGap = kids8.length ? row8.x + row8.w - Math.max(...kids8.map((b) => b.x + b.w)) : -1;
+  const p3 = JSON.parse(lumen_render(find('03_detail').source)).boxes;
+  const row3 = p3.find((b) => b.id === 'buy_row') || { x: 0, w: 0 };
+  const buy = p3.find((b) => b.id === 'buy') || { x: 0, w: 0 };
+  const flushRight = Math.abs(row3.x + row3.w - (buy.x + buy.w)) <= 1;
+  const centered = Math.abs(leftGap - rightGap) <= 1 && leftGap > 0;
+  centered && flushRight
+    ? ok(`29f 语料：08_stats 居中（左${leftGap}/右${rightGap}）、03_buy_row 贴右`)
+    : bad(`29f 语料不对：08 左${leftGap}/右${rightGap}，03 右差=${row3.x + row3.w - (buy.x + buy.w)}`);
+}
+
+// 29g 反向：CenterLeft 与不写 align 的整屏盒表必须逐字节相同（改对语义不许顺手推左对齐）。
+{
+  // 正确比法：`CenterLeft` 与 `TopLeft` 的**主轴成分相同**（都是 0），
+  // 只是交叉轴不同（1 vs 0）。所以 (x,w,h) 必须全同，只有 y 可以不同。
+  const swap = (s) => s.replace(/align: CenterLeft/g, 'align: TopLeft');
+  let scr = 0, sdiff = 0, push = 0;
+  for (const c of corpus) {
+    if (!/align: CenterLeft/.test(c.source)) continue;
+    const A = JSON.parse(lumen_render(c.source)).boxes;
+    const B = JSON.parse(lumen_render(swap(c.source))).boxes;
+    const geo = (bs) => JSON.stringify(bs.map((b) => [b.id, b.x, b.w, b.h]));
+    scr += 1;
+    if (geo(A) !== geo(B)) push += 1;
+  }
+  push === 0 && scr >= 2
+    ? ok(`29g CenterLeft 与 TopLeft 的 (x,w,h) 全同（${scr} 屏），左列没被推`)
+    : bad(`29g CenterLeft 的 x 被推动了：${push}/${scr} 屏`);
+}
+
+// 29h 主轴是布局核的事：两侧绘制（canvas / Pillow）都不许掺和 align。
+{
+  const strip = (s) => s.replace(/\/\/[^\n]*/g, '').replace(/#[^\n]*/g, '');
+  const js = strip(readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8'));
+  const py = strip(readFileSync(join(root, 'tools', 'paint_layout.py'), 'utf8'));
+  const clean = !/cross_x|cross_y|['"]align['"]/.test(js) && !/cross_x|cross_y|['"]align['"]/.test(py);
+  clean ? ok('29h 两侧绘制不掺和 align（主轴只由布局核决定）')
+        : bad('29h 绘制层出现了 align/cross_ 逻辑');
+}
+
+// 29i 契约同步：1.23.0 / 盒仍 27 字段 / 38 条规则 / 第 38 条讲 align 与 free。
+{
+  const fields = contract.renderShape.boxes.match(/array<\{([^}]*)\}>/);
+  const n = fields ? fields[1].split(',').length : -1;
+  const r38 = contract.dispatchRules[37] || '';
+  const vOk = contract.apiVersion === '1.23.0';
+  const okAll = vOk && n === 27 && contract.dispatchRules.length === 38
+    && r38.includes('align') && r38.includes('free');
+  okAll
+    ? ok(`29i 契约同步：${contract.apiVersion} / 盒 ${n} 字段 / 规则 ${contract.dispatchRules.length} 条`)
+    : bad(`29i 契约不同步：v=${vOk} 字段=${n} 规则=${contract.dispatchRules.length} 38条=${r38.includes('align')}`);
+}
+
+// 29k 主轴偏移的基准是**内容区**（扣 padding 与 title 高），不是整个盒子。
+//     这一条是 MUT-9 的靶子：`free = h - total`（整盒）而不是 `ch - total`（内容区）。
+{
+  const doc = [
+    'Column { id: "root", width: Px(300), height: Px(300), padding: 20, align: Center }',
+    'Image { id: "a", parent_id: "root", width: Px(60), height: Px(40), src: "p" }',
+    'Image { id: "b", parent_id: "root", width: Px(60), height: Px(40), src: "p" }',
+  ].join('\n');
+  const a = s29Box(doc, 'a');
+  // 内容区 y∈[20,280) 高 260；total=80 → free=180 → off=90 → a.y=20+90=110。
+  // 若在整盒里算：free=220 → off=110 → a.y=130。两个值必须是可分辨的。
+  a.y === 110
+    ? ok(`29k 主轴偏移在内容区内算：a.y=${a.y}`)
+    : bad(`29k 基准错：a.y=${a.y}（应 110；按整盒算会得 130）`);
+}
+
+// 29j 缺省不回归：不写 align 与写 TopLeft 逐字节相同（主轴 k=0，与 1.22.0 行为一致）。
+{
+  const a = lumen_render(s29Row(''));
+  const b = lumen_render(s29Row(', align: TopLeft'));
+  const c = lumen_render(s29Col(''));
+  const d = lumen_render(s29Col(', align: TopLeft'));
+  a === b && c === d
+    ? ok('29j 缺省 ≡ TopLeft（不写 align 的盒与 1.22.0 一致）')
+    : bad('29j 缺省回归了');
+}
+
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);

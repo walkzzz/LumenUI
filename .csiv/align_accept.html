@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-U Row/Column align 两轴验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1180px; }
+  #grid { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-U · <code>Row</code> / <code>Column</code> 的 <code>align</code> 两个轴都生效</h1>
+<p class="sub">每格一个 300×120 的 <code>Row</code>（⑧ 是 300×300 的 <code>Column</code>），里面两个 60×40 的块。看的是<b>整排落在哪里</b>：① 不写=贴左；② <code>CenterLeft</code> 也是贴左（但竖直居中，主轴不动）；③ <code>Center</code> 整排水平居中（a.x=90）；④ <code>CenterRight</code> 贴右（a.x=180）；⑤ <code>TopLeft</code>/⑥ <code>BottomRight</code> 是九宫格的另两个角；⑦ <b>溢出</b>：两个 60 块塞进 100 宽的盒子，写 <code>CenterRight</code> 也必须贴左（a.x=0，绝不出现负偏移把整排推到框外）；⑧ <code>Column align: Center</code> 是<b>竖直</b>居中（a.y=110）；⑨ 真实语料 <code>08_profile</code> 的 stats 行。改前 ②③④ 三格的 a.x <b>全是 0</b>——九宫格的水平成分整条被丢。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const rowDoc = (align, w, h) => [
+    'Column { id: "root", padding: 0 }',
+    'Row { id: "r", parent_id: "root", width: Px(' + (w || 300) + '), height: Px(' + (h || 120) + '), spacing: 0' + align + ' }',
+    'Image { id: "a", parent_id: "r", width: Px(60), height: Px(40), src: "p" }',
+    'Image { id: "b", parent_id: "r", width: Px(60), height: Px(40), src: "p" }',
+  ].join('\n');
+  const colDoc = (align) => [
+    'Column { id: "root", width: Px(300), height: Px(300), padding: 0' + align + ' }',
+    'Image { id: "a", parent_id: "root", width: Px(60), height: Px(40), src: "p" }',
+    'Image { id: "b", parent_id: "root", width: Px(60), height: Px(40), src: "p" }',
+  ].join('\n');
+
+  // [标题, 文档, 关键盒 id]
+  const cases = [
+    ['① 不写 align（对照：贴左）', rowDoc(''), 'a'],
+    ['② align: CenterLeft（贴左，主轴不动）', rowDoc(', align: CenterLeft'), 'a'],
+    ['③ align: Center（整排居中）', rowDoc(', align: Center'), 'a'],
+    ['④ align: CenterRight（整排贴右）', rowDoc(', align: CenterRight'), 'a'],
+    ['⑤ align: TopLeft（左上角）', rowDoc(', align: TopLeft'), 'a'],
+    ['⑥ align: BottomRight（右下角）', rowDoc(', align: BottomRight'), 'a'],
+    ['⑦ 溢出：120 塞进 100 + CenterRight', rowDoc(', align: CenterRight', 100, 60), 'a'],
+    ['⑧ Column align: Center（竖直居中）', colDoc(', align: Center'), 'a'],
+    ['⑨ 真实语料 08_profile · stats 行', rowDoc(', align: Center, spacing: 24'), 'a'],
+  ];
+
+  const screens = [], lines = [];
+  let boxes = 0, over = 0;
+  for (const [name, src, id] of cases) {
+    const d = JSON.parse(window.lumen_render(src));
+    const b = d.boxes.find((x) => x.id === id) || {};
+    const r = d.boxes.find((x) => x.kind === 'Row' || (x.kind === 'Column' && x.id === 'root')) || {};
+    boxes += d.boxes.length;
+    if (b.x < 0 || b.y < 0) over += 1;
+    screens.push({ screen: name, boxes: d.boxes });
+    lines.push(name.padEnd(42) + ' a=(' + String(b.x).padEnd(4) + ', ' + String(b.y).padEnd(4) + ')');
+  }
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.push('');
+  lines.push('屏数 ' + cases.length + ' · 负坐标 ' + over + ' · 盒合计 ' + boxes + ' · API ' + window.lumen_version());
+  lines.push('主轴（水平）：① ② 的 a.x=0（左列不推）；③ 的 a.x=90（余 180 的一半）；④ 的 a.x=180（贴右）');
+  lines.push('正交：① 与 ② 的 a.y 不同（0 vs 40，交叉轴），但 a.x 相同 —— 两轴互不污染');
+  lines.push('九宫格：⑤ TopLeft 与 ⑥ BottomRight 的 (x,y) 是网格的两个对角');
+  lines.push('溢出保护：⑦ 两个 60 塞进 100，CenterRight 也贴左（a.x=0），绝不出现负偏移');
+  lines.push('竖直主轴：⑧ 的 a.y=110（内容区 300、整列 80、余 220 的一半）');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

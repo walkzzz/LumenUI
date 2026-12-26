@@ -12,7 +12,9 @@
 ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
-const API_VERSION : String = "1.26.0"
+/// 1.27.0（M2-Y）：`boxes` 的第 29 字段 `elev`（`Card.elevation`），且 `radius` 开始对
+/// `Card` 有值——两处都是**只加不改**，旧宿主读不到新字段会忽略它，但仍须提升版本告知。
+const API_VERSION : String = "1.27.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

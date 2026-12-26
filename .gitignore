@@ -44,3 +44,5 @@ assets/render/lumen_api.js
 .csiv/coverage_js.xml
 .csiv/coverage_wg.xml
 .csiv/api-contract.pre-*.json
+.csiv/card_boxes_*.json
+.csiv/card_paint_*.png

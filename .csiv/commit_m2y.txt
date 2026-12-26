@@ -1,0 +1,54 @@
+M2-Y：Card.radius 复用盒字段 + Card.elevation 第 29 字段 elev（API 1.27.0）
+
+第十一例「闸门认、链路不认」：Card.radius / Card.elevation 七种写法与不写盒表逐字节相同，
+两侧源码 elevation/shadow 各 0 次。顺手测出一件计划外的事——corpus 的 11 屏
+一个 Card 都没有，于是两侧 case 'Card' 从 M0 起没被任何像素判据画过。
+
+口径
+- Card.radius 复用既有盒字段（零新增，-1=没写=12，0 是合法直角）。
+- Card.elevation 必须新增第 29 字段 elev，缺省 -1 而不是 0：elevation: 0 是有意义的
+  显式值（要它贴平），哨兵必须落在合法域之外（E89）。
+- 同时把契约第 42 条「不加第 29 字段」收窄成「不额外加一个 act 字段」——那条拒绝的是
+  冗余传播（on_close 已在节点上），elev 是反面正例（绘制层读不到 nodes）。
+- 新判据 E95：跨端机理不同（canvas shadowBlur vs Pillow 高斯模糊）时，判据只许判
+  存在性/单调性/边界性，禁止判等值——否则这条永远红，最终被放宽成「看着差不多」。
+  仍判等值的是纯几何那一半（radius → arcTo 半径）。
+
+实现
+- layout.mbt：Box+elev（带哨兵理由注释）、radius_of 扩到 Image+Card、elev_of、
+  emit 构造、JSON 序列化、3 处盒复制点；Close 合成盒 elev:-1。
+- scroll.mbt：2 处盒复制点（实为 5 处，靠编译错误才发现）。
+- canvas：case 'Card' 读 radius/elev，elev>0 时 save+shadowBlur/shadowOffsetY+restore。
+- Pillow：card_radius() / card_shadow()（高斯模糊+alpha 缩放+alpha_composite），
+  在 paint_box 里于 draw_box 之前铺（阴影若在盒之后会被不透明填充盖成一层灰）。
+
+门禁
+- check_api 28f 从「非 Image」改成三张白名单（fit⊆Image、radius⊆Image∪Card、elev⊆Card），
+  新增第 33 段 33a-33j（含 33g/33h 两条假 ctx 行为判据、33i 判 arcTo 半径）。214 项。
+- check_paint 新增 P56-P62 七条：存在性/单调性/边界性/圆角存在性/圆角单调性/方向性/
+  峰值不透明度。62 项。
+- check_tests 258→267、cmd/api 81→84。
+- 语料零改动（11 屏仍 97 盒）；规格卡原计划「03_detail 加 elevation: 3」实测会动既有盒，
+  按 E86 撤下，真样本改由自建屏给。
+
+变异 10 条：首轮 6 CAUGHT / 4 MISS，全部修到 10/10
+- MUT-3（elev_of 不判 kind）：语料没 Card + 闸门拦住非 Card → 补 A153 绕过闸门直喂 Node。
+- MUT-6（阴影不偏移）：P61 取样离边缘 18px 只剩「有没有阴影」→ 改到贴身 6px，
+  比值 10.85 vs 1.18。
+- MUT-7（阴影矩形外扩）：等价变异，阴影被盒的不透明填充盖掉，不可观测 →
+  换成语义真不同的「阴影画在盒之后」（盒子内 255→203）。E90 第一次真的用上。
+- MUT-10（alpha 写常数）：P57 的暗度积分同时被 blur 驱动 → 补 P62 峰值（52 vs 17，
+  常数时 31 vs 31）。
+- MUT-5 还逼出 33g 从单点改「成对 elev=12/4」。
+
+度量
+moon test 267 + cmd/api 84（默认包集 270 全绿）；check_api 214 项 / 33 段；
+check_paint 62 项；gate.py 8 道全绿；变异 10/10；覆盖率 merged 1286/1416 = 0.9082
+（新增 5 行可测代码全被覆盖）；变更覆盖率 c=1.0（6/6）；审计 BLIND 13→11、
+VISION 52→54、SKIP 10；H=0.3445 healthy；台账 103 条 / 98 闭（本段 5 条全部当段关闭）。
+
+文档
+docs/准出判据.md +E95（646→700）；设计概要.md +§13V（1831→1994）；
+probe/lumen-moon/README.md +### M2-Y（1340→1452）；
+docs/规格卡-M2-Y-card.md +§6 回填（185→264）。
+验收图 assets/render/card_accept.png（六格 2600×1450）、canvas_live.png 重截（API 1.27.0、97 盒）。

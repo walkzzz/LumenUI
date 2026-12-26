@@ -92,6 +92,20 @@ pub struct Box {
   /// 绘制层拿它做**整屏级**的事（先铺遮罩再画自己）——见 E93：
   /// 铺哪里由 parent 链可达性决定，不许依赖盒表先序。
   mask : Bool
+  /// M2-Y：`Card` 的浮起高度（0..24），**只有 Card 有值，其余 kind 恒 `-1`**。
+  ///
+  /// 为什么缺省是 `-1` 而不是 `0`：`elevation: 0` 是**有意义的显式值**（「我要它贴平」），
+  /// 与「没写」必须可区分，所以哨兵必须落在合法域之外（**E89** 的正例；
+  /// 对比 `mask` 用 `false` 当缺省——它没有第三个语义，所以不需要哨兵）。
+  ///
+  /// 为什么这个字段必须进盒（而 M2-X 的 `Close` 动作**不**进盒）：`elevation` 是绘制层
+  /// 要读的东西，而 `nodes` 在绘制层不可见；`on_close` 是 `dispatch` 要读的东西，而
+  /// `dispatch` 手里本来就有 `nodes`。E86 的反面是「补字段必须先证明不补就做不到」——
+  /// 这里不补就做不到，那里补了只是冗余传播。
+  ///
+  /// 不改几何（E86）：`sizeof` 不读它，阴影画在盒外、不撑大盒也不推开兄弟。
+  /// 绘制层把它翻译成软阴影；两端机理不同，所以判据只判存在/单调/边界（**E95**）。
+  elev : Int
 }
 
 ///|
@@ -410,11 +424,25 @@ fn fit_of(node : Node) -> String {
 ///|
 /// M2-T：`Image.radius`（0..128）。**没写 → `-1`**：`0` 是合法值（直角），
 /// 拿 0 当哨兵会让「没写」与「要直角」不可区分（E89）。
+///
+/// M2-Y：`Card.radius` **复用同一个盒字段**。这不是「偷懒合并」——
+/// 圆角本来就是一个纯绘制属性、语义完全一致（半径多少），而用户侧拼写都是 `radius`。
+/// 合成两个字段只会让 `radius == -1` 要问「是哪个组件的 -1」。
 fn radius_of(node : Node) -> Int {
-  if node.kind != "Image" {
+  if node.kind != "Image" && node.kind != "Card" {
     return -1
   }
   int_field(node.fields, "radius", -1)
+}
+
+///|
+/// M2-Y：`Card.elevation`（0..24）。**没写 → `-1`**（E89：`0` 是合法值「贴平」）。
+/// 只在 `Card` 上生效，其余 kind 恒 `-1`——同 `mask` 只 Dialog 有的口径。
+fn elev_of(node : Node) -> Int {
+  if node.kind != "Card" {
+    return -1
+  }
+  int_field(node.fields, "elevation", -1)
 }
 
 ///|
@@ -904,6 +932,7 @@ fn emit(
     prog: prog_of(node),
     frac: frac_of(node),
     mask: mask_of(node),
+    elev: elev_of(node),
     src: str_field(node.fields, "src"),
     fit: fit_of(node),
     radius: radius_of(node),
@@ -1102,6 +1131,7 @@ fn emit(
           prog: 0,
           frac: 0,
           mask: false,
+          elev: -1,
         })
       }
     }
@@ -1229,6 +1259,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       b.frac.to_string() +
       ",\"mask\":" +
       (if b.mask { "true" } else { "false" }) +
+      ",\"elev\":" +
+      b.elev.to_string() +
       "}"
   }
   s + "]"
@@ -1402,6 +1434,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       prog: b.prog,
       frac: b.frac,
       mask: b.mask,
+      elev: b.elev,
     })
   }
   out
@@ -1453,6 +1486,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       prog: b.prog,
       frac: b.frac,
       mask: b.mask,
+      elev: b.elev,
     })
   }
   out
@@ -1509,6 +1543,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
     prog: b.prog,
     frac: b.frac,
       mask: b.mask,
+      elev: b.elev,
     })
   }
   out

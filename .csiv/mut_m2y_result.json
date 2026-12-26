@@ -1,0 +1,72 @@
+[
+ {
+  "name": "MUT-1",
+  "desc": "radius_of 不认 Card（radius 恒 -1）",
+  "result": "CAUGHT",
+  "target": "wbtest A142 / check_api 33d",
+  "red": "33d Card.radius 不对：-1/-1/-1; test:A151 Card.radius 穿过边界; test:A142 Card.radius 进盒"
+ },
+ {
+  "name": "MUT-2",
+  "desc": "elev_of 缺省填 0（哨兵塌陷）",
+  "result": "CAUGHT",
+  "target": "wbtest A144 / check_api 33b",
+  "red": "33b elev 三态不可分：0/0/12; test:A150 elev 穿过边界; test:A144 elev 三态可分"
+ },
+ {
+  "name": "MUT-3",
+  "desc": "elev_of 不判 kind（所有 kind 都吃）",
+  "result": "CAUGHT",
+  "target": "wbtest A149 / check_api 28f",
+  "red": "test:A153 非 Card 直喂 Node 也不吃 elevation; test:有失败行"
+ },
+ {
+  "name": "MUT-4",
+  "desc": "canvas 不设 shadowBlur（阴影没了）",
+  "result": "CAUGHT",
+  "target": "check_api 33g",
+  "red": "33g shadow 没按 elev 走：null/null"
+ },
+ {
+  "name": "MUT-5",
+  "desc": "canvas 的 shadowBlur 写成常数（不读 elev）",
+  "result": "CAUGHT",
+  "target": "check_api 33g（成对 elev=12/4）",
+  "red": "33g shadow 没按 elev 走：18/18"
+ },
+ {
+  "name": "MUT-6",
+  "desc": "Pillow 阴影不偏移（只模糊不往下）",
+  "result": "CAUGHT",
+  "target": "check_paint P56（存在性）/ P57（单调性）",
+  "red": "paint:M2-Y 阴影有方向：贴下边比贴上边暗（62136 vs 52881，比 1.18）"
+ },
+ {
+  "name": "MUT-7",
+  "desc": "Pillow 阴影画在盒之后（盖在卡上）",
+  "result": "CAUGHT",
+  "target": "check_paint P58（边界性：盒内必须仍是白）",
+  "red": "paint:M2-Y 阴影边界性：盒内像素不随 elev 变（(255, 255, 255) == (203, 205, 209) == (222, 223, 226)）"
+ },
+ {
+  "name": "MUT-8",
+  "desc": "elev 参与几何（盒 y 往上抬 elev）",
+  "result": "CAUGHT",
+  "target": "wbtest A146 / wbtest A147 / check_api 33c",
+  "red": "01_login: js 与 native 不一致（js 10 盒 / native 10 盒）; 02_product_list: js 与 native 不一致（js 9 盒 / native 9 盒）; 03_detail: js 与 native 不一致（js 10 盒 / native 10 盒）"
+ },
+ {
+  "name": "MUT-9",
+  "desc": "Pillow 的 card_radius 恒 12（不读 radius）",
+  "result": "CAUGHT",
+  "target": "check_paint P59 / P60",
+  "red": "paint:M2-Y 圆角存在性：radius=24 左上角是底色（(248, 250, 252)）/ radius=0 是盒内（(248, 250, 252)）; paint:M2-Y 圆角单调性：radius=24 吃掉的角像素比 0 多（131 > 131）"
+ },
+ {
+  "name": "MUT-10",
+  "desc": "Pillow 的阴影 alpha 写成常数（不读 elev）",
+  "result": "CAUGHT",
+  "target": "check_paint P57（单调性）",
+  "red": "paint:M2-Y 峰值不透明度随 elev 长（e24 31 > e4 31 * 1.8）"
+ }
+]

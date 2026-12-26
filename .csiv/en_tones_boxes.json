@@ -30,7 +30,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "r_dan",
@@ -60,7 +61,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "dan_on",
@@ -90,7 +92,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "dan_off",
@@ -120,7 +123,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "r_pri",
@@ -150,7 +154,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pri_on",
@@ -180,7 +185,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pri_off",
@@ -210,7 +216,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "cb_on",
@@ -240,7 +247,8 @@
    "on": true,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "cb_off",
@@ -270,7 +278,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "sw_on",
@@ -300,7 +309,8 @@
    "on": true,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "sw_off",
@@ -330,7 +340,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pg_0",
@@ -360,7 +371,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pg_40",
@@ -390,7 +402,8 @@
    "on": false,
    "prog": 400,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pg_100",
@@ -420,7 +433,8 @@
    "on": false,
    "prog": 1000,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pg_danger",
@@ -450,7 +464,8 @@
    "on": false,
    "prog": 400,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pg_warn",
@@ -480,7 +495,8 @@
    "on": false,
    "prog": 400,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pg_neutral",
@@ -510,7 +526,8 @@
    "on": false,
    "prog": 400,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "bd_def",
@@ -540,7 +557,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "bd_pri",
@@ -570,7 +588,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "sl_0",
@@ -600,7 +619,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "sl_50",
@@ -630,7 +650,8 @@
    "on": false,
    "prog": 0,
    "frac": 500,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "sl_100",
@@ -660,7 +681,8 @@
    "on": false,
    "prog": 0,
    "frac": 1000,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "sl_snap",
@@ -690,7 +712,8 @@
    "on": false,
    "prog": 0,
    "frac": 700,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "r_odd",
@@ -720,7 +743,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "pg_odd",
@@ -750,7 +774,8 @@
    "on": false,
    "prog": 250,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "lt_two",
@@ -780,7 +805,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "lt_one",
@@ -810,7 +836,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "tx_red",
@@ -840,7 +867,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "tx_plain",
@@ -870,7 +898,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "tx_bold",
@@ -900,7 +929,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "im_full",
@@ -930,7 +960,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "im_cont",
@@ -960,7 +991,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "im_sq0",
@@ -990,7 +1022,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   },
   {
    "id": "im_sq128",
@@ -1020,7 +1053,8 @@
    "on": false,
    "prog": 0,
    "frac": 0,
-   "mask": false
+   "mask": false,
+   "elev": -1
   }
  ]
 }

@@ -52,8 +52,26 @@
     switch (b.kind) {
       case 'Column': case 'Row': case 'Stack': case 'ScrollView':
         return;
-      case 'Card':
-        rr(ctx, x, y, w, h, 12 * S, WHITE, LINE); return;
+      case 'Card': {
+        // M2-Y：`radius` 复用盒字段（`-1` = 没写 = 12；`0` 是合法的直角，E89）；
+        // `elev` 是第 29 字段（`-1` = 没写 = 无阴影；`0` = 显式贴平，也是无阴影）。
+        // 阴影**画在盒外**，所以不撑大盒、不推开兄弟、不参与命中（规格卡 §3.4）。
+        // blur / offsetY / alpha 与契约第 44 条逐值相同；Pillow 侧机理不同（高斯模糊），
+        // 因此判据只判存在/单调/边界，不判等值（**E95**）。
+        const r0 = (typeof b.radius === 'number' && b.radius >= 0) ? b.radius : 12;
+        const e0 = (typeof b.elev === 'number' && b.elev > 0) ? b.elev : 0;
+        if (e0 > 0) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(15,23,42,' + Math.min(0.30, 0.06 + e0 * 0.010) + ')';
+          ctx.shadowBlur = e0 * 0.9 * S;
+          ctx.shadowOffsetY = e0 * 0.35 * S;
+          rr(ctx, x, y, w, h, r0 * S, WHITE, LINE);
+          ctx.restore();
+          return;
+        }
+        rr(ctx, x, y, w, h, r0 * S, WHITE, LINE);
+        return;
+      }
       case 'Dialog':
         rr(ctx, x, y, w, h, 16 * S, WHITE, LINE);
         ctx.lineWidth = 2 * S; ctx.stroke();

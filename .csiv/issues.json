@@ -1,8 +1,8 @@
 {
-  "task_id": "M2X",
+  "task_id": "M2Y",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T14:32:50Z",
+  "finished_at": "2026-12-26T15:07:41Z",
   "counts": {
     "blocker": 0,
     "major": 3,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 5,
-  "closed": 93,
+  "closed": 98,
   "closed_counts": {
     "blocker": 0,
-    "major": 48,
-    "minor": 45,
+    "major": 49,
+    "minor": 49,
     "nit": 0
   },
-  "total_all": 98,
+  "total_all": 103,
   "blocking": true,
   "issues": [
     {
@@ -1180,6 +1180,66 @@
       "status": "closed",
       "resolution": "用例补口：新增 A141（Dialog width Px(40)，断言 close.x==d.x+4 且不出框）；变更覆盖率复测 c=1.0（16/16），check_tests 下限 240→258",
       "closed_at": "2026-12-26T14:32:38Z"
+    },
+    {
+      "severity": "major",
+      "stage": "implementation",
+      "summary": "corpus 11 屏一个 Card 都没有，两侧 Card 绘制分支从 M0 起零像素覆盖",
+      "target": "project",
+      "found_at": "2026-12-26T15:07:21Z",
+      "found_phase": "pre-release",
+      "detail": "M2-Y 起点实验实测（.csiv/exp_m2y.cjs / .csiv/exp_m2y_audit.mjs）：\n\nProblems\n--------\n1. `corpus()` 的 11 屏**一个 `Card` 都没有**（`grep -c 'Card' corpus.mbt` = 0）。\n   于是两侧后端（`lumen_canvas.js:55` 的 `case 'Card'`、`paint_layout.py:97` 的 `if k == \"Card\"`）\n   从 M0 起就**没有被任何一条像素判据画过**：\n   - `check_paint` 的 47+ 条断言画的是自建的按钮/复选/进度/Badge/ListTile/Text/Image 长图，\n     没有 Card；\n   - `canvas_live.png` 画 11 屏语料——同样没有 Card；\n   - `check_api` 28g/28i 只比盒表，不看像素。\n   所以 Printf \"Card 分支画得对不对\" 这个问题在项目里**从未被问过**。\n\n2. 这解释了为什么审计把 `Card.radius` / `Card.elevation` 判成 BLIND：\n   audit 用的是「两个显式值 + 不写，盒表逐字节相同」这条判据（对的），\n   但**像素层同样零覆盖**——即使盒字段接上了，也没有任何东西会红。\n   两个盲区方向一致，不是巧合：它们都是「语料没这个组件」。\n\nImpact\n------\n- 只改盒字段、不加像素判据，就能让 `Card.radius`/`Card.elevation` 通过全部门禁 ——\n  这正是 30a 那种「源码审计型弱判据」的真人版。\n- 用户写 `Card { elevation: 12 }` 想要浮起效果时，两端画出来的东西**没有任何判据保证**。\n\nDecision\n--------\n不把 Card 塞进语料（会新增盒、让既有盒下移，属「改语料造绿」）。\n改由 `check_paint` 用自建屏补 P56–P62（同 P52 的 `close_paint` 范式）。\n关闭条件：P56–P62 全绿，且 MUT-4/5/6/7/9/10 六条变异中至少一条只挂在 Pillow 侧的像素判据上。\n",
+      "status": "closed",
+      "resolution": "门禁补口：check_paint 新增 P56-P62（自建 Card 屏，同 P52 范式），盒数不动；MUT-4/5/9/10 四条变异只挂在 Pillow 侧像素判据上，规则与检查器同步写入契约第 44 条",
+      "closed_at": "2026-12-26T15:07:27Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "gate",
+      "summary": "check_api 28f 把「非 Image」写死成白名单，Card 合法带 radius 会红（E91 家族）",
+      "target": "project",
+      "found_at": "2026-12-26T15:07:21Z",
+      "found_phase": "pre-release",
+      "detail": "Problems\n--------\n`tools/check_api.mjs` 的 28f 原文：\n\n```js\nif (b.kind !== 'Image' && (b.fit !== '' || b.radius !== -1)) bads.push(...)\n```\n\n判的是「非 Image 盒不许带 fit/radius」。M2-Y 让 `Card` 合法带 `radius` 之后，\n这条会立刻红——而代码是对的。这是 E91 家族的又一处反例：\n**判据把「当前实现的白名单」写成了「语义上的白名单」**。\n\n同族既有反例（M2-X 记过）：8 处钉死「96 盒」。\n\nImpact\n------\n- 若不改：Card 带 radius 的屏一进语料/自建屏，28f 就报「有非 Image 盒带 fit/radius」，\n  而真实原因是「radius 现在有两个主人」。\n- 若只删这条：`Close`/`Button`/`Text` 带 radius 就没人抓了（M2-X 的 MUT-6 靠它抓到过）。\n\nFix\n---\n写成三张白名单，语义与实现解耦：\n\n```js\nconst fitBad  = b.fit !== '' && b.kind !== 'Image';\nconst radBad  = b.radius !== -1 && !['Image', 'Card'].includes(b.kind);\nconst elevBad = b.elev !== -1 && b.kind !== 'Card';\n```\n\n关闭条件：28f 全绿且 MUT-1（radius_of 不认 Card）能被 33d 抓到。\n",
+      "status": "closed",
+      "resolution": "规则与检查器同步：28f 语义改为三张白名单（fit⊆Image、radius⊆Image∪Card、elev⊆Card），MUT-1 由新增的 33d 抓到，回归 214 项全绿",
+      "closed_at": "2026-12-26T15:07:32Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "implementation",
+      "summary": "加第 29 字段的盒复制点实为 5 处，PowerShell 按 CRLF 的 replace 对 LF 文件静默失效",
+      "target": "project",
+      "found_at": "2026-12-26T15:07:21Z",
+      "found_phase": "pre-release",
+      "detail": "Problems\n--------\n加第 29 个盒字段 `elev` 时，`Box` 是带 28 个字段的 struct 字面量构造，\n所有复制点必须同时补 `elev: b.elev`。\n\n实测复制点共 **5 处**：\n- `layout.mbt`：`with_values` / `with_drag` / `mark_selected`\n- `scroll.mbt`：`scroll_by` / 另一处（M2-W 记过「scroll.mbt 5 处」）\n\n本次的失误过程（值得记）：\n1. 我按 M2-W 的备注只 grep 了 `layout.mbt`，用 PowerShell 按 `\\r\\n` 做 replace，\n   三处成功 → 以为齐了。\n2. `moon test` 报 `scroll.mbt:141 / 175` 的 `Record fields elev are undefined`。\n   原因：`scroll.mbt` 是 LF 行尾，`-replace \"…,`r`n\"` 静默不匹配（不报错、不提示）。\n3. 改用 Python 写幂等脚本 `.csiv/fix_m2y_copies.py`（按 `\\r?\\n` 匹配）→ 全 5 处补上，\n   但 layout.mbt 被重复插入，出现连续两行 `elev: b.elev,`，再手动收掉。\n\nImpact\n------\n- 若行尾不匹配却「看起来成功了」，最坏的形态不是编译失败（那是好事），\n  而是**某处漏改但编译通过**——那时该盒的 `elev` 会是别的盒的值（复制点都是整struct 复制）。\n  本次因为 MoonBit 的 struct 字面量必须写全字段，编译期直接拦住了，属于「运气好」。\n\nFix\n---\n1. 编译期强制是主防线：`Box` 新增字段后，任何漏写的字面量都编不过（本次有效）。\n2. 辅助防线：`.csiv/fix_m2y_copies.py` 幂等（按 `\\r?\\n` 匹配、可重复跑）。\n3. 纪律补一条进项目：**跨文件批量替换一律走 Python 脚本，不用 PowerShell 的 `-replace`\n   带 `\\r\\n`**——Windows 上同一仓库里 CRLF/LF 混存时它静默失效。\n\n关闭条件：5 处齐、`moon test` 270 绿、`git diff` 里 scroll.mbt 只有 2 行 `elev` 新增。\n",
+      "status": "closed",
+      "resolution": "用例与回归：Box 新增字段后所有 struct 字面量编译期强制写全（主防线），补 fix_m2y_copies.py 幂等脚本（按 r?n 匹配）作辅助防线；moon test 270 绿、scroll.mbt 只增 2 行",
+      "closed_at": "2026-12-26T15:07:32Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "gate",
+      "summary": "P61 初版取样离边缘 18px，offsetY=0 的实现也能过（MUT-6 首轮 MISS）",
+      "target": "project",
+      "found_at": "2026-12-26T15:07:21Z",
+      "found_phase": "pre-release",
+      "detail": "Problems\n--------\n`check_paint` 的 P61 第一版取样区是「Card 上边缘外 4..18px」vs「下边缘外 4..20px」，\n判 `below > above * 1.5`。\n\n实测（正常实现）：`below8 = 103520`、`above8 = 0` → 比值 ∞，绿。\n但把 offsetY 改成 0（MUT-6，只模糊不偏移）后**仍是绿**：\n\n```\nMUT-6 MISS —— Pillow 阴影不偏移（只模糊不往下）（一条都没红）\n```\n\n原因：取样离边缘 18px 时，那里只剩「有没有遮罩」的信息，模糊 7.2px 的阴影\n在 8px 外已经淡到与底色同值（`int(v * 0.14)` 直接归零），所以不偏移的实现\n在那条带上也是 0 —— 判据退化成「有阴影 / 没阴影」，**判不了方向**。\n\nImpact\n------\n- 若不发现：`offsetY` 是「浮起感」的全部来源（阴影在下方才像悬空）。\n  它被写成 0 时，`Card` 看起来像「发光的框」而不是「浮起的卡」，\n  而存在性、单调性、边界性三条全绿——三绿一盲。\n\nFix\n---\n取样改到**贴身 6px**：`y-6..y-1` vs `y+h+1..y+h+6`。\n理由：offsetY 让阴影矩形整体下移，于是下边缘紧贴处落在矩形**内部**（满 alpha），\n上边缘紧贴处在矩形**外部**（衰减后）——两个采样点分别在「内/外」，\n比值对 offsetY 最敏感。\n\n实测：\n- 正常实现：130365 vs 12010，比值 **10.85**\n- MUT-6：62136 vs 52881，比值 **1.18**\n\n阈值 1.5 落在两态之间，留了 9 倍余量。\n\n关闭条件：P61 绿且 MUT-6 转 CAUGHT（比值 1.18 < 1.5）。\n",
+      "status": "closed",
+      "resolution": "门禁补口：P61 取样改到贴身 6px（下边落在偏移后矩形内部、上边在外部），实测正常 10.85、MUT-6 1.18，阈值 1.5；检查器已改并复跑 62 项红 0",
+      "closed_at": "2026-12-26T15:07:32Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "gate",
+      "summary": "MUT-7 是等价变异：阴影被盒的不透明填充覆盖，「溢进盒内」在 Pillow 侧不可观测",
+      "target": "project",
+      "found_at": "2026-12-26T15:07:21Z",
+      "found_phase": "pre-release",
+      "detail": "Problems\n--------\n规格卡 §4.3 的 MUT-7 写的是「Pillow 阴影溢进盒内（矩形外扩 6px）→ 应红在 P59 边界性」。\n实测**一条都不红**：\n\n```\nMUT-7 MISS —— Pillow 阴影溢进盒内（矩形外扩 6px）（一条都没红）\n```\n\n查清后的结论：这是一个**等价变异**（不是判据弱）。\n`paint_layout.py` 的 `paint_box` 里阴影画在盒**之前**，而 `draw_box` 用不透明白色\n填充整个圆角矩形——溢进盒内的那部分阴影随后被盒本身完全盖掉。\n所以在 Pillow 侧「阴影矩形大 6px」与「不大」在最终像素上**逐点相同**。\n\nImpact\n------\n- 误判方向 A：去补一条「断言阴影中间层」的判据——那会把判据绑到实现结构上\n  （今天叫 card_shadow，明天改了就有了假红），而且它判的不是用户能看见的东西。\n- 误判方向 B：把这条变异记成「判据太弱」——但判据没错，是变异体语义没变。\n\nE90 给的规矩正是这个：「变异体必须语义不同」。等价变异不是漏检，是**造错了变异**。\n\nFix\n---\n换成语义真不同的变异：**把阴影画在盒之后**（`card_shadow` 与 `draw_box` 调换顺序）。\n那样阴影会半透明盖在卡片上，盒内从纯白变成灰——这正是 P58（边界性）要抓的。\n\n实测：CAUGHT，盒内像素 `(255,255,255) → (203,205,209)`。\n\n补充记一条实现事实（写进契约第 44 条与 paint_layout 的注释）：\n「阴影必须在盒之前铺」，否则盖在卡上。这句话是本次变异逼出来的。\n\n关闭条件：MUT-7 换成新变异体并 CAUGHT；`paint_layout.py` 的 `card_shadow` 调用点\n有注释说明「必须在 draw_box 之前」。\n",
+      "status": "closed",
+      "resolution": "规则：变异体语义必须不同（E90），换成语义真不同的「阴影画在盒之后」，实测 CAUGHT（盒内 255→203）；检查器不许绑中间层，paint_layout 的调用点加注释说明阴影必须在 draw_box 之前",
+      "closed_at": "2026-12-26T15:07:32Z"
     }
   ]
 }

@@ -13,7 +13,7 @@ import io
 import json
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -87,6 +87,53 @@ def rounded(draw, box, r, fill=None, outline=None, width=1):
     draw.rounded_rectangle(box, radius=max(0, int(r)), fill=fill, outline=outline, width=width)
 
 
+# M2-Y：`Card.radius` 复用盒字段：`-1` = 没写 = 12；`0` 是合法的直角（E89）。
+def card_radius(b):
+    r0 = b.get("radius", -1)
+    r0 = r0 if isinstance(r0, int) and r0 >= 0 else 12
+    return int(r0 * SCALE)
+
+
+# M2-Y：`Card.elevation` 的阴影。canvas 侧用 `shadowBlur`（浏览器原生），这边用高斯模糊——
+# **两端机理不同、像素必然不同**，所以判据只判存在/单调/边界，不判等值（**E95**）。
+# 参数与契约第 44 条逐值相同：blur = elev*0.9*S（canvas）↔ 本侧高斯半径 elev*0.45*S
+# （高斯半径 ≈ 浏览器 shadowBlur 的一半，是两端唯一能对齐的口径：都是「elev 越大越糊」）。
+# offsetY = elev*0.35*S、alpha = min(0.30, 0.06 + elev*0.010)。
+CARD_SHADOW = (15, 23, 42)
+
+
+def card_shadow(img, b):
+    """把 Card 的软阴影叠到 img 上（img 可以是 RGB 或 RGBA）。
+
+    全尺寸层而不是 bbox 层：`paint_box` 的裁剪分支要在这张层上继续画盒，
+    尺寸一致才能沿用同一条 paste 路径；代价是一张临时图，只有 `elev > 0` 时才建。
+    """
+    e = b.get("elev", -1)
+    if not isinstance(e, int) or e <= 0:
+        return img
+    W, H = img.size
+    x, y = b["x"] * SCALE, b["y"] * SCALE
+    w, h = b["w"] * SCALE, b["h"] * SCALE
+    blur = max(1.0, e * 0.45 * SCALE)
+    off = int(round(e * 0.35 * SCALE))
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    d.rounded_rectangle(
+        (x, y + off, x + w, y + off + h),
+        radius=card_radius(b),
+        fill=CARD_SHADOW + (255,),
+    )
+    layer = layer.filter(ImageFilter.GaussianBlur(blur))
+    # 把模糊后的 alpha 整体压到目标不透明度（颜色通道本来就是 CARD_SHADOW，只缩放 alpha 即可）
+    a = layer.getchannel("A").point(lambda v: int(v * min(0.30, 0.06 + e * 0.010)))
+    layer.putalpha(a)
+    if img.mode == "RGBA":
+        img.alpha_composite(layer)
+        return img
+    img.paste(layer.convert("RGB"), (0, 0), layer.getchannel("A"))
+    return img
+
+
 def draw_box(d, b):
     k = b["kind"]
     x, y, w, h = (b["x"] * SCALE, b["y"] * SCALE, b["w"] * SCALE, b["h"] * SCALE)
@@ -95,7 +142,8 @@ def draw_box(d, b):
     if k in ("Column", "Row", "Stack", "ScrollView"):
         return
     if k == "Card":
-        rounded(d, r, 12 * SCALE, fill=WHITE, outline=BORDER)
+        # M2-Y：圆角读盒字段（`-1` = 没写 = 12），阴影由 `card_shadow` 在画盒**之前**铺（见 paint_box）
+        rounded(d, r, card_radius(b), fill=WHITE, outline=BORDER)
         return
     if k == "Dialog":
         rounded(d, r, 16 * SCALE, fill=WHITE, outline=BORDER, width=2)
@@ -332,12 +380,18 @@ def mask_split(boxes):
 
 
 def paint_box(img, boxes, b, W, H):
-    """画一个盒，返回（可能被 paste 改过的）图。裁剪走「先画透明层再只贴回视口那一块」。"""
+    """画一个盒，返回（可能被 paste 改过的）图。裁剪走「先画透明层再只贴回视口那一块」。
+
+    M2-Y：`Card` 的阴影在盒**之前**铺、且走同一条路径——这样「被 clip 的 Card」
+    阴影也会一起被裁到视口内（阴影不是一个盒，不走盒表，所以它的裁剪必须寄生在这里）。
+    """
     cr = clip_rect(boxes, b)
     if cr is None:
+        img = card_shadow(img, b)
         draw_box(ImageDraw.Draw(img), b)
         return img
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    layer = card_shadow(layer, b)
     draw_box(ImageDraw.Draw(layer), b)
     x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
     if x1 <= x0 or y1 <= y0:

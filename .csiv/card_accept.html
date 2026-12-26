@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-Y Card.radius / Card.elevation 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1240px; }
+  #grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-Y · <code>Card.radius</code> 读声明值、<code>Card.elevation</code> 真的画出一团软阴影</h1>
+<p class="sub">六格对照。第 1 格不写两个字段（默认 12 圆角、无阴影）；第 2 格 <code>elevation: 8</code>；第 3 格 <code>elevation: 24</code>（越高越糊、越深、越往下）；第 4 格 <code>radius: 0</code>（直角，是合法值不是「没写」）；第 5 格 <code>radius: 24</code>（大圆角）；第 6 格一列三张卡（0 / 8 / 16）同屏——阴影不撑大盒、不推开兄弟，三张卡的矩形间距与不写时逐像素相同。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const mk = (elev, rad) => {
+    const extra = [];
+    if (elev !== null) extra.push('elevation: ' + elev);
+    if (rad !== null) extra.push('radius: ' + rad);
+    const tail = extra.length ? ', ' + extra.join(', ') : '';
+    return [
+      'Column { id: "root", padding: 28, spacing: 0, width: Px(300) }',
+      'Card { id: "k", parent_id: "root", title: "订单 #1042"' + tail + ' }',
+      'Text { id: "b", parent_id: "k", text: "手冲咖啡壶 500ml", size: 13 }',
+    ].join('\n');
+  };
+
+  const cases = [
+    ['① 不写 — 12 圆角、无阴影', mk(null, null)],
+    ['② elevation: 8', mk(8, null)],
+    ['③ elevation: 24', mk(24, null)],
+    ['④ radius: 0 — 直角', mk(null, 0)],
+    ['⑤ radius: 24', mk(null, 24)],
+    ['⑥ 三张卡 0/8/16 同屏（间距不变）',
+      [
+        'Column { id: "root", padding: 24, spacing: 0, width: Px(300) }',
+        'Card { id: "k0", parent_id: "root", title: "elev 0", elevation: 0 }',
+        'Card { id: "k8", parent_id: "root", title: "elev 8", elevation: 8 }',
+        'Card { id: "k16", parent_id: "root", title: "elev 16", elevation: 16 }',
+      ].join('\n')],
+  ];
+
+  const screens = [];
+  let boxes = 0, rejected = 0, withElev = 0;
+  const rows = [];
+  for (const [name, src] of cases) {
+    const d = JSON.parse(window.lumen_render(src));
+    boxes += d.boxes.length;
+    rejected += d.rejected;
+    d.boxes.forEach((b) => { if (b.kind === 'Card' && b.elev !== -1) withElev += 1; });
+    screens.push({ screen: name, boxes: d.boxes });
+    const cards = d.boxes.filter((b) => b.kind === 'Card');
+    rows.push(name + ' → ' + cards.map((c) =>
+      c.id + ' r=' + c.radius + ' elev=' + c.elev + ' @(' + c.x + ',' + c.y + ')').join(' | '));
+  }
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  // 第 6 格的间距证据：与「三张都不写 elevation」的盒表逐坐标比
+  const flat = JSON.parse(window.lumen_render([
+    'Column { id: "root", padding: 24, spacing: 0, width: Px(300) }',
+    'Card { id: "k0", parent_id: "root", title: "elev 0" }',
+    'Card { id: "k8", parent_id: "root", title: "elev 8" }',
+    'Card { id: "k16", parent_id: "root", title: "elev 16" }',
+  ].join('\n')));
+  const raised = JSON.parse(window.lumen_render(cases[5][1]));
+  const geo = (o) => o.boxes.map((b) => [b.id, b.x, b.y, b.w, b.h].join(',')).join(';');
+  const sameGeo = geo(flat) === geo(raised);
+
+  const lines = [];
+  lines.push('屏数 ' + screens.length + ' · 盒合计 ' + boxes + ' · 拒绝 ' + rejected
+    + ' · 带 elev 的 Card ' + withElev + ' · API ' + window.lumen_version());
+  lines.push('E86：第 6 格 elevation 0/8/16 与全不写时，' + raised.boxes.length + ' 个盒的 (x,y,w,h) '
+    + (sameGeo ? '逐项相同' : '有差异（错）') + ' —— 阴影不参与布局。');
+  lines.push('E89：radius 的 -1 与 0 是两件事（-1 没写=12，0=直角）；elevation 的 -1 与 0 也是（-1 没写=无阴影，0=显式贴平）。');
+  lines.push('E95：两端机理不同（canvas shadowBlur vs Pillow 高斯模糊），判据只判存在/单调/边界，不判等值。');
+  lines.push('');
+  lines.push(...rows);
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

@@ -433,6 +433,163 @@ def main():
          "cdlg" not in gone_ids and before != after),
     ]
 
+    # ===== M2-Y：`Card.radius` 与 `Card.elevation`（P56–P60）=====
+    # 为什么必须单独一张图：11 屏语料里**一个 Card 都没有**（实测），于是两侧的 `Card` 分支
+    # 从 M0 起就没被任何一条像素判据画过；把 Card 硬塞进语料会新增盒并让既有盒下移，
+    # 那是「改语料造绿」。这里用自建屏（同 P52 范式），盒数不动。
+    #
+    # E95 的落地：canvas 用 `shadowBlur`、Pillow 用高斯模糊，**同一 elev 的两端像素必然不同**，
+    # 所以这里一条「两端等值」都不写，只写三个方向：
+    #   ① 存在性（elev>0 有暗、elev=0 一个都没有）
+    #   ② 单调性（elev 大 → 暗度积分大，允许非严格）
+    #   ③ 边界性（盒内部像素不随 elev 变、阴影不溢进盒内）
+    CARD_SRC = lambda elev, radius: "\n".join([
+        'Column { id: "kroot", padding: 24, spacing: 0, width: 420, height: 340 }',
+        f'Card {{ id: "kcard", parent_id: "kroot", title: "订单", elevation: {elev}, radius: {radius} }}',
+        'Text { id: "kbody", parent_id: "kcard", text: "内容" }',
+    ])
+
+    def card_paint(tag, elev, radius):
+        bj3 = CSIV / f"card_boxes_{tag}.json"
+        png3 = CSIV / f"card_paint_{tag}.png"
+        runner4 = CSIV / f"_card_boxes_{tag}.cjs"
+        runner4.write_text(
+            "const fs = require('fs');\n"
+            "const code = fs.readFileSync('assets/render/lumen_api.js','utf8');\n"
+            "const api = new Function(code + '; return {lumen_render};')();\n"
+            f"const SRC = {json.dumps(CARD_SRC(elev, radius))};\n"
+            "const r = JSON.parse(api.lumen_render(SRC));\n"
+            f"fs.writeFileSync({json.dumps(str(bj3).replace(chr(92), '/'))},\n"
+            "  JSON.stringify({screen:'M2-Y card', nodes:r.boxes.length, boxes:r.boxes}, null, 1));\n",
+            encoding="utf-8")
+        rr4 = subprocess.run(["node", str(runner4.relative_to(ROOT))], cwd=str(ROOT),
+                             capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if rr4.returncode != 0:
+            raise RuntimeError(f"取盒表失败({tag})：{(rr4.stderr or '')[-200:]}")
+        d3 = json.loads(bj3.read_text(encoding="utf-8"))
+        pp3 = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj3), "-o", str(png3)],
+                             cwd=str(ROOT), capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
+        if pp3.returncode != 0:
+            raise RuntimeError(f"Pillow 画布失败({tag})：{(pp3.stderr or pp3.stdout)[-300:]}")
+        return Image.open(png3).convert("RGB"), d3
+
+    im_k8, doc_k8 = card_paint("e8r12", 8, 12)
+    im_k0, doc_k0 = card_paint("e0r12", 0, 12)
+    im_k16, doc_k16 = card_paint("e16r12", 16, 12)
+    im_k4, doc_k4 = card_paint("e4r12", 4, 12)
+    im_k24, doc_k24 = card_paint("e24r12", 24, 12)
+    kbox = {b["id"]: b for b in doc_k8["boxes"]}.get("kcard")
+
+    def dark_sum(im, x0, x1, y0, y1):
+        """区域内的「暗度积分」：以 PAGE 为基准的灰度差之和。
+        为什么用积分而不是单点：高斯模糊的分布形状两端不同，单点取值会被
+        「恰好落在零点」骗过去；积分对分布形状不敏感、只对总量敏感——正好是 E95 允许的判法。"""
+        base = (248 + 250 + 252) / 3.0
+        s = 0.0
+        for yy in range(y0, y1):
+            for xx in range(x0, x1):
+                p = im.getpixel((xx, yy))
+                s += max(0.0, base - (p[0] + p[1] + p[2]) / 3.0)
+        return s
+
+    # 阴影带：Card 下边缘往下 4..20 个设备像素、横向内缩 8 避开圆角
+    if kbox:
+        bx0 = (kbox["x"] + 8) * 2
+        bx1 = (kbox["x"] + kbox["w"] - 8) * 2
+        by0 = (kbox["y"] + kbox["h"]) * 2 + 4
+        by1 = (kbox["y"] + kbox["h"]) * 2 + 20
+        below8 = dark_sum(im_k8, bx0, bx1, by0, by1)
+        below0 = dark_sum(im_k0, bx0, bx1, by0, by1)
+        below16 = dark_sum(im_k16, bx0, bx1, by0, by1)
+        # 盒内部：避开标题带（前 40）与文字行，取右下角一块空白
+        ix0 = (kbox["x"] + kbox["w"] - 30) * 2
+        ix1 = (kbox["x"] + kbox["w"] - 6) * 2
+        iy0 = (kbox["y"] + kbox["h"] - 30) * 2
+        iy1 = (kbox["y"] + kbox["h"] - 6) * 2
+        inner8 = im_k8.getpixel(((ix0 + ix1) // 2, (iy0 + iy1) // 2))
+        inner0 = im_k0.getpixel(((ix0 + ix1) // 2, (iy0 + iy1) // 2))
+        inner16 = im_k16.getpixel(((ix0 + ix1) // 2, (iy0 + iy1) // 2))
+    else:
+        below8 = below0 = below16 = 0.0
+        inner8 = inner0 = inner16 = (0, 0, 0)
+
+    # 圆角：radius 24 vs 0，左上角内 3px 处——24 时在圆外（PAGE），0 时在盒内（白/边线）
+    im_kr0, doc_kr0 = card_paint("e0r0", 0, 0)
+    im_kr24, doc_kr24 = card_paint("e0r24", 0, 24)
+    kr = {b["id"]: b for b in doc_kr24["boxes"]}.get("kcard")
+    if kr:
+        corner_x = (kr["x"] + 3) * 2
+        corner_y = (kr["y"] + 3) * 2
+        px_r24 = im_kr24.getpixel((corner_x, corner_y))
+        px_r0 = im_kr0.getpixel((corner_x, corner_y))
+        # 被圆角「吃掉」的像素数：整块左上 40×40 里等于 PAGE 的数量
+        def eaten(im):
+            base = (248, 250, 252)
+            n2 = 0
+            for yy in range(kr["y"] * 2, (kr["y"] + 40) * 2):
+                for xx in range(kr["x"] * 2, (kr["x"] + 40) * 2):
+                    if im.getpixel((xx, yy)) == base:
+                        n2 += 1
+            return n2
+        eat24, eat0 = eaten(im_kr24), eaten(im_kr0)
+    else:
+        px_r24 = px_r0 = (0, 0, 0)
+        eat24 = eat0 = 0
+
+    # P61 取样：紧贴盒的上下各 6px（**贴着边缘**才看得出 offset，离远了只剩「有没有遮罩」）
+    if kbox:
+        ux0 = (kbox["x"] + 8) * 2
+        ux1 = (kbox["x"] + kbox["w"] - 8) * 2
+        uy0 = max(0, (kbox["y"] - 6) * 2)
+        uy1 = max(1, kbox["y"] * 2 - 1)
+        above8 = dark_sum(im_k8, ux0, ux1, uy0, uy1)
+        _by0 = (kbox["y"] + kbox["h"]) * 2 + 1
+        _by1 = (kbox["y"] + kbox["h"] + 6) * 2
+        below_near = dark_sum(im_k8, ux0, ux1, _by0, _by1)
+        # P62 峰值不透明度：只看**盒外**（上下各 40px 的带），否则会取到标题文字的墨
+        def peak(im):
+            base = (248 + 250 + 252) / 3.0
+            best = 0.0
+            x_lo = max(0, (kbox["x"] - 40) * 2)
+            x_hi = min(im.size[0], (kbox["x"] + kbox["w"] + 40) * 2)
+            bands = [
+                (max(0, (kbox["y"] - 40) * 2), max(1, kbox["y"] * 2 - 1)),
+                (min(im.size[1] - 1, (kbox["y"] + kbox["h"]) * 2 + 1),
+                 min(im.size[1], (kbox["y"] + kbox["h"] + 40) * 2)),
+            ]
+            for y_lo, y_hi in bands:
+                for yy in range(y_lo, y_hi, 2):
+                    for xx in range(x_lo, x_hi, 2):
+                        p = im.getpixel((xx, yy))
+                        best = max(best, base - (p[0] + p[1] + p[2]) / 3.0)
+            return best
+        peak24, peak4 = peak(im_k24), peak(im_k4)
+    else:
+        above8 = 0.0
+        peak24 = peak4 = 0.0
+
+    checks += [
+        (f"M2-Y 阴影存在性：elev=8 盒下有暗（{below8:.0f}）/ elev=0 一个都没有（{below0:.0f}）",
+         below8 > 200 and below0 == 0),
+        (f"M2-Y 阴影单调性：elev=16 比 elev=8 更暗（{below16:.0f} > {below8:.0f}）",
+         below16 > below8),
+        (f"M2-Y 阴影边界性：盒内像素不随 elev 变（{inner0} == {inner16} == {inner8}）",
+         inner0 == inner16 == inner8 == (255, 255, 255)),
+        (f"M2-Y 圆角存在性：radius=24 左上角是底色（{px_r24}）/ radius=0 是盒内（{px_r0}）",
+         px_r24 == (248, 250, 252) and px_r0 != (248, 250, 252)),
+        (f"M2-Y 圆角单调性：radius=24 吃掉的角像素比 0 多（{eat24} > {eat0}）", eat24 > eat0),
+        # P61：判「偏移」而不是「有暗」——没有 offsetY 时上下紧贴处对称，这条会红。
+        # 取样必须在**贴着边缘**的 6px 内：离远（比如 18px）时只剩「有没有遮罩」，
+        # 不偏移的实现也能过（实测 MUT-6 就是这么过一次的）。
+        (f"M2-Y 阴影有方向：贴下边比贴上边暗（{below_near:.0f} vs {above8:.0f}，比 {below_near / max(1.0, above8):.2f}）",
+         below_near > above8 * 1.5),
+        # P62：判「峰值不透明度随 elev 长」——MUT-10 把 alpha 写成常数时，
+        # 下方的暗度积分仍随 blur 变大而单调（这就是 P57 抓不到它的原因），但峰值会卡住不动。
+        (f"M2-Y 峰值不透明度随 elev 长（e24 {peak24:.0f} > e4 {peak4:.0f} * 1.8）",
+         peak24 > peak4 * 1.8),
+    ]
+
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {n}")

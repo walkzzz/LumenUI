@@ -3,7 +3,7 @@
 (function () {
   const S = 2;
   const INK = '#111827', MUTED = '#e5e7eb', LINE = '#cbd5e1',
-        PRIMARY = '#2563eb', WHITE = '#ffffff';
+        PRIMARY = '#2563eb', WHITE = '#ffffff', SEL = '#4f46e5';
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   function rr(ctx, x, y, w, h, r, fill, stroke) {
@@ -28,7 +28,7 @@
     ctx.fillText(str, x, y);
   }
 
-  function drawBox(ctx, b) {
+  function drawKind(ctx, b) {
     const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S;
     const label = b.label || '';
     switch (b.kind) {
@@ -95,6 +95,28 @@
     }
   }
 
+  // M2-A 选中态：只加装饰，不动几何（几何唯一来源仍是布局核）。
+  // 必须跟 drawKind 分开——各个 case 里都 return，写在同一个函数末尾会永远执行不到
+  // （第一版就是这样：图案没变，截图里根本看不出选中）。
+  function drawSel(ctx, b) {
+    if (!b.sel) return;
+    const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S;
+    ctx.save();
+    ctx.strokeStyle = SEL;
+    ctx.lineWidth = 3 * S;
+    ctx.beginPath();
+    ctx.roundRect(x + S, y + S, w - 2 * S, h - 2 * S, 8 * S);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = SEL;
+    ctx.fillRect(x + 8 * S, y + h - 4 * S, Math.max(0, w - 16 * S), 4 * S);
+  }
+
+  function drawBox(ctx, b) {
+    drawKind(ctx, b);
+    drawSel(ctx, b);
+  }
+
   function figure(doc) {
     const boxes = doc.boxes;
     const W = Math.max(...boxes.map(b => b.x + b.w), 1);
@@ -149,3 +171,5 @@
 
   window.LumenCanvas = { mount, drawBox, bench };
 })();
+
+

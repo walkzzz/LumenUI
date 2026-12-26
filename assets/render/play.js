@@ -36,10 +36,16 @@
   }
 
   function render() {
-    state = '';
     const t0 = performance.now();
     const r = JSON.parse(window.lumen_render(ta.value));
-    paint(r, performance.now() - t0);
+    // render 不带状态，所以这里按「当前 state」再过一次 dispatch（点屏外=只取几何），
+    // 保证「重画」后选中态和隐藏态都没丢——否则一按运行界面就跳回默认形态。
+    const d = state ? JSON.parse(window.lumen_dispatch(ta.value, state, -9, -9)) : null;
+    if (d) {
+      paint({ version: r.version, mounted: r.mounted, rejected: r.rejected, deferred: r.deferred, diags: r.diags, boxes: d.boxes }, performance.now() - t0);
+    } else {
+      paint(r, performance.now() - t0);
+    }
   }
 
   function tap(x, y) {
@@ -70,6 +76,9 @@
   function show(i) {
     idx = (i + corpus.length) % corpus.length;
     ta.value = corpus[idx].source;
+    // 演示用的初始状态由宿主给：库里不写死「哪个标签默认亮」。
+    // 09_tabs 如果不给初始状态，三个面板会同时出现（那是如实反映空状态，不是 bug）。
+    state = corpus[idx].name === '09_tabs' ? 'hidden=panel_b,panel_c;selected=tab_a' : '';
     render();
   }
 
@@ -83,7 +92,13 @@
   show(hit >= 0 ? hit : 0);
 
   // play.html?tap=236,83 用脚本复现一次点击（无头截图也留得下证据）
-  const q = new URLSearchParams(location.search).get('tap');
+  const params = new URLSearchParams(location.search);
+  const qs = params.get('state');
+  if (qs) {
+    state = decodeURIComponent(qs);
+    render();
+  }
+  const q = params.get('tap');
   if (q) {
     const [x, y] = q.split(',').map(Number);
     tap(x, y);

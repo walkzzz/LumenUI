@@ -18,6 +18,8 @@ pub struct Box {
   label : String
   src : String
   size : Int
+  /// M2-A 选中态：几何与布局无关，所以不在 emit 里判，由 mark_selected 事后标。
+  sel : Bool
 }
 
 ///|
@@ -399,6 +401,7 @@ fn emit(
     label: label_of(node.fields),
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
+    sel: false,
   })
   if is_container(node.kind) {
     let pad = pad_of(node.kind, node.fields)
@@ -575,6 +578,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       esc(b.src) +
       "\",\"size\":" +
       b.size.to_string() +
+      ",\"sel\":" +
+      (if b.sel { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -652,3 +657,34 @@ pub fn hit_path(boxes : Array[Box], x : Int, y : Int) -> Array[String] {
 
 
 
+
+
+///|
+/// M2-A：把选中态标到盒上。布局是纯几何，选中是视图属性，
+/// 混进 emit 会让每一层递归都多背一个参数；事后一遍过更简单，也不会算出不同几何。
+pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box] {
+  let out : Array[Box] = []
+  for b in boxes {
+    let mut hit = false
+    for s in selected {
+      if s == b.id {
+        hit = true
+      }
+    }
+    out.push({
+      id: b.id,
+      kind: b.kind,
+      parent: b.parent,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      depth: b.depth,
+      label: b.label,
+      src: b.src,
+      size: b.size,
+      sel: hit,
+    })
+  }
+  out
+}

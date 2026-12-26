@@ -23,6 +23,8 @@ INK = (17, 24, 39)
 MUTED = (229, 231, 235)
 BORDER = (209, 213, 219)
 PRIMARY = (37, 99, 235)
+SEL = (79, 70, 229)
+SEL_BG = (238, 238, 253)
 WHITE = (255, 255, 255)
 SCALE = 2  # 2x 超采样，便于看字
 
@@ -119,6 +121,17 @@ def draw_box(d, b):
     rounded(d, r, 6 * SCALE, fill=MUTED)
 
 
+def draw_sel(d, b):
+    """M2-A 选中态：淡底 + 强调描边 + 底部粗线。只加装饰，不动几何。"""
+    if not b.get("sel"):
+        return
+    x, y, w, h = (b["x"] * SCALE, b["y"] * SCALE, b["w"] * SCALE, b["h"] * SCALE)
+    r = (x, y, x + w, y + h)
+    # 不铺底：铺底会把已经画好的文字盖掉（第一版就是这个问题，肉眼一看标签没了）
+    d.rounded_rectangle(r, radius=8 * SCALE, outline=SEL, width=3 * SCALE)
+    d.rectangle((x + 8 * SCALE, y + h - 4 * SCALE, x + w - 8 * SCALE, y + h), fill=SEL)
+
+
 def render(doc):
     boxes = doc["boxes"]
     W = max((b["x"] + b["w"] for b in boxes), default=0)
@@ -129,6 +142,9 @@ def render(doc):
     d = ImageDraw.Draw(img)
     for b in boxes:
         draw_box(d, b)
+    # 选中态最后画，否则会被后画的兄弟盖掉（同 depth 取后画的在上，和命中口径一致）
+    for b in boxes:
+        draw_sel(d, b)
     return img
 
 
@@ -204,3 +220,5 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
+
+

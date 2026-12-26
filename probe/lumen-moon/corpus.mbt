@@ -81,6 +81,26 @@ pub fn corpus() -> Array[(String, Array[String])] {
       "Text { id: \"s3\", parent_id: \"stats\", text: \"获赞 1.2k\", size: 14 }",
       "ListTile { id: \"edit\", parent_id: \"root\", title: \"编辑资料\", trailing: \">\", on_tap: \"edit_profile\" }",
     ]),
+    // M2-A：标签栏。一个动作串里同时做「选中 + 换面板」，原子执行。
+    // 面板必须各自装在一个容器里：只隐藏标题文本的话，列表行还留在屏幕上
+    // （第一版就是平的，画出来底部两行不消失——子树隐藏才真的换页）。
+    ("09_tabs", [
+      "Column { id: \"root\", spacing: 0, padding: 12 }",
+      "Row { id: \"tabs\", parent_id: \"root\", spacing: 0, padding: 0 }",
+      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }",
+      "Button { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", variant: Ghost, on_tap: \"select:tab_b;show:panel_b;hide:panel_a;hide:panel_c\" }",
+      "Button { id: \"tab_c\", parent_id: \"tabs\", label: \"已取消\", variant: Ghost, on_tap: \"select:tab_c;show:panel_c;hide:panel_a;hide:panel_b\" }",
+      "Column { id: \"panel_a\", parent_id: \"root\", spacing: 0 }",
+      "Text { id: \"pa_a\", parent_id: \"panel_a\", text: \"全部订单 12 笔\", size: 14 }",
+      "ListTile { id: \"a1\", parent_id: \"panel_a\", title: \"订单 #20261225\", subtitle: \"¥ 189\", trailing: \">\" }",
+      "ListTile { id: \"a2\", parent_id: \"panel_a\", title: \"订单 #20261224\", subtitle: \"¥ 69\", trailing: \">\" }",
+      "Column { id: \"panel_b\", parent_id: \"root\", spacing: 0 }",
+      "Text { id: \"pa_b\", parent_id: \"panel_b\", text: \"已支付 9 笔\", size: 14 }",
+      "ListTile { id: \"b1\", parent_id: \"panel_b\", title: \"订单 #20261225\", subtitle: \"¥ 189\", trailing: \">\" }",
+      "Column { id: \"panel_c\", parent_id: \"root\", spacing: 0 }",
+      "Text { id: \"pa_c\", parent_id: \"panel_c\", text: \"已取消 3 笔\", size: 14 }",
+      "ListTile { id: \"c1\", parent_id: \"panel_c\", title: \"订单 #20261220\", subtitle: \"¥ 69\", trailing: \">\" }",
+    ]),
   ]
 }
 
@@ -101,4 +121,7 @@ pub fn isolation() -> Array[String] {
     "Text { id: \"t10\", parent_id: \"r1\", text: \"收尾\" }",
   ]
 }
+
+
+
 

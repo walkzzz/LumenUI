@@ -11,7 +11,7 @@
 ///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,state,boxes:[...]}（M1-D）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
-const API_VERSION : String = "1.3.0"
+const API_VERSION : String = "1.4.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -149,5 +149,6 @@ pub fn lumen_corpus() -> String {
   }
   out + "]"
 }
+
 
 

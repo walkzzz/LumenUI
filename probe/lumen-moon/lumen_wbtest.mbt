@@ -97,7 +97,7 @@ test "T08 size 越界必须被拒（E1b）" {
 }
 
 ///|
-test "T09 63 行语料失败行 <= 3（P1 ≥ 95%）" {
+test "T09 78 行语料失败行 <= 3（P1 ≥ 95%）" {
   let files = corpus()
   let mut total = 0
   let mut bad = 0
@@ -112,7 +112,8 @@ test "T09 63 行语料失败行 <= 3（P1 ≥ 95%）" {
     // 每屏至少要挂上 root 之后的第一个子节点
     assert_true(res.mounted > 0)
   }
-  assert_eq(total, 63)
+  assert_eq(total, 78)
+  // 新增的 09_tabs 全是合法行，所以失败行数仍应停在 1（E1a Text 无 padding）
   assert_true(bad <= 3)
 }
 
@@ -508,3 +509,41 @@ test "L20 Dialog 覆盖层：宽受 320 约束并居中" {
   let d2 = find_box(layout_screen(ns2), "confirm")
   assert_eq(d2.w, 360)
 }
+
+///|
+/// M2-A：状态串 v2 的编解码必须往返一致，且空状态不留尾巴。
+test "S01 状态串 v2 往返" {
+  let st = parse_state("hidden=a,b;selected=x")
+  assert_eq(st.hidden.length(), 2)
+  assert_eq(st.selected.length(), 1)
+  assert_eq(encode_state(st), "hidden=a,b;selected=x")
+  assert_eq(encode_state(parse_state("")), "")
+  assert_eq(encode_state(parse_state("selected=x")), "selected=x")
+  // v1 仍要能读：老页面递进来的 hidden= 不能失效
+  assert_eq(parse_hidden("hidden=a,b"), ["a", "b"])
+  assert_eq(hidden_state(["a"]), "hidden=a")
+}
+
+///|
+/// 选中互斥必须是「同父互斥」，不是全局互斥：
+/// 不同容器里的选中态要能共存（比如左侧导航选中 + 右侧列表选中）。
+test "S02 select 只跟同父兄弟互斥" {
+  let lines = [
+    "Column { id: \"root\" }",
+    "Row { id: \"g1\", parent_id: \"root\" }",
+    "Button { id: \"a1\", parent_id: \"g1\", label: \"甲\" }",
+    "Button { id: \"a2\", parent_id: \"g1\", label: \"乙\" }",
+    "Row { id: \"g2\", parent_id: \"root\" }",
+    "Button { id: \"b1\", parent_id: \"g2\", label: \"丙\" }",
+  ]
+  let nodes = check_file(lines).nodes
+  let st1 = parse_state("")
+  let (_, s1) = apply_action(nodes, "select:a1", st1)
+  let (_, s2) = apply_action(nodes, "select:a2", s1)
+  assert_eq(encode_state(s2), "selected=a2")
+  let (_, s3) = apply_action(nodes, "select:b1", s2)
+  // 跨组不互斥：a2 与 b1 应当同时选中
+  assert_eq(encode_state(s3), "selected=a2,b1")
+}
+
+

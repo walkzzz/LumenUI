@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm');
+vm.runInThisContext(fs.readFileSync('assets/render/lumen_api.js','utf8'));
+const corpus=JSON.parse(lumen_corpus());
+const tabs=corpus.find(c=>c.name==='09_tabs');
+const nodeCount=JSON.parse(lumen_render(tabs.source)).boxes.length;
+const init='hidden=panel_b,panel_c;selected=tab_a';
+const a=JSON.parse(lumen_dispatch(tabs.source,init,-9,-9));
+fs.writeFileSync('.csiv/tabs_a.json',JSON.stringify({screen:'09_tabs',nodes:nodeCount,boxes:a.boxes}));
+const tb=a.boxes.find(b=>b.id==='tab_b');
+const d=JSON.parse(lumen_dispatch(tabs.source,init,Math.floor(tb.x+tb.w/2),Math.floor(tb.y+tb.h/2)));
+console.log('click ta b ->',d.handler,'|',d.state,'| boxes',a.boxes.length,'->',d.boxes.length,'| ids',d.boxes.map(b=>b.id).join(','));
+fs.writeFileSync('.csiv/tabs_b.json',JSON.stringify({screen:'09_tabs',nodes:nodeCount,boxes:d.boxes}));
+const ta=d.boxes.find(b=>b.id==='tab_a');
+const back=JSON.parse(lumen_dispatch(tabs.source,d.state,Math.floor(ta.x+ta.w/2),Math.floor(ta.y+ta.h/2)));
+console.log('back ->',back.state,'| boxes',back.boxes.length,'| ids',back.boxes.map(b=>b.id).join(','));

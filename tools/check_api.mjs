@@ -41,7 +41,7 @@ if (v !== contract.apiVersion) {
 
 // 2) 语料
 const corpus = JSON.parse(lumen_corpus());
-corpus.length === 8 ? ok(`corpus 8 屏`) : bad(`corpus 期望 8 屏，实得 ${corpus.length}`);
+corpus.length === 9 ? ok(`corpus 9 屏`) : bad(`corpus 期望 9 屏，实得 ${corpus.length}`);
 
 // 3) 单次调用与两条老路径等价
 {
@@ -69,7 +69,7 @@ for (const f of nativeFiles) {
   const same = got.length === native.boxes.length && got.every((b, i) => {
     const n = native.boxes[i];
     return b.id === n.id && b.kind === n.kind && b.x === n.x && b.y === n.y &&
-           b.w === n.w && b.h === n.h && b.depth === n.depth && b.label === n.label;
+           b.w === n.w && b.h === n.h && b.depth === n.depth && b.label === n.label && b.sel === n.sel;
   });
   same ? ok(`${native.screen}: ${got.length} 盒与 native 逐字段一致`)
        : bad(`${native.screen}: js 与 native 不一致（js ${got.length} 盒 / native ${native.boxes.length} 盒）`);
@@ -100,9 +100,9 @@ for (const c of corpus) {
     if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
   }
 }
-(lines === 63 && passed === 62)
-  ? ok(`逐行闸门 62/63（行数 ${lines}）与 P8 一致`)
-  : bad(`逐行闸门期望 62/63 共 63 行，实得 ${passed}/${lines}`);
+(lines === 78 && passed === 77)
+  ? ok(`逐行闸门 77/78（行数 ${lines}）与 P8 一致`)
+  : bad(`逐行闸门期望 77/78 共 78 行，实得 ${passed}/${lines}`);
 
 
 // 7) 命中测试：点得动才算真 UI
@@ -161,7 +161,7 @@ for (const c of corpus) {
     const maxDepth = Math.max(...boxes.map((b) => b.depth));
     const d = boxes.find((b) => b.depth === maxDepth);
     const r = JSON.parse(lumen_dispatch(c.source, '', Math.floor(d.x + d.w / 2), Math.floor(d.y + d.h / 2)));
-    if (r.handled && !/^(hide|show|toggle):/.test(r.action)) bare++;
+    if (r.handled && !/^(hide|show|toggle|select|tselect):/.test(r.action) && r.action !== 'unselect') bare++;
   }
   bare === 0
     ? ok('语料裸动作名不被解释（只有 verb:target 才执行）')
@@ -171,8 +171,68 @@ for (const c of corpus) {
   (miss.hit === false && miss.handled === false && miss.state === '')
     ? ok('dispatch 点空白：不改状态')
     : bad(`dispatch 点空白仍改了状态：${JSON.stringify(miss).slice(0, 160)}`);
-}console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+}
+// 9) M2-A 选中态：标签点一下要真的换面板，且盒表的 sel 跟着走
+{
+  const tabs = corpus.find((c) => c.name === '09_tabs');
+  const before = JSON.parse(lumen_render(tabs.source)).boxes;
+  const tb = before.find((b) => b.id === 'tab_b');
+  const cx = Math.floor(tb.x + tb.w / 2);
+  const cy = Math.floor(tb.y + tb.h / 2);
+  // 宿主带初始状态进来：a 面板亮着、a 标签选中
+  const init = 'hidden=panel_b,panel_c;selected=tab_a';
+  const seen = JSON.parse(lumen_render(tabs.source));
+  const seeded = JSON.parse(lumen_dispatch(tabs.source, init, -1, -1));
+  const seededSel = seeded.boxes.filter((b) => b.sel).map((b) => b.id);
+  (seededSel.length === 1 && seededSel[0] === 'tab_a')
+    ? ok(`选中态随状态进来：sel=${seededSel.join(',')}`)
+    : bad(`初始选中态没标上：${JSON.stringify(seededSel)}`);
+
+  const d = JSON.parse(lumen_dispatch(tabs.source, init, cx, cy));
+  const ids = d.boxes.map((b) => b.id);
+  const selNow = d.boxes.filter((b) => b.sel).map((b) => b.id);
+  const panelSwapped = !ids.includes('panel_a') && ids.includes('panel_b') && !ids.includes('panel_c') && !ids.includes('pa_a');
+  (d.handler === 'tab_b' && d.handled === true && d.state.includes('selected=tab_b') && panelSwapped)
+    ? ok(`点标签换面板：handler=${d.handler} state=${d.state}，盒 ${before.length}→${d.boxes.length}`)
+    : bad(`点标签没换面板：${JSON.stringify(d).slice(0, 240)}`);
+
+  (selNow.length === 1 && selNow[0] === 'tab_b')
+    ? ok('选中态互斥：同父兄弟只剩一个亮')
+    : bad(`选中态没互斥：${JSON.stringify(selNow)}`);
+
+  // 点回 a 标签：面板必须整体还原（往返可逆，不然用户回不去）
+  const ta = seeded.boxes.find((b) => b.id === 'tab_a');
+  const back = JSON.parse(lumen_dispatch(tabs.source, d.state, Math.floor(ta.x + ta.w / 2), Math.floor(ta.y + ta.h / 2)));
+  const idsBack = back.boxes.map((b) => b.id);
+  (idsBack.includes('panel_a') && idsBack.includes('pa_a') && !idsBack.includes('panel_b') && !idsBack.includes('panel_c'))
+    ? ok('点回原标签：面板往返可逆')
+    : bad(`面板往返不可逆：${JSON.stringify(idsBack)}`);
+
+  // 原子性：一个走不通的动作串，整串都不许执行
+  const atomic = 'Column { id: "root" }\nButton { id: "b1", parent_id: "root", label: "甲", on_tap: "select:b1;frobnicate:x" }';
+  const at = JSON.parse(lumen_render(atomic)).boxes.find((b) => b.id === 'b1');
+  const ar = JSON.parse(lumen_dispatch(atomic, '', Math.floor(at.x + at.w / 2), Math.floor(at.y + at.h / 2)));
+  (ar.handled === false && ar.state === '')
+    ? ok('多动作串原子执行：一步失败就全不做')
+    : bad(`多动作串执行了一半：${JSON.stringify(ar).slice(0, 200)}`);
+
+  // 老状态串（v1，只有 hidden=）必须继续能用，不许因为升版本就废掉宿主
+  const legacy = JSON.parse(lumen_dispatch(tabs.source, 'hidden=panel_b,panel_c', cx, cy));
+  (legacy.handled === true && legacy.state.includes('selected=tab_b'))
+    ? ok('v1 状态串仍可读（hidden= 单独出现也能继续点）')
+    : bad(`v1 状态串被破坏：${JSON.stringify(legacy).slice(0, 160)}`);
+  if (seen.boxes.every((b) => b.sel === false)) {
+    ok('无选中时 sel 全为 false（不默认选一个）');
+  } else {
+    bad('空状态下出现了 sel=true');
+  }
+}
+console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
+
+
+
+
 
 
 

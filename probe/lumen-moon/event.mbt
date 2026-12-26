@@ -1,10 +1,11 @@
 ///|
-/// M1-D 事件执行器：把「命中 → 冒泡找处理者 → 执行动作 → 重排几何」做成库内一条链。
+/// M1-D 事件执行器 → M2-A 状态模型 v2：把「命中 → 冒泡找处理者 → 执行动作 → 重排几何」做成库内一条链。
 /// 页面只负责把坐标和状态串递进来、把回来的盒表画出来，不自己判语义。
 ///
-/// 状态串故意用紧凑编码（`hidden=a,b`）而不是 JSON：
-/// 现在只需要「哪些 id 被隐藏」，引一个 JSON 解析器进来是给自己找活；
-/// 等真需要复杂状态再升级，届时改 apiVersion。
+/// 状态串仍然故意保持人可读的紧凑编码，而不是 JSON：
+///   `hidden=a,b`               （v1，M1-D，仍兼容）
+///   `hidden=a,b;selected=x`    （v2，M2-A：多了选中态）
+/// 引 JSON 解析器进来是给自己找活；等真需要嵌套结构再上，届时改 apiVersion。
 
 ///|
 fn in_list(xs : Array[String], s : String) -> Bool {
@@ -17,39 +18,96 @@ fn in_list(xs : Array[String], s : String) -> Bool {
 }
 
 ///|
-/// 解析状态串：`hidden=a,b` → ["a","b"]；空串或无该键 → []
-pub fn parse_hidden(state : String) -> Array[String] {
+fn split_list(v : String) -> Array[String] {
   let out : Array[String] = []
-  let prefix = "hidden="
-  if state.length() >= prefix.length() &&
-    state[:prefix.length()].to_owned() == prefix {
-    let rest = state[prefix.length():].to_owned()
-    for part in rest.split(",") {
-      let s = part.to_string()
-      if s != "" {
-        out.push(s)
-      }
+  for p in v.split(",") {
+    let s = p.to_string()
+    if s != "" && !in_list(out, s) {
+      out.push(s)
     }
   }
   out
 }
 
 ///|
-/// 反向编码：[] → ""（空状态就是空串，不留 `hidden=` 这种尾巴）
-pub fn hidden_state(hidden : Array[String]) -> String {
-  if hidden.length() == 0 {
-    return ""
-  }
-  let mut s = "hidden="
+fn join_list(xs : Array[String]) -> String {
+  let mut s = ""
   let mut first = true
-  for h in hidden {
+  for x in xs {
     if !first {
       s = s + ","
     }
     first = false
-    s = s + h
+    s = s + x
   }
   s
+}
+
+///|
+/// 一份界面状态：现在只有「谁被隐藏」「谁被选中」。
+/// 这两者互不干扰：选中一个被隐藏的节点没有意义，但也不报错（宿主自己的事）。
+pub struct UiState {
+  hidden : Array[String]
+  selected : Array[String]
+}
+
+///|
+pub fn parse_state(state : String) -> UiState {
+  let hidden : Array[String] = []
+  let selected : Array[String] = []
+  for seg in state.split(";") {
+    let s = seg.to_string()
+    if s != "" {
+      match s.find("=") {
+        None => ()
+        Some(i) => {
+          let key = s[:i].to_owned()
+          let vals = split_list(s[i + 1:].to_owned())
+          if key == "hidden" {
+            for v in vals {
+              if !in_list(hidden, v) {
+                hidden.push(v)
+              }
+            }
+          } else if key == "selected" {
+            for v in vals {
+              if !in_list(selected, v) {
+                selected.push(v)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  { hidden, selected }
+}
+
+///|
+/// 反向编码：没有的键不写，空状态就是空串（不留 `hidden=;selected=` 这种尾巴）
+pub fn encode_state(st : UiState) -> String {
+  let mut s = ""
+  if st.hidden.length() > 0 {
+    s = "hidden=" + join_list(st.hidden)
+  }
+  if st.selected.length() > 0 {
+    if s != "" {
+      s = s + ";"
+    }
+    s = s + "selected=" + join_list(st.selected)
+  }
+  s
+}
+
+///|
+/// v1 兼容入口：老宿主/老用例只认 `hidden=`。
+pub fn parse_hidden(state : String) -> Array[String] {
+  parse_state(state).hidden
+}
+
+///|
+pub fn hidden_state(hidden : Array[String]) -> String {
+  encode_state({ hidden, selected: [] })
 }
 
 ///|
@@ -94,60 +152,132 @@ pub fn filter_hidden(nodes : Array[Node], hidden : Array[String]) -> Array[Node]
 }
 
 ///|
-/// 执行一个动作串 `verb:target`。只认 hide / show / toggle 三个动词——
-/// 不认识的动词**不执行**，由调用方如实报 handled=false（不许静默当成功）。
-pub fn apply_action(
-  action : String,
-  hidden : Array[String],
-) -> (Bool, Array[String], String) {
-  let mut verb = action
-  let mut target = ""
-  let mut seen = false
-  for part in action.split(":") {
-    let s = part.to_string()
-    if !seen {
-      verb = s
-      seen = true
-    } else {
-      target = s
+fn parent_of(nodes : Array[Node], id : String) -> String {
+  for n in nodes {
+    if n.id == id {
+      return n.parent
     }
   }
-  if target == "" {
-    return (false, hidden, action)
+  ""
+}
+
+///|
+/// 拆 `verb:target`；不带冒号的动词（unselect）target 为空串。
+fn split_verb(action : String) -> (String, String) {
+  match action.find(":") {
+    None => (action, "")
+    Some(i) => (action[:i].to_owned(), action[i + 1:].to_owned())
   }
-  let next : Array[String] = []
-  for h in hidden {
-    next.push(h)
+}
+
+///|
+/// 选中一个节点，并把同一父下的兄弟节点踢出选中集合——
+/// 分段控件/标签栏一次只能亮一个，这条语义写在库里，不让每个页面各写一遍。
+fn select_one(nodes : Array[Node], st : UiState, target : String) -> UiState {
+  let par = parent_of(nodes, target)
+  let kept : Array[String] = []
+  for s in st.selected {
+    if s != target && parent_of(nodes, s) != par {
+      kept.push(s)
+    }
+  }
+  kept.push(target)
+  { hidden: st.hidden, selected: kept }
+}
+
+///|
+fn drop_selected(st : UiState, target : String) -> UiState {
+  let kept : Array[String] = []
+  for s in st.selected {
+    if s != target {
+      kept.push(s)
+    }
+  }
+  { hidden: st.hidden, selected: kept }
+}
+
+///|
+/// 单个动词。只认下面 6 个，不认识的**不执行**，由调用方如实报 handled=false。
+/// 未知目标也不报错：隐藏一个不存在的 id 是空操作，不是错误（页面可能在数据到达前就点了）。
+fn apply_step(
+  nodes : Array[Node],
+  action : String,
+  st : UiState,
+) -> (Bool, UiState) {
+  let (verb, target) = split_verb(action)
+  if verb == "unselect" {
+    return (true, { hidden: st.hidden, selected: [] })
+  }
+  if target == "" {
+    return (false, st)
   }
   if verb == "hide" {
+    let next : Array[String] = []
+    for h in st.hidden {
+      next.push(h)
+    }
     if !in_list(next, target) {
       next.push(target)
     }
-    return (true, next, action)
+    return (true, { hidden: next, selected: st.selected })
   }
   if verb == "show" {
     let kept : Array[String] = []
-    for h in next {
+    for h in st.hidden {
       if h != target {
         kept.push(h)
       }
     }
-    return (true, kept, action)
+    return (true, { hidden: kept, selected: st.selected })
   }
   if verb == "toggle" {
-    if in_list(next, target) {
-      let kept : Array[String] = []
-      for h in next {
-        if h != target {
-          kept.push(h)
-        }
+    let kept : Array[String] = []
+    let mut had = false
+    for h in st.hidden {
+      if h == target {
+        had = true
+      } else {
+        kept.push(h)
       }
-      return (true, kept, action)
     }
-    next.push(target)
-    return (true, next, action)
+    if !had {
+      kept.push(target)
+    }
+    return (true, { hidden: kept, selected: st.selected })
   }
-  (false, hidden, action)
+  if verb == "select" {
+    return (true, select_one(nodes, st, target))
+  }
+  if verb == "tselect" {
+    if in_list(st.selected, target) {
+      return (true, drop_selected(st, target))
+    }
+    return (true, select_one(nodes, st, target))
+  }
+  (false, st)
+}
+
+///|
+/// 动作串：`;` 分隔多步（`select:tab_b;show:pa_b;hide:pa_a`）。
+/// **原子性**：任何一步走不通，整串都不执行、状态原样返回——
+/// 执行一半的界面比不执行更难查，所以宁可全不做。
+pub fn apply_action(
+  nodes : Array[Node],
+  action : String,
+  st : UiState,
+) -> (Bool, UiState) {
+  let mut cur = st
+  for part in action.split(";") {
+    let step = part.to_string()
+    if step != "" {
+      let (ok, next) = apply_step(nodes, step, cur)
+      if !ok {
+        return (false, st)
+      }
+      cur = next
+    }
+  }
+  (true, cur)
 }
 
 ///|
@@ -194,16 +324,16 @@ fn find_handler(nodes : Array[Node], path : Array[String]) -> (String, String) {
 }
 
 ///|
-/// 分派：隐藏态 → 重挂可见节点 → 布局 → 命中 → 沿 path 叶到根找第一个有 on_tap 的节点 → 执行 → 再布局
+/// 分派：状态 → 重挂可见节点 → 布局 → 标选中 → 命中 → 沿 path 叶到根找 on_tap → 执行 → 再布局
 pub fn dispatch(
   nodes : Array[Node],
   state : String,
   x : Int,
   y : Int,
 ) -> Dispatch {
-  let hidden = parse_hidden(state)
-  let visible = filter_hidden(nodes, hidden)
-  let boxes = layout_screen(visible)
+  let st = parse_state(state)
+  let visible = filter_hidden(nodes, st.hidden)
+  let boxes = mark_selected(layout_screen(visible), st.selected)
   match hit_test(boxes, x, y) {
     None => {
       let out : Dispatch = {
@@ -221,11 +351,10 @@ pub fn dispatch(
     Some(h) => {
       let path = hit_path(boxes, x, y)
       let (handler, action) = find_handler(visible, path)
-      let (handled, next_hidden) = if handler == "" {
-        (false, hidden)
+      let (handled, next) = if handler == "" {
+        (false, st)
       } else {
-        let (ok_a, nh, _) = apply_action(action, hidden)
-        (ok_a, nh)
+        apply_action(visible, action, st)
       }
       let out : Dispatch = {
         hit: true,
@@ -234,12 +363,13 @@ pub fn dispatch(
         handler,
         action,
         handled,
-        state: hidden_state(next_hidden),
-        boxes: layout_screen(filter_hidden(nodes, next_hidden)),
+        state: encode_state(next),
+        boxes: mark_selected(
+          layout_screen(filter_hidden(nodes, next.hidden)),
+          next.selected,
+        ),
       }
       out
     }
   }
 }
-
-

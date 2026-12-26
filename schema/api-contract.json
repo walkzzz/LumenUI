@@ -1,5 +1,5 @@
 {
-  "apiVersion": "1.3.0",
+  "apiVersion": "1.4.0",
   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
   "exports": [
     "lumen_version",
@@ -15,7 +15,7 @@
     "mounted": "int",
     "rejected": "int",
     "deferred": "int",
-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size}>",
+    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel}>",
     "diags": "array<{code,line,msg}>"
   },
   "hitShape": {
@@ -37,13 +37,18 @@
     "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
     "action": "string on_tap 原文（已剥引号）",
     "handled": "bool 动作是否被真正执行",
-    "state": "string 紧凑状态串，如 hidden=panel；无状态为空串",
-    "boxes": "array 执行后的新几何"
+    "state": "string 紧凑状态串，如 hidden=panel 或 hidden=panel_b;selected=tab_a；无状态为空串",
+    "boxes": "array 执行后的新几何（每个盒带 sel）"
   },
   "dispatchRules": [
-    "动词只认 hide/show/toggle，形式 verb:target；未知动词不执行且 handled=false",
+    "状态串 v2：分号分隔的键值段，键只有 hidden / selected；值用逗号分隔。v1 的裸 hidden= 仍可读",
+    "动词只认 hide/show/toggle/select/tselect/unselect，形式 verb:target（unselect 无 target）；未知动词不执行且 handled=false",
+    "动作串用分号串多步，从左到右执行；原子性：任何一步走不通，整串都不执行、状态原样返回",
+    "select 在同父兄弟之间互斥；跨容器互不干扰（两个不同组可各亮一个）",
     "隐藏 = 连同整棵子树摘掉（子不挂在已隐藏的父上）",
+    "选中只是视图属性：几何由布局核算，sel 由 mark_selected 事后标，不参与排版",
     "点空或无人接：handled=false 且 state 原样吐回",
     "宿主必须把回包的 state 递回下一次调用，库本身不持有状态"
   ]
 }
+

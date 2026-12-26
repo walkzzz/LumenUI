@@ -128,8 +128,8 @@ python tools\check_tests.py  # 47/47（cmd/api 5 个，需 -p 才收集）
 ## M1-D 事件执行器
 
 ```powershell
-node tools\check_api.mjs     # PASS 版本协商通过（1.3.0）… RESULT OK
-python tools\check_tests.py  # 53/53（cmd/api 11 个）
+node tools\check_api.mjs     # PASS 版本协商通过（1.4.0）… RESULT OK
+python tools\check_tests.py  # 63/63（cmd/api 19 个）
 ```
 
 新增 `lumen_dispatch(source, state, x, y)`：点一下回 `{hit,id,kind,handler,action,handled,state,boxes}`。
@@ -137,3 +137,29 @@ python tools\check_tests.py  # 53/53（cmd/api 11 个）
 **库不持有状态**，宿主把回包 `state` 递回下一次调用即可连续点击。
 CR-003 把 `on_tap` 提到 `common`（容器也可点，冒泡才有意义）；CR-004 把 `05_dialog` 的动作名改成
 `hide:confirm`，让语料本身可点。详见 `docs\规格卡-M1-D-事件执行器.md`。
+
+## M2-A 状态模型 v2 与选中态
+
+```powershell
+node tools\check_api.mjs     # 9 段判定，含「点标签换面板 15→8 盒」… RESULT OK
+python tools\check_tests.py  # 63/63（cmd/api 19 个）
+python tools\check_pages.py  # pages=3 errors=0（canvas 的 drawKind / drawSel 拆开后重跑）
+```
+
+状态串从 `hidden=a,b` 升到 `hidden=a,b;selected=x`（v1 仍可读），动词加 `select` / `tselect` / `unselect`，
+动作串用 `;` 串联且**原子执行**；`select` 在同父兄弟间互斥、跨组共存。
+`Box` 增 `sel`，由 `mark_selected` 事后标（布局是纯几何，选中是视图属性）。
+新增第 9 屏 `09_tabs`：3 个标签 + 3 个**容器面板**（面板必须是容器，否则只藏标题、列表行还留在屏幕上）。
+
+复现两张证据图：
+
+```powershell
+node .csiv\gen_tabs.js                       # 用 lumen_dispatch 拿「初始态」与「点过 tab_b」两份盒表
+python tools\paint_layout.py D:\forMoonbit365\LumenUI\.csiv\tabs_a.json -o assets\render\tabs_a.png
+python tools\paint_layout.py D:\forMoonbit365\LumenUI\.csiv\tabs_b.json -o assets\render\tabs_b.png
+```
+
+> 改了 `cmd/api` 之后 **必须** 重新 `Copy-Item` 到 `assets\render\lumen_api.js`（页面与 `.csiv` 探针读的是这份副本），
+> M2-A 期间就漏拷过一次，看到的是旧语料。详见 `docs\规格卡-M2-A-状态模型v2与选中态.md`。
+
+

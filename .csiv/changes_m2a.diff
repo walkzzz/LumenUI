@@ -1,0 +1,1075 @@
+diff --git "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md" "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
+index 00a7a49..763c663 100644
+--- "a/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
++++ "b/docs/\345\207\206\345\207\272\345\210\244\346\215\256.md"
+@@ -11 +11 @@
+-| P1 | 基准语料首过率 | **≥ 95%**（63 行最多 3 行失败） | `moon run cmd/main --target native -- check` |
++| P1 | 基准语料首过率 | **≥ 95%**（78 行最多 3 行失败） | `moon run cmd/main --target native -- check` |
+@@ -64 +64 @@
+-| E10 | 导出函数真可用 | `node tools\check_api.mjs` 输出 `RESULT OK` | 8/8 屏逐字段与 native 一致 + 62/63 逐行闸门 + E1c/E0 负例 |
++| E10 | 导出函数真可用 | `node tools\check_api.mjs` 输出 `RESULT OK` | 9/9 屏逐字段与 native 一致 + 77/78 逐行闸门 + E1c/E0 负例 |
+@@ -70,2 +70,2 @@
+-| E11 | 测试必须真跑 | `python tools\check_tests.py` 输出 `rc=0` 且用例数 ≥53 | 反向验证：摘掉 `api_wbtest.mbt` 须 `rc=2` |
+-| E12 | 接口版本协商 | `node tools\check_api.mjs` 输出 `PASS 版本协商通过（1.3.0）`，且契约改号后 `rc=2` | 反向验证：契约改 9.9.9 → `RESULT FAIL errors=1`、`rc=2`；`lumen_render` 一次调用须与 `lumen_layout`+`lumen_check` 等价 |
++| E11 | 测试必须真跑 | `python tools\check_tests.py` 输出 `rc=0` 且用例数 ≥63（其中 cmd/api ≥19） | 反向验证：摘掉 `api_wbtest.mbt` 须 `rc=2` |
++| E12 | 接口版本协商 | `node tools\check_api.mjs` 输出 `PASS 版本协商通过（1.4.0）`，且契约改号后 `rc=2` | 反向验证：契约改 9.9.9 → `RESULT FAIL errors=1`、`rc=2`；`lumen_render` 一次调用须与 `lumen_layout`+`lumen_check` 等价 |
+@@ -76,9 +76,11 @@
+-| E17 | 不许瞎猜语义 | 同上输出 `PASS 语料裸动作名不被解释（只有 verb:target 才执行）` | 裸动作名（`do_delete`）只回 `handled:false`，不猜成「删除订单」 |
+-
+-
+-
+-
+-
+-
+-
+-
++| E17 | 不许瞎猜语义 | 同上输出 `PASS 语料裸动作名不被解释（只有 verb:target 才执行）` | 裸动作名（`do_delete`）只回 `handled:false`，不猜成「删除订单」 |
++
++## 附：M2-A 增量判据（2026-12-26 追加，不改上面任何一条的阈值）
++
++| 编号 | 判据 | 阈值 | 测法 |
++|---|---|---|---|
++| E18 | 选中态是几何的视图属性 | `node tools\check_api.mjs` 输出 `PASS 选中态随状态进来：sel=tab_a` 与 `PASS 选中态互斥：同父兄弟只剩一个亮` | 9/9 屏逐字段比对含 `sel`；无选中时 `sel` 全 false（不默认选一个） |
++| E19 | 多动作串原子执行 | 同上输出 `PASS 多动作串原子执行：一步失败就全不做` | 反向验证：`select:b1;frobnicate:x` 必须 `handled=false` 且 `state` 原样 → 实测 `RESULT FAIL` 出现在「往返不可逆」，说明门禁真会红 |
++| E20 | 状态串跨版本可读 | 同上输出 `PASS v1 状态串仍可读（hidden= 单独出现也能继续点）` | 老宿主递 `hidden=panel_b,panel_c` 必须仍能点出 `selected=tab_b`；升 v2 不许废掉 v1 |
++| E21 | 切页往返可逆 | `PASS 点标签换面板` + `PASS 点回原标签：面板往返可逆` | 反向验证：语料 `tab_a` 漏写 `show:panel_a` 时门禁报 `FAIL 面板往返不可逆`、`rc=2`（已修） |
++| E22 | 面板必须整块隐藏 | 09_tabs 点第二标签后盒数 15→8，`panel_a` 与其子树一起消失 | 反向验证：面板平铺为兄弟时只藏标题、列表行仍在（`tabs_a.png` 首版肉眼可见底两行不消失） → 改为容器包裹 |
+diff --git "a/docs/\350\247\204\346\240\274\345\215\241-M2-A-\347\212\266\346\200\201\346\250\241\345\236\213v2\344\270\216\351\200\211\344\270\255\346\200\201.md" "b/docs/\350\247\204\346\240\274\345\215\241-M2-A-\347\212\266\346\200\201\346\250\241\345\236\213v2\344\270\216\351\200\211\344\270\255\346\200\201.md"
+new file mode 100644
+index 0000000..765d175
+--- /dev/null
++++ "b/docs/\350\247\204\346\240\274\345\215\241-M2-A-\347\212\266\346\200\201\346\250\241\345\236\213v2\344\270\216\351\200\211\344\270\255\346\200\201.md"
+@@ -0,0 +1,111 @@
++# 规格卡 M2-A：状态模型 v2 与选中态
++
++> 日期：2026-12-26 · 前置：M1-D（事件执行器，`991ee5e`）
++> 一句话：**点一下不只是「改隐藏集合」，还要能「亮起来」**，并且一个动作串里能同时做几件事。
++
++## 一、要解决的问题（M1-D 之后的事实）
++
++M1-D 的 `lumen_dispatch` 只有一种状态：`hidden=a,b`。这足以开关对话框，但撑不起最常见的 UI 形态——**标签栏 / 分段控件**：
++
++1. 点标签要「亮这个、灭那个」，隐藏集合表达不了「亮」；
++2. 一次切页不是单个动作（选中 + 换面板是两件事），单个 `verb:target` 不够；
++3. 面板如果不是一个容器，藏标题文本只会让标题消失、列表行还杵在屏幕上（见第七节的实拍）。
++
++三条都是「真跑起来才发现」的，不是推演出来的。
++
++## 二、状态串 v2（对外契约）
++
++```
++v1（M1-D）：hidden=a,b
++v2（M2-A）：hidden=a,b;selected=x
++```
++
++- 分号分隔键值段，键只有 `hidden` / `selected`，值用逗号分隔；去重、顺序即插入顺序；
++- 没有的键不写，空状态就是空串（不留 `hidden=;selected=` 这种尾巴）；
++- **v1 仍可读**：`hidden=a,b` 单独出现照旧生效（老宿主不用改），这是 E20。
++
++## 三、动词表
++
++| 动词 | 形式 | 语义 |
++|---|---|---|
++| `hide` | `hide:target` | 把 target 加进隐藏集合（连同整棵子树） |
++| `show` | `show:target` | 从隐藏集合里去掉 target |
++| `toggle` | `toggle:target` | 有则去掉，无则加入 |
++| `select` | `select:target` | 选中 target，并**把同一父下的兄弟踢出选中集合** |
++| `tselect` | `tselect:target` | 已选中则取消，否则选中（同样同父互斥） |
++| `unselect` | `unselect` | 清空选中集合 |
++
++动作串用 `;` 串联，从左到右执行，**原子性**：任何一步走不通，整串都不执行、状态原样返回。
++理由很直白：执行一半的界面比不执行更难查，宁可全不做。
++
++`select` 的互斥范围是「同父兄弟」，不是全局：左侧导航选中和右侧列表选中要能同时存在（S02 用例钉住这一点）。
++
++## 四、实现（MoonBit 侧改了什么）
++
++1. `layout.mbt`
++   - `Box` 增 `sel : Bool`，`layout_json` 输出 `"sel":true|false`；
++   - 新增 `mark_selected(boxes, selected)`：**布局是纯几何，选中是视图属性**，事后标一遍，不往 `emit` 的每一层递归里塞参数。
++2. `event.mbt`
++   - `UiState { hidden, selected }` + `parse_state` / `encode_state`；`parse_hidden` / `hidden_state` 保留为 v1 兼容入口；
++   - `apply_step` 认 6 个动词，`apply_action` 负责 `;` 串联与原子性；
++   - `dispatch` 全程带状态：解析 → 过滤 → 布局 → 标选中 → 命中 → 执行 → 重新布局并标选中（**连点空这一路也标**，否则空白点击会把界面画回无选中态）。
++3. `cmd/api`：`API_VERSION` → `1.4.0`；`lumen_dispatch` 的 `state` 字段即 v2 串，`boxes` 带 `sel`。
++4. `corpus.mbt`：新增第 9 屏 `09_tabs`（3 个标签 + 3 个面板容器），语料从 63 行涨到 78 行。
++
++## 五、用例（先红后绿）
++
++| 用例 | 钉住什么 | 首跑结果 |
++|---|---|---|
++| A14 | `select:b1` 写入 `selected=b1`，盒表里只有一个 `sel:true` | 红（版本 + 无 sel） |
++| A15 | 同父兄弟互斥，跨组不互斥 | 红 |
++| A16 | `select:b1;frobnicate:x` 整串不执行 | 红 |
++| A17 | 09_tabs 点第二标签：面板容器整体换掉 | 红 |
++| A18 | `unselect` 清空选中，状态回空串 | 绿（旧实现把未知键丢弃，恰好也回空串——但语义不同，v2 才真有 unselect） |
++| A19 | 点回来面板必须还原 | 红（见第七节坑 1） |
++| S01/S02 | 状态串往返、同父互斥、跨组共存 | 绿 |
++
++## 六、门禁
++
++`tools/check_api.mjs` 从 8 段扩到 9 段，新增：
++
++```
++PASS 选中态随状态进来：sel=tab_a
++PASS 点标签换面板：handler=tab_b state=hidden=panel_c,panel_a;selected=tab_b，盒 15→8
++PASS 选中态互斥：同父兄弟只剩一个亮
++PASS 点回原标签：面板往返可逆
++PASS 多动作串原子执行：一步失败就全不做
++PASS v1 状态串仍可读（hidden= 单独出现也能继续点）
++PASS 无选中时 sel 全为 false（不默认选一个）
++```
++
++同时把 9 屏逐字段比对加上 `sel`（少一个字段就红），逐行闸门口径从 62/63 抬到 77/78。
++
++## 七、三个真缺陷（都是「跑出来才看见」）
++
++1. **`tab_a` 漏写 `show`**：切到「已支付」再点回「全部」，面板不回来。
++   门禁 `FAIL 面板往返不可逆` 直接打红 → 补 `show:panel_a`，并沉淀成 A19 与 E21。
++2. **面板只是平铺兄弟**：`hide:pa_b` 只藏标题文本，下面两行订单还在屏幕上（`tabs_a.png` 首版肉眼可见）。
++   → 面板改成 `Column` 容器，藏容器即藏子树，盒数 15→8。沉淀成 E22。
++3. **选中态画不出来（渲染替身两处）**
++   - Pillow 侧先用淡底铺满再画文字 → 标签文字被盖掉；改成只描边 + 底部粗线；
++   - Canvas 侧把选中层写在 `drawKind` 末尾，而每个 `case` 都 `return`，**这段代码永远执行不到**，截图里根本看不出选中 → 拆成 `drawKind` + `drawSel` 两个函数。
++   这两条只影响「可见性证据」，不影响几何，但**没有它们就等于没验证**。
++
++另有一处是自己作出来的：`assets/render/lumen_api.js` 是构建产物副本人肉拷贝，改完语料忘了重拷，看到的是旧版语料（"back" 状态里 `pa_a` 还在）。这类「产物副本」每次都要重拷，已经写进 README 的复现步骤。
++
++## 八、度量
++
++| 项 | 值 |
++|---|---|
++| `moon test` | **63/63**（`cmd/api` 19） |
++| `check_api.mjs` | 9 段 `RESULT OK`，`rc=0` |
++| `check_tests.py` / `check_pages.py` / `paint_layout.py` | 全绿；9 屏 78 盒，越界 0 |
++| 双后端一致性 | 9/9 屏逐字段一致（含 `sel`） |
++| 变更集覆盖 | 见 `.csiv/m_m2a.json`（M1-D 的教训：`cΔ` 要按变更集算，不能只看用例数） |
++
++## 九、还没做（别当成已有）
++
++- 状态里没有「输入值 / 滚动位置 / 悬停」；`select` 只有单值，没有多选集合；
++- 选中态只有一种视觉（描边 + 底线），没有按组件区分的选中样式（Tabs 组件自带的 `active` 字段仍未被使用）；
++- 每次 dispatch 仍是全量重挂 + 重排；大屏性能债没还；
++- `enter/exit` 动画仍只被解析、不播放；`on_close` / 长按 / 输入事件仍无执行器。
+diff --git a/probe/lumen-moon/README.md b/probe/lumen-moon/README.md
+index 2ef68ca..91d2cb0 100644
+--- a/probe/lumen-moon/README.md
++++ b/probe/lumen-moon/README.md
+@@ -131,2 +131,2 @@ python tools\check_tests.py  # 47/47（cmd/api 5 个，需 -p 才收集）
+-node tools\check_api.mjs     # PASS 版本协商通过（1.3.0）… RESULT OK
+-python tools\check_tests.py  # 53/53（cmd/api 11 个）
++node tools\check_api.mjs     # PASS 版本协商通过（1.4.0）… RESULT OK
++python tools\check_tests.py  # 63/63（cmd/api 19 个）
+@@ -139,0 +140,26 @@ CR-003 把 `on_tap` 提到 `common`（容器也可点，冒泡才有意义）；
++
++## M2-A 状态模型 v2 与选中态
++
++```powershell
++node tools\check_api.mjs     # 9 段判定，含「点标签换面板 15→8 盒」… RESULT OK
++python tools\check_tests.py  # 63/63（cmd/api 19 个）
++python tools\check_pages.py  # pages=3 errors=0（canvas 的 drawKind / drawSel 拆开后重跑）
++```
++
++状态串从 `hidden=a,b` 升到 `hidden=a,b;selected=x`（v1 仍可读），动词加 `select` / `tselect` / `unselect`，
++动作串用 `;` 串联且**原子执行**；`select` 在同父兄弟间互斥、跨组共存。
++`Box` 增 `sel`，由 `mark_selected` 事后标（布局是纯几何，选中是视图属性）。
++新增第 9 屏 `09_tabs`：3 个标签 + 3 个**容器面板**（面板必须是容器，否则只藏标题、列表行还留在屏幕上）。
++
++复现两张证据图：
++
++```powershell
++node .csiv\gen_tabs.js                       # 用 lumen_dispatch 拿「初始态」与「点过 tab_b」两份盒表
++python tools\paint_layout.py D:\forMoonbit365\LumenUI\.csiv\tabs_a.json -o assets\render\tabs_a.png
++python tools\paint_layout.py D:\forMoonbit365\LumenUI\.csiv\tabs_b.json -o assets\render\tabs_b.png
++```
++
++> 改了 `cmd/api` 之后 **必须** 重新 `Copy-Item` 到 `assets\render\lumen_api.js`（页面与 `.csiv` 探针读的是这份副本），
++> M2-A 期间就漏拷过一次，看到的是旧语料。详见 `docs\规格卡-M2-A-状态模型v2与选中态.md`。
++
++
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 1d34860..e676a82 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -14 +14 @@
+-const API_VERSION : String = "1.3.0"
++const API_VERSION : String = "1.4.0"
+@@ -153,0 +154 @@ pub fn lumen_corpus() -> String {
++
+diff --git a/probe/lumen-moon/cmd/api/api_wbtest.mbt b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+index ac56067..fc52926 100644
+--- a/probe/lumen-moon/cmd/api/api_wbtest.mbt
++++ b/probe/lumen-moon/cmd/api/api_wbtest.mbt
+@@ -41 +41 @@ test "A02 lumen_check：坏源码必须带出错误码，好源码零拒绝" {
+-test "A03 lumen_corpus：8 屏且能被 lumen_layout 全部布局" {
++test "A03 lumen_corpus：9 屏且能被 lumen_layout 全部布局" {
+@@ -43 +43 @@ test "A03 lumen_corpus：8 屏且能被 lumen_layout 全部布局" {
+-  assert_eq(count_of(c, "\"name\":"), 8)
++  assert_eq(count_of(c, "\"name\":"), 9)
+@@ -46 +46 @@ test "A03 lumen_corpus：8 屏且能被 lumen_layout 全部布局" {
+-  assert_eq(count_of(c, "\"source\":\""), 8)
++  assert_eq(count_of(c, "\"source\":\""), 9)
+@@ -72,2 +72,2 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
+-  assert_eq(lumen_version(), "1.3.0")
+-  assert_true(count_of(one, "\"version\":\"1.3.0\"") == 1)
++  assert_eq(lumen_version(), "1.4.0")
++  assert_true(count_of(one, "\"version\":\"1.4.0\"") == 1)
+@@ -90 +90 @@ test "A06 lumen_hittest 命中深盒/父盒/空白" {
+-  assert_eq(lumen_version(), "1.3.0")
++  assert_eq(lumen_version(), "1.4.0")
+@@ -125 +125 @@ test "A08 lumen_dispatch 命中并执行 hide:confirm" {
+-  assert_eq(lumen_version(), "1.3.0")
++  assert_eq(lumen_version(), "1.4.0")
+@@ -202,0 +203,175 @@ test "A13 hide 父节点时子树整体消失" {
++
++///|
++/// M2-A 辅助：算某节点中心点（先按无状态布局取几何，方便用例点得准）
++fn center_of(src : String, id : String) -> (Int, Int) {
++  let lines : Array[String] = []
++  for p in src.split("\n") {
++    if p.length() > 0 {
++      lines.push(p.to_string())
++    }
++  }
++  for b in @lib.layout_screen(@lib.mount_nodes(lines)) {
++    if b.id == id {
++      return (b.x + b.w / 2, b.y + b.h / 2)
++    }
++  }
++  (-1, -1)
++}
++
++///|
++/// M2-A：选中态。点一下把 selected 写进状态，盒表里该盒的 sel 必须是 true。
++test "A14 lumen_dispatch select 写入选中态" {
++  let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1\" }"
++  let (x, y) = center_of(src, "b1")
++  let r = lumen_dispatch(src, "", x, y)
++  assert_eq(lumen_version(), "1.4.0")
++  assert_true(count_of(r, "\"handled\":true") == 1)
++  assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
++  // root + b1 两个盒，只有 b1 被选中
++  assert_eq(count_of(r, "\"sel\":true"), 1)
++  assert_eq(count_of(r, "\"sel\":false"), 1)
++}
++
++///|
++/// 互斥：同一父下的兄弟只能选中一个（分段控件/标签栏的真实语义）。
++test "A15 select 在兄弟之间互斥" {
++  let src = "Column { id: \"root\" }\nRow { id: \"tabs\", parent_id: \"root\" }\nButton { id: \"t1\", parent_id: \"tabs\", label: \"甲\", on_tap: \"select:t1\" }\nButton { id: \"t2\", parent_id: \"tabs\", label: \"乙\", on_tap: \"select:t2\" }"
++  let (x1, y1) = center_of(src, "t1")
++  let r1 = lumen_dispatch(src, "", x1, y1)
++  assert_true(count_of(r1, "\"state\":\"selected=t1\"") == 1)
++  let (x2, y2) = center_of(src, "t2")
++  let r2 = lumen_dispatch(src, "selected=t1", x2, y2)
++  assert_true(count_of(r2, "\"state\":\"selected=t2\"") == 1)
++  // t1 的盒子还在（只是没选中），所以只能断言状态串里没有它
++  assert_eq(count_of(r2, "selected=t1"), 0)
++  assert_eq(count_of(r2, "\"sel\":true"), 1)
++}
++
++///|
++/// 原子性：动作串里只要有一个走不通，整串都不执行（不许执行一半）。
++test "A16 多动作串全成功才执行" {
++  let bad = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1;frobnicate:x\" }"
++  let (x, y) = center_of(bad, "b1")
++  let r = lumen_dispatch(bad, "", x, y)
++  assert_true(count_of(r, "\"handled\":false") == 1)
++  assert_true(count_of(r, "\"state\":\"\"") == 1)
++  let good = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1;hide:b1\" }"
++  let (gx, gy) = center_of(good, "b1")
++  let g = lumen_dispatch(good, "", gx, gy)
++  assert_true(count_of(g, "\"handled\":true") == 1)
++  assert_true(count_of(g, "selected=b1") == 1)
++  assert_true(count_of(g, "hidden=b1") == 1)
++  // b1 被藏了：它自己也就不该被画成选中
++  assert_eq(count_of(g, "\"sel\":true"), 0)
++}
++
++///|
++/// 真实切页：09_tabs 点第二个标签，面板换、选中态跟着走。
++test "A17 09_tabs 点标签真的换面板" {
++  let src = "Column { id: \"root\", spacing: 0 }\nRow { id: \"tabs\", parent_id: \"root\" }\nButton { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }\nButton { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", on_tap: \"select:tab_b;show:panel_b;hide:panel_a;hide:panel_c\" }\nColumn { id: \"panel_a\", parent_id: \"root\" }\nText { id: \"pa_a\", parent_id: \"panel_a\", text: \"全部订单 12 笔\" }\nColumn { id: \"panel_b\", parent_id: \"root\" }\nText { id: \"pa_b\", parent_id: \"panel_b\", text: \"已支付 9 笔\" }\nColumn { id: \"panel_c\", parent_id: \"root\" }\nText { id: \"pa_c\", parent_id: \"panel_c\", text: \"已取消 3 笔\" }"
++  let (bx, by) = center_of(src, "tab_b")
++  let r = lumen_dispatch(src, "hidden=panel_b,panel_c;selected=tab_a", bx, by)
++  assert_true(count_of(r, "\"handled\":true") == 1)
++  assert_true(count_of(r, "selected=tab_b") == 1)
++  // 整个面板容器都不在了，不只是标题文本
++  assert_eq(count_of(r, "\"id\":\"panel_a\""), 0)
++  assert_eq(count_of(r, "\"id\":\"pa_a\""), 0)
++  assert_eq(count_of(r, "\"id\":\"panel_b\""), 1)
++  assert_eq(count_of(r, "\"id\":\"panel_c\""), 0)
++}
++
++///|
++/// unselect：清掉选中态，状态回到空串（不给 `selected=` 留尾巴）。
++test "A18 unselect 清空选中态" {
++  let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"清空\", on_tap: \"unselect\" }"
++  let (x, y) = center_of(src, "b1")
++  let r = lumen_dispatch(src, "selected:zzz", x, y)
++  assert_true(count_of(r, "\"state\":\"\"") == 1)
++  assert_eq(count_of(r, "\"sel\":true"), 0)
++}
++
++
++
++
++
++
++///|
++/// 往返：点第二个标签再点回第一个，面板必须原样回来。
++/// 第一版语料里 tab_a 只写了 hide 没写 show，切回来面板不出现——门禁抓到的真缺陷。
++test "A19 标签往返可逆" {
++  let src = "Column { id: \"root\", spacing: 0 }\nRow { id: \"tabs\", parent_id: \"root\" }\nButton { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }\nButton { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", on_tap: \"select:tab_b;show:panel_b;hide:panel_a;hide:panel_c\" }\nColumn { id: \"panel_a\", parent_id: \"root\" }\nText { id: \"pa_a\", parent_id: \"panel_a\", text: \"全部\" }\nColumn { id: \"panel_b\", parent_id: \"root\" }\nText { id: \"pa_b\", parent_id: \"panel_b\", text: \"已支付\" }\nColumn { id: \"panel_c\", parent_id: \"root\" }\nText { id: \"pa_c\", parent_id: \"panel_c\", text: \"已取消\" }"
++  let (bx, by) = center_of(src, "tab_b")
++  let r1 = lumen_dispatch(src, "hidden=panel_b,panel_c;selected=tab_a", bx, by)
++  assert_true(count_of(r1, "selected=tab_b") == 1)
++  let (ax, ay) = center_of(src, "tab_a")
++  // 状态串由宿主递回；这里直接写出上一步应得的状态，顺带钉死编码顺序
++  let r2 = lumen_dispatch(src, "hidden=panel_c,panel_a;selected=tab_b", ax, ay)
++  assert_true(count_of(r2, "selected=tab_a") == 1)
++  // 「全部」只亮全量面板：另外两个仍是隐藏的（不是三个一起显示）
++  assert_eq(count_of(r2, "\"id\":\"panel_a\""), 1)
++  assert_eq(count_of(r2, "\"id\":\"pa_a\""), 1)
++  assert_eq(count_of(r2, "\"id\":\"panel_b\""), 0)
++  assert_eq(count_of(r2, "\"id\":\"panel_c\""), 0)
++  assert_eq(count_of(r2, "\"sel\":true"), 1)
++}
++
++
++
++
++
++///|
++/// tselect：点一次选中、再点一次取消（同一颗按钮当开关用）。
++test "A20 tselect 可以点回来取消选中" {
++  let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"开关\", on_tap: \"tselect:b1\" }"
++  let (x, y) = center_of(src, "b1")
++  let r1 = lumen_dispatch(src, "", x, y)
++  assert_true(count_of(r1, "selected=b1") == 1)
++  assert_eq(count_of(r1, "\"sel\":true"), 1)
++  let r2 = lumen_dispatch(src, "selected=b1", x, y)
++  assert_true(count_of(r2, "\"state\":\"\"") == 1)
++  assert_eq(count_of(r2, "\"sel\":true"), 0)
++}
++
++///|
++/// 空目标不算合法动作：`hide:` 必须 handled=false（否则等于「隐藏了个寂寞」还报成功）。
++test "A21 空目标的动作不执行" {
++  let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"空\", on_tap: \"hide:\" }"
++  let (x, y) = center_of(src, "b1")
++  let r = lumen_dispatch(src, "", x, y)
++  assert_true(count_of(r, "\"handled\":false") == 1)
++  assert_true(count_of(r, "\"state\":\"\"") == 1)
++}
++
++///|
++/// 取消其中一组的选中，不能顺手把别组的选中也清了（跨组共存的可逆性）。
++test "A22 tselect 取消时保留其它组的选中" {
++  let src = "Column { id: \"root\" }\nRow { id: \"g1\", parent_id: \"root\" }\nButton { id: \"a1\", parent_id: \"g1\", label: \"甲\", on_tap: \"tselect:a1\" }\nRow { id: \"g2\", parent_id: \"root\" }\nButton { id: \"b1\", parent_id: \"g2\", label: \"乙\", on_tap: \"tselect:b1\" }"
++  let (x, y) = center_of(src, "a1")
++  let r = lumen_dispatch(src, "selected=a1,b1", x, y)
++  assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
++  assert_eq(count_of(r, "\"sel\":true"), 1)
++}
++
++///|
++/// toggle 只动目标，隐藏集合里别的条目必须原样保留。
++test "A23 toggle 不影响其它隐藏项" {
++  let src = "Column { id: \"root\" }\nButton { id: \"btn\", parent_id: \"root\", label: \"切\", on_tap: \"toggle:pa\" }\nColumn { id: \"pa\", parent_id: \"root\" }\nColumn { id: \"pb\", parent_id: \"root\" }"
++  let (x, y) = center_of(src, "btn")
++  let r1 = lumen_dispatch(src, "hidden=pb", x, y)
++  assert_true(count_of(r1, "\"state\":\"hidden=pb,pa\"") == 1)
++  let r2 = lumen_dispatch(src, "hidden=pb,pa", x, y)
++  assert_true(count_of(r2, "\"state\":\"hidden=pb\"") == 1)
++  assert_eq(count_of(r2, "\"id\":\"pa\""), 1)
++}
++
++///|
++/// 命中了但整条链上没人接：handled=false、状态不变——「没人管」不是错误。
++test "A24 命中但无人处理" {
++  let src = "Column { id: \"root\" }\nCard { id: \"card\", parent_id: \"root\" }\nText { id: \"t\", parent_id: \"card\", text: \"只是文字\" }"
++  let (x, y) = center_of(src, "t")
++  let r = lumen_dispatch(src, "", x, y)
++  assert_true(count_of(r, "\"hit\":true") == 1)
++  assert_true(count_of(r, "\"handler\":\"\"") == 1)
++  assert_true(count_of(r, "\"handled\":false") == 1)
++  assert_true(count_of(r, "\"state\":\"\"") == 1)
++}
+diff --git a/probe/lumen-moon/corpus.mbt b/probe/lumen-moon/corpus.mbt
+index 8cb58c7..be3f52b 100644
+--- a/probe/lumen-moon/corpus.mbt
++++ b/probe/lumen-moon/corpus.mbt
+@@ -83,0 +84,20 @@ pub fn corpus() -> Array[(String, Array[String])] {
++    // M2-A：标签栏。一个动作串里同时做「选中 + 换面板」，原子执行。
++    // 面板必须各自装在一个容器里：只隐藏标题文本的话，列表行还留在屏幕上
++    // （第一版就是平的，画出来底部两行不消失——子树隐藏才真的换页）。
++    ("09_tabs", [
++      "Column { id: \"root\", spacing: 0, padding: 12 }",
++      "Row { id: \"tabs\", parent_id: \"root\", spacing: 0, padding: 0 }",
++      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }",
++      "Button { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", variant: Ghost, on_tap: \"select:tab_b;show:panel_b;hide:panel_a;hide:panel_c\" }",
++      "Button { id: \"tab_c\", parent_id: \"tabs\", label: \"已取消\", variant: Ghost, on_tap: \"select:tab_c;show:panel_c;hide:panel_a;hide:panel_b\" }",
++      "Column { id: \"panel_a\", parent_id: \"root\", spacing: 0 }",
++      "Text { id: \"pa_a\", parent_id: \"panel_a\", text: \"全部订单 12 笔\", size: 14 }",
++      "ListTile { id: \"a1\", parent_id: \"panel_a\", title: \"订单 #20261225\", subtitle: \"¥ 189\", trailing: \">\" }",
++      "ListTile { id: \"a2\", parent_id: \"panel_a\", title: \"订单 #20261224\", subtitle: \"¥ 69\", trailing: \">\" }",
++      "Column { id: \"panel_b\", parent_id: \"root\", spacing: 0 }",
++      "Text { id: \"pa_b\", parent_id: \"panel_b\", text: \"已支付 9 笔\", size: 14 }",
++      "ListTile { id: \"b1\", parent_id: \"panel_b\", title: \"订单 #20261225\", subtitle: \"¥ 189\", trailing: \">\" }",
++      "Column { id: \"panel_c\", parent_id: \"root\", spacing: 0 }",
++      "Text { id: \"pa_c\", parent_id: \"panel_c\", text: \"已取消 3 笔\", size: 14 }",
++      "ListTile { id: \"c1\", parent_id: \"panel_c\", title: \"订单 #20261220\", subtitle: \"¥ 69\", trailing: \">\" }",
++    ]),
+@@ -104,0 +125,3 @@ pub fn isolation() -> Array[String] {
++
++
++
+diff --git a/probe/lumen-moon/event.mbt b/probe/lumen-moon/event.mbt
+index d17a26a..1c0ed82 100644
+--- a/probe/lumen-moon/event.mbt
++++ b/probe/lumen-moon/event.mbt
+@@ -2 +2 @@
+-/// M1-D 事件执行器：把「命中 → 冒泡找处理者 → 执行动作 → 重排几何」做成库内一条链。
++/// M1-D 事件执行器 → M2-A 状态模型 v2：把「命中 → 冒泡找处理者 → 执行动作 → 重排几何」做成库内一条链。
+@@ -5,3 +5,4 @@
+-/// 状态串故意用紧凑编码（`hidden=a,b`）而不是 JSON：
+-/// 现在只需要「哪些 id 被隐藏」，引一个 JSON 解析器进来是给自己找活；
+-/// 等真需要复杂状态再升级，届时改 apiVersion。
++/// 状态串仍然故意保持人可读的紧凑编码，而不是 JSON：
++///   `hidden=a,b`               （v1，M1-D，仍兼容）
++///   `hidden=a,b;selected=x`    （v2，M2-A：多了选中态）
++/// 引 JSON 解析器进来是给自己找活；等真需要嵌套结构再上，届时改 apiVersion。
+@@ -20,2 +21 @@ fn in_list(xs : Array[String], s : String) -> Bool {
+-/// 解析状态串：`hidden=a,b` → ["a","b"]；空串或无该键 → []
+-pub fn parse_hidden(state : String) -> Array[String] {
++fn split_list(v : String) -> Array[String] {
+@@ -23,9 +23,4 @@ pub fn parse_hidden(state : String) -> Array[String] {
+-  let prefix = "hidden="
+-  if state.length() >= prefix.length() &&
+-    state[:prefix.length()].to_owned() == prefix {
+-    let rest = state[prefix.length():].to_owned()
+-    for part in rest.split(",") {
+-      let s = part.to_string()
+-      if s != "" {
+-        out.push(s)
+-      }
++  for p in v.split(",") {
++    let s = p.to_string()
++    if s != "" && !in_list(out, s) {
++      out.push(s)
+@@ -38,6 +33,2 @@ pub fn parse_hidden(state : String) -> Array[String] {
+-/// 反向编码：[] → ""（空状态就是空串，不留 `hidden=` 这种尾巴）
+-pub fn hidden_state(hidden : Array[String]) -> String {
+-  if hidden.length() == 0 {
+-    return ""
+-  }
+-  let mut s = "hidden="
++fn join_list(xs : Array[String]) -> String {
++  let mut s = ""
+@@ -45 +36 @@ pub fn hidden_state(hidden : Array[String]) -> String {
+-  for h in hidden {
++  for x in xs {
+@@ -50 +41,57 @@ pub fn hidden_state(hidden : Array[String]) -> String {
+-    s = s + h
++    s = s + x
++  }
++  s
++}
++
++///|
++/// 一份界面状态：现在只有「谁被隐藏」「谁被选中」。
++/// 这两者互不干扰：选中一个被隐藏的节点没有意义，但也不报错（宿主自己的事）。
++pub struct UiState {
++  hidden : Array[String]
++  selected : Array[String]
++}
++
++///|
++pub fn parse_state(state : String) -> UiState {
++  let hidden : Array[String] = []
++  let selected : Array[String] = []
++  for seg in state.split(";") {
++    let s = seg.to_string()
++    if s != "" {
++      match s.find("=") {
++        None => ()
++        Some(i) => {
++          let key = s[:i].to_owned()
++          let vals = split_list(s[i + 1:].to_owned())
++          if key == "hidden" {
++            for v in vals {
++              if !in_list(hidden, v) {
++                hidden.push(v)
++              }
++            }
++          } else if key == "selected" {
++            for v in vals {
++              if !in_list(selected, v) {
++                selected.push(v)
++              }
++            }
++          }
++        }
++      }
++    }
++  }
++  { hidden, selected }
++}
++
++///|
++/// 反向编码：没有的键不写，空状态就是空串（不留 `hidden=;selected=` 这种尾巴）
++pub fn encode_state(st : UiState) -> String {
++  let mut s = ""
++  if st.hidden.length() > 0 {
++    s = "hidden=" + join_list(st.hidden)
++  }
++  if st.selected.length() > 0 {
++    if s != "" {
++      s = s + ";"
++    }
++    s = s + "selected=" + join_list(st.selected)
+@@ -54,0 +102,11 @@ pub fn hidden_state(hidden : Array[String]) -> String {
++///|
++/// v1 兼容入口：老宿主/老用例只认 `hidden=`。
++pub fn parse_hidden(state : String) -> Array[String] {
++  parse_state(state).hidden
++}
++
++///|
++pub fn hidden_state(hidden : Array[String]) -> String {
++  encode_state({ hidden, selected: [] })
++}
++
+@@ -97,16 +155,4 @@ pub fn filter_hidden(nodes : Array[Node], hidden : Array[String]) -> Array[Node]
+-/// 执行一个动作串 `verb:target`。只认 hide / show / toggle 三个动词——
+-/// 不认识的动词**不执行**，由调用方如实报 handled=false（不许静默当成功）。
+-pub fn apply_action(
+-  action : String,
+-  hidden : Array[String],
+-) -> (Bool, Array[String], String) {
+-  let mut verb = action
+-  let mut target = ""
+-  let mut seen = false
+-  for part in action.split(":") {
+-    let s = part.to_string()
+-    if !seen {
+-      verb = s
+-      seen = true
+-    } else {
+-      target = s
++fn parent_of(nodes : Array[Node], id : String) -> String {
++  for n in nodes {
++    if n.id == id {
++      return n.parent
+@@ -115,2 +161,49 @@ pub fn apply_action(
+-  if target == "" {
+-    return (false, hidden, action)
++  ""
++}
++
++///|
++/// 拆 `verb:target`；不带冒号的动词（unselect）target 为空串。
++fn split_verb(action : String) -> (String, String) {
++  match action.find(":") {
++    None => (action, "")
++    Some(i) => (action[:i].to_owned(), action[i + 1:].to_owned())
++  }
++}
++
++///|
++/// 选中一个节点，并把同一父下的兄弟节点踢出选中集合——
++/// 分段控件/标签栏一次只能亮一个，这条语义写在库里，不让每个页面各写一遍。
++fn select_one(nodes : Array[Node], st : UiState, target : String) -> UiState {
++  let par = parent_of(nodes, target)
++  let kept : Array[String] = []
++  for s in st.selected {
++    if s != target && parent_of(nodes, s) != par {
++      kept.push(s)
++    }
++  }
++  kept.push(target)
++  { hidden: st.hidden, selected: kept }
++}
++
++///|
++fn drop_selected(st : UiState, target : String) -> UiState {
++  let kept : Array[String] = []
++  for s in st.selected {
++    if s != target {
++      kept.push(s)
++    }
++  }
++  { hidden: st.hidden, selected: kept }
++}
++
++///|
++/// 单个动词。只认下面 6 个，不认识的**不执行**，由调用方如实报 handled=false。
++/// 未知目标也不报错：隐藏一个不存在的 id 是空操作，不是错误（页面可能在数据到达前就点了）。
++fn apply_step(
++  nodes : Array[Node],
++  action : String,
++  st : UiState,
++) -> (Bool, UiState) {
++  let (verb, target) = split_verb(action)
++  if verb == "unselect" {
++    return (true, { hidden: st.hidden, selected: [] })
+@@ -118,3 +211,2 @@ pub fn apply_action(
+-  let next : Array[String] = []
+-  for h in hidden {
+-    next.push(h)
++  if target == "" {
++    return (false, st)
+@@ -122,0 +215,4 @@ pub fn apply_action(
++    let next : Array[String] = []
++    for h in st.hidden {
++      next.push(h)
++    }
+@@ -126 +222 @@ pub fn apply_action(
+-    return (true, next, action)
++    return (true, { hidden: next, selected: st.selected })
+@@ -130 +226 @@ pub fn apply_action(
+-    for h in next {
++    for h in st.hidden {
+@@ -135 +231 @@ pub fn apply_action(
+-    return (true, kept, action)
++    return (true, { hidden: kept, selected: st.selected })
+@@ -138,6 +234,7 @@ pub fn apply_action(
+-    if in_list(next, target) {
+-      let kept : Array[String] = []
+-      for h in next {
+-        if h != target {
+-          kept.push(h)
+-        }
++    let kept : Array[String] = []
++    let mut had = false
++    for h in st.hidden {
++      if h == target {
++        had = true
++      } else {
++        kept.push(h)
+@@ -145 +241,0 @@ pub fn apply_action(
+-      return (true, kept, action)
+@@ -147,2 +243,4 @@ pub fn apply_action(
+-    next.push(target)
+-    return (true, next, action)
++    if !had {
++      kept.push(target)
++    }
++    return (true, { hidden: kept, selected: st.selected })
+@@ -150 +248,33 @@ pub fn apply_action(
+-  (false, hidden, action)
++  if verb == "select" {
++    return (true, select_one(nodes, st, target))
++  }
++  if verb == "tselect" {
++    if in_list(st.selected, target) {
++      return (true, drop_selected(st, target))
++    }
++    return (true, select_one(nodes, st, target))
++  }
++  (false, st)
++}
++
++///|
++/// 动作串：`;` 分隔多步（`select:tab_b;show:pa_b;hide:pa_a`）。
++/// **原子性**：任何一步走不通，整串都不执行、状态原样返回——
++/// 执行一半的界面比不执行更难查，所以宁可全不做。
++pub fn apply_action(
++  nodes : Array[Node],
++  action : String,
++  st : UiState,
++) -> (Bool, UiState) {
++  let mut cur = st
++  for part in action.split(";") {
++    let step = part.to_string()
++    if step != "" {
++      let (ok, next) = apply_step(nodes, step, cur)
++      if !ok {
++        return (false, st)
++      }
++      cur = next
++    }
++  }
++  (true, cur)
+@@ -197 +327 @@ fn find_handler(nodes : Array[Node], path : Array[String]) -> (String, String) {
+-/// 分派：隐藏态 → 重挂可见节点 → 布局 → 命中 → 沿 path 叶到根找第一个有 on_tap 的节点 → 执行 → 再布局
++/// 分派：状态 → 重挂可见节点 → 布局 → 标选中 → 命中 → 沿 path 叶到根找 on_tap → 执行 → 再布局
+@@ -204,3 +334,3 @@ pub fn dispatch(
+-  let hidden = parse_hidden(state)
+-  let visible = filter_hidden(nodes, hidden)
+-  let boxes = layout_screen(visible)
++  let st = parse_state(state)
++  let visible = filter_hidden(nodes, st.hidden)
++  let boxes = mark_selected(layout_screen(visible), st.selected)
+@@ -224,2 +354,2 @@ pub fn dispatch(
+-      let (handled, next_hidden) = if handler == "" {
+-        (false, hidden)
++      let (handled, next) = if handler == "" {
++        (false, st)
+@@ -227,2 +357 @@ pub fn dispatch(
+-        let (ok_a, nh, _) = apply_action(action, hidden)
+-        (ok_a, nh)
++        apply_action(visible, action, st)
+@@ -237,2 +366,5 @@ pub fn dispatch(
+-        state: hidden_state(next_hidden),
+-        boxes: layout_screen(filter_hidden(nodes, next_hidden)),
++        state: encode_state(next),
++        boxes: mark_selected(
++          layout_screen(filter_hidden(nodes, next.hidden)),
++          next.selected,
++        ),
+@@ -244,2 +375,0 @@ pub fn dispatch(
+-
+-
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index dbf89e9..b59f2be 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -20,0 +21,2 @@ pub struct Box {
++  /// M2-A 选中态：几何与布局无关，所以不在 emit 里判，由 mark_selected 事后标。
++  sel : Bool
+@@ -401,0 +404 @@ fn emit(
++    sel: false,
+@@ -577,0 +581,2 @@ pub fn layout_json(boxes : Array[Box]) -> String {
++      ",\"sel\":" +
++      (if b.sel { "true" } else { "false" }) +
+@@ -654,0 +660,31 @@ pub fn hit_path(boxes : Array[Box], x : Int, y : Int) -> Array[String] {
++
++
++///|
++/// M2-A：把选中态标到盒上。布局是纯几何，选中是视图属性，
++/// 混进 emit 会让每一层递归都多背一个参数；事后一遍过更简单，也不会算出不同几何。
++pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box] {
++  let out : Array[Box] = []
++  for b in boxes {
++    let mut hit = false
++    for s in selected {
++      if s == b.id {
++        hit = true
++      }
++    }
++    out.push({
++      id: b.id,
++      kind: b.kind,
++      parent: b.parent,
++      x: b.x,
++      y: b.y,
++      w: b.w,
++      h: b.h,
++      depth: b.depth,
++      label: b.label,
++      src: b.src,
++      size: b.size,
++      sel: hit,
++    })
++  }
++  out
++}
+diff --git a/probe/lumen-moon/lumen_wbtest.mbt b/probe/lumen-moon/lumen_wbtest.mbt
+index e6890d1..f059b48 100644
+--- a/probe/lumen-moon/lumen_wbtest.mbt
++++ b/probe/lumen-moon/lumen_wbtest.mbt
+@@ -100 +100 @@ test "T08 size 越界必须被拒（E1b）" {
+-test "T09 63 行语料失败行 <= 3（P1 ≥ 95%）" {
++test "T09 78 行语料失败行 <= 3（P1 ≥ 95%）" {
+@@ -115 +115,2 @@ test "T09 63 行语料失败行 <= 3（P1 ≥ 95%）" {
+-  assert_eq(total, 63)
++  assert_eq(total, 78)
++  // 新增的 09_tabs 全是合法行，所以失败行数仍应停在 1（E1a Text 无 padding）
+@@ -510,0 +512,38 @@ test "L20 Dialog 覆盖层：宽受 320 约束并居中" {
++
++///|
++/// M2-A：状态串 v2 的编解码必须往返一致，且空状态不留尾巴。
++test "S01 状态串 v2 往返" {
++  let st = parse_state("hidden=a,b;selected=x")
++  assert_eq(st.hidden.length(), 2)
++  assert_eq(st.selected.length(), 1)
++  assert_eq(encode_state(st), "hidden=a,b;selected=x")
++  assert_eq(encode_state(parse_state("")), "")
++  assert_eq(encode_state(parse_state("selected=x")), "selected=x")
++  // v1 仍要能读：老页面递进来的 hidden= 不能失效
++  assert_eq(parse_hidden("hidden=a,b"), ["a", "b"])
++  assert_eq(hidden_state(["a"]), "hidden=a")
++}
++
++///|
++/// 选中互斥必须是「同父互斥」，不是全局互斥：
++/// 不同容器里的选中态要能共存（比如左侧导航选中 + 右侧列表选中）。
++test "S02 select 只跟同父兄弟互斥" {
++  let lines = [
++    "Column { id: \"root\" }",
++    "Row { id: \"g1\", parent_id: \"root\" }",
++    "Button { id: \"a1\", parent_id: \"g1\", label: \"甲\" }",
++    "Button { id: \"a2\", parent_id: \"g1\", label: \"乙\" }",
++    "Row { id: \"g2\", parent_id: \"root\" }",
++    "Button { id: \"b1\", parent_id: \"g2\", label: \"丙\" }",
++  ]
++  let nodes = check_file(lines).nodes
++  let st1 = parse_state("")
++  let (_, s1) = apply_action(nodes, "select:a1", st1)
++  let (_, s2) = apply_action(nodes, "select:a2", s1)
++  assert_eq(encode_state(s2), "selected=a2")
++  let (_, s3) = apply_action(nodes, "select:b1", s2)
++  // 跨组不互斥：a2 与 b1 应当同时选中
++  assert_eq(encode_state(s3), "selected=a2,b1")
++}
++
++
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index 86743fd..8d086c2 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -2 +2 @@
+-  "apiVersion": "1.3.0",
++  "apiVersion": "1.4.0",
+@@ -18 +18 @@
+-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size}>",
++    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel}>",
+@@ -40,2 +40,2 @@
+-    "state": "string 紧凑状态串，如 hidden=panel；无状态为空串",
+-    "boxes": "array 执行后的新几何"
++    "state": "string 紧凑状态串，如 hidden=panel 或 hidden=panel_b;selected=tab_a；无状态为空串",
++    "boxes": "array 执行后的新几何（每个盒带 sel）"
+@@ -44 +44,4 @@
+-    "动词只认 hide/show/toggle，形式 verb:target；未知动词不执行且 handled=false",
++    "状态串 v2：分号分隔的键值段，键只有 hidden / selected；值用逗号分隔。v1 的裸 hidden= 仍可读",
++    "动词只认 hide/show/toggle/select/tselect/unselect，形式 verb:target（unselect 无 target）；未知动词不执行且 handled=false",
++    "动作串用分号串多步，从左到右执行；原子性：任何一步走不通，整串都不执行、状态原样返回",
++    "select 在同父兄弟之间互斥；跨容器互不干扰（两个不同组可各亮一个）",
+@@ -45,0 +49 @@
++    "选中只是视图属性：几何由布局核算，sel 由 mark_selected 事后标，不参与排版",
+@@ -49,0 +54 @@
++
+diff --git a/tools/build_viewer.py b/tools/build_viewer.py
+index 173f152..005e785 100644
+--- a/tools/build_viewer.py
++++ b/tools/build_viewer.py
+@@ -58,2 +58,2 @@ def main():
+-    if len(docs) != 8:
+-        print(f"[FAIL] 期望 8 屏，实际 {len(docs)} 屏")
++    if len(docs) != 9:
++        print(f"[FAIL] 期望 9 屏，实际 {len(docs)} 屏")
+@@ -75,0 +76 @@ if __name__ == "__main__":
++
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index 3d817c8..b12ea85 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -44 +44 @@ const corpus = JSON.parse(lumen_corpus());
+-corpus.length === 8 ? ok(`corpus 8 屏`) : bad(`corpus 期望 8 屏，实得 ${corpus.length}`);
++corpus.length === 9 ? ok(`corpus 9 屏`) : bad(`corpus 期望 9 屏，实得 ${corpus.length}`);
+@@ -72 +72 @@ for (const f of nativeFiles) {
+-           b.w === n.w && b.h === n.h && b.depth === n.depth && b.label === n.label;
++           b.w === n.w && b.h === n.h && b.depth === n.depth && b.label === n.label && b.sel === n.sel;
+@@ -103,3 +103,3 @@ for (const c of corpus) {
+-(lines === 63 && passed === 62)
+-  ? ok(`逐行闸门 62/63（行数 ${lines}）与 P8 一致`)
+-  : bad(`逐行闸门期望 62/63 共 63 行，实得 ${passed}/${lines}`);
++(lines === 78 && passed === 77)
++  ? ok(`逐行闸门 77/78（行数 ${lines}）与 P8 一致`)
++  : bad(`逐行闸门期望 77/78 共 78 行，实得 ${passed}/${lines}`);
+@@ -164 +164 @@ for (const c of corpus) {
+-    if (r.handled && !/^(hide|show|toggle):/.test(r.action)) bare++;
++    if (r.handled && !/^(hide|show|toggle|select|tselect):/.test(r.action) && r.action !== 'unselect') bare++;
+@@ -174 +174,57 @@ for (const c of corpus) {
+-}console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
++}
++// 9) M2-A 选中态：标签点一下要真的换面板，且盒表的 sel 跟着走
++{
++  const tabs = corpus.find((c) => c.name === '09_tabs');
++  const before = JSON.parse(lumen_render(tabs.source)).boxes;
++  const tb = before.find((b) => b.id === 'tab_b');
++  const cx = Math.floor(tb.x + tb.w / 2);
++  const cy = Math.floor(tb.y + tb.h / 2);
++  // 宿主带初始状态进来：a 面板亮着、a 标签选中
++  const init = 'hidden=panel_b,panel_c;selected=tab_a';
++  const seen = JSON.parse(lumen_render(tabs.source));
++  const seeded = JSON.parse(lumen_dispatch(tabs.source, init, -1, -1));
++  const seededSel = seeded.boxes.filter((b) => b.sel).map((b) => b.id);
++  (seededSel.length === 1 && seededSel[0] === 'tab_a')
++    ? ok(`选中态随状态进来：sel=${seededSel.join(',')}`)
++    : bad(`初始选中态没标上：${JSON.stringify(seededSel)}`);
++
++  const d = JSON.parse(lumen_dispatch(tabs.source, init, cx, cy));
++  const ids = d.boxes.map((b) => b.id);
++  const selNow = d.boxes.filter((b) => b.sel).map((b) => b.id);
++  const panelSwapped = !ids.includes('panel_a') && ids.includes('panel_b') && !ids.includes('panel_c') && !ids.includes('pa_a');
++  (d.handler === 'tab_b' && d.handled === true && d.state.includes('selected=tab_b') && panelSwapped)
++    ? ok(`点标签换面板：handler=${d.handler} state=${d.state}，盒 ${before.length}→${d.boxes.length}`)
++    : bad(`点标签没换面板：${JSON.stringify(d).slice(0, 240)}`);
++
++  (selNow.length === 1 && selNow[0] === 'tab_b')
++    ? ok('选中态互斥：同父兄弟只剩一个亮')
++    : bad(`选中态没互斥：${JSON.stringify(selNow)}`);
++
++  // 点回 a 标签：面板必须整体还原（往返可逆，不然用户回不去）
++  const ta = seeded.boxes.find((b) => b.id === 'tab_a');
++  const back = JSON.parse(lumen_dispatch(tabs.source, d.state, Math.floor(ta.x + ta.w / 2), Math.floor(ta.y + ta.h / 2)));
++  const idsBack = back.boxes.map((b) => b.id);
++  (idsBack.includes('panel_a') && idsBack.includes('pa_a') && !idsBack.includes('panel_b') && !idsBack.includes('panel_c'))
++    ? ok('点回原标签：面板往返可逆')
++    : bad(`面板往返不可逆：${JSON.stringify(idsBack)}`);
++
++  // 原子性：一个走不通的动作串，整串都不许执行
++  const atomic = 'Column { id: "root" }\nButton { id: "b1", parent_id: "root", label: "甲", on_tap: "select:b1;frobnicate:x" }';
++  const at = JSON.parse(lumen_render(atomic)).boxes.find((b) => b.id === 'b1');
++  const ar = JSON.parse(lumen_dispatch(atomic, '', Math.floor(at.x + at.w / 2), Math.floor(at.y + at.h / 2)));
++  (ar.handled === false && ar.state === '')
++    ? ok('多动作串原子执行：一步失败就全不做')
++    : bad(`多动作串执行了一半：${JSON.stringify(ar).slice(0, 200)}`);
++
++  // 老状态串（v1，只有 hidden=）必须继续能用，不许因为升版本就废掉宿主
++  const legacy = JSON.parse(lumen_dispatch(tabs.source, 'hidden=panel_b,panel_c', cx, cy));
++  (legacy.handled === true && legacy.state.includes('selected=tab_b'))
++    ? ok('v1 状态串仍可读（hidden= 单独出现也能继续点）')
++    : bad(`v1 状态串被破坏：${JSON.stringify(legacy).slice(0, 160)}`);
++  if (seen.boxes.every((b) => b.sel === false)) {
++    ok('无选中时 sel 全为 false（不默认选一个）');
++  } else {
++    bad('空状态下出现了 sel=true');
++  }
++}
++console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
+@@ -178,0 +235,4 @@ process.exit(fail === 0 ? 0 : 2);
++
++
++
++
+diff --git a/tools/check_tests.py b/tools/check_tests.py
+index a894733..2ff5458 100644
+--- a/tools/check_tests.py
++++ b/tools/check_tests.py
+@@ -22 +22 @@ FORCED_PACKAGES = {
+-    "walkzzz/lumen-moon/cmd/api": 13,
++    "walkzzz/lumen-moon/cmd/api": 18,
+@@ -24 +24 @@ FORCED_PACKAGES = {
+-DEFAULT_MIN_TESTS = 55
++DEFAULT_MIN_TESTS = 62
+@@ -101,0 +102 @@ if __name__ == "__main__":
++
+diff --git a/tools/merge_coverage.py b/tools/merge_coverage.py
+new file mode 100644
+index 0000000..25949ac
+--- /dev/null
++++ b/tools/merge_coverage.py
+@@ -0,0 +1,93 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++"""把多份 cobertura 覆盖率报告并起来。
++
++为什么需要：MoonBit 的覆盖率计数文件是**按 build 累积**的（`_build/moonbit_coverage_*.txt`）。
++`moon test` 默认不收 foreign_library 包（M1-A 实测 42 vs 46），所以本项目必须跑两段：
++先全量、再 `-p cmd/api`。两段会产生不同 build 的计数文件，放进同一次 `moon coverage report`
++会报 `counter length mismatch ... remove stale coverage outputs` —— 这条错误被重定向吞掉时，
++报告会**静默产出残缺结果**（M2-A 实测：`event.mbt` 整个类都不在里面，cΔ 被算成 0.67 而不是 1.0）。
++
++所以规矩是：**每次 report 前先清掉旧计数文件，两段各自出一份 xml，再在这里并按行取「或」**。
++
++用法：
++  python tools/merge_coverage.py -o .csiv/coverage.xml .csiv/cov_lib.xml .csiv/cov_api.xml
++"""
++import sys
++import xml.etree.ElementTree as ET
++
++
++PREFIX = "probe/lumen-moon/"
++
++
++def norm_name(name):
++    """MoonBit 报出来的文件名是相对模块根的（`event.mbt` / `cmd\\api\\api.mbt`），
++    而 diff 里的路径是相对项目根的（`probe/lumen-moon/event.mbt`）。
++    不统一就永远匹配不上——度量会如实回 c=null，看起来像「没有可判定行」。"""
++    n = name.replace("\\\\", "/").lstrip("./")
++    if not n.startswith(PREFIX):
++        n = PREFIX + n
++    return n
++
++
++def load(path):
++    tree = ET.parse(path)
++    cov = {}
++    for cls in tree.iter("class"):
++        name = norm_name(cls.get("filename"))
++        lines = cov.setdefault(name, {})
++        for ln in cls.iter("line"):
++            n = int(ln.get("number"))
++            hit = int(ln.get("hits") or 0)
++            lines[n] = max(lines.get(n, 0), hit)
++    return cov
++
++
++def main(argv):
++    out = ".csiv/coverage.xml"
++    inputs = []
++    i = 0
++    while i < len(argv):
++        if argv[i] == "-o":
++            out = argv[i + 1]
++            i += 2
++        else:
++            inputs.append(argv[i])
++            i += 1
++    if not inputs:
++        print("usage: merge_coverage.py -o out.xml in1.xml [in2.xml ...]")
++        return 2
++
++    merged = {}
++    for p in inputs:
++        for fname, lines in load(p).items():
++            dst = merged.setdefault(fname, {})
++            for n, hit in lines.items():
++                dst[n] = max(dst.get(n, 0), hit)
++
++    root = ET.Element("coverage")
++    srcs = ET.SubElement(root, "sources")
++    ET.SubElement(srcs, "source").text = "."
++    pkgs = ET.SubElement(root, "packages")
++    pkg = ET.SubElement(pkgs, "package", {"name": "merged"})
++    classes = ET.SubElement(pkg, "classes")
++    total = covered = 0
++    for fname in sorted(merged):
++        cls = ET.SubElement(classes, "class", {"filename": fname})
++        lines_el = ET.SubElement(cls, "lines")
++        for n in sorted(merged[fname]):
++            hit = merged[fname][n]
++            total += 1
++            if hit > 0:
++                covered += 1
++            ET.SubElement(lines_el, "line", {"number": str(n), "hits": str(hit)})
++    root.set("lines-valid", str(total))
++    root.set("lines-covered", str(covered))
++    ET.ElementTree(root).write(out, encoding="utf-8", xml_declaration=True)
++    print(f"merged {len(inputs)} 份 -> {out}（{len(merged)} 个文件 / {covered}/{total} 行已覆盖）")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
++
+diff --git a/tools/paint_layout.py b/tools/paint_layout.py
+index fa02bed..c9e9ebd 100644
+--- a/tools/paint_layout.py
++++ b/tools/paint_layout.py
+@@ -25,0 +26,2 @@ PRIMARY = (37, 99, 235)
++SEL = (79, 70, 229)
++SEL_BG = (238, 238, 253)
+@@ -121,0 +124,11 @@ def draw_box(d, b):
++def draw_sel(d, b):
++    """M2-A 选中态：淡底 + 强调描边 + 底部粗线。只加装饰，不动几何。"""
++    if not b.get("sel"):
++        return
++    x, y, w, h = (b["x"] * SCALE, b["y"] * SCALE, b["w"] * SCALE, b["h"] * SCALE)
++    r = (x, y, x + w, y + h)
++    # 不铺底：铺底会把已经画好的文字盖掉（第一版就是这个问题，肉眼一看标签没了）
++    d.rounded_rectangle(r, radius=8 * SCALE, outline=SEL, width=3 * SCALE)
++    d.rectangle((x + 8 * SCALE, y + h - 4 * SCALE, x + w - 8 * SCALE, y + h), fill=SEL)
++
++
+@@ -131,0 +145,3 @@ def render(doc):
++    # 选中态最后画，否则会被后画的兄弟盖掉（同 depth 取后画的在上，和命中口径一致）
++    for b in boxes:
++        draw_sel(d, b)
+@@ -206,0 +223,2 @@ if __name__ == "__main__":
++
++

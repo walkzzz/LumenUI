@@ -9,9 +9,10 @@
 ///   lumen_corpus()       -> [{"name":"01_login","source":"...\n..."}]
 ///   lumen_hittest(source, x, y) -> {hit, id, kind, depth, path:[...]}  （M1-C）
 ///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,state,boxes:[...]}（M1-D）
+///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
-const API_VERSION : String = "1.5.0"
+const API_VERSION : String = "1.6.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -72,7 +73,8 @@ pub fn lumen_render(source : String) -> String {
   let r = @lib.check_file(split_lines(source))
   // M2-B：无状态调用也要过一遍 apply_scroll(=无偏移)，否则 vis/clip 不会算。
   // 视口外仍然 `vis=false`（10_feed 未滚动时第 6 行就在视口外），这是「看得见」的口径，不是错误。
-  let boxes = @lib.apply_scroll(@lib.layout_screen(r.nodes), [])
+  // M2-C：无状态调用也要注入一遍（空值表 = 用声明里的初始 value，text_from 显示空）
+  let boxes = @lib.apply_scroll(@lib.layout_screen(@lib.with_values(r.nodes, [])), [])
   "{\"version\":\"" + API_VERSION + "\",\"mounted\":" + r.mounted.to_string() +
   ",\"rejected\":" + r.rejected.to_string() + ",\"deferred\":" +
   r.deferred.to_string() + ",\"boxes\":" + @lib.layout_json(boxes) +
@@ -82,7 +84,7 @@ pub fn lumen_render(source : String) -> String {
 /// 传一段 Lumen 源码（多行），返回盒表 JSON（只要几何的宿主用这个）。
 pub fn lumen_layout(source : String) -> String {
   let nodes = @lib.mount_nodes(split_lines(source))
-  let boxes = @lib.apply_scroll(@lib.layout_screen(nodes), [])
+  let boxes = @lib.apply_scroll(@lib.layout_screen(@lib.with_values(nodes, [])), [])
   @lib.layout_json(boxes)
 }
 
@@ -99,7 +101,7 @@ pub fn lumen_check(source : String) -> String {
 pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
   let r = @lib.check_file(split_lines(source))
   // 命中必须和渲染看同一份几何：过 apply_scroll，否则半行没有 clip，会压住下面的兄弟盒。
-  let boxes = @lib.apply_scroll(@lib.layout_screen(r.nodes), [])
+  let boxes = @lib.apply_scroll(@lib.layout_screen(@lib.with_values(r.nodes, [])), [])
   match @lib.hit_test(boxes, x, y) {
     None => "{\"hit\":false,\"id\":\"\",\"kind\":\"\",\"depth\":-1,\"path\":[]}"
     Some(h) => {
@@ -130,7 +132,18 @@ pub fn lumen_dispatch(source : String, state : String, x : Int, y : Int) -> Stri
   ",\"state\":\"" + jesc(d.state) + "\",\"boxes\":" + @lib.layout_json(d.boxes) + "}"
 }
 
-/// 内置 8 屏语料原文，宿主页面不必重复抄用例。
+/// 输入事件（M2-C）：`text` 是这次输入之后的整串，宿主负责光标与 IME。
+/// 目标不是 TextField、或 on_change 失败时 handled=false 且 state 与入参逐字节相同。
+pub fn lumen_input(source : String, state : String, target : String, text : String) -> String {
+  let r = @lib.check_file(split_lines(source))
+  let d = @lib.input(r.nodes, state, target, text)
+  "{\"handled\":" + (if d.handled { "true" } else { "false" }) +
+  ",\"target\":\"" + jesc(d.target) + "\",\"text\":\"" + jesc(d.text) +
+  "\",\"state\":\"" + jesc(d.state) + "\",\"boxes\":" +
+  @lib.layout_json(d.boxes) + "}"
+}
+
+/// 内置 11 屏语料原文，宿主页面不必重复抄用例。
 pub fn lumen_corpus() -> String {
   let mut out = "["
   let mut first = true

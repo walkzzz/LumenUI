@@ -24,8 +24,8 @@ fn has_fatal(ds : Array[Diag]) -> Bool {
 }
 
 ///|
-test "T01 组件数 == 20" {
-  assert_eq(gen_components().length(), 20)
+test "T01 组件数 == 21" {
+  assert_eq(gen_components().length(), 21)
 }
 
 ///|
@@ -97,7 +97,7 @@ test "T08 size 越界必须被拒（E1b）" {
 }
 
 ///|
-test "T09 88 行语料失败行 <= 4（P1 ≥ 95%）" {
+test "T09 98 行语料失败行 <= 4（P1 ≥ 95%）" {
   let files = corpus()
   let mut total = 0
   let mut bad = 0
@@ -112,8 +112,8 @@ test "T09 88 行语料失败行 <= 4（P1 ≥ 95%）" {
     // 每屏至少要挂上 root 之后的第一个子节点
     assert_true(res.mounted > 0)
   }
-  assert_eq(total, 88)
-  // 新增的 09_tabs / 10_feed 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
+  assert_eq(total, 98)
+  // 新增的 09_tabs / 10_feed / 11_form 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
   assert_true(bad <= 4)
 }
 
@@ -155,7 +155,7 @@ test "T13 组件名不重复（E2）" {
     }
     i = i + 1
   }
-  assert_eq(comps.length(), 20)
+  assert_eq(comps.length(), 21)
 }
 
 ///|
@@ -610,4 +610,131 @@ test "B09 多容器偏移互不干扰" {
   assert_eq(d2.action, "scrollby:s2=10")
   assert_true(d2.state.contains("s1:10"))
   assert_true(d2.state.contains("s2:"))
+}
+
+// ===== M2-C 受控输入 =====
+
+///|
+/// S04 状态串 v4 往返：值里的 5 个分隔符必须转义，中文与 emoji 原样穿过去。
+/// 转义用 `~` 而不是百分号，理由见规格卡 §5：state 整条会进 URL，`%3B` 会被解回 `;`。
+test "S04 状态串 v4 往返：值内的分隔符" {
+  let st : UiState = {
+    hidden: [],
+    selected: [],
+    scroll: [],
+    value: [("mail", "a;b,c:d=e~f")],
+  }
+  assert_eq(encode_state(st), "value=mail:a~1b~2c~3d~4e~0f")
+  let back = parse_state(encode_state(st))
+  assert_eq(back.value.length(), 1)
+  assert_eq(back.value[0].0, "mail")
+  assert_eq(back.value[0].1, "a;b,c:d=e~f")
+  // v3 串照读，不许多出 value 尾巴
+  let st2 : UiState = { hidden: ["a"], selected: ["x"], scroll: [("feed", 40)], value: [] }
+  assert_eq(encode_state(st2), "hidden=a;selected=x;scroll=feed:40")
+  // 多字节：冒号被转义，中文与 emoji 逐字穿过去
+  let txt = "邮件: hi@例子.中国 👍"
+  let st3 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", txt)] }
+  assert_eq(parse_state(encode_state(st3)).value[0].1, txt)
+  // 空值不写：清空字段等于这一段消失
+  let st4 : UiState = { hidden: [], selected: [], scroll: [], value: [("m", "")] }
+  assert_eq(encode_state(st4), "")
+}
+
+///|
+/// S05 转义容错：不认识的 `~X` 与结尾孤立 `~` 原样保留——脏输入既不炸也不吞字。
+test "S05 转义容错：脏 ~ 不吞字" {
+  assert_eq(parse_state("value=a:1~9").value[0].1, "1~9")
+  assert_eq(parse_state("value=a:x~").value[0].1, "x~")
+  assert_eq(parse_state("value=a:~4").value[0].1, "=")
+  assert_eq(parse_state("value=a:~0~1~2~3~4").value[0].1, "~;,:=")
+  // 缺冒号的段整条忽略，不是把 id 当值
+  assert_eq(parse_state("value=nomail").value.length(), 0)
+}
+
+///|
+/// S06 长度上限按码点截：MoonBit 的 String 是 UTF-16，按码元截会把 emoji 切出半个代理对。
+test "S06 max_chars 按码点截断" {
+  assert_eq(trunc_chars("abcdef", 3), "abc")
+  assert_eq(trunc_chars("你好世界", 2), "你好")
+  let e = trunc_chars("👍👍👍", 2)
+  assert_eq(e.char_length().to_int(), 2)
+  assert_eq(e.length(), 4)
+  // 0 与超长都表示「不动」
+  assert_eq(trunc_chars("abc", 0), "abc")
+  assert_eq(trunc_chars("abc", 9), "abc")
+  assert_eq(trunc_chars("", 3), "")
+}
+
+///|
+/// 测试用：按 id 取节点（取不到直接失败，避免返回假节点让断言静默变绿）
+fn node_of(nodes : Array[Node], id : String) -> Node {
+  for n in nodes {
+    if n.id == id {
+      return n
+    }
+  }
+  abort("节点不存在: " + id)
+}
+
+///|
+/// S07 注入：状态值写进 TextField 的 value 字段，`text_from` 把值回显到 Text。
+/// 注入发生在布局之前——布局核与绘制层都看不到「状态」这个概念。
+test "S07 注入：值进 TextField，text_from 回显" {
+  let lines = [
+    "Column { id: \"root\" }",
+    "TextField { id: \"mail\", parent_id: \"root\", value: \"init\", placeholder: \"邮箱\" }",
+    "Text { id: \"echo\", parent_id: \"root\", text_from: \"mail\" }",
+    "Text { id: \"bad\", parent_id: \"root\", text_from: \"nope\", text: \"兜底\" }",
+  ]
+  let nodes = check_file(lines).nodes
+  let inj = with_values(nodes, [("mail", "next")])
+  assert_eq(str_field(node_of(inj, "mail").fields, "value"), "next")
+  assert_eq(str_field(node_of(inj, "echo").fields, "text"), "next")
+  // 回显指向不存在的字段：保留声明文本，不炸
+  assert_eq(str_field(node_of(inj, "bad").fields, "text"), "兜底")
+  // 没注入时保持声明值；回显空值则文本为空串（不是占位符）
+  let inj2 = with_values(nodes, [])
+  assert_eq(str_field(node_of(inj2, "mail").fields, "value"), "init")
+  assert_eq(str_field(node_of(inj2, "echo").fields, "text"), "")
+}
+
+///|
+/// S08 同一个字段连输两次：替换而不是追加（脏状态里重复塞同一 id 时取第一条）。
+/// 这条钉的是「输入是幂等的替换语义」——若写成追加，`value=mail:a,mail:b` 会让
+/// 回显读到哪个全凭解码顺序，和「受控」直接矛盾。
+test "S08 重复输入同一字段：替换不追加" {
+  // set_val 吃的是「值表」而不是整个 state：这一层只认数组，state 的组装在调用方。
+  let v0 : Array[(String, String)] = set_val([], "mail", "a")
+  let v1 : Array[(String, String)] = set_val(v0, "mail", "bb")
+  assert_eq(v1.length(), 1)
+  assert_eq(v1[0].1, "bb")
+  let st : UiState = { hidden: [], selected: [], scroll: [], value: v1 }
+  assert_eq(encode_state(st), "value=mail:bb")
+  // 空值 = 清空字段，整条删掉（不是留一条空值）
+  let v2 : Array[(String, String)] = set_val(v1, "mail", "")
+  assert_eq(v2.length(), 0)
+  // 查找取第一条；脏输入里重复同一个 id 时不许读到后一条
+  assert_eq(lookup_val([("mail", "first"), ("mail", "second")], "mail"), Some("first"))
+  assert_eq(lookup_val(v2, "mail"), None)
+  // 解码侧同样去重：`value=mail:a,mail:b` 只留第一条，回显不会因为重复而抖
+  let dup = parse_state("value=mail:a,mail:b")
+  assert_eq(dup.value.length(), 1)
+  assert_eq(dup.value[0].1, "a")
+}
+
+///|
+/// S09 多字段同时有值：编码用逗号分段，顺序按插入序，往返逐字段相同。
+test "S09 多字段同时有值：逗号分段可往返" {
+  let v : Array[(String, String)] = set_val(set_val([], "mail", "a@lumen.dev"), "bio", "写代码")
+  let a : UiState = { hidden: [], selected: [], scroll: [], value: v }
+  assert_eq(encode_state(a), "value=mail:a@lumen.dev,bio:写代码")
+  let back = parse_state(encode_state(a))
+  assert_eq(back.value.length(), 2)
+  assert_eq(back.value[0].0, "mail")
+  assert_eq(back.value[1].0, "bio")
+  assert_eq(back.value[1].1, "写代码")
+  // 前面还有视图段时，value 仍是最后一段（段序固定）
+  let b : UiState = { hidden: [], selected: ["t1"], scroll: [], value: v }
+  assert_eq(encode_state(b), "selected=t1;value=mail:a@lumen.dev,bio:写代码")
 }

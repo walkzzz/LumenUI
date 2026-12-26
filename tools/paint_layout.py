@@ -118,6 +118,13 @@ def draw_box(d, b):
         if label:
             d.text((x + 10 * SCALE, y + (h - 16 * SCALE) / 2), label, font=font(13 * SCALE), fill=WHITE)
         return
+    if k == "TextField":
+        # M2-C：描边圆角框 + 文本；占位符（ph）灰、真值墨色。光标不画：焦点归宿主。
+        rounded(d, r, 8 * SCALE, fill=WHITE, outline=(203, 213, 225), width=max(1, SCALE))
+        if label:
+            d.text((x + 12 * SCALE, y + (h - 16 * SCALE) / 2), label,
+                   font=font(14 * SCALE), fill=(156, 163, 175) if b.get("ph") else INK)
+        return
     rounded(d, r, 6 * SCALE, fill=MUTED)
 
 

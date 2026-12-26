@@ -1,59 +1,79 @@
 {
-  "apiVersion": "1.5.0",
-  "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
-  "exports": [
-    "lumen_version",
-    "lumen_render",
-    "lumen_layout",
-    "lumen_check",
-    "lumen_corpus",
-    "lumen_hittest",
-    "lumen_dispatch"
-  ],
-  "renderShape": {
-    "version": "string",
-    "mounted": "int",
-    "rejected": "int",
-    "deferred": "int",
-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip}>",
-    "diags": "array<{code,line,msg}>"
-  },
-  "hitShape": {
-    "hit": "bool",
-    "id": "string（未命中为空串）",
-    "kind": "string",
-    "depth": "int（未命中为 -1）",
-    "path": "array<string> 从最外到最内的盒 id，供事件冒泡"
-  },
-  "hitRules": [
-    "半开区间：含左/上，不含右/下（与 Canvas 铺贴一致）",
-    "同深度重叠取后者（后画的在上）",
-    "点空返回 hit=false，不返回最近的盒",
-    "vis=false 的盒跳过：看不见就点不到（滚走的行不该在空白处被命中）"
-  ],
-  "dispatchShape": {
-    "hit": "bool",
-    "id": "string 命中的最内层盒",
-    "kind": "string",
-    "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
-    "action": "string on_tap 原文（已剥引号）",
-    "handled": "bool 动作是否被真正执行",
-    "state": "string 紧凑状态串 v3，如 hidden=panel_b;selected=tab_a;scroll=feed:68；无状态为空串",
-    "boxes": "array 执行后的新几何（每个盒带 sel/vis/clip，偏移已钳位、已平移）"
-  },
-  "dispatchRules": [
-    "状态串 v3：分号分隔的键值段，键只有 hidden / selected / scroll；值用逗号分隔。scroll 段内是 id:偏移，偏移 0 不写。v1 / v2 串仍可读",
-    "视图变换不是布局输入：滚动在布局之后做一遍 O(n) 平移 + 裁剪，布局核不知道 scroll 存在",
-    "动词只认 hide/show/toggle/select/tselect/unselect，形式 verb:target（unselect 无 target）；未知动词不执行且 handled=false",
-    "动作串用分号串多步，从左到右执行；原子性：任何一步走不通，整串都不执行、状态原样返回",
-    "select 在同父兄弟之间互斥；跨容器互不干扰（两个不同组可各亮一个）",
-    "隐藏 = 连同整棵子树摘掉（子不挂在已隐藏的父上）",
-    "选中只是视图属性：几何由布局核算，sel 由 mark_selected 事后标，不参与排版",
-    "点空或无人接：handled=false 且 state 原样吐回",
-    "宿主必须把回包的 state 递回下一次调用，库本身不持有状态",
-    "滚动只认 scrollto:target=offset（绝对）与 scrollby:target=delta（相对），target 必须是 ScrollView，否则整步失败",
-    "偏移钳位到 [0, max(0, 内容底 − 视口底)]，分母用无滚动布局算；越界不报错，回包 state 永远是钳位后的值",
-    "滚出视口的盒 vis=false：仍在盒表里（滚回来要能恢复），但不参与命中、不绘制",
-    "裁剪：每个盒带 clip（最近的滚动祖先 id），绘制层按该祖先的视口矩形裁，空串表示不裁"
-  ]
+ "apiVersion": "1.6.0",
+ "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
+ "exports": [
+  "lumen_version",
+  "lumen_render",
+  "lumen_layout",
+  "lumen_check",
+  "lumen_corpus",
+  "lumen_hittest",
+  "lumen_dispatch",
+  "lumen_input"
+ ],
+ "renderShape": {
+  "version": "string",
+  "mounted": "int",
+  "rejected": "int",
+  "deferred": "int",
+  "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph}>",
+  "diags": "array<{code,line,msg}>"
+ },
+ "hitShape": {
+  "hit": "bool",
+  "id": "string（未命中为空串）",
+  "kind": "string",
+  "depth": "int（未命中为 -1）",
+  "path": "array<string> 从最外到最内的盒 id，供事件冒泡"
+ },
+ "hitRules": [
+  "半开区间：含左/上，不含右/下（与 Canvas 铺贴一致）",
+  "同深度重叠取后者（后画的在上）",
+  "点空返回 hit=false，不返回最近的盒",
+  "vis=false 的盒跳过：看不见就点不到（滚走的行不该在空白处被命中）"
+ ],
+ "dispatchShape": {
+  "hit": "bool",
+  "id": "string 命中的最内层盒",
+  "kind": "string",
+  "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
+  "action": "string on_tap 原文（已剥引号）",
+  "handled": "bool 动作是否被真正执行",
+  "state": "string 紧凑状态串 v4，如 hidden=panel_b;selected=tab_a;scroll=feed:68;value=mail:a~4b.c；无状态为空串。段序固定 hidden→selected→scroll→value",
+  "boxes": "array 执行后的新几何（每个盒带 sel/vis/clip，偏移已钳位、已平移）"
+ },
+ "dispatchRules": [
+  "状态串 v3：分号分隔的键值段，键只有 hidden / selected / scroll；值用逗号分隔。scroll 段内是 id:偏移，偏移 0 不写。v1 / v2 串仍可读",
+  "视图变换不是布局输入：滚动在布局之后做一遍 O(n) 平移 + 裁剪，布局核不知道 scroll 存在",
+  "动词只认 hide/show/toggle/select/tselect/unselect，形式 verb:target（unselect 无 target）；未知动词不执行且 handled=false",
+  "动作串用分号串多步，从左到右执行；原子性：任何一步走不通，整串都不执行、状态原样返回",
+  "select 在同父兄弟之间互斥；跨容器互不干扰（两个不同组可各亮一个）",
+  "隐藏 = 连同整棵子树摘掉（子不挂在已隐藏的父上）",
+  "选中只是视图属性：几何由布局核算，sel 由 mark_selected 事后标，不参与排版",
+  "点空或无人接：handled=false 且 state 原样吐回",
+  "宿主必须把回包的 state 递回下一次调用，库本身不持有状态",
+  "滚动只认 scrollto:target=offset（绝对）与 scrollby:target=delta（相对），target 必须是 ScrollView，否则整步失败",
+  "偏移钳位到 [0, max(0, 内容底 − 视口底)]，分母用无滚动布局算；越界不报错，回包 state 永远是钳位后的值",
+  "滚出视口的盒 vis=false：仍在盒表里（滚回来要能恢复），但不参与命中、不绘制",
+  "裁剪：每个盒带 clip（最近的滚动祖先 id），绘制层按该祖先的视口矩形裁，空串表示不裁",
+  "状态串 v4：+value 段（id:文本）。值内的 ~ ; , : = 依次转义成 ~0 ~1 ~2 ~3 ~4——不用百分号编码，因为状态串会整条进 URL，%3B 会被 URL 解码回 ; 再被拆段",
+  "值是状态不是声明：渲染前 with_values 把值注入 TextField 的 value 字段，布局核与绘制层看不到状态",
+  "文本输入不走 dispatch（它要坐标）：走 lumen_input(source,state,target,text)，text 是输入之后的整串，光标与 IME 归宿主",
+  "max_chars 按码点截断（MoonBit String 是 UTF-16，按码元截会把 emoji 切出半个代理对）；0 = 不限",
+  "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）"
+ ],
+ "inputShape": {
+  "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",
+  "target": "string 调用方给的字段 id，原样回显",
+  "text": "string 调用方给的原文（未截断），便于宿主比对；截断后的值看 state",
+  "state": "string 状态串 v4（含 value 段，已按 max_chars 截断）",
+  "boxes": "array 注入值之后重排的几何（每个盒带 sel/vis/clip/ph）"
+ },
+ "inputRules": [
+  "text 是「这次输入之后的整串」，不是增量：库里不做「在位置 n 插一个字符」",
+  "目标不是 TextField 或不存在 → handled=false 且 state 与入参逐字节相同（不吞已有值、不顺手改别的字段）",
+  "on_change 动作失败 → 整次输入回滚（不允许「字进去了、钩子没跑」）",
+  "所有 TextField 都可输入，on_change 不是可输入的前提；它只是输入生效后的额外动作",
+  "输入不改几何，除非有节点用 text_from 绑定了该字段——回显会改文本宽度，必须重排"
+ ]
 }

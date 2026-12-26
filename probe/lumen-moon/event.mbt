@@ -44,6 +44,17 @@ fn join_list(xs : Array[String]) -> String {
 }
 
 ///|
+/// 值表里有没有这个 id（脏输入可能重复塞同一字段，取第一条）
+fn has_val(values : Array[(String, String)], id : String) -> Bool {
+  for p in values {
+    if p.0 == id {
+      return true
+    }
+  }
+  false
+}
+
+///|
 /// 一份界面状态：现在只有「谁被隐藏」「谁被选中」。
 /// 这两者互不干扰：选中一个被隐藏的节点没有意义，但也不报错（宿主自己的事）。
 pub struct UiState {
@@ -52,6 +63,9 @@ pub struct UiState {
   /// M2-B：滚动偏移（容器 id → 像素）。只存原始请求值，钳位在布局之后做——
   /// 「能滚多远」取决于几何，而几何取决于隐藏集合，所以必须先布局再钳。
   scroll : Array[(String, Int)]
+  /// M2-C：输入框的值（字段 id → 文本）。值不落在节点声明上，落在状态里——
+  /// 渲染前由 with_values 注入，宿主可随时覆盖、可回放、可截图。
+  value : Array[(String, String)]
 }
 
 ///|
@@ -59,6 +73,7 @@ pub fn parse_state(state : String) -> UiState {
   let hidden : Array[String] = []
   let selected : Array[String] = []
   let scroll : Array[(String, Int)] = []
+  let value : Array[(String, String)] = []
   for seg in state.split(";") {
     let s = seg.to_string()
     if s != "" {
@@ -77,6 +92,20 @@ pub fn parse_state(state : String) -> UiState {
             for v in vals {
               if !in_list(selected, v) {
                 selected.push(v)
+              }
+            }
+          } else if key == "value" {
+            // M2-C：`value=mail:a~3b`——段内 `:` 分 id 与文本，值里的分隔符已转义成 `~N`
+            for v in vals {
+              match v.find(":") {
+                None => ()
+                Some(c) => {
+                  let fid = v[:c].to_owned()
+                  let txt = unesc_val(v[c + 1:].to_owned())
+                  if !has_val(value, fid) {
+                    value.push((fid, txt))
+                  }
+                }
               }
             }
           } else if key == "scroll" {
@@ -98,7 +127,7 @@ pub fn parse_state(state : String) -> UiState {
       }
     }
   }
-  { hidden, selected, scroll }
+  { hidden, selected, scroll, value }
 }
 
 ///|
@@ -132,6 +161,23 @@ pub fn encode_state(st : UiState) -> String {
     }
     s = s + "scroll=" + sc
   }
+  let mut vs = ""
+  let mut first_v = true
+  for e in st.value {
+    if e.1 != "" {
+      if !first_v {
+        vs = vs + ","
+      }
+      first_v = false
+      vs = vs + e.0 + ":" + esc_val(e.1)
+    }
+  }
+  if vs != "" {
+    if s != "" {
+      s = s + ";"
+    }
+    s = s + "value=" + vs
+  }
   s
 }
 
@@ -143,7 +189,7 @@ pub fn parse_hidden(state : String) -> Array[String] {
 
 ///|
 pub fn hidden_state(hidden : Array[String]) -> String {
-  encode_state({ hidden, selected: [], scroll: [] })
+  encode_state({ hidden, selected: [], scroll: [], value: [] })
 }
 
 ///|
@@ -218,7 +264,7 @@ fn select_one(nodes : Array[Node], st : UiState, target : String) -> UiState {
     }
   }
   kept.push(target)
-  { hidden: st.hidden, selected: kept, scroll: st.scroll }
+  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value }
 }
 
 ///|
@@ -229,7 +275,7 @@ fn drop_selected(st : UiState, target : String) -> UiState {
       kept.push(s)
     }
   }
-  { hidden: st.hidden, selected: kept, scroll: st.scroll }
+  { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value }
 }
 
 ///|
@@ -242,7 +288,7 @@ fn apply_step(
 ) -> (Bool, UiState) {
   let (verb, target) = split_verb(action)
   if verb == "unselect" {
-    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll })
+    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll, value: st.value })
   }
   if target == "" {
     return (false, st)
@@ -255,7 +301,7 @@ fn apply_step(
     if !in_list(next, target) {
       next.push(target)
     }
-    return (true, { hidden: next, selected: st.selected, scroll: st.scroll })
+    return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value })
   }
   if verb == "show" {
     let kept : Array[String] = []
@@ -264,7 +310,7 @@ fn apply_step(
         kept.push(h)
       }
     }
-    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll })
+    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value })
   }
   if verb == "toggle" {
     let kept : Array[String] = []
@@ -279,7 +325,7 @@ fn apply_step(
     if !had {
       kept.push(target)
     }
-    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll })
+    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll, value: st.value })
   }
   if verb == "select" {
     return (true, select_one(nodes, st, target))
@@ -324,7 +370,7 @@ fn apply_step(
               cur + v
             }
             next.push((cid, nv))
-            return (true, { hidden: st.hidden, selected: st.selected, scroll: next })
+            return (true, { hidden: st.hidden, selected: st.selected, scroll: next, value: st.value })
           }
         }
       }
@@ -408,13 +454,15 @@ pub fn dispatch(
   y : Int,
 ) -> Dispatch {
   let st0 = parse_state(state)
-  let visible = filter_hidden(nodes, st0.hidden)
+  // M2-C：值在布局**之前**注入——回显会改文本宽度，所以它必须参与测量，不能事后改盒
+  let visible = with_values(filter_hidden(nodes, st0.hidden), st0.value)
   // 先按无滚动布局，再钳位（能滚多远取决于几何），最后才平移——顺序不能换
   let base = layout_screen(visible)
   let st : UiState = {
     hidden: st0.hidden,
     selected: st0.selected,
     scroll: clamp_scroll(base, st0.scroll),
+    value: st0.value,
   }
   let boxes = mark_selected(apply_scroll(base, st.scroll), st.selected)
   match hit_test(boxes, x, y) {
@@ -440,11 +488,12 @@ pub fn dispatch(
       } else {
         apply_action(visible, action, st)
       }
-      let base2 = layout_screen(filter_hidden(nodes, next_raw.hidden))
+      let base2 = layout_screen(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value))
       let next : UiState = {
         hidden: next_raw.hidden,
         selected: next_raw.selected,
         scroll: clamp_scroll(base2, next_raw.scroll),
+        value: next_raw.value,
       }
       let out : Dispatch = {
         hit: true,

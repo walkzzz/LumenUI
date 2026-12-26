@@ -5,7 +5,7 @@
 
 ///|
 pub fn gen_components() -> Array[String] {
-  ["Column", "Row", "Stack", "ScrollView", "Text", "Button", "Image", "Divider", "ListTile", "Dialog", "Card", "Badge", "Avatar", "Icon", "Checkbox", "Switch", "Slider", "Tabs", "ProgressBar", "Toast"]
+  ["Column", "Row", "Stack", "ScrollView", "Text", "Button", "Image", "Divider", "ListTile", "Dialog", "Card", "Badge", "Avatar", "Icon", "Checkbox", "Switch", "Slider", "Tabs", "ProgressBar", "Toast", "TextField"]
 }
 
 ///|
@@ -70,6 +70,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
       out.push({ name: "weight", k: KInt, lo: 100, hi: 900, opts: [] })
       out.push({ name: "color", k: KColor, lo: 0, hi: 0, opts: [] })
       out.push({ name: "max_lines", k: KInt, lo: 0, hi: 100, opts: [] })
+      out.push({ name: "text_from", k: KBind, lo: 0, hi: 0, opts: [] })
       Some(out)
     }
     "Button" => {
@@ -180,6 +181,14 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
       out.push({ name: "text", k: KStr, lo: 0, hi: 0, opts: [] })
       out.push({ name: "duration", k: KInt, lo: 0, hi: 10000, opts: [] })
       out.push({ name: "position", k: KEnum, lo: 0, hi: 0, opts: ["Top", "Center", "Bottom"] })
+      Some(out)
+    }
+    "TextField" => {
+      let out = common.copy()
+      out.push({ name: "value", k: KStr, lo: 0, hi: 0, opts: [] })
+      out.push({ name: "placeholder", k: KStr, lo: 0, hi: 0, opts: [] })
+      out.push({ name: "max_chars", k: KInt, lo: 0, hi: 512, opts: [] })
+      out.push({ name: "on_change", k: KBind, lo: 0, hi: 0, opts: [] })
       Some(out)
     }
     _ => None

@@ -196,4 +196,46 @@ Pillow 侧同理要按 `clip` 裁（`tools\paint_layout.py` 用透明图层裁�
 CR-005：`ScrollView` 原来没有 `padding` 字段，`padding: 0` 会被 E1a 拒行、整屏挂不上（B01–B06 六条一起红就是它）。
 已给 schema 补 `padding`（`KInt` 0–96，默认 0），`fieldsTotal` 306→307。
 
+## M2-C 受控输入（API 1.6.0）
+
+```powershell
+moon test                                        # 91/91
+moon test -p walkzzz/lumen-moon/cmd/api          # 38/38
+node tools\check_api.mjs                         # 11 段 · 11 屏 97 盒 · RESULT OK
+pwsh -NoProfile -File tools\regen_layouts.ps1                   # 11 屏（屏数自适应，别再写死 1..10）
+python tools\check_pages.py                      # pages=3 errors=0
+```
+
+到这一步才发现**契约里根本没有输入组件**（D17）：20 个组件里没有输入类，`01_login` 的「手机号/密码」是
+`ListTile` + `on_tap: focus_phone`（未知动词 → `handled=false`）假装的。所以 M2-C 先走 CR-006 加组件。
+
+- CR-006：新增 `TextField { value, placeholder, max_chars(0–512), on_change }`；`Text` 增 `text_from`（回显绑定）。
+  `fieldsTotal` 307 → **324**（TextField 16 + Text.text_from 1）。
+- ADR-008 值与声明分离：`TextField.value` 只是**初始值**，运行期真值在状态串 v4 的 `value=` 段。
+  渲染前 `with_values(nodes, values)` 把状态注入节点字段——布局核与绘制层都看不到「状态」。
+- 状态串 v4：`value=mail:a@lumen.dev,code:1234`，段序固定 `hidden → selected → scroll → value`，空值不写。
+- 值内转义用 `~` + 一位数字（`~0 ~1 ~2 ~3 ~4` 对应 `~ ; , : =`），不用百分号：
+  状态串整条会被宿主塞进 URL，`%3B` 在 URL 解码后又变回 `;` 再被拆段，只有不参与 URL 转义的 `~` 能穿两层。
+  顺序是**先按码点截断、后转义**（`max_chars` 判的是用户看到的字数，转义只涨编码体积）。
+- `max_chars` 按**码点**截（`for c in s.iter()` + `break`），不按 UTF-16 码元切——按码元会把 emoji 切出半个代理对。
+- 输入不改几何，除非声明了回显：`text_from` 指向存在的 `TextField` → 取值（无值则空串）；指向不存在的 id → 保留声明文本（错误要看得见）。
+- 新导出 `lumen_input(source, state, target, text)`，`text` 是**输入之后的整串**（光标/IME 归宿主）；`API_VERSION` 1.6.0。
+- 失败面三条：目标不是 `TextField`/不存在 → `handled=false` 且 state 逐字节不变；`on_change` 失败 → 整次输入回滚；超限 → 截断后仍 `handled=true`。
+- `Box` 增 `ph`：当前显示的是占位符（绘制层据此画灰字）。
+
+第 11 屏 `11_form`：`mail` 有初始值、`bio`/`phone` 显示占位符（`ph=true`），`echo` 用 `text_from: mail` 回显。
+
+```powershell
+# 证据：初始态 vs 输入后（脚本打一次字，无头也留得下证据）
+chrome --headless=new --window-size=760,940 --screenshot=assets\render\form_initial.png `
+  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html#11_form"
+chrome --headless=new --window-size=760,940 --screenshot=assets\render\form_typed.png `
+  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html?type=bio:写代码的人#11_form"
+```
+
+坑：`moon.pkg` 的 `exports` 列表漏加函数名时，**编译不报错、`moon test` 全绿**，只是 js 产物里没有该导出，
+到浏览器里才炸（`lumen_input` 本轮实际踩到）。`file://` 下脚本异常只报 `Script error.`（跨源被屏蔽），
+要读真堆栈得 `python -m http.server` 起本地 http；`play.html` 现在把 `error` 事件直接贴进诊断框，白板不再无解释。
+`regen_layouts.ps1` 原来写死 `1..10`，加屏后静默少落一份——改成「`layout <n>` 回 `error` 才停」。
+
 

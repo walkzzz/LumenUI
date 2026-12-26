@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>probe</title></head>
+<body>
+<pre id="out">init</pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script>
+try {
+  const keys = ['lumen_render','lumen_input','lumen_dispatch','lumen_version','lumen_corpus'];
+  const have = keys.map(k => k + '=' + (typeof globalThis[k]));
+  const v = typeof globalThis.lumen_version === 'function' ? globalThis.lumen_version() : 'n/a';
+  const corpus = typeof globalThis.lumen_corpus === 'function' ? JSON.parse(globalThis.lumen_corpus()) : [];
+  const form = corpus.find(c => c.name === '11_form');
+  const out = [have.join(' '), 'version=' + v, 'screens=' + corpus.length,
+    'form=' + (form ? 'yes' : 'no')];
+  if (form) {
+    const r = JSON.parse(globalThis.lumen_input(form.source, '', 'bio', '写代码的人'));
+    out.push('input.state=' + r.state + ' handled=' + r.handled);
+    out.push('bio=' + r.boxes.find(b => b.id === 'bio').label);
+  }
+  document.getElementById('out').textContent = out.join('\n');
+} catch (e) {
+  document.getElementById('out').textContent = 'THROW ' + e.message;
+}
+</script>
+</body></html>

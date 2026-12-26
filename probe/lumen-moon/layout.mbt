@@ -24,6 +24,8 @@ pub struct Box {
   vis : Bool
   /// M2-B 最近的滚动容器 id（空串 = 不裁）。绘制层按它裁，布局核不做像素级裁剪。
   clip : String
+  /// M2-C：label 显示的是占位符而不是值（绘制层据此画灰字），只对 TextField 有意义。
+  ph : Bool
 }
 
 ///|
@@ -154,6 +156,18 @@ fn label_of(fields : Array[(String, String)]) -> String {
 }
 
 ///|
+/// TextField 的显示文本：有值显示值，无值显示占位符（此时盒 ph=true，绘制层画灰）。
+/// 单独一支而不并进 label_of：`value` 在 Slider/ProgressBar 上是数字，混进去会把滑块的 label 改坏。
+fn field_text(fields : Array[(String, String)]) -> (String, Bool) {
+  let v = str_field(fields, "value")
+  if v != "" {
+    (v, false)
+  } else {
+    (str_field(fields, "placeholder"), true)
+  }
+}
+
+///|
 /// 叶子默认宽度（无 width 字段时）
 fn leaf_w(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
   if kind == "Button" {
@@ -170,6 +184,8 @@ fn leaf_w(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
     140
   } else if kind == "Toast" {
     160
+  } else if kind == "TextField" {
+    avail
   } else {
     avail
   }
@@ -209,6 +225,8 @@ fn leaf_h(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
     40
   } else if kind == "Toast" {
     40
+  } else if kind == "TextField" {
+    44
   } else {
     avail
   }
@@ -254,16 +272,6 @@ fn kids_of(nodes : Array[Node], pid : String) -> Array[Node] {
     }
   }
   out
-}
-
-///|
-fn has_id(nodes : Array[Node], id : String) -> Bool {
-  for n in nodes {
-    if n.id == id {
-      return true
-    }
-  }
-  false
 }
 
 ///|
@@ -402,7 +410,13 @@ fn emit(
     w,
     h,
     depth,
-    label: label_of(node.fields),
+    label: if node.kind == "TextField" {
+      let (t, _) = field_text(node.fields)
+      t
+    } else {
+      label_of(node.fields)
+    },
+    ph: node.kind == "TextField" && field_text(node.fields).1,
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
     sel: false,
@@ -590,7 +604,9 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       (if b.vis { "true" } else { "false" }) +
       ",\"clip\":\"" +
       esc(b.clip) +
-      "\"}"
+      "\",\"ph\":" +
+      (if b.ph { "true" } else { "false" }) +
+      "}"
   }
   s + "]"
 }
@@ -724,6 +740,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       sel: hit,
       vis: b.vis,
       clip: b.clip,
+      ph: b.ph,
     })
   }
   out

@@ -38,12 +38,15 @@ test "A02 lumen_check：坏源码必须带出错误码，好源码零拒绝" {
 }
 
 ///|
-test "A03 lumen_corpus：10 屏且能被 lumen_layout 全部布局" {
+test "A03 lumen_corpus：11 屏且能被 lumen_layout 全部布局" {
   let c = lumen_corpus()
-  assert_eq(count_of(c, "\"name\":"), 10)
+  assert_eq(count_of(c, "\"name\":"), 11)
   // 语料里的换行必须被转义成 \n，否则 JSON 解析会断
-  assert_true(count_of(c, "\\n") >= 9)
-  assert_eq(count_of(c, "\"source\":\""), 10)
+  assert_true(count_of(c, "\\n") >= 10)
+  assert_eq(count_of(c, "\"source\":\""), 11)
+  // 第 11 屏是受控输入屏：语料里必须真有 TextField 与 text_from
+  assert_true(count_of(c, "TextField {") >= 3)
+  assert_true(count_of(c, "text_from:") >= 1)
 }
 
 ///|
@@ -69,8 +72,8 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
 test "A05 lumen_render 一次调用 == layout + check，并带版本" {
   let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
   let one = lumen_render(src)
-  assert_eq(lumen_version(), "1.5.0")
-  assert_true(count_of(one, "\"version\":\"1.5.0\"") == 1)
+  assert_eq(lumen_version(), "1.6.0")
+  assert_true(count_of(one, "\"version\":\"1.6.0\"") == 1)
   assert_eq(count_of(one, "\"boxes\":["), 1)
   assert_eq(count_of(one, "\"diags\":["), 1)
   assert_eq(count_of(one, "\"id\":"), count_of(lumen_layout(src), "\"id\":"))
@@ -87,7 +90,7 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
 /// 否则页面只能画不能点。取点全部来自 05_dialog 的真实盒表（native 同源）。
 test "A06 lumen_hittest 命中深盒/父盒/空白" {
   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }\nRow { id: \"acts\", parent_id: \"bg\", spacing: 12 }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
-  assert_eq(lumen_version(), "1.5.0")
+  assert_eq(lumen_version(), "1.6.0")
   // 按钮实测矩形：0..120 x, 48..92 y（几何取自 native 同源盒表）
   let hit = lumen_hittest(src, 60, 70)
   assert_true(count_of(hit, "\"hit\":true") == 1)
@@ -122,7 +125,7 @@ test "A07 mount_nodes 与 check_file 同源（单趟解析）" {
 /// 05_dialog 的「删除」按钮 `on_tap: "hide:confirm"`（隐藏对话框 = 关闭它）。
 test "A08 lumen_dispatch 命中并执行 hide:confirm" {
   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nDialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\" }\nRow { id: \"acts\", parent_id: \"confirm\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\", on_tap: \"hide:confirm\" }"
-  assert_eq(lumen_version(), "1.5.0")
+  assert_eq(lumen_version(), "1.6.0")
   let r = lumen_dispatch(src, "", 60, 70)
   assert_true(count_of(r, "\"handled\":true") == 1)
   assert_true(count_of(r, "\"handler\":\"ok\"") == 1)
@@ -224,7 +227,7 @@ test "A14 lumen_dispatch select 写入选中态" {
   let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1\" }"
   let (x, y) = center_of(src, "b1")
   let r = lumen_dispatch(src, "", x, y)
-  assert_eq(lumen_version(), "1.5.0")
+  assert_eq(lumen_version(), "1.6.0")
   assert_true(count_of(r, "\"handled\":true") == 1)
   assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
   // root + b1 两个盒，只有 b1 被选中
@@ -551,4 +554,178 @@ test "B07 滚动动词的失败面与累加" {
   let ra = lumen_dispatch(acc, "scroll=feed:20", gx, gy)
   assert_true(count_of(ra, "\"handled\":true") == 1)
   assert_true(count_of(ra, "\"state\":\"scroll=feed:30\"") == 1)
+}
+
+// ===== M2-C 受控输入 =====
+
+///|
+/// 盒表 JSON 里的整数取出来比较。`to_int` 是 lib 包的私有函数，api 包拿不到，这里自带一个。
+fn int_of_str(s : String) -> Int {
+  if s.length() == 0 {
+    return -1
+  }
+  let mut n = 0
+  let mut i = 0
+  while i < s.length() {
+    let c = s[i]
+    if c >= 48 && c <= 57 {
+      n = n * 10 + (c.to_int() - 48)
+    } else {
+      return -1
+    }
+    i = i + 1
+  }
+  n
+}
+
+///|
+/// 带回显的表单（echo 放在 Row 里才会按字数收窄——纵向容器里的 Text 是块级、占满宽度）
+fn form_src() -> String {
+  "Column { id: \"root\", spacing: 12, padding: 24 }\nTextField { id: \"mail\", parent_id: \"root\", placeholder: \"邮箱\", max_chars: 32 }\nRow { id: \"r1\", parent_id: \"root\" }\nText { id: \"echo\", parent_id: \"r1\", text_from: \"mail\", size: 14 }\nTextField { id: \"bio\", parent_id: \"root\", placeholder: \"简介\", max_chars: 10 }\nText { id: \"note\", parent_id: \"root\", text: \"上限 10 字\", size: 12 }"
+}
+
+///|
+/// 不带回显的同构表单：用来钉「输入不许引起重排」
+fn form_plain_src() -> String {
+  "Column { id: \"root\", spacing: 12, padding: 24 }\nTextField { id: \"bio\", parent_id: \"root\", placeholder: \"简介\", max_chars: 10 }\nText { id: \"note\", parent_id: \"root\", text: \"上限 10 字\", size: 12 }"
+}
+
+///|
+/// 带 on_change 钩子的表单：一条指向必然失败的动作（滚一个非滚动容器）
+fn form_hook_src() -> String {
+  "Column { id: \"root\" }\nTextField { id: \"code\", parent_id: \"root\", placeholder: \"验证码\", on_change: \"scrollto:root=1\" }\nTextField { id: \"ok\", parent_id: \"root\", placeholder: \"备注\", on_change: \"select:ok\" }"
+}
+
+///|
+/// I01 输入生效：值进状态、进盒 label；无值时显示占位符并标 ph=true。
+test "I01 输入生效：值进状态与盒" {
+  let r = lumen_input(form_src(), "", "mail", "a@b.c")
+  assert_true(count_of(r, "\"handled\":true") == 1)
+  assert_true(count_of(r, "\"state\":\"value=mail:a@b.c\"") == 1)
+  assert_eq(box_field(r, "mail", "label"), "a@b.c")
+  assert_eq(box_field(r, "mail", "ph"), "false")
+  let r0 = lumen_input(form_src(), "", "mail", "")
+  assert_eq(box_field(r0, "mail", "label"), "邮箱")
+  assert_eq(box_field(r0, "mail", "ph"), "true")
+  // 源码里写死的 value 也要能显示（初始值，不是占位符）
+  let src = "Column { id: \"root\" }\nTextField { id: \"m\", parent_id: \"root\", value: \"init\", placeholder: \"邮箱\" }"
+  let r1 = lumen_layout(src)
+  assert_eq(box_field(r1, "m", "label"), "init")
+  assert_eq(box_field(r1, "m", "ph"), "false")
+}
+
+///|
+/// I02 无回显不重排：几何逐字段相同、label 必须换。
+/// 整段盒表比字节是错的口径——值改了 label 是**应该**的，不变式只关几何。
+test "I02 无回显不重排：几何逐字段不变、label 变" {
+  let src = form_plain_src()
+  let a = lumen_input(src, "", "bio", "")
+  let b = lumen_input(src, "", "bio", "hello")
+  assert_true(count_of(b, "\"state\":\"value=bio:hello\"") == 1)
+  for id in ["root", "bio", "note"] {
+    for k in ["x", "y", "w", "h", "vis", "clip"] {
+      assert_eq(box_field(a, id, k), box_field(b, id, k))
+    }
+  }
+  assert_eq(box_field(a, "bio", "label"), "简介")
+  assert_eq(box_field(b, "bio", "label"), "hello")
+  assert_eq(box_field(a, "bio", "ph"), "true")
+  assert_eq(box_field(b, "bio", "ph"), "false")
+}
+
+///|
+/// I03 回显才重排：只有被回显的 Text 变宽，其余盒（含它自己的高度）一格不动。
+test "I03 回显重排：只有被回显的 Text 变宽" {
+  let src = form_src()
+  let a = lumen_input(src, "", "mail", "ab")
+  let b = lumen_input(src, "", "mail", "abcdefgh")
+  let wa = int_of_str(box_field(a, "echo", "w"))
+  let wb = int_of_str(box_field(b, "echo", "w"))
+  assert_true(wb > wa)
+  assert_true(wa > 0)
+  assert_eq(box_field(a, "echo", "h"), box_field(b, "echo", "h"))
+  for id in ["root", "mail", "bio", "note", "r1"] {
+    for k in ["x", "y", "w", "h"] {
+      assert_eq(box_field(a, id, k), box_field(b, id, k))
+    }
+  }
+}
+
+///|
+/// I04 上限按码点：ASCII 截 10、中文截 10、emoji 截 10（不是 10 个码元 = 5 个 emoji）。
+/// 期望值用循环拼，不手写长串——手写数错个数会让用例报错却看着像实现错。
+test "I04 max_chars 按码点截断（走 API）" {
+  let r = lumen_input(form_src(), "", "bio", "abcdefghijklmn")
+  assert_true(count_of(r, "\"state\":\"value=bio:abcdefghij\"") == 1)
+  // 输入 14 个汉字 → 只留 10 个（第 11 个必须真的没了，不能是「本来就只有 10 个」）
+  let mut long_cjk = ""
+  let mut ten_cjk = ""
+  let mut i = 0
+  while i < 14 {
+    long_cjk = long_cjk + "你好世界"
+    i = i + 4
+  }
+  i = 0
+  while i < 10 {
+    ten_cjk = ten_cjk + "你好世界"
+    i = i + 4
+  }
+  // long_cjk = 16 字、ten_cjk = 12 字，后者仍超限，改用前 10 字的子串做期望
+  assert_true(long_cjk.char_length().to_int() == 16)
+  let expect_cjk = ten_cjk[:10].to_owned()
+  let r2 = lumen_input(form_src(), "", "bio", long_cjk)
+  assert_true(count_of(r2, "\"state\":\"value=bio:" + expect_cjk + "\"") == 1)
+  // 14 个 emoji（28 码元）→ 留 10 个（20 码元）：按码元截会只剩 5 个 emoji + 半个代理对
+  let mut long_e = ""
+  let mut ten_e = ""
+  i = 0
+  while i < 14 {
+    long_e = long_e + "👍"
+    i = i + 1
+  }
+  i = 0
+  while i < 10 {
+    ten_e = ten_e + "👍"
+    i = i + 1
+  }
+  let r3 = lumen_input(form_src(), "", "bio", long_e)
+  assert_true(count_of(r3, "\"state\":\"value=bio:" + ten_e + "\"") == 1)
+  assert_true(count_of(r3, "value=bio:👍👍👍👍👍👍👍👍👍👍👍") == 0)
+}
+
+///|
+/// I05 失败面：目标不是 TextField、或根本不存在 → handled=false 且状态逐字节不变。
+test "I05 失败面：目标非输入框不动状态" {
+  let src = form_src()
+  let r = lumen_input(src, "value=bio:x", "root", "zzz")
+  assert_true(count_of(r, "\"handled\":false") == 1)
+  assert_true(count_of(r, "\"state\":\"value=bio:x\"") == 1)
+  let r2 = lumen_input(src, "value=bio:x", "nope", "zzz")
+  assert_true(count_of(r2, "\"handled\":false") == 1)
+  assert_true(count_of(r2, "\"state\":\"value=bio:x\"") == 1)
+}
+
+///|
+/// I06 原子性：on_change 指向失败动作时，整次输入不生效（不允许「字进去了但钩子没跑」）。
+test "I06 on_change 失败则整次输入不生效" {
+  let r = lumen_input(form_hook_src(), "", "code", "123")
+  assert_true(count_of(r, "\"handled\":false") == 1)
+  assert_true(count_of(r, "\"state\":\"\"") == 1)
+  let r2 = lumen_input(form_hook_src(), "", "ok", "hi")
+  assert_true(count_of(r2, "\"handled\":true") == 1)
+  assert_true(count_of(r2, "\"state\":\"selected=ok;value=ok:hi\"") == 1)
+}
+
+///|
+/// I07 四段共存：编码顺序稳定（hidden→selected→scroll→value），越界偏移照旧被钳。
+test "I07 四段共存与钳位" {
+  let r = lumen_dispatch(feed_src(), "value=f1:x;scroll=feed:9999", 5000, 5000)
+  assert_true(count_of(r, "\"state\":\"scroll=feed:68;value=f1:x\"") == 1)
+  let r2 = lumen_dispatch(
+    feed_src(),
+    "hidden=nope;selected=f2;scroll=feed:8;value=f1:甲~1乙",
+    5000,
+    5000,
+  )
+  assert_true(count_of(r2, "\"state\":\"hidden=nope;selected=f2;scroll=feed:8;value=f1:甲~1乙\"") == 1)
 }

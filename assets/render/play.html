@@ -28,6 +28,13 @@
 </style>
 </head>
 <body>
+  <!-- 脚本一挂，页面就白板。宁可把异常贴在诊断框里，也不要让人猜「为什么右边没东西」。 -->
+  <script>
+    window.addEventListener('error', function (e) {
+      var d = document.getElementById('diag');
+      if (d) { d.textContent = '脚本异常：' + e.message + '\n  位置 ' + (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno; d.className = 'bad'; }
+    });
+  </script>
   <h1>Lumen Playground</h1>
   <p class="sub">左边是 Lumen DSL 源码，右边是布局结果。<b>解析、闸门、布局全在 MoonBit 里算</b>（一次 <code>lumen_render</code> 拿齐几何与诊断），页面只作画。</p>
   <div class="wrap">

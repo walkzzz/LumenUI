@@ -1,0 +1,255 @@
+///|
+/// M2-C 受控输入：值存状态、渲染前注入、上限按码点截、回显走 text_from。
+///
+/// 三件事分得很开，避免互相污染：
+/// 1. 编解码（`esc_val` / `unesc_val`）只认分隔符，不认节点；
+/// 2. 注入（`with_values`）在布局之前把状态写回节点字段——布局核与绘制层看不到「状态」；
+/// 3. 事件（`apply_input` / `input`）只认 TextField，且 on_change 失败要整次回滚。
+
+///|
+/// 值里的分隔符转义：`~`→`~0`、`;`→`~1`、`,`→`~2`、`:`→`~3`、`=`→`~4`。
+/// 不用百分号编码的原因见规格卡 §5：状态串会整条进 URL，`%3B` 会被 URL 解码回 `;` 再被拆开。
+fn esc_val(s : String) -> String {
+  let mut out = ""
+  for c in s.iter() {
+    if c == '~' {
+      out = out + "~0"
+    } else if c == ';' {
+      out = out + "~1"
+    } else if c == ',' {
+      out = out + "~2"
+    } else if c == ':' {
+      out = out + "~3"
+    } else if c == '=' {
+      out = out + "~4"
+    } else {
+      out = out + c.to_string()
+    }
+  }
+  out
+}
+
+///|
+/// 反向解码。按码点遍历而不是按码元切片——逐码元复制会把代理对切成孤立的一半。
+/// 不认识的 `~X` 与结尾孤立 `~` 原样保留：脏输入既不炸也不吞字。
+fn unesc_val(s : String) -> String {
+  let mut out = ""
+  let mut pend = false
+  for c in s.iter() {
+    if pend {
+      if c == '0' {
+        out = out + "~"
+      } else if c == '1' {
+        out = out + ";"
+      } else if c == '2' {
+        out = out + ","
+      } else if c == '3' {
+        out = out + ":"
+      } else if c == '4' {
+        out = out + "="
+      } else {
+        out = out + "~" + c.to_string()
+      }
+      pend = false
+    } else if c == '~' {
+      pend = true
+    } else {
+      out = out + c.to_string()
+    }
+  }
+  if pend {
+    out = out + "~"
+  }
+  out
+}
+
+///|
+/// 长度上限：按**码点**截。MoonBit 的 String 是 UTF-16，按码元截会把 emoji 切出半个代理对。
+/// max <= 0 表示不限（字段语义），超长才动。
+pub fn trunc_chars(s : String, max : Int) -> String {
+  if max <= 0 {
+    return s
+  }
+  if s.char_length().to_int() <= max {
+    return s
+  }
+  let mut out = ""
+  let mut n = 0
+  for c in s.iter() {
+    if n >= max {
+      break
+    }
+    out = out + c.to_string()
+    n = n + 1
+  }
+  out
+}
+
+///|
+/// 值表查找：值表可能被脏输入塞进重复 id，取第一条（与 parse_state 的去重口径一致）。
+fn lookup_val(values : Array[(String, String)], id : String) -> String? {
+  for p in values {
+    if p.0 == id {
+      return Some(p.1)
+    }
+  }
+  None
+}
+
+///|
+/// 状态值表写入：空值等于「字段被清空」，整条删掉（与 encode 不写空值同一条口径）。
+fn set_val(values : Array[(String, String)], id : String, v : String) -> Array[(String, String)] {
+  let out : Array[(String, String)] = []
+  for p in values {
+    if p.0 != id {
+      out.push(p)
+    }
+  }
+  if v != "" {
+    out.push((id, v))
+  }
+  out
+}
+
+///|
+/// 替换一个字段值（字段值一律存**带引号**的原始形态，下游 str_field/int_field 才认）。
+fn set_field(
+  fields : Array[(String, String)],
+  key : String,
+  val : String,
+) -> Array[(String, String)] {
+  let out : Array[(String, String)] = []
+  let mut hit = false
+  for p in fields {
+    if p.0 == key {
+      out.push((key, "\"" + val + "\""))
+      hit = true
+    } else {
+      out.push(p)
+    }
+  }
+  if !hit {
+    out.push((key, "\"" + val + "\""))
+  }
+  out
+}
+
+///|
+/// 状态注入：TextField 的 value 换状态值；带 `text_from` 的节点把文本换成被绑字段的当前值。
+///
+/// 绑定口径分两种，别混：
+/// - 绑到一个**存在的 TextField**、但那个字段现在没值 → 空串（绑定就是「显示那个字段现在是什么」）；
+/// - 绑到一个**不存在的 id**（写错了/字段没挂上）→ 保留声明文本，让错误看得见，而不是静默变空。
+///
+/// 没绑的节点原样返回——**这是「输入通常不重排」的实现基础**。
+pub fn with_values(nodes : Array[Node], values : Array[(String, String)]) -> Array[Node] {
+  let out : Array[Node] = []
+  for n in nodes {
+    let mut fields = n.fields
+    if n.kind == "TextField" {
+      match lookup_val(values, n.id) {
+        Some(v) => fields = set_field(fields, "value", v)
+        None => ()
+      }
+    } else {
+      let from = str_field(n.fields, "text_from")
+      if from != "" {
+        let mut is_field = false
+        for m in nodes {
+          if m.id == from && m.kind == "TextField" {
+            is_field = true
+          }
+        }
+        if is_field {
+          let v = match lookup_val(values, from) {
+            Some(x) => x
+            None => ""
+          }
+          fields = set_field(fields, "text", v)
+        }
+      }
+    }
+    out.push({ kind: n.kind, id: n.id, parent: n.parent, fields })
+  }
+  out
+}
+
+///|
+/// 一次输入的结果。几何与状态一起回，宿主不必自己拼。
+pub struct InputResult {
+  handled : Bool
+  target : String
+  text : String
+  state : String
+  boxes : Array[Box]
+}
+
+///|
+/// 输入事件：`text` 是「这次输入之后的整串」，不是增量——光标与 IME 归宿主管。
+///
+/// 失败面三条（都由用例钉住）：
+/// 1. target 不是 TextField 或不存在 → handled=false，状态**字面不变**；
+/// 2. on_change 动作失败 → 整次输入回滚（不允许「字进去了、钩子没跑」）；
+/// 3. max_chars 超限 → 截断后生效（handled 仍为 true，回包给的是截断值）。
+pub fn apply_input(
+  nodes : Array[Node],
+  st : UiState,
+  target : String,
+  text : String,
+) -> (Bool, UiState) {
+  let mut node : Node? = None
+  for n in nodes {
+    if n.id == target && n.kind == "TextField" {
+      node = Some(n)
+    }
+  }
+  match node {
+    None => (false, st)
+    Some(n) => {
+      let max = int_field(n.fields, "max_chars", 0)
+      let v = trunc_chars(text, max)
+      let next_val = set_val(st.value, target, v)
+      let draft : UiState = {
+        hidden: st.hidden,
+        selected: st.selected,
+        scroll: st.scroll,
+        value: next_val,
+      }
+      let hook = str_field(n.fields, "on_change")
+      if hook == "" {
+        (true, draft)
+      } else {
+        let (ok, after) = apply_action(nodes, hook, draft)
+        if ok {
+          (true, after)
+        } else {
+          (false, st)
+        }
+      }
+    }
+  }
+}
+
+///|
+/// 输入入口：校验 → 注入 → 布局 → 钳滚动 → 标选中。几何与状态必然同源（同一次布局）。
+pub fn input(nodes : Array[Node], state : String, target : String, text : String) -> InputResult {
+  let st0 = parse_state(state)
+  let visible = filter_hidden(nodes, st0.hidden)
+  let (handled, raw) = apply_input(visible, st0, target, text)
+  let st = if handled { raw } else { st0 }
+  let base = layout_screen(with_values(visible, st.value))
+  let next : UiState = {
+    hidden: st.hidden,
+    selected: st.selected,
+    scroll: clamp_scroll(base, st.scroll),
+    value: st.value,
+  }
+  let boxes = mark_selected(apply_scroll(base, next.scroll), next.selected)
+  {
+    handled,
+    target,
+    text,
+    state: encode_state(next),
+    boxes,
+  }
+}

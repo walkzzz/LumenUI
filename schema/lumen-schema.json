@@ -257,6 +257,10 @@
           "kind": "KInt",
           "lo": 0,
           "hi": 100
+        },
+        {
+          "name": "text_from",
+          "kind": "KBind"
         }
       ]
     },
@@ -574,6 +578,29 @@
           "name": "position",
           "kind": "KEnum",
           "enum": "position3"
+        }
+      ]
+    },
+    {
+      "name": "TextField",
+      "fields": [
+        {
+          "name": "value",
+          "kind": "KStr"
+        },
+        {
+          "name": "placeholder",
+          "kind": "KStr"
+        },
+        {
+          "name": "max_chars",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 512
+        },
+        {
+          "name": "on_change",
+          "kind": "KBind"
         }
       ]
     }

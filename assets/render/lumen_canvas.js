@@ -90,6 +90,13 @@
       case 'Toast':
         rr(ctx, x, y, w, h, 8 * S, '#1f2937');
         text(ctx, label, x + 10 * S, y + (h - 13 * S) / 2, 13, WHITE); return;
+      case 'TextField': {
+        // M2-C：输入框画成描边圆角框；占位符（b.ph）画灰字，真值画墨色字。
+        // 光标不画——焦点归宿主，库里不知道谁在输入，画一个假光标等于编造状态。
+        rr(ctx, x, y, w, h, 8 * S, WHITE, LINE);
+        text(ctx, label, x + 12 * S, y + (h - 14 * S) / 2, Math.min(b.size || 16, 20), b.ph ? '#9ca3af' : INK);
+        return;
+      }
       default:
         rr(ctx, x, y, w, h, 6 * S, MUTED);
     }

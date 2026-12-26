@@ -113,6 +113,18 @@ pub fn corpus() -> Array[(String, Array[String])] {
       "Button { id: \"more\", parent_id: \"root\", label: \"下一屏\", variant: Ghost, on_tap: \"scrollby:feed=96\" }",
       "Button { id: \"to_top\", parent_id: \"root\", label: \"回顶\", variant: Ghost, on_tap: \"scrollto:feed=0\" }",
     ]),
+    ("11_form", [
+      "Column { id: \"root\", spacing: 12, padding: 24, width: Pct(100) }",
+      "Text { id: \"title\", parent_id: \"root\", text: \"完善资料\", size: 20, weight: 600 }",
+      "TextField { id: \"mail\", parent_id: \"root\", value: \"a@lumen.dev\", placeholder: \"邮箱\", max_chars: 32, width: Pct(100) }",
+      "Row { id: \"row_echo\", parent_id: \"root\", spacing: 6 }",
+      "Text { id: \"echo_label\", parent_id: \"row_echo\", text: \"当前：\", size: 13 }",
+      "Text { id: \"echo\", parent_id: \"row_echo\", text_from: \"mail\", size: 13 }",
+      "TextField { id: \"bio\", parent_id: \"root\", placeholder: \"一句话简介（最多 10 字）\", max_chars: 10, width: Pct(100) }",
+      "Divider { id: \"d1\", parent_id: \"root\", thickness: 1 }",
+      "TextField { id: \"phone\", parent_id: \"root\", placeholder: \"手机号\", max_chars: 11, width: Pct(100) }",
+      "Text { id: \"hint\", parent_id: \"root\", text: \"手机号仅用于登录，不对外展示\", size: 12, color: Named(\"on_surface_variant\") }",
+    ]),
   ]
 }
 

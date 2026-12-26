@@ -67,10 +67,62 @@
     const c = document.querySelector('#grid canvas');
     if (!c) return;
     const rect = c.getBoundingClientRect();
-    tap(
+    const d = tap(
       Math.round((ev.clientX - rect.left) / rect.width * c.width),
       Math.round((ev.clientY - rect.top) / rect.height * c.height),
     );
+    // 点中输入框才聚焦。命中谁由 MoonBit 说了算（d.id 来自 hit），不在页面重算一遍。
+    const b = d.hit ? d.boxes.find((x) => x.id === d.id) : null;
+    if (b && b.kind === 'TextField') focusField(b);
+    else blurField();
+  });
+
+  // ---- M2-C 受控输入 ----
+  // 真值只有一份，在状态串的 value 段里；这里不存任何「本地文本」。
+  // 用隐藏 input 收键盘/输入法：IME 组字过程中 keydown 拿到的是拼音，只有 input 事件
+  // 给出的 value 才是「输入之后的整串」——正好就是 lumen_input 要的那个参数。
+  let focusId = null;
+  const ime = document.createElement('input');
+  ime.type = 'text';
+  ime.autocomplete = 'off';
+  ime.setAttribute('aria-hidden', 'true');
+  ime.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;border:0';
+  document.body.appendChild(ime);
+
+  function focusField(b) {
+    focusId = b.id;
+    ime.value = b.ph ? '' : (b.label || '');
+    ime.focus();
+    const n = ime.value.length;
+    try { ime.setSelectionRange(n, n); } catch (e) { /* 老浏览器不支持就算了 */ }
+    diag.textContent += `\n[focus ${b.id}] 可输入（placeholder=${JSON.stringify(b.ph ? b.label : '')}）`;
+  }
+
+  function blurField() {
+    if (focusId) diag.textContent += `\n[blur ${focusId}] 失焦（值已留在状态里）`;
+    focusId = null;
+    ime.blur();
+  }
+
+  function typeInto(target, text) {
+    const t0 = performance.now();
+    const r = JSON.parse(window.lumen_input(ta.value, state, target, text));
+    const ms = performance.now() - t0;
+    window.__LAST_INPUT = r;
+    if (!r.handled) {
+      diag.textContent += `\n[input ${target}] 未生效（不是输入框，或 on_change 失败整次回滚）· 状态 ${r.state || '(空)'}`;
+      return r;
+    }
+    state = r.state;
+    paint({ version: r.version, mounted: null, rejected: null, deferred: null, diags: [], boxes: r.boxes }, ms);
+    const b = r.boxes.find((x) => x.id === target);
+    diag.textContent += `\n[input ${target}] 文本 ${JSON.stringify(text)} → 显示 ${JSON.stringify(b && b.label)} · 状态 ${state || '(空)'}`;
+    return r;
+  }
+
+  ime.addEventListener('input', () => {
+    if (!focusId) return;
+    typeInto(focusId, ime.value);
   });
 
   function show(i) {
@@ -103,6 +155,13 @@
     const [x, y] = q.split(',').map(Number);
     tap(x, y);
   }
-  window.__PLAY = { render, show, tap, version: ver };
+  // play.html?type=bio:写代码的人 用脚本打一次字（无头截图也要留得下证据）
+  const qType = params.get('type');
+  if (qType) {
+    const i = qType.indexOf(':');
+    if (i > 0) typeInto(qType.slice(0, i), qType.slice(i + 1));
+    else diag.textContent += `\n[type] 参数格式应为 id:text，收到 ${JSON.stringify(qType)}`;
+  }
+  window.__PLAY = { render, show, tap, type: typeInto, version: ver };
 })();
 

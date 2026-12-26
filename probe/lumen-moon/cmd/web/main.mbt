@@ -5,7 +5,8 @@
 fn main {
   for s in @lib.corpus() {
     let nodes = @lib.mount_nodes(s.1)
-    let boxes = @lib.layout_screen(nodes)
+    // 无偏移也过 apply_scroll：vis/clip 是几何的一部分（04_settings 的 body 就是滚动容器）
+    let boxes = @lib.apply_scroll(@lib.layout_screen(nodes), [])
     println("SCREEN|\{s.0}|\{boxes.length()}|\{@lib.layout_json(boxes)}")
   }
 }

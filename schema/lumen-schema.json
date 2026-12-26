@@ -201,6 +201,13 @@
       "name": "ScrollView",
       "fields": [
         {
+          "name": "padding",
+          "kind": "KInt",
+          "lo": 0,
+          "hi": 96,
+          "default": 0
+        },
+        {
           "name": "direction",
           "kind": "KEnum",
           "enum": "dir2"

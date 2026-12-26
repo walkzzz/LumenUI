@@ -101,6 +101,18 @@ pub fn corpus() -> Array[(String, Array[String])] {
       "Text { id: \"pa_c\", parent_id: \"panel_c\", text: \"已取消 3 笔\", size: 14 }",
       "ListTile { id: \"c1\", parent_id: \"panel_c\", title: \"订单 #20261220\", subtitle: \"¥ 69\", trailing: \">\" }",
     ]),
+    ("10_feed", [
+      "Column { id: \"root\", spacing: 8, padding: 12 }",
+      "ScrollView { id: \"feed\", parent_id: \"root\", height: 220, padding: 0, direction: Vertical, scrollbar: Auto }",
+      "ListTile { id: \"f1\", parent_id: \"feed\", title: \"条目 1\", trailing: \">\" }",
+      "ListTile { id: \"f2\", parent_id: \"feed\", title: \"条目 2\", trailing: \">\" }",
+      "ListTile { id: \"f3\", parent_id: \"feed\", title: \"条目 3\", trailing: \">\" }",
+      "ListTile { id: \"f4\", parent_id: \"feed\", title: \"条目 4\", trailing: \">\" }",
+      "ListTile { id: \"f5\", parent_id: \"feed\", title: \"条目 5\", trailing: \">\" }",
+      "ListTile { id: \"f6\", parent_id: \"feed\", title: \"条目 6\", trailing: \">\" }",
+      "Button { id: \"more\", parent_id: \"root\", label: \"下一屏\", variant: Ghost, on_tap: \"scrollby:feed=96\" }",
+      "Button { id: \"to_top\", parent_id: \"root\", label: \"回顶\", variant: Ghost, on_tap: \"scrollto:feed=0\" }",
+    ]),
   ]
 }
 

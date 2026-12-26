@@ -1,0 +1,11 @@
+const fs = require('node:fs');
+const vm = require('node:vm');
+const api = fs.readFileSync('D:/forMoonbit365/LumenUI/probe/lumen-moon/_build/js/release/build/cmd/api/api.js', 'utf8');
+vm.runInThisContext(api, { filename: 'api.js' });
+const acc = "Column { id: \"root\" }\nScrollView { id: \"feed\", parent_id: \"root\", height: 100 }\nListTile { id: \"a\", parent_id: \"feed\", title: \"甲\" }\nListTile { id: \"b\", parent_id: \"feed\", title: \"乙\" }\nListTile { id: \"c\", parent_id: \"feed\", title: \"丙\" }\nListTile { id: \"d\", parent_id: \"feed\", title: \"丁\" }\nListTile { id: \"e\", parent_id: \"feed\", title: \"戊\" }\nButton { id: \"go\", parent_id: \"root\", label: \"下\", on_tap: \"scrollby:feed=10\" }";
+const boxes = JSON.parse(lumen_render(acc)).boxes;
+console.log(boxes.map(b => `${b.id} ${b.x},${b.y} ${b.w}x${b.h}`).join('\n'));
+const go = boxes.find(b => b.id === 'go');
+const cx = Math.floor(go.x + go.w / 2), cy = Math.floor(go.y + go.h / 2);
+const r = JSON.parse(lumen_dispatch(acc, 'scroll=feed:20', cx, cy));
+console.log('tap', cx, cy, '->', JSON.stringify({ hit: r.hit, id: r.id, handler: r.handler, action: r.action, handled: r.handled, state: r.state }));

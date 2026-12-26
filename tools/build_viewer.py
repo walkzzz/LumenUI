@@ -55,8 +55,8 @@ def main():
         print(f"缺少 {src}；先在 probe/lumen-moon 下跑 node _build/js/release/build/cmd/web/web.js")
         return 2
     docs = load_js(src)
-    if len(docs) != 9:
-        print(f"[FAIL] 期望 9 屏，实际 {len(docs)} 屏")
+    if len(docs) != 10:
+        print(f"[FAIL] 期望 10 屏，实际 {len(docs)} 屏")
         return 1
     bad = check(ROOT / "assets" / "render", docs)
     out = ROOT / "assets" / "render" / "screens.js"

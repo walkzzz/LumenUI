@@ -1,0 +1,1 @@
+{"p": 0.8333, "note": "M2-B: 78/78 tests (api 31); check_api 11 条判定（10 段 + 10h）RESULT OK；10 屏 87 盒、越界 0；逐行闸门 87/88；state v3 scroll 段、scrollto/scrollby、Box.vis/clip、钳位、往返可逆、命中按 clip 求交；API 1.5.0；CR-005 给 ScrollView 补 padding（306→307）。p=首次运行通过率：本轮第一次跑 api 用例 30 条过 25 条（0.8333）；随后新增的 B07 也是首轮红（抓到 D16：半行压住兄弟盒）。两轮红过的根因共三个：ScrollView 缺 padding（D15）、半行未裁命中（D16）、版本与行数断言未同步"}

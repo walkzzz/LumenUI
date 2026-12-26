@@ -38,12 +38,12 @@ test "A02 lumen_check：坏源码必须带出错误码，好源码零拒绝" {
 }
 
 ///|
-test "A03 lumen_corpus：9 屏且能被 lumen_layout 全部布局" {
+test "A03 lumen_corpus：10 屏且能被 lumen_layout 全部布局" {
   let c = lumen_corpus()
-  assert_eq(count_of(c, "\"name\":"), 9)
+  assert_eq(count_of(c, "\"name\":"), 10)
   // 语料里的换行必须被转义成 \n，否则 JSON 解析会断
-  assert_true(count_of(c, "\\n") >= 8)
-  assert_eq(count_of(c, "\"source\":\""), 9)
+  assert_true(count_of(c, "\\n") >= 9)
+  assert_eq(count_of(c, "\"source\":\""), 10)
 }
 
 ///|
@@ -69,8 +69,8 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
 test "A05 lumen_render 一次调用 == layout + check，并带版本" {
   let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
   let one = lumen_render(src)
-  assert_eq(lumen_version(), "1.4.0")
-  assert_true(count_of(one, "\"version\":\"1.4.0\"") == 1)
+  assert_eq(lumen_version(), "1.5.0")
+  assert_true(count_of(one, "\"version\":\"1.5.0\"") == 1)
   assert_eq(count_of(one, "\"boxes\":["), 1)
   assert_eq(count_of(one, "\"diags\":["), 1)
   assert_eq(count_of(one, "\"id\":"), count_of(lumen_layout(src), "\"id\":"))
@@ -87,7 +87,7 @@ test "A05 lumen_render 一次调用 == layout + check，并带版本" {
 /// 否则页面只能画不能点。取点全部来自 05_dialog 的真实盒表（native 同源）。
 test "A06 lumen_hittest 命中深盒/父盒/空白" {
   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }\nRow { id: \"acts\", parent_id: \"bg\", spacing: 12 }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
-  assert_eq(lumen_version(), "1.4.0")
+  assert_eq(lumen_version(), "1.5.0")
   // 按钮实测矩形：0..120 x, 48..92 y（几何取自 native 同源盒表）
   let hit = lumen_hittest(src, 60, 70)
   assert_true(count_of(hit, "\"hit\":true") == 1)
@@ -122,7 +122,7 @@ test "A07 mount_nodes 与 check_file 同源（单趟解析）" {
 /// 05_dialog 的「删除」按钮 `on_tap: "hide:confirm"`（隐藏对话框 = 关闭它）。
 test "A08 lumen_dispatch 命中并执行 hide:confirm" {
   let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nDialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\" }\nRow { id: \"acts\", parent_id: \"confirm\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\", on_tap: \"hide:confirm\" }"
-  assert_eq(lumen_version(), "1.4.0")
+  assert_eq(lumen_version(), "1.5.0")
   let r = lumen_dispatch(src, "", 60, 70)
   assert_true(count_of(r, "\"handled\":true") == 1)
   assert_true(count_of(r, "\"handler\":\"ok\"") == 1)
@@ -224,7 +224,7 @@ test "A14 lumen_dispatch select 写入选中态" {
   let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1\" }"
   let (x, y) = center_of(src, "b1")
   let r = lumen_dispatch(src, "", x, y)
-  assert_eq(lumen_version(), "1.4.0")
+  assert_eq(lumen_version(), "1.5.0")
   assert_true(count_of(r, "\"handled\":true") == 1)
   assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
   // root + b1 两个盒，只有 b1 被选中
@@ -374,4 +374,181 @@ test "A24 命中但无人处理" {
   assert_true(count_of(r, "\"handler\":\"\"") == 1)
   assert_true(count_of(r, "\"handled\":false") == 1)
   assert_true(count_of(r, "\"state\":\"\"") == 1)
+}
+
+// ===== M2-B 滚动视口与裁剪 =====
+
+///|
+fn idx_after(s : String, sub : String, from : Int) -> Int {
+  let mut i = from
+  while i + sub.length() <= s.length() {
+    if s[i:i + sub.length()].to_owned() == sub {
+      return i
+    }
+    i = i + 1
+  }
+  -1
+}
+
+///|
+/// 从盒表 JSON 里按 id 取某个字段的原始值（布尔/数字/带引号字符串都返回字面量）。
+/// 盒表字段顺序固定（layout_json 写死），所以这里可以只扫一段窗口，不必上 JSON 解析器。
+fn box_field(json : String, id : String, key : String) -> String {
+  let start = idx_after(json, "\"id\":\"" + id + "\"", 0)
+  if start < 0 {
+    return ""
+  }
+  let k = idx_after(json, "\"" + key + "\":", start)
+  if k < 0 {
+    return ""
+  }
+  let v0 = k + key.length() + 3
+  if v0 >= json.length() {
+    return ""
+  }
+  if json[v0] == 34 {
+    let mut j = v0 + 1
+    while j < json.length() && json[j] != 34 {
+      j = j + 1
+    }
+    return json[v0 + 1:j].to_owned()
+  }
+  let mut j = v0
+  while j < json.length() && json[j] != 44 && json[j] != 125 {
+    j = j + 1
+  }
+  json[v0:j].to_owned()
+}
+
+///|
+fn box_vis(json : String, id : String) -> String {
+  box_field(json, id, "vis")
+}
+
+///|
+fn boxes_part(json : String) -> String {
+  let i = idx_after(json, "\"boxes\":", 0)
+  if i < 0 {
+    ""
+  } else {
+    let rest = json[i:]
+    let j = rest.find("]")
+    match j {
+      None => rest.to_owned()
+      Some(n) => rest[:n + 1].to_owned()
+    }
+  }
+}
+
+///|
+/// 10_feed 的等价小语料（6 行 × 48 高 = 288，视口 220 → 允许滚 68）。
+fn feed_src() -> String {
+  "Column { id: \"root\", spacing: 8, padding: 12 }\nScrollView { id: \"feed\", parent_id: \"root\", height: 220, padding: 0 }\nListTile { id: \"f1\", parent_id: \"feed\", title: \"条目 1\" }\nListTile { id: \"f2\", parent_id: \"feed\", title: \"条目 2\" }\nListTile { id: \"f3\", parent_id: \"feed\", title: \"条目 3\" }\nListTile { id: \"f4\", parent_id: \"feed\", title: \"条目 4\" }\nListTile { id: \"f5\", parent_id: \"feed\", title: \"条目 5\" }\nListTile { id: \"f6\", parent_id: \"feed\", title: \"条目 6\" }\nButton { id: \"more\", parent_id: \"root\", label: \"下一屏\", on_tap: \"scrollby:feed=96\" }\nButton { id: \"to_top\", parent_id: \"root\", label: \"回顶\", on_tap: \"scrollto:feed=0\" }"
+}
+
+///|
+/// B01 越界钳位：请求滚 9999，回包必须是 68；负数被钳成 0，状态里连这一段都不留。
+test "B01 滚动越界钳位" {
+  let src = feed_src()
+  let r = lumen_dispatch(src, "scroll=feed:9999", 5000, 5000)
+  assert_true(count_of(r, "\"state\":\"scroll=feed:68\"") == 1)
+  let r2 = lumen_dispatch(src, "scroll=feed:-5", 5000, 5000)
+  assert_true(count_of(r2, "\"state\":\"\"") == 1)
+  assert_eq(count_of(r2, "scroll="), 0)
+}
+
+///|
+/// B02 滚出视口的行仍在盒表里，但 vis=false；部分可见的行 vis 仍为 true。
+test "B02 滚出视口的盒存在但不可见" {
+  let r = lumen_dispatch(feed_src(), "scroll=feed:68", 5000, 5000)
+  assert_eq(count_of(r, "\"id\":\"f1\""), 1)
+  assert_eq(box_vis(r, "f1"), "false")
+  assert_eq(box_vis(r, "f2"), "true")
+  assert_eq(box_vis(r, "f6"), "true")
+  assert_eq(box_field(r, "feed", "clip"), "")
+  assert_eq(box_field(r, "f1", "clip"), "feed")
+}
+
+///|
+/// B03 同一点换盒：滚 48 之后，原来 f2 中心的坐标必须命中 f3。
+test "B03 滚动后同一坐标命中不同的行" {
+  let src = feed_src()
+  let (fx, fy) = center_of(src, "f2")
+  let before = lumen_hittest(src, fx, fy)
+  assert_true(count_of(before, "\"id\":\"f2\"") == 1)
+  let after = lumen_dispatch(src, "scroll=feed:48", fx, fy)
+  // 只认回包头部的 hit id：盒表里也有 `"id":"f3"`，光数出现次数会数到两个
+  assert_true(count_of(after, "\"hit\":true,\"id\":\"f3\"") == 1)
+  assert_true(count_of(after, "\"handled\":false") == 1)
+}
+
+///|
+/// B04 被裁掉的行不可命中：滚到底后点 f1 所在的屏外坐标，必须是 hit=false。
+test "B04 屏外的盒不参与命中" {
+  let src = feed_src()
+  let (fx, _) = center_of(src, "f2")
+  // 滚 68 后 f1 移到 y=-56..-8，屏内不存在这个点
+  let r = lumen_dispatch(src, "scroll=feed:68", fx, -20)
+  assert_true(count_of(r, "\"hit\":false") == 1)
+  assert_true(count_of(r, "\"state\":\"scroll=feed:68\"") == 1)
+}
+
+///|
+/// B05 动作：scrollby 被执行并钳位；scrollto 回 0；目标不是滚动容器 → 不执行。
+test "B05 scrollby / scrollto / 非法目标" {
+  let src = feed_src()
+  let (mx, my) = center_of(src, "more")
+  let r1 = lumen_dispatch(src, "", mx, my)
+  assert_true(count_of(r1, "\"handled\":true") == 1)
+  assert_true(count_of(r1, "\"state\":\"scroll=feed:68\"") == 1)
+  let (tx, ty) = center_of(src, "to_top")
+  let r2 = lumen_dispatch(src, "scroll=feed:68", tx, ty)
+  assert_true(count_of(r2, "\"handled\":true") == 1)
+  assert_true(count_of(r2, "\"state\":\"\"") == 1)
+  let bad = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"坏\", on_tap: \"scrollby:nope=10\" }"
+  let (bx, by) = center_of(bad, "b1")
+  let r3 = lumen_dispatch(bad, "", bx, by)
+  assert_true(count_of(r3, "\"handled\":false") == 1)
+  assert_true(count_of(r3, "\"state\":\"\"") == 1)
+}
+
+///|
+/// B06 往返可逆：0 → 68 → 0，盒表逐字节相同。
+test "B06 滚动往返盒表相同" {
+  let src = feed_src()
+  let base = boxes_part(lumen_dispatch(src, "", 5000, 5000))
+  let (mx, my) = center_of(src, "more")
+  let s1 = lumen_dispatch(src, "", mx, my)
+  assert_true(count_of(s1, "\"state\":\"scroll=feed:68\"") == 1)
+  let (tx, ty) = center_of(src, "to_top")
+  let back = lumen_dispatch(src, "scroll=feed:68", tx, ty)
+  assert_eq(count_of(back, "\"state\":\"\"") , 1)
+  assert_true(boxes_part(back) == base)
+  assert_true(base.length() > 200)
+}
+
+///|
+/// B07 滚动动词的失败面与累加：缺 `=`、偏移不是数字都要整步失败；
+/// 同一容器第二次 scrollby 要在已有偏移上累加（不是覆盖）。
+/// 失败面不写清楚，宿主会看到「点了没反应但 handled=true」这种最坏结果。
+test "B07 滚动动词的失败面与累加" {
+  // 缺 `=`：目标写成裸 id
+  let noeq = "Column { id: \"root\" }\nScrollView { id: \"sv\", parent_id: \"root\", height: 100 }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"scrollto:sv\" }"
+  let (ex, ey) = center_of(noeq, "b1")
+  let re = lumen_dispatch(noeq, "", ex, ey)
+  assert_true(count_of(re, "\"handled\":false") == 1)
+  assert_true(count_of(re, "\"state\":\"\"") == 1)
+
+  // 偏移不是数字：不许把 abc 当 0 处理掉
+  let nonnum = "Column { id: \"root\" }\nScrollView { id: \"sv\", parent_id: \"root\", height: 100 }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"scrollto:sv=abc\" }"
+  let (nx, ny) = center_of(nonnum, "b1")
+  let rn = lumen_dispatch(nonnum, "", nx, ny)
+  assert_true(count_of(rn, "\"handled\":false") == 1)
+
+  // 累加：已有 20，再 scrollby 10 → 30
+  let acc = "Column { id: \"root\" }\nScrollView { id: \"feed\", parent_id: \"root\", height: 100 }\nListTile { id: \"a\", parent_id: \"feed\", title: \"甲\" }\nListTile { id: \"b\", parent_id: \"feed\", title: \"乙\" }\nListTile { id: \"c\", parent_id: \"feed\", title: \"丙\" }\nListTile { id: \"d\", parent_id: \"feed\", title: \"丁\" }\nListTile { id: \"e\", parent_id: \"feed\", title: \"戊\" }\nButton { id: \"go\", parent_id: \"root\", label: \"下\", on_tap: \"scrollby:feed=10\" }"
+  let (gx, gy) = center_of(acc, "go")
+  let ra = lumen_dispatch(acc, "scroll=feed:20", gx, gy)
+  assert_true(count_of(ra, "\"handled\":true") == 1)
+  assert_true(count_of(ra, "\"state\":\"scroll=feed:30\"") == 1)
 }

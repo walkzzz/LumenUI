@@ -113,8 +113,34 @@
   }
 
   function drawBox(ctx, b) {
+    // M2-B：滚出视口的不画（盒表里还在，是为了滚回来能复原）
+    if (b.vis === false) return;
+    if (b.clip) {
+      // 按最近滚动祖先的视口裁一刀：ctx.save/clip 是浏览器自己的能力，不需要我们算行宽
+      return drawClipped(ctx, b);
+    }
     drawKind(ctx, b);
     drawSel(ctx, b);
+  }
+
+  // 裁剪要拿祖先的矩形，而 drawBox 只有一个盒——用 findClip 在盒表上查。
+  // 盒表是数组且父在前（布局核按 depth 先序发），所以「按需查」比预先建索引便宜。
+  let CLIP_INDEX = null;
+  function clipRectOf(b) {
+    if (!CLIP_INDEX) return null;
+    const a = CLIP_INDEX.get(b.clip);
+    return a ? [a.x * S, a.y * S, a.w * S, a.h * S] : null;
+  }
+  function drawClipped(ctx, b) {
+    const r = clipRectOf(b);
+    if (!r) { drawKind(ctx, b); drawSel(ctx, b); return; }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(r[0], r[1], r[2], r[3]);
+    ctx.clip();
+    drawKind(ctx, b);
+    drawSel(ctx, b);
+    ctx.restore();
   }
 
   function figure(doc) {
@@ -126,10 +152,13 @@
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    CLIP_INDEX = new Map(boxes.map(b => [b.id, b]));
     boxes.forEach(b => drawBox(ctx, b));
+    CLIP_INDEX = null;
+    const vis = boxes.filter(b => b.vis === false).length;
     const fig = document.createElement('figure');
     const cap = document.createElement('figcaption');
-    cap.textContent = `${doc.screen} · ${boxes.length} 盒 · ${W}×${H}`;
+    cap.textContent = `${doc.screen} · ${boxes.length} 盒${vis ? `（${vis} 个已滚出视口）` : ''} · ${W}×${H}`;
     fig.appendChild(cap); fig.appendChild(cv);
     return { fig, W };
   }
@@ -158,7 +187,12 @@
     cv.width = W * S; cv.height = H * S;
     const ctx = cv.getContext('2d');
     const drawAll = () => {
-      docs.forEach(d => { ctx.clearRect(0, 0, cv.width, cv.height); d.boxes.forEach(b => drawBox(ctx, b)); });
+      docs.forEach(d => {
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        CLIP_INDEX = new Map(d.boxes.map(b => [b.id, b]));
+        d.boxes.forEach(b => drawBox(ctx, b));
+      });
+      CLIP_INDEX = null;
     };
     drawAll();                                   // 预热，避免首帧编译开销污染样本
     const passes2 = passes || 200;               // 次数要够多，否则被 performance.now 的 0.1ms 量化吃掉

@@ -1,5 +1,5 @@
 {
-  "apiVersion": "1.4.0",
+  "apiVersion": "1.5.0",
   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
   "exports": [
     "lumen_version",
@@ -15,7 +15,7 @@
     "mounted": "int",
     "rejected": "int",
     "deferred": "int",
-    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel}>",
+    "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip}>",
     "diags": "array<{code,line,msg}>"
   },
   "hitShape": {
@@ -28,7 +28,8 @@
   "hitRules": [
     "半开区间：含左/上，不含右/下（与 Canvas 铺贴一致）",
     "同深度重叠取后者（后画的在上）",
-    "点空返回 hit=false，不返回最近的盒"
+    "点空返回 hit=false，不返回最近的盒",
+    "vis=false 的盒跳过：看不见就点不到（滚走的行不该在空白处被命中）"
   ],
   "dispatchShape": {
     "hit": "bool",
@@ -37,18 +38,22 @@
     "handler": "string 沿 path 叶→根第一个有 on_tap 的节点 id",
     "action": "string on_tap 原文（已剥引号）",
     "handled": "bool 动作是否被真正执行",
-    "state": "string 紧凑状态串，如 hidden=panel 或 hidden=panel_b;selected=tab_a；无状态为空串",
-    "boxes": "array 执行后的新几何（每个盒带 sel）"
+    "state": "string 紧凑状态串 v3，如 hidden=panel_b;selected=tab_a;scroll=feed:68；无状态为空串",
+    "boxes": "array 执行后的新几何（每个盒带 sel/vis/clip，偏移已钳位、已平移）"
   },
   "dispatchRules": [
-    "状态串 v2：分号分隔的键值段，键只有 hidden / selected；值用逗号分隔。v1 的裸 hidden= 仍可读",
+    "状态串 v3：分号分隔的键值段，键只有 hidden / selected / scroll；值用逗号分隔。scroll 段内是 id:偏移，偏移 0 不写。v1 / v2 串仍可读",
+    "视图变换不是布局输入：滚动在布局之后做一遍 O(n) 平移 + 裁剪，布局核不知道 scroll 存在",
     "动词只认 hide/show/toggle/select/tselect/unselect，形式 verb:target（unselect 无 target）；未知动词不执行且 handled=false",
     "动作串用分号串多步，从左到右执行；原子性：任何一步走不通，整串都不执行、状态原样返回",
     "select 在同父兄弟之间互斥；跨容器互不干扰（两个不同组可各亮一个）",
     "隐藏 = 连同整棵子树摘掉（子不挂在已隐藏的父上）",
     "选中只是视图属性：几何由布局核算，sel 由 mark_selected 事后标，不参与排版",
     "点空或无人接：handled=false 且 state 原样吐回",
-    "宿主必须把回包的 state 递回下一次调用，库本身不持有状态"
+    "宿主必须把回包的 state 递回下一次调用，库本身不持有状态",
+    "滚动只认 scrollto:target=offset（绝对）与 scrollby:target=delta（相对），target 必须是 ScrollView，否则整步失败",
+    "偏移钳位到 [0, max(0, 内容底 − 视口底)]，分母用无滚动布局算；越界不报错，回包 state 永远是钳位后的值",
+    "滚出视口的盒 vis=false：仍在盒表里（滚回来要能恢复），但不参与命中、不绘制",
+    "裁剪：每个盒带 clip（最近的滚动祖先 id），绘制层按该祖先的视口矩形裁，空串表示不裁"
   ]
 }
-

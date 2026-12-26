@@ -132,6 +132,17 @@ def draw_sel(d, b):
     d.rectangle((x + 8 * SCALE, y + h - 4 * SCALE, x + w - 8 * SCALE, y + h), fill=SEL)
 
 
+def clip_rect(boxes, b):
+    """M2-B：裁到最近滚动祖先的视口矩形。返回像素矩形 (x0,y0,x1,y1)。"""
+    cid = b.get("clip") or ""
+    if not cid:
+        return None
+    for a in boxes:
+        if a["id"] == cid:
+            return (a["x"] * SCALE, a["y"] * SCALE, (a["x"] + a["w"]) * SCALE, (a["y"] + a["h"]) * SCALE)
+    return None
+
+
 def render(doc):
     boxes = doc["boxes"]
     W = max((b["x"] + b["w"] for b in boxes), default=0)
@@ -140,17 +151,41 @@ def render(doc):
     H = max(H, 1) * SCALE
     img = Image.new("RGB", (W, H), PAGE)
     d = ImageDraw.Draw(img)
+    hidden = 0
     for b in boxes:
-        draw_box(d, b)
+        # vis=false 不画：它在盒表里是为了滚回来能复原，不是为了上屏
+        if b.get("vis") is False:
+            hidden += 1
+            continue
+        cr = clip_rect(boxes, b)
+        if cr is None:
+            draw_box(d, b)
+            continue
+        # 有裁剪：先画到透明图层，再只贴回视口那一块（Canvas 侧是 ctx.save/clip/restore）
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        draw_box(ImageDraw.Draw(layer), b)
+        x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        part = layer.crop((x0, y0, x1, y1))
+        img.paste(part, (x0, y0), part)
     # 选中态最后画，否则会被后画的兄弟盖掉（同 depth 取后画的在上，和命中口径一致）
     for b in boxes:
+        if b.get("vis") is False:
+            continue
         draw_sel(d, b)
+    if hidden:
+        print(f"    （{hidden} 个盒 vis=false，未绘制）")
     return img
 
 
 def verify(doc):
-    """几何自检：所有盒必须落在画布内（offset 已在布局里叠加），不能有负尺寸。"""
-    boxes = doc["boxes"]
+    """几何自检：可见盒必须落在画布内（offset 已在布局里叠加），不能有负尺寸。
+
+    M2-B 之后多了两种合法例外：vis=false 的盒不参与自检（不在屏上）；
+    带 clip 的盒可以出现负坐标——那是被滚出视口上边界、正被裁掉的部分。
+    """
+    boxes = [b for b in doc["boxes"] if b.get("vis") is not False]
     if not boxes:
         return False, "空布局"
     W = max(b["x"] + b["w"] for b in boxes)
@@ -159,7 +194,7 @@ def verify(doc):
     for b in boxes:
         if b["w"] < 0 or b["h"] < 0:
             bad.append(f"{b['id']} 负尺寸")
-        if b["x"] < 0 or b["y"] < 0:
+        if b["x"] < 0 or (b["y"] < 0 and not b.get("clip")):
             bad.append(f"{b['id']} 越出左上原点")
         if b["x"] + b["w"] > W + 1 or b["y"] + b["h"] > H + 1:
             bad.append(f"{b['id']} 越出画布")

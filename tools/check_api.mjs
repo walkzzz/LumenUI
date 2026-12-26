@@ -41,7 +41,7 @@ if (v !== contract.apiVersion) {
 
 // 2) 语料
 const corpus = JSON.parse(lumen_corpus());
-corpus.length === 9 ? ok(`corpus 9 屏`) : bad(`corpus 期望 9 屏，实得 ${corpus.length}`);
+corpus.length === 10 ? ok(`corpus 10 屏`) : bad(`corpus 期望 10 屏，实得 ${corpus.length}`);
 
 // 3) 单次调用与两条老路径等价
 {
@@ -69,7 +69,8 @@ for (const f of nativeFiles) {
   const same = got.length === native.boxes.length && got.every((b, i) => {
     const n = native.boxes[i];
     return b.id === n.id && b.kind === n.kind && b.x === n.x && b.y === n.y &&
-           b.w === n.w && b.h === n.h && b.depth === n.depth && b.label === n.label && b.sel === n.sel;
+           b.w === n.w && b.h === n.h && b.depth === n.depth && b.label === n.label && b.sel === n.sel &&
+           b.vis === n.vis && b.clip === n.clip;
   });
   same ? ok(`${native.screen}: ${got.length} 盒与 native 逐字段一致`)
        : bad(`${native.screen}: js 与 native 不一致（js ${got.length} 盒 / native ${native.boxes.length} 盒）`);
@@ -100,16 +101,16 @@ for (const c of corpus) {
     if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
   }
 }
-(lines === 78 && passed === 77)
-  ? ok(`逐行闸门 77/78（行数 ${lines}）与 P8 一致`)
-  : bad(`逐行闸门期望 77/78 共 78 行，实得 ${passed}/${lines}`);
+(lines === 88 && passed === 87)
+  ? ok(`逐行闸门 87/88（行数 ${lines}）与 P8 一致`)
+  : bad(`逐行闸门期望 87/88 共 88 行，实得 ${passed}/${lines}`);
 
 
 // 7) 命中测试：点得动才算真 UI
 {
   let bad7 = 0;
   for (const c of corpus) {
-    const boxes = JSON.parse(lumen_render(c.source)).boxes;
+    const boxes = JSON.parse(lumen_render(c.source)).boxes.filter((b) => b.vis !== false);
     if (!boxes.length) continue;
     const maxDepth = Math.max(...boxes.map((b) => b.depth));
     const deepest = boxes.filter((b) => b.depth === maxDepth);
@@ -156,12 +157,12 @@ for (const c of corpus) {
   // 因此必须 handled=false —— 不许瞎猜语义，这是 M1-D 的边界。
   let bare = 0;
   for (const c of corpus) {
-    const boxes = JSON.parse(lumen_render(c.source)).boxes;
+    const boxes = JSON.parse(lumen_render(c.source)).boxes.filter((b) => b.vis !== false);
     if (!boxes.length) continue;
     const maxDepth = Math.max(...boxes.map((b) => b.depth));
     const d = boxes.find((b) => b.depth === maxDepth);
     const r = JSON.parse(lumen_dispatch(c.source, '', Math.floor(d.x + d.w / 2), Math.floor(d.y + d.h / 2)));
-    if (r.handled && !/^(hide|show|toggle|select|tselect):/.test(r.action) && r.action !== 'unselect') bare++;
+    if (r.handled && !/^(hide|show|toggle|select|tselect|scrollto|scrollby):/.test(r.action) && r.action !== 'unselect') bare++;
   }
   bare === 0
     ? ok('语料裸动作名不被解释（只有 verb:target 才执行）')
@@ -226,6 +227,74 @@ for (const c of corpus) {
   } else {
     bad('空状态下出现了 sel=true');
   }
+}
+// 10) M2-B 滚动：钳位 / 裁剪 / 命中 / 往返，全部走真导出函数
+{
+  const feed = corpus.find((c) => c.name === '10_feed');
+  const base = JSON.parse(lumen_render(feed.source)).boxes;
+  const by = (id) => base.find((b) => b.id === id);
+
+  // 10a 首屏就有盒在视口外：f6 在盒表里、但 vis=false，且 clip 指向 feed
+  const f6 = by('f6');
+  (f6 && f6.vis === false && f6.clip === 'feed' && by('f1').vis === true && by('f1').clip === 'feed')
+    ? ok(`裁剪口径：f6 在盒表里但 vis=false（clip=feed），f1 可见`)
+    : bad(`视口外盒被误判：${JSON.stringify(f6)}`);
+
+  // 10b 越界钳位：递 9999 出去，回包必须是 68（内容底 300 − 视口底 232）
+  const clamped = JSON.parse(lumen_dispatch(feed.source, 'scroll=feed:9999', -1, -1));
+  (clamped.state === 'scroll=feed:68')
+    ? ok(`越界钳位：9999 → ${clamped.state}`)
+    : bad(`越界没钳住：${JSON.stringify(clamped.state)}`);
+
+  // 10c 滚到底后 f1 被推出上方，f6 进来；点 f6 的新位置必须命中 f6
+  const bottom = JSON.parse(lumen_dispatch(feed.source, 'scroll=feed:68', -1, -1)).boxes;
+  const f1b = bottom.find((b) => b.id === 'f1');
+  const f6b = bottom.find((b) => b.id === 'f6');
+  (f1b.vis === false && f6b.vis === true && f1b.y === -56 && f6b.y === 184)
+    ? ok(`平移口径：滚到底后 f1.y=${f1b.y}（不可见）、f6.y=${f6b.y}（可见）`)
+    : bad(`平移不对：f1 ${JSON.stringify(f1b)} f6 ${JSON.stringify(f6b)}`);
+
+  // 10d 命中跟着平移走：原点 (24,185) 在滚动前是 f4，滚动后是 f6
+  const h0 = JSON.parse(lumen_hittest(feed.source, 24, 185));
+  const hx = JSON.parse(lumen_dispatch(feed.source, 'scroll=feed:68', 24, 185));
+  (h0.id === 'f4' && hx.id === 'f6' && hx.handled === false)
+    ? ok(`命随滚动变：同一点未滚=${h0.id}，滚到底=${hx.id}`)
+    : bad(`滚动没影响命中：${JSON.stringify(h0.id)} / ${JSON.stringify(hx.id)}`);
+
+  // 10e 屏外行不参与命中：滚到底后 f1 已 vis=false，它原本所在的坐标不该再回到 f1
+  const ghost = JSON.parse(lumen_dispatch(feed.source, 'scroll=feed:68', 24, 20));
+  const ghost2 = JSON.parse(lumen_hittest(feed.source, 24, 20));
+  (ghost.hit === true && ghost.id !== 'f1' && ghost2.id === 'f1')
+    ? ok(`裁掉的行走人不参与命中：同一点未滚=${ghost2.id}，滚到底=${ghost.id}（不是 f1）`)
+    : bad(`滚走的行还能点中：${JSON.stringify(ghost).slice(0, 160)} / ${JSON.stringify(ghost2.id)}`);
+
+  // 10f 往返可逆：滚到底后点「回顶」按钮，盒表必须逐字段回到初始
+  const topBtn = bottom.find((b) => b.id === 'to_top');
+  const back = JSON.parse(lumen_dispatch(feed.source, clamped.state, Math.floor(topBtn.x + topBtn.w / 2), Math.floor(topBtn.y + topBtn.h / 2)));
+  const backSame = JSON.stringify(back.boxes) === JSON.stringify(base);
+  (back.boxes.find((b) => b.id === 'to_top') && back.action === 'scrollto:feed=0' && back.handled === true && back.state === '' && backSame)
+    ? ok(`往返可逆：点「回顶」→ state 空串，${back.boxes.length} 盒与初始逐字段一致`)
+    : bad(`往返不可逆：state=${JSON.stringify(back.state)} boxes=${JSON.stringify(back.boxes.map((b) => [b.id, b.y, b.vis])).slice(0, 200)}`);
+
+  // 10g 目标必须是 ScrollView：scrollto 指到按钮上，整步失败、状态原样
+  const badTarget = 'Column { id: "root" }\nScrollView { id: "sv", parent_id: "root", height: 100 }\nButton { id: "b1", parent_id: "root", label: "甲", on_tap: "scrollto:b1=10" }';
+  const bt = JSON.parse(lumen_render(badTarget)).boxes.find((b) => b.id === 'b1');
+  const btr = JSON.parse(lumen_dispatch(badTarget, '', Math.floor(bt.x + bt.w / 2), Math.floor(bt.y + bt.h / 2)));
+  (btr.hit === true && btr.handled === false && btr.state === '')
+    ? ok('目标不是 ScrollView：scrollto 不执行（handled=false，状态原样）')
+    : bad(`非法目标被执行了：${JSON.stringify(btr).slice(0, 200)}`);
+
+  // 10h 半行不许压住兄弟：滚动容器内容高于视口时，超出视口的那一截不能参与命中
+  const overlap = 'Column { id: "root" }\nScrollView { id: "feed", parent_id: "root", height: 100 }\nListTile { id: "a", parent_id: "feed", title: "甲" }\nListTile { id: "b", parent_id: "feed", title: "乙" }\nListTile { id: "c", parent_id: "feed", title: "丙" }\nListTile { id: "d", parent_id: "feed", title: "丁" }\nListTile { id: "e", parent_id: "feed", title: "戊" }\nButton { id: "go", parent_id: "root", label: "下", on_tap: "scrollby:feed=10" }';
+  const ovBoxes = JSON.parse(lumen_render(overlap)).boxes;
+  const goB = ovBoxes.find((b) => b.id === 'go');
+  const px = Math.floor(goB.x + goB.w / 2);
+  const py = Math.floor(goB.y + goB.h / 2);
+  const noScrollHit = JSON.parse(lumen_hittest(overlap, px, py));
+  const acc = JSON.parse(lumen_dispatch(overlap, 'scroll=feed:20', px, py));
+  (noScrollHit.id === 'go' && acc.id === 'go' && acc.handled === true && acc.state === 'scroll=feed:30')
+    ? ok(`半行不压兄弟：容器外的 (${px},${py}) 两次都命中 go，scrollby 累加 20→30`)
+    : bad(`半行压住了兄弟盒：${JSON.stringify(noScrollHit.id)} / ${JSON.stringify(acc).slice(0, 180)}`);
 }
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);

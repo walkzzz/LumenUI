@@ -20,6 +20,10 @@ pub struct Box {
   size : Int
   /// M2-A 选中态：几何与布局无关，所以不在 emit 里判，由 mark_selected 事后标。
   sel : Bool
+  /// M2-B 可见性：完全滚出滚动视口时为 false，但盒仍在表里（滚回来要能恢复）。
+  vis : Bool
+  /// M2-B 最近的滚动容器 id（空串 = 不裁）。绘制层按它裁，布局核不做像素级裁剪。
+  clip : String
 }
 
 ///|
@@ -402,6 +406,8 @@ fn emit(
     src: str_field(node.fields, "src"),
     size: int_field(node.fields, "size", 16),
     sel: false,
+    vis: true,
+    clip: "",
   })
   if is_container(node.kind) {
     let pad = pad_of(node.kind, node.fields)
@@ -580,7 +586,11 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       b.size.to_string() +
       ",\"sel\":" +
       (if b.sel { "true" } else { "false" }) +
-      "}"
+      ",\"vis\":" +
+      (if b.vis { "true" } else { "false" }) +
+      ",\"clip\":\"" +
+      esc(b.clip) +
+      "\"}"
   }
   s + "]"
 }
@@ -600,14 +610,42 @@ pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
 pub fn hit_test(boxes : Array[Box], x : Int, y : Int) -> Box? {
   let mut best : Box? = None
   for b in boxes {
-    let inside = x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
-    if inside {
-      match best {
-        None => best = Some(b)
-        Some(cur) =>
-          if b.depth >= cur.depth {
-            best = Some(b)
+    // M2-B：看不见的盒点不到。滚出视口的行几何上还压在屏外那块坐标上，
+    // 不跳过它，滚到顶时点屏幕上方的空白会命中一个早已滚走的列表项。
+    if b.vis {
+      // 半行压在视口边上的，只算视口里那一截：
+      // 不按 clip 裁命中矩形，滚出来的半行会「压住」下面的兄弟盒（B07 就是这么抓到的）。
+      let mut x0 = b.x
+      let mut y0 = b.y
+      let mut x1 = b.x + b.w
+      let mut y1 = b.y + b.h
+      if b.clip != "" {
+        for a in boxes {
+          if a.id == b.clip {
+            if a.x > x0 {
+              x0 = a.x
+            }
+            if a.y > y0 {
+              y0 = a.y
+            }
+            if a.x + a.w < x1 {
+              x1 = a.x + a.w
+            }
+            if a.y + a.h < y1 {
+              y1 = a.y + a.h
+            }
           }
+        }
+      }
+      let inside = x >= x0 && x < x1 && y >= y0 && y < y1
+      if inside {
+        match best {
+          None => best = Some(b)
+          Some(cur) =>
+            if b.depth >= cur.depth {
+              best = Some(b)
+            }
+        }
       }
     }
   }
@@ -684,7 +722,10 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       src: b.src,
       size: b.size,
       sel: hit,
+      vis: b.vis,
+      clip: b.clip,
     })
   }
   out
 }
+

@@ -162,4 +162,38 @@ python tools\paint_layout.py D:\forMoonbit365\LumenUI\.csiv\tabs_b.json -o asset
 > 改了 `cmd/api` 之后 **必须** 重新 `Copy-Item` 到 `assets\render\lumen_api.js`（页面与 `.csiv` 探针读的是这份副本），
 > M2-A 期间就漏拷过一次，看到的是旧语料。详见 `docs\规格卡-M2-A-状态模型v2与选中态.md`。
 
+## M2-B 滚动视口与裁剪（API 1.5.0）
+
+```powershell
+moon test                                        # 78/78
+moon test -p walkzzz/lumen-moon/cmd/api          # 31/31（foreign_library 包必须显式 -p）
+node tools\check_api.mjs                         # 10 段 · 10 屏 87 盒 · RESULT OK
+python tools\check_tests.py                      # 78 / cmd-api 31
+python tools\check_pages.py                      # pages=3 errors=0
+```
+
+滚动是**视图变换**，不是布局输入：布局核算完整几何之后再走一遍 `apply_scroll`（O(n) 平移 + 裁剪），
+所以未滚动的屏几何与 M2-A 逐字节相同，布局核完全不知道 `scroll` 存在。
+
+- 状态串升 v3：`hidden=…;selected=…;scroll=feed:68`（`:` 分 id 与偏移，偏移 0 不写，v1/v2 照读）。
+- `Box` 增 `vis: Bool`（滚出视口=false，**仍在盒表里**）、`clip: String`（最近的滚动祖先 id）。
+- `hit_test` 跳过 `vis=false`：看不见就点不到。
+- 偏移钳到 `[0, max(0, 内容底 − 视口底)]`，分母用无滚动布局算；越界不报错，回包 state 永远是钳位值。
+- 动词 `scrollto:target=offset`（绝对）/ `scrollby:target=delta`（相对），目标必须是 `ScrollView`，否则整步失败。
+
+第 10 屏 `10_feed`：`feed` 视口 220 高、6 行 ×48 = 288，最大偏移 `300−232=68`。
+初始态 `f6` 就在视口外（`vis=false`，10 盒里只画 9 个）。
+
+```powershell
+# 证据：滚到底 vs 回顶（state 直接写进 URL）
+chrome --headless=new --window-size=760,940 --screenshot=assets\render\canvas_feed_scrolled.png `
+  "file:///D:/forMoonbit365/LumenUI/assets/render/play.html?state=scroll=feed:68#10_feed"
+```
+
+坑：`file://` 加 `%3D`/`%3A` 百分号编码时 Chrome 无头会静默不写文件（rc=0、没有图），URL 里直接写 `scroll=feed:68` 就行。
+Pillow 侧同理要按 `clip` 裁（`tools\paint_layout.py` 用透明图层裁完再贴），Canvas 侧是 `ctx.save/clip/restore`。
+
+CR-005：`ScrollView` 原来没有 `padding` 字段，`padding: 0` 会被 E1a 拒行、整屏挂不上（B01–B06 六条一起红就是它）。
+已给 schema 补 `padding`（`KInt` 0–96，默认 0），`fieldsTotal` 306→307。
+
 

@@ -56,6 +56,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
     }
     "ScrollView" => {
       let out = common.copy()
+      out.push({ name: "padding", k: KInt, lo: 0, hi: 96, opts: [] })
       out.push({ name: "direction", k: KEnum, lo: 0, hi: 0, opts: ["Vertical", "Horizontal"] })
       out.push({ name: "scrollbar", k: KEnum, lo: 0, hi: 0, opts: ["Auto", "Hidden", "Thin", "Rounded"] })
       out.push({ name: "bounce", k: KBool, lo: 0, hi: 0, opts: [] })

@@ -97,7 +97,7 @@ test "T08 size 越界必须被拒（E1b）" {
 }
 
 ///|
-test "T09 78 行语料失败行 <= 3（P1 ≥ 95%）" {
+test "T09 88 行语料失败行 <= 4（P1 ≥ 95%）" {
   let files = corpus()
   let mut total = 0
   let mut bad = 0
@@ -112,9 +112,9 @@ test "T09 78 行语料失败行 <= 3（P1 ≥ 95%）" {
     // 每屏至少要挂上 root 之后的第一个子节点
     assert_true(res.mounted > 0)
   }
-  assert_eq(total, 78)
-  // 新增的 09_tabs 全是合法行，所以失败行数仍应停在 1（E1a Text 无 padding）
-  assert_true(bad <= 3)
+  assert_eq(total, 88)
+  // 新增的 09_tabs / 10_feed 全是合法行，失败行数仍应停在 1（E1a Text 无 padding）
+  assert_true(bad <= 4)
 }
 
 ///|
@@ -547,3 +547,67 @@ test "S02 select 只跟同父兄弟互斥" {
 }
 
 
+
+///|
+/// M2-B：状态串 v3 往返。scroll 段是第三段，偏移 0 不写（回顶等于这段消失）。
+test "S03 状态串 v3 往返：scroll 段" {
+  let st = parse_state("hidden=a;selected=x;scroll=feed:40,g2:12")
+  assert_eq(st.scroll.length(), 2)
+  assert_eq(encode_state(st), "hidden=a;selected=x;scroll=feed:40,g2:12")
+  assert_eq(encode_state(parse_state("scroll=feed:0")), "")
+  // v2 串（没有 scroll 段）照读，不许多出尾巴
+  let st2 = parse_state("hidden=a,b;selected=x")
+  assert_eq(st2.scroll.length(), 0)
+  assert_eq(encode_state(st2), "hidden=a,b;selected=x")
+  // 脏值不炸：非数字偏移与缺冒号的段一律忽略
+  assert_eq(parse_state("scroll=feed:abc,zz").scroll.length(), 0)
+}
+
+///|
+/// B08 layout_doc：无状态落盘也必须带 vis/clip（10_feed 首屏第 6 行就在视口外），
+/// 屏号越界要如实报错而不是给半份 JSON。
+test "B08 layout_doc 带 vis/clip 与越界报错" {
+  let doc = layout_doc(10)
+  assert_true(doc.contains("\"screen\":\"10_feed\""))
+  assert_true(doc.contains("\"vis\":false"))
+  assert_true(doc.contains("\"clip\":\"feed\""))
+  assert_true(layout_doc(0).contains("out of range"))
+  assert_true(layout_doc(99).contains("out of range"))
+}
+
+///|
+/// B09 两个滚动容器互不干扰：滚 feed 时另一个容器的偏移必须原样留在状态里。
+test "B09 多容器偏移互不干扰" {
+  let lines = [
+    "Column { id: \"root\" }",
+    "ScrollView { id: \"s1\", parent_id: \"root\", height: 60 }",
+    "ListTile { id: \"a1\", parent_id: \"s1\", title: \"甲\" }",
+    "ListTile { id: \"a2\", parent_id: \"s1\", title: \"乙\" }",
+    "ListTile { id: \"a3\", parent_id: \"s1\", title: \"丙\" }",
+    "ScrollView { id: \"s2\", parent_id: \"root\", height: 60 }",
+    "ListTile { id: \"b1\", parent_id: \"s2\", title: \"壹\" }",
+    "ListTile { id: \"b2\", parent_id: \"s2\", title: \"贰\" }",
+    "ListTile { id: \"b3\", parent_id: \"s2\", title: \"叁\" }",
+    "Button { id: \"go\", parent_id: \"root\", label: \"下\", on_tap: \"scrollby:s2=10\" }",
+  ]
+  let nodes = check_file(lines).nodes
+  // 无命中点（-9,-9）：只求把状态钳位后吐回来，另一容器不许被顺手删掉
+  // 注意格式是 `scroll=s1:10,s2:5`（段内逗号），写成 `;` 会被当成两个键、第二个整段丢掉——这条用例第一版就是这么写错的
+  let d = dispatch(nodes, "scroll=s1:10,s2:5", -9, -9)
+  assert_true(d.state.contains("s1:"))
+  assert_true(d.state.contains("s2:"))
+  // 真去滚 s2：s1 的偏移必须原样留着（「只改被点的那个容器」的实测证据）
+  let boxes = apply_scroll(layout_screen(nodes), [])
+  let mut gx = 0
+  let mut gy = 0
+  for b in boxes {
+    if b.id == "go" {
+      gx = b.x + b.w / 2
+      gy = b.y + b.h / 2
+    }
+  }
+  let d2 = dispatch(nodes, "scroll=s1:10", gx, gy)
+  assert_eq(d2.action, "scrollby:s2=10")
+  assert_true(d2.state.contains("s1:10"))
+  assert_true(d2.state.contains("s2:"))
+}

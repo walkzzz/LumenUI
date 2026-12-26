@@ -11,7 +11,7 @@
 ///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,state,boxes:[...]}（M1-D）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
-const API_VERSION : String = "1.4.0"
+const API_VERSION : String = "1.5.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -70,7 +70,9 @@ pub fn lumen_version() -> String {
 /// 几何与诊断因此必然同源，不会再出现「诊断说 A、几何按 B 画」。
 pub fn lumen_render(source : String) -> String {
   let r = @lib.check_file(split_lines(source))
-  let boxes = @lib.layout_screen(r.nodes)
+  // M2-B：无状态调用也要过一遍 apply_scroll(=无偏移)，否则 vis/clip 不会算。
+  // 视口外仍然 `vis=false`（10_feed 未滚动时第 6 行就在视口外），这是「看得见」的口径，不是错误。
+  let boxes = @lib.apply_scroll(@lib.layout_screen(r.nodes), [])
   "{\"version\":\"" + API_VERSION + "\",\"mounted\":" + r.mounted.to_string() +
   ",\"rejected\":" + r.rejected.to_string() + ",\"deferred\":" +
   r.deferred.to_string() + ",\"boxes\":" + @lib.layout_json(boxes) +
@@ -80,7 +82,7 @@ pub fn lumen_render(source : String) -> String {
 /// 传一段 Lumen 源码（多行），返回盒表 JSON（只要几何的宿主用这个）。
 pub fn lumen_layout(source : String) -> String {
   let nodes = @lib.mount_nodes(split_lines(source))
-  let boxes = @lib.layout_screen(nodes)
+  let boxes = @lib.apply_scroll(@lib.layout_screen(nodes), [])
   @lib.layout_json(boxes)
 }
 
@@ -96,7 +98,8 @@ pub fn lumen_check(source : String) -> String {
 /// 点空白如实回 `hit:false` —— 不返回「最近的盒」。
 pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
   let r = @lib.check_file(split_lines(source))
-  let boxes = @lib.layout_screen(r.nodes)
+  // 命中必须和渲染看同一份几何：过 apply_scroll，否则半行没有 clip，会压住下面的兄弟盒。
+  let boxes = @lib.apply_scroll(@lib.layout_screen(r.nodes), [])
   match @lib.hit_test(boxes, x, y) {
     None => "{\"hit\":false,\"id\":\"\",\"kind\":\"\",\"depth\":-1,\"path\":[]}"
     Some(h) => {

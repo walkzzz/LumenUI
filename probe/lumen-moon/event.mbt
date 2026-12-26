@@ -49,12 +49,16 @@ fn join_list(xs : Array[String]) -> String {
 pub struct UiState {
   hidden : Array[String]
   selected : Array[String]
+  /// M2-B：滚动偏移（容器 id → 像素）。只存原始请求值，钳位在布局之后做——
+  /// 「能滚多远」取决于几何，而几何取决于隐藏集合，所以必须先布局再钳。
+  scroll : Array[(String, Int)]
 }
 
 ///|
 pub fn parse_state(state : String) -> UiState {
   let hidden : Array[String] = []
   let selected : Array[String] = []
+  let scroll : Array[(String, Int)] = []
   for seg in state.split(";") {
     let s = seg.to_string()
     if s != "" {
@@ -75,16 +79,31 @@ pub fn parse_state(state : String) -> UiState {
                 selected.push(v)
               }
             }
+          } else if key == "scroll" {
+            // M2-B：`scroll=feed:40,list2:12`——段内用 `:` 分 id 与偏移，不占用 `;` `,`
+            for v in vals {
+              match v.find(":") {
+                None => ()
+                Some(c) => {
+                  let id = v[:c].to_owned()
+                  match to_int(v[c + 1:].to_owned()) {
+                    None => ()
+                    Some(n) => scroll.push((id, n))
+                  }
+                }
+              }
+            }
           }
         }
       }
     }
   }
-  { hidden, selected }
+  { hidden, selected, scroll }
 }
 
 ///|
-/// 反向编码：没有的键不写，空状态就是空串（不留 `hidden=;selected=` 这种尾巴）
+/// 反向编码：没有的键不写，空状态就是空串（不留 `hidden=;selected=` 这种尾巴）。
+/// scroll 段里偏移 0 不写——「滚回顶部」等于这一段消失。
 pub fn encode_state(st : UiState) -> String {
   let mut s = ""
   if st.hidden.length() > 0 {
@@ -95,6 +114,23 @@ pub fn encode_state(st : UiState) -> String {
       s = s + ";"
     }
     s = s + "selected=" + join_list(st.selected)
+  }
+  let mut sc = ""
+  let mut first = true
+  for e in st.scroll {
+    if e.1 != 0 {
+      if !first {
+        sc = sc + ","
+      }
+      first = false
+      sc = sc + e.0 + ":" + e.1.to_string()
+    }
+  }
+  if sc != "" {
+    if s != "" {
+      s = s + ";"
+    }
+    s = s + "scroll=" + sc
   }
   s
 }
@@ -107,7 +143,7 @@ pub fn parse_hidden(state : String) -> Array[String] {
 
 ///|
 pub fn hidden_state(hidden : Array[String]) -> String {
-  encode_state({ hidden, selected: [] })
+  encode_state({ hidden, selected: [], scroll: [] })
 }
 
 ///|
@@ -182,7 +218,7 @@ fn select_one(nodes : Array[Node], st : UiState, target : String) -> UiState {
     }
   }
   kept.push(target)
-  { hidden: st.hidden, selected: kept }
+  { hidden: st.hidden, selected: kept, scroll: st.scroll }
 }
 
 ///|
@@ -193,7 +229,7 @@ fn drop_selected(st : UiState, target : String) -> UiState {
       kept.push(s)
     }
   }
-  { hidden: st.hidden, selected: kept }
+  { hidden: st.hidden, selected: kept, scroll: st.scroll }
 }
 
 ///|
@@ -206,7 +242,7 @@ fn apply_step(
 ) -> (Bool, UiState) {
   let (verb, target) = split_verb(action)
   if verb == "unselect" {
-    return (true, { hidden: st.hidden, selected: [] })
+    return (true, { hidden: st.hidden, selected: [], scroll: st.scroll })
   }
   if target == "" {
     return (false, st)
@@ -219,7 +255,7 @@ fn apply_step(
     if !in_list(next, target) {
       next.push(target)
     }
-    return (true, { hidden: next, selected: st.selected })
+    return (true, { hidden: next, selected: st.selected, scroll: st.scroll })
   }
   if verb == "show" {
     let kept : Array[String] = []
@@ -228,7 +264,7 @@ fn apply_step(
         kept.push(h)
       }
     }
-    return (true, { hidden: kept, selected: st.selected })
+    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll })
   }
   if verb == "toggle" {
     let kept : Array[String] = []
@@ -243,7 +279,7 @@ fn apply_step(
     if !had {
       kept.push(target)
     }
-    return (true, { hidden: kept, selected: st.selected })
+    return (true, { hidden: kept, selected: st.selected, scroll: st.scroll })
   }
   if verb == "select" {
     return (true, select_one(nodes, st, target))
@@ -253,6 +289,46 @@ fn apply_step(
       return (true, drop_selected(st, target))
     }
     return (true, select_one(nodes, st, target))
+  }
+  if verb == "scrollto" || verb == "scrollby" {
+    // 目标形如 `feed=40`，且必须是滚动容器：滚一个不存在的容器没有可解释的结果，
+    // 这里不能像 hide 那样当空操作（藏不存在的 id 只是数据还没到，滚不存在的容器是调用方写错了）。
+    match target.find("=") {
+      None => return (false, st)
+      Some(i) => {
+        let cid = target[:i].to_owned()
+        let mut is_sc = false
+        for n in nodes {
+          if n.id == cid && n.kind == "ScrollView" {
+            is_sc = true
+          }
+        }
+        match to_int(target[i + 1:].to_owned()) {
+          None => return (false, st)
+          Some(v) => {
+            if !is_sc {
+              return (false, st)
+            }
+            let next : Array[(String, Int)] = []
+            let mut cur = 0
+            for e in st.scroll {
+              if e.0 == cid {
+                cur = e.1
+              } else {
+                next.push(e)
+              }
+            }
+            let nv = if verb == "scrollto" {
+              v
+            } else {
+              cur + v
+            }
+            next.push((cid, nv))
+            return (true, { hidden: st.hidden, selected: st.selected, scroll: next })
+          }
+        }
+      }
+    }
   }
   (false, st)
 }
@@ -331,11 +407,19 @@ pub fn dispatch(
   x : Int,
   y : Int,
 ) -> Dispatch {
-  let st = parse_state(state)
-  let visible = filter_hidden(nodes, st.hidden)
-  let boxes = mark_selected(layout_screen(visible), st.selected)
+  let st0 = parse_state(state)
+  let visible = filter_hidden(nodes, st0.hidden)
+  // 先按无滚动布局，再钳位（能滚多远取决于几何），最后才平移——顺序不能换
+  let base = layout_screen(visible)
+  let st : UiState = {
+    hidden: st0.hidden,
+    selected: st0.selected,
+    scroll: clamp_scroll(base, st0.scroll),
+  }
+  let boxes = mark_selected(apply_scroll(base, st.scroll), st.selected)
   match hit_test(boxes, x, y) {
     None => {
+      // 点空不改状态——但钳位后的值要如实回（宿主递了越界偏移，这里已经改成合法的了）
       let out : Dispatch = {
         hit: false,
         id: "",
@@ -343,7 +427,7 @@ pub fn dispatch(
         handler: "",
         action: "",
         handled: false,
-        state,
+        state: encode_state(st),
         boxes,
       }
       out
@@ -351,10 +435,16 @@ pub fn dispatch(
     Some(h) => {
       let path = hit_path(boxes, x, y)
       let (handler, action) = find_handler(visible, path)
-      let (handled, next) = if handler == "" {
+      let (handled, next_raw) = if handler == "" {
         (false, st)
       } else {
         apply_action(visible, action, st)
+      }
+      let base2 = layout_screen(filter_hidden(nodes, next_raw.hidden))
+      let next : UiState = {
+        hidden: next_raw.hidden,
+        selected: next_raw.selected,
+        scroll: clamp_scroll(base2, next_raw.scroll),
       }
       let out : Dispatch = {
         hit: true,
@@ -364,12 +454,11 @@ pub fn dispatch(
         action,
         handled,
         state: encode_state(next),
-        boxes: mark_selected(
-          layout_screen(filter_hidden(nodes, next.hidden)),
-          next.selected,
-        ),
+        boxes: mark_selected(apply_scroll(base2, next.scroll), next.selected),
       }
       out
     }
   }
 }
+
+

@@ -1,0 +1,16 @@
+M2-T: Image.fit/Image.radius -> Box.fit/Box.radius（API 1.22.0）
+
+- Box 加 fit(""=没写/cover|contain|fill 小写) + radius(-1=没写)，插在 src 之后，25->27 字段
+- 哨兵口径：radius 只能用 -1 —— 0 是合法值（直角），拿 0 当哨兵则「没写」与「要直角」不可分（E89）
+- fit_of/radius_of，emit 填两行，layout_json 在 src 后插两键，5 处盒复制补字段
+- 两侧绘制：canvas case 'Image' 两档(contain 居中/铺满) + Math.min(r0*S,min(iw,ih)/2) 钳位；
+  Pillow _fit/_r0/_rd 同口径。cover 与 fill 逐像素相同，不承诺可区分（盒里可辨）
+- check_api 新增第 28 段 28a-28j（159 项）；check_paint 43->47（四个 Image 盒 + 四条精确比较）
+- check_tests 下限 215；moon test 215/215 双后端；cmd/api 72/72；gate.py 8 道全绿
+- 变异 10/10 CAUGHT（MUT-5 首跑 MISS：PIL 的 rounded_rectangle 自己钳 radius，不钳位画面
+  一模一样 —— 无效变异，不是判据松；迁到 canvas 侧 + 28i jsClamp -> E90）
+- 像素判据坑：near() 的 NEAR_TOL=26 正好等于 MUTED 与 WHITE 的距离，四条断言会全绿而无效，
+  一律改精确比较
+- c=1.0（16/16）；H=0.3626 healthy；台账 86 条/79 闭（MUT-5 无效变异登记后关闭）
+- 文档：规格卡 §6 / 准出判据 E89-E90（451->494 行）/ 设计概要 §13Q（1118->1229 行）/ README M2-T
+- 验收图 image_accept.png（8 格 2660x2600）+ canvas_live.png 重截（API 1.22.0，avatar radius 48 生效）

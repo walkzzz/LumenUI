@@ -10,7 +10,7 @@ CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 jobs = [
     # (html, png, 宽, 高)
-    (".csiv/text_accept.html", "assets/render/text_accept.png", 1260, 1000),
+    (".csiv/image_accept.html", "assets/render/image_accept.png", 1330, 1300),
     ("assets/render/live.html", "assets/render/canvas_live.png", 1200, 1800),
 ]
 

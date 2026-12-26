@@ -83,9 +83,22 @@
         }
         return;
       }
-      case 'Image':
-        rr(ctx, x, y, w, h, 10 * S, MUTED);
-        text(ctx, 'IMG', x + w / 2, y + (h - 11 * S) / 2, 11, '#6b7280', 'center'); return;
+      case 'Image': {
+        // M2-T：`fit` 只有两档可见差异——`contain` 缩进框内居中留白，其余（`cover`/`fill`）
+        // 铺满。纯色占位块没有内容与宽高比，`cover` 与 `fill` 画出来逐像素相同，不假装能区分。
+        // `radius`：`-1` 是「没写」（E89，`0` 是合法的直角），缺省 10；钳到 min(iw,ih)/2 是
+        // 绘制层的边界纠正，盒里保留声明值。
+        const fit = b.fit || 'cover';
+        const r0 = (typeof b.radius === 'number' && b.radius >= 0) ? b.radius : 10;
+        let ix = x, iy = y, iw = w, ih = h;
+        if (fit === 'contain') {
+          const s = Math.min(w, h);
+          ix = x + (w - s) / 2; iy = y + (h - s) / 2; iw = s; ih = s;
+        }
+        rr(ctx, ix, iy, iw, ih, Math.min(r0 * S, Math.min(iw, ih) / 2), MUTED);
+        text(ctx, 'IMG', ix + iw / 2, iy + (ih - 11 * S) / 2, 11, '#6b7280', 'center');
+        return;
+      }
       case 'Divider':
         ctx.fillStyle = LINE; ctx.fillRect(x, y, w, Math.max(1, h)); return;
       case 'ListTile': {

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-T Image.fit 与 Image.radius 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1150px; }
+  #grid { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  b.hot { color: #b91c1c; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-T · <code>Image</code> 的填充方式与圆角真的进了盒、也真的画出来了</h1>
+<p class="sub">同一个 200×120 的空框，只改 <code>fit</code> / <code>radius</code>。<b>看三件事</b>：① <b>contain 真的缩了且居中</b>（第 ② 格左右留白、中间一块 120×120）；② <b>radius 真的按值生效</b>——第 ④ 格 <code>radius: 0</code> 是直角、第 ⑤ 格 <code>16</code> 是小圆角、第 ⑥ 格 <code>128</code> 在大框上被<b>钳到 60</b>（<code>min(200,120)/2</code>），第 ⑦ 格同样写 <code>128</code> 但框只有 40×40 → 钳到 20，画成<b>正圆</b>：<b>同一个声明值在两个框上画出不同半径</b>，这正是「绘制层边界纠正」而不是「把 128 硬画成 128」。③ <b>盒里保留声明值</b>：第 ⑥ ⑦ 两格盒里都是 <code>radius=128</code>，钳位只发生在绘制层（同 drag 的两段式，§13Q.3）。第 ①②③ 三格的 <code>w/h</code> 始终是 200×120：填充方式与圆角<b>不改几何</b>。第 ⑧ 格是真实语料 <code>08_profile</code> 的 avatar（<code>radius: 48</code>，96×96 → 正好半边长 → 圆）。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  const doc = (extra, w, h) => [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Image { id: "im", parent_id: "root", width: Px(' + w + '), height: Px(' + h + '), src: "placeholder"' + extra + ' }',
+  ].join('\n');
+
+  // [标题, 额外字段, w, h]
+  const cases = [
+    ['① 不写（对照：铺满 + 缺省圆角 10）', '', 200, 120],
+    ['② fit: Contain（缩进居中）', ', fit: Contain', 200, 120],
+    ['③ fit: Fill（画面同 ①，盒里 fit="fill"）', ', fit: Fill', 200, 120],
+    ['④ radius: 0（直角）', ', radius: 0', 200, 120],
+    ['⑤ radius: 16（小圆角）', ', radius: 16', 200, 120],
+    ['⑥ radius: 128（大框上钳到 60）', ', radius: 128', 200, 120],
+    ['⑦ radius: 128（40×40 框上钳成圆）', ', radius: 128', 40, 40],
+  ];
+
+  const screens = [], lines = [], seen = [];
+  let boxes = 0, over = 0;
+  for (const [name, extra, w, h] of cases) {
+    const src = doc(extra, w, h);
+    const r = JSON.parse(window.lumen_render(src));
+    const im = r.boxes.find((b) => b.id === 'im') || {};
+    boxes += r.boxes.length;
+    if (im.x < 0 || im.x + im.w > 320) over += 1;
+    seen.push(JSON.stringify([im.fit, im.radius]));
+    screens.push({ screen: name, boxes: r.boxes });
+    lines.push(
+      name.padEnd(44) + ' fit=' + JSON.stringify(im.fit).padEnd(11) +
+      ' radius=' + String(im.radius).padEnd(5) + ' w=' + im.w + ' h=' + im.h
+    );
+  }
+
+  // ⑧ 真实语料：08_profile 的 avatar
+  const profile = [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Image { id: "avatar", parent_id: "root", width: Px(96), height: Px(96), radius: 48, fit: Cover, src: "placeholder" }',
+  ].join('\n');
+  const rp = JSON.parse(window.lumen_render(profile));
+  const av = rp.boxes.find((b) => b.id === 'avatar') || {};
+  boxes += rp.boxes.length;
+  seen.push(JSON.stringify([av.fit, av.radius]));
+  screens.push({ screen: '⑧ 真实语料 08_profile · avatar', boxes: rp.boxes });
+  lines.push(
+    '⑧ 真实语料 08_profile · avatar'.padEnd(44) + ' fit=' + JSON.stringify(av.fit).padEnd(11) +
+    ' radius=' + String(av.radius).padEnd(5) + ' w=' + av.w + ' h=' + av.h
+  );
+
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  lines.push('');
+  lines.push('屏数 ' + screens.length + ' · 越界 ' + over + ' · 盒合计 ' + boxes + ' · API ' + window.lumen_version());
+  lines.push('哨兵：没写 → fit="" / radius=-1；写 0 → radius=0（直角不是没写，E89：哨兵必须在合法域之外）');
+  lines.push('不变性：①–⑥ 六格的 w/h 始终 200×120（⑦ 40×40、⑧ 96×96 是它们自己的框）—— 填充与圆角不改几何');
+  lines.push('钳位：⑥ ⑦ 盒里都是 radius=128，画面上分别钳到 60 与 20 —— 声明值留在盒里，钳位是绘制层的边界纠正');
+  lines.push('不承诺：cover 与 fill 逐像素相同（③ 与 ① 画面一样），纯色占位块没有宽高比可裁（§13Q.3 第 5 条）');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

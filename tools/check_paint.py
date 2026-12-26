@@ -75,6 +75,13 @@ SRC = "\n".join([
     'Text { id: "tx_red", parent_id: "root", text: "红字价签", size: 22, weight: 700, color: Rgb(214, 48, 49) }',
     'Text { id: "tx_plain", parent_id: "root", text: "红字价签", size: 22 }',
     'Text { id: "tx_bold", parent_id: "root", text: "红字价签", size: 22, weight: 700 }',
+    # M2-T：`fit` 与 `radius` 的像素侧。四份对照才排得掉三种误判：
+    #   im_full（不写 fit = 铺满） vs im_cont（contain 缩进居中）→ 左侧留白的有/无；
+    #   im_sq0（radius: 0 直角） vs im_sq128（radius: 128 钳成圆）→ 同一个角上的填充/留白。
+    'Image { id: "im_full", parent_id: "root", src: "a.png", width: Px(200), height: Px(120) }',
+    'Image { id: "im_cont", parent_id: "root", src: "a.png", width: Px(200), height: Px(120), fit: Contain }',
+    'Image { id: "im_sq0", parent_id: "root", src: "a.png", width: Px(40), height: Px(40), radius: 0 }',
+    'Image { id: "im_sq128", parent_id: "root", src: "a.png", width: Px(40), height: Px(40), radius: 128 }',
 ])
 
 DIS_BG = (241, 245, 249)   # 必须与 lumen_canvas.js 的 DIS_BG / paint_layout.py 的 DIS_BG 一致
@@ -95,6 +102,9 @@ WHITE = (255, 255, 255)
 MUTED_INK = (107, 114, 128)
 # M2-S：缺省墨色（Text 不写 color 时），与 paint_layout.py 的 INK 同值。
 INK = (17, 24, 39)
+# M2-T：页面底色（Image 的 contain 留白与圆角外侧都露出它），与 paint_layout.py 的 PAGE 同值。
+# 注意 MUTED 与 WHITE 只差 26，`NEAR_TOL=26` 会把两者判成同一个——Image 的四条断言必须用精确比较。
+PAGE = (248, 250, 252)
 
 NEAR_TOL = 26
 
@@ -245,6 +255,12 @@ def main():
         ("Text 没写 color 的同一带几乎没有红", ink_band("tx_plain", 4, 34, (214, 48, 49)) <= 2),
         ("Text 加粗比常规笔画更多",
          ink_band("tx_bold", 4, 34, INK) >= ink_band("tx_plain", 4, 34, INK) * 1.15),
+        # M2-T：`fit` / `radius` 的像素事实（精确比较，理由见文件头的说明）。
+        ("Image 铺满：左边缘有填充", px("im_full", 6, 60) == MUTED),
+        ("Image contain：左边缘留白、中央有填充",
+         px("im_cont", 6, 60) == PAGE and px("im_cont", 100, 60) == MUTED),
+        ("Image radius:0 直角：角上是填充", px("im_sq0", 2, 2) == MUTED),
+        ("Image radius:128 钳成圆：角上留白", px("im_sq128", 2, 2) == PAGE),
     ]
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:

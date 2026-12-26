@@ -22,6 +22,15 @@ pub struct Box {
   sub : String
   tr : String
   src : String
+  /// M2-T：`Image.fit` 的规范化值——`"cover"` / `"contain"` / `"fill"`；**空串 = 没写**。
+  /// 空串不在枚举域内，所以能当哨兵（E89）；缺省表现是铺满（= cover），与现状像素一致。
+  /// 声明侧是 `Cover` 这类大写枚举，规范化发生在库侧——绘制层只吃小写值（同 E87 的精神）。
+  /// **不改几何**：布局核不读它，`w`/`h` 仍只由 `width`/`height` 决定。
+  fit : String
+  /// M2-T：`Image.radius`（0..128，像素）。**`-1` 表示「没写」**——`0` 是合法值（直角），
+  /// 拿 0 当哨兵会让「没写」与「要直角」不可区分，所以哨兵必须落在合法域之外（**E89**）。
+  /// 盒里保留声明值；圆角钳到 `min(w,h)/2` 是**绘制层**的边界纠正（同 drag 的两段式）。
+  radius : Int
   size : Int
   /// M2-S：字重（100..900）。**`0` 表示「没写」**，不是「字重 0」——绘制层按
   /// `wt == 0 ? 400 : wt` 取值（E86）。为什么不直接缺省 400：那会给全部既有盒多插一个
@@ -352,6 +361,37 @@ fn str_field(fields : Array[(String, String)], key : String) -> String {
 /// M2-S：字重。`0` = 没写（见 `Box.wt` 的注释）。
 fn wt_of(fields : Array[(String, String)]) -> Int {
   int_field(fields, "weight", 0)
+}
+
+///|
+/// M2-T：`Image.fit` 的声明枚举 → 小写值。**没写 → 空串**（哨兵，E89）：
+/// 空串不在 `cover|contain|fill` 域内，所以能区分「没写」与「显式写 cover」。
+/// 规范化在这一层做（绘制层只吃小写值，不许持有 `Cover`/`Contain` 这类声明名）。
+/// 非法拼写到不了这里（闸门先拒）；落到 else 一律当没写。
+fn fit_of(node : Node) -> String {
+  if node.kind != "Image" {
+    return ""
+  }
+  let raw = str_field(node.fields, "fit")
+  if raw == "Cover" {
+    "cover"
+  } else if raw == "Contain" {
+    "contain"
+  } else if raw == "Fill" {
+    "fill"
+  } else {
+    ""
+  }
+}
+
+///|
+/// M2-T：`Image.radius`（0..128）。**没写 → `-1`**：`0` 是合法值（直角），
+/// 拿 0 当哨兵会让「没写」与「要直角」不可区分（E89）。
+fn radius_of(node : Node) -> Int {
+  if node.kind != "Image" {
+    return -1
+  }
+  int_field(node.fields, "radius", -1)
 }
 
 ///|
@@ -808,6 +848,8 @@ fn emit(
     prog: prog_of(node),
     frac: frac_of(node),
     src: str_field(node.fields, "src"),
+    fit: fit_of(node),
+    radius: radius_of(node),
     size: int_field(node.fields, "size", 16),
     wt: wt_of(node.fields),
     ink: ink_of(node.fields),
@@ -992,7 +1034,11 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       esc(b.tr) +
       "\",\"src\":\"" +
       esc(b.src) +
-      "\",\"size\":" +
+      "\",\"fit\":\"" +
+      esc(b.fit) +
+      "\",\"radius\":" +
+      b.radius.to_string() +
+      ",\"size\":" +
       b.size.to_string() +
       ",\"wt\":" +
       b.wt.to_string() +
@@ -1171,6 +1217,8 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       sub: b.sub,
       tr: b.tr,
       src: b.src,
+      fit: b.fit,
+      radius: b.radius,
       size: b.size,
       wt: b.wt,
       ink: b.ink,
@@ -1219,6 +1267,8 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       sub: b.sub,
       tr: b.tr,
       src: b.src,
+      fit: b.fit,
+      radius: b.radius,
       size: b.size,
       wt: b.wt,
       ink: b.ink,
@@ -1272,6 +1322,8 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       sub: b.sub,
       tr: b.tr,
       src: b.src,
+      fit: b.fit,
+      radius: b.radius,
       size: b.size,
       wt: b.wt,
       ink: b.ink,

@@ -132,10 +132,23 @@ def draw_box(d, b):
             d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
         return
     if k == "Image":
-        rounded(d, r, 10 * SCALE, fill=MUTED)
+        # M2-T：`fit` 只有**两档可见差异**——`contain` 缩进框内居中留白，其余（`cover`/`fill`）
+        # 一律铺满。纯色占位块没有内容与宽高比，`cover` 与 `fill` 画出来**逐像素相同**，
+        # 所以不假装能区分（规格卡 §3.3；写「三档视觉各不相同」是做不到的承诺）。
+        # `radius` 的 `-1` 是「没写」（E89：0 是合法的「直角」，不能当哨兵），缺省 10；
+        # 钳到 `min(iw,ih)/2` 是绘制层的边界纠正——盒里保留声明值。
+        _fit = b.get("fit") or "cover"
+        _r0 = b.get("radius", -1)
+        _r0 = _r0 if isinstance(_r0, int) and _r0 >= 0 else 10
+        ix, iy, iw, ih = x, y, w, h
+        if _fit == "contain":
+            s = min(w, h)
+            ix, iy, iw, ih = x + (w - s) // 2, y + (h - s) // 2, s, s
+        _rd = min(_r0 * SCALE, min(iw, ih) // 2)
+        rounded(d, (ix, iy, ix + iw - 1, iy + ih - 1), _rd, fill=MUTED)
         f = font(11 * SCALE)
         tag = "IMG"
-        d.text((x + (w - d.textlength(tag, font=f)) / 2, y + (h - 14 * SCALE) / 2), tag, font=f, fill=(107, 114, 128))
+        d.text((ix + (iw - d.textlength(tag, font=f)) / 2, iy + (ih - 14 * SCALE) / 2), tag, font=f, fill=(107, 114, 128))
         return
     if k == "Divider":
         d.rectangle(r, fill=BORDER)

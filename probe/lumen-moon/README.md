@@ -320,3 +320,28 @@ node tools\check_api.mjs                         # 14 段 · 11 屏 100 盒 · R
 1. 每个子节点都要写 `parent_id`，否则变顶层兄弟、全部 `y=0` 叠放，命中永远落在 z-order 最后那个盒上。
 2. 子不能挂在叶子（`Text` 等）下，`check` 会拒整行，盒表里从初始就没有它。
 3. 点击坐标必须按**当前 state** 渲染出的盒取（见门禁 14 段的 `boxIn(state,id)` / `click(state,id)`），用旧状态坐标必偏。
+
+## M2-G 初始可见性：`visible` / `selected` 终于有人执行（API 1.9.0）
+
+```powershell
+moon test                                        # 108/108
+moon test -p walkzzz/lumen-moon/cmd/api          # 47/47
+node tools\check_api.mjs                         # 15 段 · 11 屏 94 盒 · RESULT OK
+```
+
+`visible` 从 M0-A 起就在 `common` 里，但**没有一行代码读它**——schema 认、check 放行、渲染当没看见。
+现在它有语义了，并且补上了对称的另一半：
+
+| 声明 | 含义 | 落进哪 |
+| --- | --- | --- |
+| `visible: false` | 该节点及整棵子树**初始不可见**（只留最上层） | 初态 `hidden=` 段 |
+| `selected: true` | **初始选中** | 初态 `selected=` 段 |
+
+`lumen_render` 把这份初态作为 `state` 一起回（`hidden=panel_b,panel_c;selected=tab_a`），
+宿主照抄、之后一律由状态段接管。**必须递回**：否则第一次点击会把初始不可见的全放出来。
+
+- `apiVersion` 1.8.0 → **1.9.0**（`renderShape` 多 `state`）。
+- `common` 加 `selected`（KBool）→ `fieldsTotal` 325 → **346**。
+- 11 屏盒合计 100 → **94**：`09_tabs` 首帧只画一块面板（15→9 盒），这是首帧第一次真的正确。
+- 已知口子：`selected: true` 不校验分组（两个同父兄弟都写就两个都亮）；`variant: Ghost` 没有 `Box.tone` 承载，
+  三个标签仍画成同一种实心蓝（见 设计概要 D26）。

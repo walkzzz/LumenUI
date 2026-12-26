@@ -117,6 +117,10 @@
       "kind": "KBool"
     },
     {
+      "name": "selected",
+      "kind": "KBool"
+    },
+    {
       "name": "style",
       "kind": "KStyle"
     },

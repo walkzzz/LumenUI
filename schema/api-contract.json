@@ -1,5 +1,5 @@
 {
-  "apiVersion": "1.8.0",
+  "apiVersion": "1.9.0",
   "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
   "exports": [
     "lumen_version",
@@ -16,6 +16,7 @@
     "mounted": "int",
     "rejected": "int",
     "deferred": "int",
+    "state": "string 这一帧使用的初态（`\"\"` 或 `hidden=a,b`）。来自源码里的 `visible: false`；宿主必须把它递回 lumen_dispatch，否则首次点击会把初始不可见的节点全放出来",
     "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec}>",
     "diags": "array<{code,line,msg}>"
   },
@@ -62,7 +63,8 @@
     "max_chars 按码点截断（MoonBit String 是 UTF-16，按码元截会把 emoji 切出半个代理对）；0 = 不限",
     "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）",
     "show 让目标真的可见：目标自身被藏就去掉它；目标没被藏但祖先在 hidden 里，连带把挡路的祖先一并去掉（对称于 hide 的连带子树）。目标在 AST 里不存在 → 这一步走不通（handled=false，整串不执行）",
-    "hide/show 的判定在完整 AST 上做，不在过滤后的可见树上做：可见树已经把被藏节点摘掉，问不出「目标是否存在」「谁挡着它」"
+    "hide/show 的判定在完整 AST 上做，不在过滤后的可见树上做：可见树已经把被藏节点摘掉，问不出「目标是否存在」「谁挡着它」",
+    "visible: false 是初态不是动态状态：该节点与整棵子树初始不可见，等价于初态 hidden 含该 id（只取最上层的 id，后代自写不重复）；render/layout/hittest 都按初态渲染，render 把该初态作为 state 回给宿主，之后一律由 hidden 段接管"
   ],
   "inputShape": {
     "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",

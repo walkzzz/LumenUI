@@ -95,6 +95,24 @@ fn dim(fields : Array[(String, String)], key : String, avail : Int) -> Int? {
 }
 
 ///|
+/// 布尔字段：`visible: true/false`。默认值由调用方给（`visible` 默认 true）。
+fn bool_field(fields : Array[(String, String)], key : String, dflt : Bool) -> Bool {
+  match field_raw(fields, key) {
+    None => dflt
+    Some(raw) => {
+      let v = unquote(raw)
+      if v == "false" {
+        false
+      } else if v == "true" {
+        true
+      } else {
+        dflt
+      }
+    }
+  }
+}
+
+///|
 fn int_field(fields : Array[(String, String)], key : String, dflt : Int) -> Int {
   match field_raw(fields, key) {
     None => dflt

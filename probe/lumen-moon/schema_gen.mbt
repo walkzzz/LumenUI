@@ -29,6 +29,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
     { name: "width", k: KLen, lo: 0, hi: 0, opts: [] },
     { name: "height", k: KLen, lo: 0, hi: 0, opts: [] },
     { name: "visible", k: KBool, lo: 0, hi: 0, opts: [] },
+    { name: "selected", k: KBool, lo: 0, hi: 0, opts: [] },
     { name: "style", k: KStyle, lo: 0, hi: 0, opts: [] },
     { name: "enter", k: KAnim, lo: 0, hi: 0, opts: [] },
     { name: "exit", k: KAnim, lo: 0, hi: 0, opts: [] },

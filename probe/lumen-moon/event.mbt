@@ -279,6 +279,65 @@ fn drop_selected(st : UiState, target : String) -> UiState {
 }
 
 ///|
+/// M2-G：`visible: false` 的节点及其子树**初始不可见**。
+/// 在 M2-G 之前这个字段从 M0-A 起就在 common 里，但**没有任何代码读它**——
+/// 语法闸门放行了一年的空话（D25 之后第二例「收了却没执行」）。
+///
+/// 口径：
+/// 1. 只保留**最上层**：祖先已经不可见时，后代自己写的 `visible:false` 不重复入列
+///    （否则 `hidden` 段里全是冗余 id，回读时看不出谁才是根）；
+/// 2. 结果按**文档顺序**，与 `hide` 的动作顺序无关，便于逐字节比对；
+/// 3. `visible: true` 与不写完全等价。
+pub fn init_hidden(nodes : Array[Node]) -> Array[String] {
+  let out : Array[String] = []
+  for n in nodes {
+    if bool_field(n.fields, "visible", true) {
+      continue
+    }
+    // 祖先里若已经有人不可见，这个就不用写了
+    let mut blocked = false
+    let mut cur = n.parent
+    let mut steps = 0
+    while cur != "" && steps <= nodes.length() {
+      for m in nodes {
+        if m.id == cur {
+          if !bool_field(m.fields, "visible", true) {
+            blocked = true
+          }
+          cur = m.parent
+        }
+      }
+      steps = steps + 1
+    }
+    if !blocked {
+      out.push(n.id)
+    }
+  }
+  out
+}
+
+///|
+/// M2-G：`selected: true` 是**初始选中**（与 `visible:false` 成对）。
+/// 没有它，宿主想在首屏把某个标签点亮就只能写死 `selected=tab_a`——
+/// 那是把「哪个标签默认亮」的知识塞进宿主，而宿主根本不该知道屏的内容。
+pub fn init_selected(nodes : Array[Node]) -> Array[String] {
+  let out : Array[String] = []
+  for n in nodes {
+    if bool_field(n.fields, "selected", false) {
+      out.push(n.id)
+    }
+  }
+  out
+}
+
+///|
+/// M2-G：这一屏的**初态**。`render` 把它连同几何一起回给宿主，宿主照抄即可；
+/// 之后一律由 `hidden`/`selected` 段接管，不再有第二处「初始」。
+pub fn init_state(nodes : Array[Node]) -> UiState {
+  { hidden: init_hidden(nodes), selected: init_selected(nodes), scroll: [], value: [] }
+}
+
+///|
 /// M2-F：AST 里有没有这个 id。`show` 用它区分「目标不存在」（走不通）与「目标存在但被藏」。
 fn has_node(nodes : Array[Node], id : String) -> Bool {
   for n in nodes {

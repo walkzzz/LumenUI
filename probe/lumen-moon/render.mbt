@@ -10,8 +10,10 @@ pub fn layout_doc(n : Int) -> String {
   let nodes = mount_nodes(s.1)
   // 无状态落盘：偏移为空，但 vis/clip 仍要算（10_feed 首屏就有第 6 行在视口外）
   // M2-C：无状态也要注入一遍（空值表 = 用声明里的初始 value）
-  let boxes = apply_scroll(layout_screen(with_values(nodes, [])), [])
-  "{\"screen\":\"\{s.0}\",\"nodes\":\{boxes.length()},\"boxes\":\{layout_json(boxes)}}"
+  // M2-G：`visible:false` / `selected:true` 折成初态再布局，落盘的 JSON 才是「首帧」而不是「全显、全不亮」
+  let st0 = init_state(nodes)
+  let boxes = mark_selected(apply_scroll(layout_screen(with_values(filter_hidden(nodes, st0.hidden), [])), []), st0.selected)
+  "{\"screen\":\"\{s.0}\",\"nodes\":\{boxes.length()},\"state\":\"\{encode_state(st0)}\",\"boxes\":\{layout_json(boxes)}}"
 }
 
 ///|

@@ -1,61 +1,96 @@
 diff --git a/probe/lumen-moon/README.md b/probe/lumen-moon/README.md
-index 72c8b60..1e01d09 100644
+index 1e01d09..e27ee04 100644
 --- a/probe/lumen-moon/README.md
 +++ b/probe/lumen-moon/README.md
-@@ -293,3 +293,30 @@ chrome --headless=new --window-size=760,940 --screenshot=assets\render\login_typ
- 
- 坑：`live.html` 是逐屏渐进绘制的，`--virtual-time-budget` 给 15000 仍可能只截到第一屏（28KB 那张就是），
- 给 20000–25000 才稳；判据是图里 stats 行写「屏数 11 · 盒合计 100」。
+@@ -320,3 +320,28 @@ node tools\check_api.mjs                         # 14 段 · 11 屏 100 盒 · R
+ 1. 每个子节点都要写 `parent_id`，否则变顶层兄弟、全部 `y=0` 叠放，命中永远落在 z-order 最后那个盒上。
+ 2. 子不能挂在叶子（`Text` 等）下，`check` 会拒整行，盒表里从初始就没有它。
+ 3. 点击坐标必须按**当前 state** 渲染出的盒取（见门禁 14 段的 `boxIn(state,id)` / `click(state,id)`），用旧状态坐标必偏。
 +
-+## M2-F 显隐语义：`show` 不许静默成功（API 1.8.0）
++## M2-G 初始可见性：`visible` / `selected` 终于有人执行（API 1.9.0）
 +
 +```powershell
-+moon test                                        # 104/104
-+moon test -p walkzzz/lumen-moon/cmd/api          # 45/45
-+node tools\check_api.mjs                         # 14 段 · 11 屏 100 盒 · RESULT OK
++moon test                                        # 108/108
++moon test -p walkzzz/lumen-moon/cmd/api          # 47/47
++node tools\check_api.mjs                         # 15 段 · 11 屏 94 盒 · RESULT OK
 +```
 +
-+`show` 原来的实现是「把 target 从 `hidden` 数组里删掉」。这带来两种撒谎：
++`visible` 从 M0-A 起就在 `common` 里，但**没有一行代码读它**——schema 认、check 放行、渲染当没看见。
++现在它有语义了，并且补上了对称的另一半：
 +
-+| 情况 | 旧行为 | 现行为 |
++| 声明 | 含义 | 落进哪 |
 +| --- | --- | --- |
-+| 祖先仍 hidden，`show:<子>` | `handled=true`，盒表与状态一字未变（**点了没反应**） | 连带把挡路的祖先从 `hidden` 去掉，`handled=true`，目标真的可见 |
-+| `show:<不存在的 id>` | `handled=true` | `handled=false`，整串不执行（原子性） |
++| `visible: false` | 该节点及整棵子树**初始不可见**（只留最上层） | 初态 `hidden=` 段 |
++| `selected: true` | **初始选中** | 初态 `selected=` 段 |
 +
-+- 语义是「让目标真的可见」，与 `hide` 的「连带整棵子树」**对称**——这是它比照抄浏览器 `display=''` 更适合本项目的理由。
-+- 连带只清**挡路**的祖先，不清整个 `hidden`：`hidden=card,other` + `show:body` → 恰为 `hidden=other`。
-+- `apiVersion` 1.7.0 → **1.8.0**（形状未变，但行为可观察），`dispatchRules` 19 → 21 条。
-+- 判定必须做在**完整 AST** 上：`dispatch` 原来把 `filter_hidden` 之后的可见树传给 `apply_action`，
-+  被藏的节点正好全被摘掉，`show` 在它上面什么也问不出来。
++`lumen_render` 把这份初态作为 `state` 一起回（`hidden=panel_b,panel_c;selected=tab_a`），
++宿主照抄、之后一律由状态段接管。**必须递回**：否则第一次点击会把初始不可见的全放出来。
 +
-+### 写实验语料的纪律（这条是三条假缺陷换来的）
-+
-+1. 每个子节点都要写 `parent_id`，否则变顶层兄弟、全部 `y=0` 叠放，命中永远落在 z-order 最后那个盒上。
-+2. 子不能挂在叶子（`Text` 等）下，`check` 会拒整行，盒表里从初始就没有它。
-+3. 点击坐标必须按**当前 state** 渲染出的盒取（见门禁 14 段的 `boxIn(state,id)` / `click(state,id)`），用旧状态坐标必偏。
++- `apiVersion` 1.8.0 → **1.9.0**（`renderShape` 多 `state`）。
++- `common` 加 `selected`（KBool）→ `fieldsTotal` 325 → **346**。
++- 11 屏盒合计 100 → **94**：`09_tabs` 首帧只画一块面板（15→9 盒），这是首帧第一次真的正确。
++- 已知口子：`selected: true` 不校验分组（两个同父兄弟都写就两个都亮）；`variant: Ghost` 没有 `Box.tone` 承载，
++  三个标签仍画成同一种实心蓝（见 设计概要 D26）。
 diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
-index 5b69c30..42401ff 100644
+index 42401ff..089336a 100644
 --- a/probe/lumen-moon/cmd/api/api.mbt
 +++ b/probe/lumen-moon/cmd/api/api.mbt
 @@ -12,7 +12,7 @@
  ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
  
  /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
--const API_VERSION : String = "1.7.0"
-+const API_VERSION : String = "1.8.0"
+-const API_VERSION : String = "1.8.0"
++const API_VERSION : String = "1.9.0"
  
  fn split_lines(src : String) -> Array[String] {
    let out : Array[String] = []
+@@ -74,17 +74,22 @@ pub fn lumen_render(source : String) -> String {
+   // M2-B：无状态调用也要过一遍 apply_scroll(=无偏移)，否则 vis/clip 不会算。
+   // 视口外仍然 `vis=false`（10_feed 未滚动时第 6 行就在视口外），这是「看得见」的口径，不是错误。
+   // M2-C：无状态调用也要注入一遍（空值表 = 用声明里的初始 value，text_from 显示空）
+-  let boxes = @lib.apply_scroll(@lib.layout_screen(@lib.with_values(r.nodes, [])), [])
++  // M2-G：`visible:false` 折成初态 hidden，**并把该初态作为 `state` 一起回给宿主**——
++  // 宿主若不把它递回 dispatch，第一次点击就会把「初始不可见」全放出来（初态与运行态不同源）。
++  let st0 = @lib.init_state(r.nodes)
++  let boxes = @lib.mark_selected(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(r.nodes, st0.hidden), [])), []), st0.selected)
+   "{\"version\":\"" + API_VERSION + "\",\"mounted\":" + r.mounted.to_string() +
+   ",\"rejected\":" + r.rejected.to_string() + ",\"deferred\":" +
+-  r.deferred.to_string() + ",\"boxes\":" + @lib.layout_json(boxes) +
++  r.deferred.to_string() + ",\"state\":\"" + jesc(@lib.encode_state(st0)) +
++  "\",\"boxes\":" + @lib.layout_json(boxes) +
+   ",\"diags\":" + diags_json(r.diags) + "}"
+ }
+ 
+ /// 传一段 Lumen 源码（多行），返回盒表 JSON（只要几何的宿主用这个）。
+ pub fn lumen_layout(source : String) -> String {
+   let nodes = @lib.mount_nodes(split_lines(source))
+-  let boxes = @lib.apply_scroll(@lib.layout_screen(@lib.with_values(nodes, [])), [])
++  let st0 = @lib.init_state(nodes)
++  let boxes = @lib.mark_selected(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(nodes, st0.hidden), [])), []), st0.selected)
+   @lib.layout_json(boxes)
+ }
+ 
+@@ -101,7 +106,9 @@ pub fn lumen_check(source : String) -> String {
+ pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
+   let r = @lib.check_file(split_lines(source))
+   // 命中必须和渲染看同一份几何：过 apply_scroll，否则半行没有 clip，会压住下面的兄弟盒。
+-  let boxes = @lib.apply_scroll(@lib.layout_screen(@lib.with_values(r.nodes, [])), [])
++  // M2-G：与 render 同源——`visible:false` 的节点不参与命中（否则「看不见却能点」）。
++  let st0 = @lib.init_state(r.nodes)
++  let boxes = @lib.mark_selected(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(r.nodes, st0.hidden), [])), []), st0.selected)
+   match @lib.hit_test(boxes, x, y) {
+     None => "{\"hit\":false,\"id\":\"\",\"kind\":\"\",\"depth\":-1,\"path\":[]}"
+     Some(h) => {
 diff --git a/probe/lumen-moon/cmd/api/api_wbtest.mbt b/probe/lumen-moon/cmd/api/api_wbtest.mbt
-index 7dbb705..3c250a7 100644
+index 3c250a7..d1c0a68 100644
 --- a/probe/lumen-moon/cmd/api/api_wbtest.mbt
 +++ b/probe/lumen-moon/cmd/api/api_wbtest.mbt
 @@ -72,7 +72,7 @@ test "A04 lumen_layout 与库内 layout_screen 同源（同一屏盒数一致）
  test "A05 lumen_render 一次调用 == layout + check，并带版本" {
    let src = "Column { id: \"root\", spacing: 8 }\nButton { id: \"ok\", parent_id: \"root\", label: \"确定\", variant: Primary }"
    let one = lumen_render(src)
--  assert_eq(lumen_version(), "1.7.0")
-+  assert_eq(lumen_version(), "1.8.0")
+-  assert_eq(lumen_version(), "1.8.0")
++  assert_eq(lumen_version(), "1.9.0")
    assert_true(count_of(one, "\"version\":\"" + lumen_version() + "\"") == 1)
    assert_eq(count_of(one, "\"boxes\":["), 1)
    assert_eq(count_of(one, "\"diags\":["), 1)
@@ -63,8 +98,8 @@ index 7dbb705..3c250a7 100644
  /// 否则页面只能画不能点。取点全部来自 05_dialog 的真实盒表（native 同源）。
  test "A06 lumen_hittest 命中深盒/父盒/空白" {
    let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nListTile { id: \"row1\", parent_id: \"bg\", title: \"订单 #20261225\" }\nRow { id: \"acts\", parent_id: \"bg\", spacing: 12 }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\" }"
--  assert_eq(lumen_version(), "1.7.0")
-+  assert_eq(lumen_version(), "1.8.0")
+-  assert_eq(lumen_version(), "1.8.0")
++  assert_eq(lumen_version(), "1.9.0")
    // 按钮实测矩形：0..120 x, 48..92 y（几何取自 native 同源盒表）
    let hit = lumen_hittest(src, 60, 70)
    assert_true(count_of(hit, "\"hit\":true") == 1)
@@ -72,8 +107,8 @@ index 7dbb705..3c250a7 100644
  /// 05_dialog 的「删除」按钮 `on_tap: "hide:confirm"`（隐藏对话框 = 关闭它）。
  test "A08 lumen_dispatch 命中并执行 hide:confirm" {
    let src = "Stack { id: \"root\" }\nColumn { id: \"bg\", parent_id: \"root\" }\nDialog { id: \"confirm\", parent_id: \"root\", title: \"确认删除？\" }\nRow { id: \"acts\", parent_id: \"confirm\" }\nButton { id: \"ok\", parent_id: \"acts\", label: \"删除\", on_tap: \"hide:confirm\" }"
--  assert_eq(lumen_version(), "1.7.0")
-+  assert_eq(lumen_version(), "1.8.0")
+-  assert_eq(lumen_version(), "1.8.0")
++  assert_eq(lumen_version(), "1.9.0")
    let r = lumen_dispatch(src, "", 60, 70)
    assert_true(count_of(r, "\"handled\":true") == 1)
    assert_true(count_of(r, "\"handler\":\"ok\"") == 1)
@@ -81,186 +116,354 @@ index 7dbb705..3c250a7 100644
    let src = "Column { id: \"root\" }\nButton { id: \"b1\", parent_id: \"root\", label: \"甲\", on_tap: \"select:b1\" }"
    let (x, y) = center_of(src, "b1")
    let r = lumen_dispatch(src, "", x, y)
--  assert_eq(lumen_version(), "1.7.0")
-+  assert_eq(lumen_version(), "1.8.0")
+-  assert_eq(lumen_version(), "1.8.0")
++  assert_eq(lumen_version(), "1.9.0")
    assert_true(count_of(r, "\"handled\":true") == 1)
    assert_true(count_of(r, "\"state\":\"selected=b1\"") == 1)
    // root + b1 两个盒，只有 b1 被选中
+diff --git a/probe/lumen-moon/cmd/web/main.mbt b/probe/lumen-moon/cmd/web/main.mbt
+index 1e78696..18bc41b 100644
+--- a/probe/lumen-moon/cmd/web/main.mbt
++++ b/probe/lumen-moon/cmd/web/main.mbt
+@@ -6,7 +6,10 @@ fn main {
+   for s in @lib.corpus() {
+     let nodes = @lib.mount_nodes(s.1)
+     // 无偏移也过 apply_scroll：vis/clip 是几何的一部分（04_settings 的 body 就是滚动容器）
+-    let boxes = @lib.apply_scroll(@lib.layout_screen(@lib.with_values(nodes, [])), [])
++    // M2-G：与 native 落盘同源——先折初态（visible:false / selected:true）再布局并标选中，
++    // 否则 js 后端画的是「全显」，两个后端的盒数会对不上（build_viewer 会直接报差异）。
++    let st0 = @lib.init_state(nodes)
++    let boxes = @lib.mark_selected(@lib.apply_scroll(@lib.layout_screen(@lib.with_values(@lib.filter_hidden(nodes, st0.hidden), [])), []), st0.selected)
+     println("SCREEN|\{s.0}|\{boxes.length()}|\{@lib.layout_json(boxes)}")
+   }
+ }
+diff --git a/probe/lumen-moon/corpus.mbt b/probe/lumen-moon/corpus.mbt
+index a7ebb98..4fc7e82 100644
+--- a/probe/lumen-moon/corpus.mbt
++++ b/probe/lumen-moon/corpus.mbt
+@@ -90,17 +90,17 @@ pub fn corpus() -> Array[(String, Array[String])] {
+     ("09_tabs", [
+       "Column { id: \"root\", spacing: 0, padding: 12 }",
+       "Row { id: \"tabs\", parent_id: \"root\", spacing: 0, padding: 0 }",
+-      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }",
++      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, selected: true, on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }",
+       "Button { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", variant: Ghost, on_tap: \"select:tab_b;show:panel_b;hide:panel_a;hide:panel_c\" }",
+       "Button { id: \"tab_c\", parent_id: \"tabs\", label: \"已取消\", variant: Ghost, on_tap: \"select:tab_c;show:panel_c;hide:panel_a;hide:panel_b\" }",
+       "Column { id: \"panel_a\", parent_id: \"root\", spacing: 0 }",
+       "Text { id: \"pa_a\", parent_id: \"panel_a\", text: \"全部订单 12 笔\", size: 14 }",
+       "ListTile { id: \"a1\", parent_id: \"panel_a\", title: \"订单 #20261225\", subtitle: \"¥ 189\", trailing: \">\" }",
+       "ListTile { id: \"a2\", parent_id: \"panel_a\", title: \"订单 #20261224\", subtitle: \"¥ 69\", trailing: \">\" }",
+-      "Column { id: \"panel_b\", parent_id: \"root\", spacing: 0 }",
++      "Column { id: \"panel_b\", parent_id: \"root\", spacing: 0, visible: false }",
+       "Text { id: \"pa_b\", parent_id: \"panel_b\", text: \"已支付 9 笔\", size: 14 }",
+       "ListTile { id: \"b1\", parent_id: \"panel_b\", title: \"订单 #20261225\", subtitle: \"¥ 189\", trailing: \">\" }",
+-      "Column { id: \"panel_c\", parent_id: \"root\", spacing: 0 }",
++      "Column { id: \"panel_c\", parent_id: \"root\", spacing: 0, visible: false }",
+       "Text { id: \"pa_c\", parent_id: \"panel_c\", text: \"已取消 3 笔\", size: 14 }",
+       "ListTile { id: \"c1\", parent_id: \"panel_c\", title: \"订单 #20261220\", subtitle: \"¥ 69\", trailing: \">\" }",
+     ]),
 diff --git a/probe/lumen-moon/event.mbt b/probe/lumen-moon/event.mbt
-index 4d4a856..3098e26 100644
+index 3098e26..0d9ccc5 100644
 --- a/probe/lumen-moon/event.mbt
 +++ b/probe/lumen-moon/event.mbt
-@@ -278,6 +278,45 @@ fn drop_selected(st : UiState, target : String) -> UiState {
+@@ -278,6 +278,65 @@ fn drop_selected(st : UiState, target : String) -> UiState {
    { hidden: st.hidden, selected: kept, scroll: st.scroll, value: st.value }
  }
  
 +///|
-+/// M2-F：AST 里有没有这个 id。`show` 用它区分「目标不存在」（走不通）与「目标存在但被藏」。
-+fn has_node(nodes : Array[Node], id : String) -> Bool {
-+  for n in nodes {
-+    if n.id == id {
-+      return true
-+    }
-+  }
-+  false
-+}
-+
-+///|
-+/// M2-F：从 target 往上走，收集**真正挡路**的祖先（在 hidden 里的那些）。
-+/// 只收挡路的，不是把整个 hidden 清空——否则 `show:body` 会顺手放出别的面板（S15 钉这条）。
-+fn blocking_ancestors(nodes : Array[Node], target : String, hidden : Array[String]) -> Array[String] {
++/// M2-G：`visible: false` 的节点及其子树**初始不可见**。
++/// 在 M2-G 之前这个字段从 M0-A 起就在 common 里，但**没有任何代码读它**——
++/// 语法闸门放行了一年的空话（D25 之后第二例「收了却没执行」）。
++///
++/// 口径：
++/// 1. 只保留**最上层**：祖先已经不可见时，后代自己写的 `visible:false` 不重复入列
++///    （否则 `hidden` 段里全是冗余 id，回读时看不出谁才是根）；
++/// 2. 结果按**文档顺序**，与 `hide` 的动作顺序无关，便于逐字节比对；
++/// 3. `visible: true` 与不写完全等价。
++pub fn init_hidden(nodes : Array[Node]) -> Array[String] {
 +  let out : Array[String] = []
-+  let mut cur = target
-+  let mut steps = 0
-+  while steps <= nodes.length() {
-+    let mut pid = ""
-+    let mut found = false
-+    for n in nodes {
-+      if n.id == cur {
-+        pid = n.parent
-+        found = true
++  for n in nodes {
++    if bool_field(n.fields, "visible", true) {
++      continue
++    }
++    // 祖先里若已经有人不可见，这个就不用写了
++    let mut blocked = false
++    let mut cur = n.parent
++    let mut steps = 0
++    while cur != "" && steps <= nodes.length() {
++      for m in nodes {
++        if m.id == cur {
++          if !bool_field(m.fields, "visible", true) {
++            blocked = true
++          }
++          cur = m.parent
++        }
 +      }
++      steps = steps + 1
 +    }
-+    if !found || pid == "" {
-+      return out
++    if !blocked {
++      out.push(n.id)
 +    }
-+    if in_list(hidden, pid) {
-+      out.push(pid)
-+    }
-+    cur = pid
-+    steps = steps + 1
 +  }
 +  out
 +}
 +
- ///|
- /// 单个动词。只认下面 6 个，不认识的**不执行**，由调用方如实报 handled=false。
- /// 未知目标也不报错：隐藏一个不存在的 id 是空操作，不是错误（页面可能在数据到达前就点了）。
-@@ -304,9 +343,18 @@ fn apply_step(
-     return (true, { hidden: next, selected: st.selected, scroll: st.scroll, value: st.value })
-   }
-   if verb == "show" {
-+    // M2-F：`show` 的语义从「删掉 hidden 里的这个 id」改成「让它真的可见」。
-+    // 两种情况必须区分开，否则 handled 会给「什么也没发生」发绿卡（实验实测过）：
-+    //   1) 目标不在 AST 里 → 走不通，整串失败（原子性照旧），不许装成功；
-+    //   2) 目标自己没被藏、但祖先在 hidden 里 → 连带把挡路的祖先从 hidden 去掉
-+    //      （对称于 hide 的「连带整棵子树」，见规格卡 §4）。
-+    if !has_node(nodes, target) {
-+      return (false, st)
++///|
++/// M2-G：`selected: true` 是**初始选中**（与 `visible:false` 成对）。
++/// 没有它，宿主想在首屏把某个标签点亮就只能写死 `selected=tab_a`——
++/// 那是把「哪个标签默认亮」的知识塞进宿主，而宿主根本不该知道屏的内容。
++pub fn init_selected(nodes : Array[Node]) -> Array[String] {
++  let out : Array[String] = []
++  for n in nodes {
++    if bool_field(n.fields, "selected", false) {
++      out.push(n.id)
 +    }
-+    let blocked = blocking_ancestors(nodes, target, st.hidden)
-     let kept : Array[String] = []
-     for h in st.hidden {
--      if h != target {
-+      if h != target && !in_list(blocked, h) {
-         kept.push(h)
-       }
-     }
-@@ -486,7 +534,9 @@ pub fn dispatch(
-       let (handled, next_raw) = if handler == "" {
-         (false, st)
-       } else {
--        apply_action(visible, action, st)
-+        // M2-F：传**完整 AST**，不是过滤后的可见树。`show` 要回答两个问题——目标到底存不存在、
-+        // 它的祖先里谁被藏着——这两件事在过滤后的树上问不出来（被藏的恰好都被摘掉了）。
-+        apply_action(nodes, action, st)
-       }
-       let base2 = layout_screen(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value))
-       let next : UiState = {
++  }
++  out
++}
++
++///|
++/// M2-G：这一屏的**初态**。`render` 把它连同几何一起回给宿主，宿主照抄即可；
++/// 之后一律由 `hidden`/`selected` 段接管，不再有第二处「初始」。
++pub fn init_state(nodes : Array[Node]) -> UiState {
++  { hidden: init_hidden(nodes), selected: init_selected(nodes), scroll: [], value: [] }
++}
++
+ ///|
+ /// M2-F：AST 里有没有这个 id。`show` 用它区分「目标不存在」（走不通）与「目标存在但被藏」。
+ fn has_node(nodes : Array[Node], id : String) -> Bool {
+diff --git a/probe/lumen-moon/layout.mbt b/probe/lumen-moon/layout.mbt
+index 7cbcab0..0d04688 100644
+--- a/probe/lumen-moon/layout.mbt
++++ b/probe/lumen-moon/layout.mbt
+@@ -94,6 +94,24 @@ fn dim(fields : Array[(String, String)], key : String, avail : Int) -> Int? {
+   }
+ }
+ 
++///|
++/// 布尔字段：`visible: true/false`。默认值由调用方给（`visible` 默认 true）。
++fn bool_field(fields : Array[(String, String)], key : String, dflt : Bool) -> Bool {
++  match field_raw(fields, key) {
++    None => dflt
++    Some(raw) => {
++      let v = unquote(raw)
++      if v == "false" {
++        false
++      } else if v == "true" {
++        true
++      } else {
++        dflt
++      }
++    }
++  }
++}
++
+ ///|
+ fn int_field(fields : Array[(String, String)], key : String, dflt : Int) -> Int {
+   match field_raw(fields, key) {
+diff --git a/probe/lumen-moon/render.mbt b/probe/lumen-moon/render.mbt
+index b45d235..4ca154e 100644
+--- a/probe/lumen-moon/render.mbt
++++ b/probe/lumen-moon/render.mbt
+@@ -10,8 +10,10 @@ pub fn layout_doc(n : Int) -> String {
+   let nodes = mount_nodes(s.1)
+   // 无状态落盘：偏移为空，但 vis/clip 仍要算（10_feed 首屏就有第 6 行在视口外）
+   // M2-C：无状态也要注入一遍（空值表 = 用声明里的初始 value）
+-  let boxes = apply_scroll(layout_screen(with_values(nodes, [])), [])
+-  "{\"screen\":\"\{s.0}\",\"nodes\":\{boxes.length()},\"boxes\":\{layout_json(boxes)}}"
++  // M2-G：`visible:false` / `selected:true` 折成初态再布局，落盘的 JSON 才是「首帧」而不是「全显、全不亮」
++  let st0 = init_state(nodes)
++  let boxes = mark_selected(apply_scroll(layout_screen(with_values(filter_hidden(nodes, st0.hidden), [])), []), st0.selected)
++  "{\"screen\":\"\{s.0}\",\"nodes\":\{boxes.length()},\"state\":\"\{encode_state(st0)}\",\"boxes\":\{layout_json(boxes)}}"
+ }
+ 
+ ///|
+diff --git a/probe/lumen-moon/schema_gen.mbt b/probe/lumen-moon/schema_gen.mbt
+index f1dbc4f..2128af0 100644
+--- a/probe/lumen-moon/schema_gen.mbt
++++ b/probe/lumen-moon/schema_gen.mbt
+@@ -29,6 +29,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
+     { name: "width", k: KLen, lo: 0, hi: 0, opts: [] },
+     { name: "height", k: KLen, lo: 0, hi: 0, opts: [] },
+     { name: "visible", k: KBool, lo: 0, hi: 0, opts: [] },
++    { name: "selected", k: KBool, lo: 0, hi: 0, opts: [] },
+     { name: "style", k: KStyle, lo: 0, hi: 0, opts: [] },
+     { name: "enter", k: KAnim, lo: 0, hi: 0, opts: [] },
+     { name: "exit", k: KAnim, lo: 0, hi: 0, opts: [] },
 diff --git a/schema/api-contract.json b/schema/api-contract.json
-index fa42f0e..d0a770e 100644
+index d0a770e..b8f1bc7 100644
 --- a/schema/api-contract.json
 +++ b/schema/api-contract.json
 @@ -1,5 +1,5 @@
  {
--  "apiVersion": "1.7.0",
-+  "apiVersion": "1.8.0",
+-  "apiVersion": "1.8.0",
++  "apiVersion": "1.9.0",
    "note": "宿主（页面 / node 门禁）必须先用 lumen_version() 与 apiVersion 比对；不一致即拒绝使用产物，不许猜。改导出签名或 JSON 形状时必须同时改这里与 cmd/api 的 API_VERSION。",
    "exports": [
      "lumen_version",
-@@ -60,7 +60,9 @@
-     "值是状态不是声明：渲染前 with_values 把值注入 TextField 的 value 字段，布局核与绘制层看不到状态",
-     "文本输入不走 dispatch（它要坐标）：走 lumen_input(source,state,target,text)，text 是输入之后的整串，光标与 IME 归宿主",
+@@ -16,6 +16,7 @@
+     "mounted": "int",
+     "rejected": "int",
+     "deferred": "int",
++    "state": "string 这一帧使用的初态（`\"\"` 或 `hidden=a,b`）。来自源码里的 `visible: false`；宿主必须把它递回 lumen_dispatch，否则首次点击会把初始不可见的节点全放出来",
+     "boxes": "array<{id,kind,parent,x,y,w,h,depth,label,src,size,sel,vis,clip,ph,sec}>",
+     "diags": "array<{code,line,msg}>"
+   },
+@@ -62,7 +63,8 @@
      "max_chars 按码点截断（MoonBit String 是 UTF-16，按码元截会把 emoji 切出半个代理对）；0 = 不限",
--    "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）"
-+    "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）",
-+    "show 让目标真的可见：目标自身被藏就去掉它；目标没被藏但祖先在 hidden 里，连带把挡路的祖先一并去掉（对称于 hide 的连带子树）。目标在 AST 里不存在 → 这一步走不通（handled=false，整串不执行）",
-+    "hide/show 的判定在完整 AST 上做，不在过滤后的可见树上做：可见树已经把被藏节点摘掉，问不出「目标是否存在」「谁挡着它」"
+     "text_from 绑定：绑到存在的 TextField 且该字段没值 → 空串；绑到不存在的 id → 保留声明文本（让错误看得见）",
+     "show 让目标真的可见：目标自身被藏就去掉它；目标没被藏但祖先在 hidden 里，连带把挡路的祖先一并去掉（对称于 hide 的连带子树）。目标在 AST 里不存在 → 这一步走不通（handled=false，整串不执行）",
+-    "hide/show 的判定在完整 AST 上做，不在过滤后的可见树上做：可见树已经把被藏节点摘掉，问不出「目标是否存在」「谁挡着它」"
++    "hide/show 的判定在完整 AST 上做，不在过滤后的可见树上做：可见树已经把被藏节点摘掉，问不出「目标是否存在」「谁挡着它」",
++    "visible: false 是初态不是动态状态：该节点与整棵子树初始不可见，等价于初态 hidden 含该 id（只取最上层的 id，后代自写不重复）；render/layout/hittest 都按初态渲染，render 把该初态作为 state 回给宿主，之后一律由 hidden 段接管"
    ],
    "inputShape": {
      "handled": "bool 目标存在且是 TextField、且 on_change（若有）执行成功才为 true",
+diff --git a/schema/lumen-schema.json b/schema/lumen-schema.json
+index 196839c..172113b 100644
+--- a/schema/lumen-schema.json
++++ b/schema/lumen-schema.json
+@@ -116,6 +116,10 @@
+       "name": "visible",
+       "kind": "KBool"
+     },
++    {
++      "name": "selected",
++      "kind": "KBool"
++    },
+     {
+       "name": "style",
+       "kind": "KStyle"
+diff --git a/schema/manifest.json b/schema/manifest.json
+index 45ba63c..1d56e81 100644
+--- a/schema/manifest.json
++++ b/schema/manifest.json
+@@ -2,9 +2,9 @@
+   "schemaVersion": "0.1",
+   "components": 21,
+   "containers": 6,
+-  "fieldsTotal": 325,
++  "fieldsTotal": 346,
+   "anims": 25,
+-  "sourceSha256": "541393ad5e2b6bcd992e37f5e2bda1ab30b14d82ba73f2c3483bfa23a977fbea",
+-  "generatedSha256": "100b6fdcca51e045048d5b4d9b1777eeb16ed939886e5f0a5e7a78ceb66ba82c",
++  "sourceSha256": "df2cab07541203cf77f2c97ebfebaa633d958e2060933b9f62fcdb6a3b40d530",
++  "generatedSha256": "3301913c720947001bc9612c42c2f02f4419b11573527d2e912ed77e2c30336e",
+   "generator": "tools/gen_schema.py"
+ }
 diff --git a/tools/check_api.mjs b/tools/check_api.mjs
-index 8e9f43c..af08b17 100644
+index af08b17..10679b0 100644
 --- a/tools/check_api.mjs
 +++ b/tools/check_api.mjs
-@@ -453,6 +453,54 @@ for (const c of corpus) {
-     ? ok('secure 只作用于声明它的框，且先截断（9 码点 + max_chars 4 → 4 个点）')
-     : bad(`secure 作用域或截断顺序错：${JSON.stringify([oa && oa.label, oa && oa.sec, ob && ob.sec, o.state])}`);
+@@ -180,9 +180,11 @@ for (const c of corpus) {
+   const tb = before.find((b) => b.id === 'tab_b');
+   const cx = Math.floor(tb.x + tb.w / 2);
+   const cy = Math.floor(tb.y + tb.h / 2);
+-  // 宿主带初始状态进来：a 面板亮着、a 标签选中
++  // M2-G 起，这个语料自己声明了初态（visible:false / selected:true），render 就带回来了；
++  // 这里仍用显式 init 走一遍，验证「宿主自己带状态」这条路没坏。
+   const init = 'hidden=panel_b,panel_c;selected=tab_a';
+   const seen = JSON.parse(lumen_render(tabs.source));
++  const seenSel = seen.boxes.filter((b) => b.sel).map((b) => b.id);
+   const seeded = JSON.parse(lumen_dispatch(tabs.source, init, -1, -1));
+   const seededSel = seeded.boxes.filter((b) => b.sel).map((b) => b.id);
+   (seededSel.length === 1 && seededSel[0] === 'tab_a')
+@@ -222,11 +224,13 @@ for (const c of corpus) {
+   (legacy.handled === true && legacy.state.includes('selected=tab_b'))
+     ? ok('v1 状态串仍可读（hidden= 单独出现也能继续点）')
+     : bad(`v1 状态串被破坏：${JSON.stringify(legacy).slice(0, 160)}`);
+-  if (seen.boxes.every((b) => b.sel === false)) {
+-    ok('无选中时 sel 全为 false（不默认选一个）');
+-  } else {
+-    bad('空状态下出现了 sel=true');
+-  }
++  // M2-G：库自己带初态——render 就该点亮声明了 selected:true 的那个；
++  // 但「没声明就不许默认选一个」这条仍必须成立（反向断言，防止全亮）。
++  const plain = 'Column { id: "root" }\nButton { id: "x", parent_id: "root", label: "甲" }\nButton { id: "y", parent_id: "root", label: "乙" }';
++  const plainSel = JSON.parse(lumen_render(plain)).boxes.filter((b) => b.sel).map((b) => b.id);
++  (seenSel.length === 1 && seenSel[0] === 'tab_a' && plainSel.length === 0)
++    ? ok(`初态选中只来自声明：09_tabs sel=${seenSel.join(',')}，无声明时 sel 为空`)
++    : bad(`初态选中不对：${JSON.stringify([seenSel, plainSel])}`);
  }
-+// 14) M2-F 显隐语义：show 不许「静默成功」——目标不存在要 false，被祖先挡住要连带显示
+ // 10) M2-B 滚动：钳位 / 裁剪 / 命中 / 往返，全部走真导出函数
+ {
+@@ -497,10 +501,61 @@ for (const c of corpus) {
+     : bad(`show 连坐或漏显：${JSON.stringify([partial.state, partial.boxes.map((b) => b.id)]).slice(0, 260)}`);
+ 
+   // 14d 版本自证：语义变了必须升版，宿主能读到
+-  (lumen_version() === '1.8.0')
+-    ? ok('API 1.8.0（show 语义变更）')
++  (lumen_version() === '1.9.0')
++    ? ok('API 1.9.0（show 语义 + 初始可见性）')
+     : bad(`版本没跟上语义变更：${lumen_version()}`);
+ }
++
++// 15) M2-G 初始可见性：`visible:false` 从「语法闸门放行的空话」变成「初态不可见」
 +{
-+  // 语料纪律（M2-F 用三次假缺陷换来的）：子节点必须写 parent_id，否则成顶层兄弟全叠 y=0；
-+  // 子不许挂在叶子下（check 会拒整行）；点击坐标必须按**当前 state** 的几何取。
 +  const src = [
-+    'Column { id: "root", spacing: 8, width: Pct(100) }',
-+    'Card { id: "card", parent_id: "root", height: 80 }',
-+    'Text { id: "title", parent_id: "card", text: "标题" }',
-+    'Text { id: "body", parent_id: "card", text: "正文" }',
-+    'Text { id: "other", parent_id: "root", text: "别的" }',
-+    'Button { id: "hideCard", parent_id: "root", height: 40, label: "藏卡", on_tap: "hide:card" }',
-+    'Button { id: "showBody", parent_id: "root", height: 40, label: "显正文", on_tap: "show:body" }',
-+    'Button { id: "showNowhere", parent_id: "root", height: 40, label: "显幽灵", on_tap: "show:nowhere" }',
++    'Column { id: "root", spacing: 0 }',
++    'Row { id: "tabs", parent_id: "root", spacing: 0 }',
++    'Button { id: "tab_a", parent_id: "tabs", label: "全部", on_tap: "select:tab_a;show:panel_a;hide:panel_b;hide:panel_c" }',
++    'Button { id: "tab_b", parent_id: "tabs", label: "已支付", on_tap: "select:tab_b;show:panel_b;hide:panel_a;hide:panel_c" }',
++    'Column { id: "panel_a", parent_id: "root" }',
++    'Text { id: "pa", parent_id: "panel_a", text: "全部 12 笔" }',
++    'Column { id: "panel_b", parent_id: "root", visible: false }',
++    'Text { id: "pb", parent_id: "panel_b", text: "已支付 9 笔" }',
++    'Column { id: "panel_c", parent_id: "root", visible: false }',
++    'Text { id: "pc", parent_id: "panel_c", text: "已取消 3 笔" }',
 +  ].join('\n');
-+  const boxIn = (state, id) => JSON.parse(lumen_dispatch(src, state, -1, -9)).boxes.find((b) => b.id === id);
-+  const click = (state, id) => {
-+    const b = boxIn(state, id);
-+    return JSON.parse(lumen_dispatch(src, state, Math.floor(b.x + b.w / 2), Math.floor(b.y + b.h / 2)));
-+  };
 +
-+  // 14a 目标不存在：handled=false、状态原样（M1-D 的原子性纪律，show 不许装成功）
-+  const ghost = click('hidden=card', 'showNowhere');
-+  (ghost.handled === false && ghost.state === 'hidden=card' && !ghost.boxes.some((b) => b.id === 'title'))
-+    ? ok('show 不存在的目标：handled=false，状态原样')
-+    : bad(`show 对不存在的目标装成功：${JSON.stringify([ghost.handled, ghost.state]).slice(0, 200)}`);
++  // 15a 首帧就对：render 只画 panel_a，另两块连子树都不在，且 state 把初态带回来
++  const g = JSON.parse(lumen_render(src));
++  const ids0 = g.boxes.map((b) => b.id);
++  (g.state === 'hidden=panel_b,panel_c' && ids0.includes('panel_a') &&
++   !ids0.includes('panel_b') && !ids0.includes('pb') && !ids0.includes('panel_c') && !ids0.includes('pc'))
++    ? ok(`visible:false 首帧生效：state=${JSON.stringify(g.state)}，盒=${ids0.length}`)
++    : bad(`首帧仍全显或初态没回传：${JSON.stringify([g.state, ids0]).slice(0, 240)}`);
 +
-+  // 14b 被祖先挡住：连带清挡路的祖先，整棵子树真的回来（这是 M2-F 的动机用例）
-+  const unblock = click('hidden=card', 'showBody');
-+  (unblock.handled === true && unblock.state === '' &&
-+   ['card', 'title', 'body'].every((id) => unblock.boxes.some((b) => b.id === id)))
-+    ? ok('show 被祖先挡住：连带显示祖先，card/title/body 全回来、state 清空')
-+    : bad(`show 仍是静默成功：${JSON.stringify([unblock.handled, unblock.state, unblock.boxes.map((b) => b.id)]).slice(0, 260)}`);
++  // 15b 只留最上层：后代自己也写 visible:false 不重复入列；visible:true 无副作用
++  const nested = 'Column { id: "root" }\nColumn { id: "a", parent_id: "root", visible: false }\nColumn { id: "b", parent_id: "a", visible: false }\nText { id: "c", parent_id: "b", text: "x" }\nText { id: "d", parent_id: "root", text: "y", visible: true }';
++  const n = JSON.parse(lumen_render(nested));
++  (n.state === 'hidden=a' && !n.boxes.some((b) => b.id === 'a' || b.id === 'c') &&
++   n.boxes.some((b) => b.id === 'd'))
++    ? ok(`初态只留最上层：state=${JSON.stringify(n.state)}`)
++    : bad(`最上层去重失败：${JSON.stringify([n.state, n.boxes.map((b) => b.id)])}`);
 +
-+  // 14c 不越界：只清挡路的那一个，别的 hidden 条目仍藏（否则就是「清空 hidden」冒充「显示它」）
-+  const s2 = 'hidden=card,other';
-+  const b2 = boxIn(s2, 'showBody');
-+  const partial = JSON.parse(lumen_dispatch(src, s2, Math.floor(b2.x + b2.w / 2), Math.floor(b2.y + b2.h / 2)));
-+  const otherStillHidden = !partial.boxes.some((b) => b.id === 'other') &&
-+    partial.boxes.some((b) => b.id === 'body');
-+  (partial.state === 'hidden=other' && otherStillHidden)
-+    ? ok(`show 不越界：other 仍藏、body 可见，state=${JSON.stringify(partial.state)}`)
-+    : bad(`show 连坐或漏显：${JSON.stringify([partial.state, partial.boxes.map((b) => b.id)]).slice(0, 260)}`);
++  // 15c 同源：把 render 回的 state 递给 dispatch 点「已支付」，面板真的换过来
++  const tb = g.boxes.find((b) => b.id === 'tab_b');
++  const out = JSON.parse(lumen_dispatch(src, g.state, Math.floor(tb.x + tb.w / 2), Math.floor(tb.y + tb.h / 2)));
++  const ids1 = out.boxes.map((b) => b.id);
++  (out.handled === true && out.state.includes('selected=tab_b') &&
++   ids1.includes('panel_b') && !ids1.includes('panel_a') && !ids1.includes('panel_c'))
++    ? ok('render 的 state 递回 dispatch：面板换到 panel_b，且没有「全显」中间态')
++    : bad(`初态与运行态不同源：${JSON.stringify([out.state, ids1]).slice(0, 240)}`);
 +
-+  // 14d 版本自证：语义变了必须升版，宿主能读到
-+  (lumen_version() === '1.8.0')
-+    ? ok('API 1.8.0（show 语义变更）')
-+    : bad(`版本没跟上语义变更：${lumen_version()}`);
++  // 15d 真语料的 09_tabs 首帧：只有一块面板、且声明的标签已点亮（这条盯的是 D24）
++  const tabs = corpus.find((c) => c.name === '09_tabs');
++  const t = JSON.parse(lumen_render(tabs.source));
++  const tids = t.boxes.map((b) => b.id);
++  (t.state === 'hidden=panel_b,panel_c;selected=tab_a' && tids.includes('panel_a') &&
++   !tids.includes('panel_b') && !tids.includes('panel_c') && t.boxes.length === 9 &&
++   t.boxes.filter((b) => b.sel).map((b) => b.id).join(',') === 'tab_a')
++    ? ok(`09_tabs 首帧只有一块面板且标签已亮：9 盒、state=${JSON.stringify(t.state)}`)
++    : bad(`09_tabs 首帧不对：${JSON.stringify([t.state, t.boxes.length, tids]).slice(0, 260)}`);
 +}
  console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
  process.exit(fail === 0 ? 0 : 2);
  
 diff --git a/tools/check_tests.py b/tools/check_tests.py
-index c2b2b6a..7d9710e 100644
+index 7d9710e..fa87981 100644
 --- a/tools/check_tests.py
 +++ b/tools/check_tests.py
 @@ -19,9 +19,9 @@ PROBE = ROOT / "probe" / "lumen-moon"
  
  # 显式需要 -p 的包（默认不收集），以及各自当前用例数基线
  FORCED_PACKAGES = {
--    "walkzzz/lumen-moon/cmd/api": 43,
-+    "walkzzz/lumen-moon/cmd/api": 45,
+-    "walkzzz/lumen-moon/cmd/api": 45,
++    "walkzzz/lumen-moon/cmd/api": 47,
  }
--DEFAULT_MIN_TESTS = 100
-+DEFAULT_MIN_TESTS = 104
+-DEFAULT_MIN_TESTS = 104
++DEFAULT_MIN_TESTS = 108
  
  TOTAL = re.compile(r"Total tests: (\d+), passed: (\d+), failed: (\d+)")
  

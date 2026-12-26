@@ -180,9 +180,11 @@ for (const c of corpus) {
   const tb = before.find((b) => b.id === 'tab_b');
   const cx = Math.floor(tb.x + tb.w / 2);
   const cy = Math.floor(tb.y + tb.h / 2);
-  // 宿主带初始状态进来：a 面板亮着、a 标签选中
+  // M2-G 起，这个语料自己声明了初态（visible:false / selected:true），render 就带回来了；
+  // 这里仍用显式 init 走一遍，验证「宿主自己带状态」这条路没坏。
   const init = 'hidden=panel_b,panel_c;selected=tab_a';
   const seen = JSON.parse(lumen_render(tabs.source));
+  const seenSel = seen.boxes.filter((b) => b.sel).map((b) => b.id);
   const seeded = JSON.parse(lumen_dispatch(tabs.source, init, -1, -1));
   const seededSel = seeded.boxes.filter((b) => b.sel).map((b) => b.id);
   (seededSel.length === 1 && seededSel[0] === 'tab_a')
@@ -222,11 +224,13 @@ for (const c of corpus) {
   (legacy.handled === true && legacy.state.includes('selected=tab_b'))
     ? ok('v1 状态串仍可读（hidden= 单独出现也能继续点）')
     : bad(`v1 状态串被破坏：${JSON.stringify(legacy).slice(0, 160)}`);
-  if (seen.boxes.every((b) => b.sel === false)) {
-    ok('无选中时 sel 全为 false（不默认选一个）');
-  } else {
-    bad('空状态下出现了 sel=true');
-  }
+  // M2-G：库自己带初态——render 就该点亮声明了 selected:true 的那个；
+  // 但「没声明就不许默认选一个」这条仍必须成立（反向断言，防止全亮）。
+  const plain = 'Column { id: "root" }\nButton { id: "x", parent_id: "root", label: "甲" }\nButton { id: "y", parent_id: "root", label: "乙" }';
+  const plainSel = JSON.parse(lumen_render(plain)).boxes.filter((b) => b.sel).map((b) => b.id);
+  (seenSel.length === 1 && seenSel[0] === 'tab_a' && plainSel.length === 0)
+    ? ok(`初态选中只来自声明：09_tabs sel=${seenSel.join(',')}，无声明时 sel 为空`)
+    : bad(`初态选中不对：${JSON.stringify([seenSel, plainSel])}`);
 }
 // 10) M2-B 滚动：钳位 / 裁剪 / 命中 / 往返，全部走真导出函数
 {
@@ -497,9 +501,60 @@ for (const c of corpus) {
     : bad(`show 连坐或漏显：${JSON.stringify([partial.state, partial.boxes.map((b) => b.id)]).slice(0, 260)}`);
 
   // 14d 版本自证：语义变了必须升版，宿主能读到
-  (lumen_version() === '1.8.0')
-    ? ok('API 1.8.0（show 语义变更）')
+  (lumen_version() === '1.9.0')
+    ? ok('API 1.9.0（show 语义 + 初始可见性）')
     : bad(`版本没跟上语义变更：${lumen_version()}`);
+}
+
+// 15) M2-G 初始可见性：`visible:false` 从「语法闸门放行的空话」变成「初态不可见」
+{
+  const src = [
+    'Column { id: "root", spacing: 0 }',
+    'Row { id: "tabs", parent_id: "root", spacing: 0 }',
+    'Button { id: "tab_a", parent_id: "tabs", label: "全部", on_tap: "select:tab_a;show:panel_a;hide:panel_b;hide:panel_c" }',
+    'Button { id: "tab_b", parent_id: "tabs", label: "已支付", on_tap: "select:tab_b;show:panel_b;hide:panel_a;hide:panel_c" }',
+    'Column { id: "panel_a", parent_id: "root" }',
+    'Text { id: "pa", parent_id: "panel_a", text: "全部 12 笔" }',
+    'Column { id: "panel_b", parent_id: "root", visible: false }',
+    'Text { id: "pb", parent_id: "panel_b", text: "已支付 9 笔" }',
+    'Column { id: "panel_c", parent_id: "root", visible: false }',
+    'Text { id: "pc", parent_id: "panel_c", text: "已取消 3 笔" }',
+  ].join('\n');
+
+  // 15a 首帧就对：render 只画 panel_a，另两块连子树都不在，且 state 把初态带回来
+  const g = JSON.parse(lumen_render(src));
+  const ids0 = g.boxes.map((b) => b.id);
+  (g.state === 'hidden=panel_b,panel_c' && ids0.includes('panel_a') &&
+   !ids0.includes('panel_b') && !ids0.includes('pb') && !ids0.includes('panel_c') && !ids0.includes('pc'))
+    ? ok(`visible:false 首帧生效：state=${JSON.stringify(g.state)}，盒=${ids0.length}`)
+    : bad(`首帧仍全显或初态没回传：${JSON.stringify([g.state, ids0]).slice(0, 240)}`);
+
+  // 15b 只留最上层：后代自己也写 visible:false 不重复入列；visible:true 无副作用
+  const nested = 'Column { id: "root" }\nColumn { id: "a", parent_id: "root", visible: false }\nColumn { id: "b", parent_id: "a", visible: false }\nText { id: "c", parent_id: "b", text: "x" }\nText { id: "d", parent_id: "root", text: "y", visible: true }';
+  const n = JSON.parse(lumen_render(nested));
+  (n.state === 'hidden=a' && !n.boxes.some((b) => b.id === 'a' || b.id === 'c') &&
+   n.boxes.some((b) => b.id === 'd'))
+    ? ok(`初态只留最上层：state=${JSON.stringify(n.state)}`)
+    : bad(`最上层去重失败：${JSON.stringify([n.state, n.boxes.map((b) => b.id)])}`);
+
+  // 15c 同源：把 render 回的 state 递给 dispatch 点「已支付」，面板真的换过来
+  const tb = g.boxes.find((b) => b.id === 'tab_b');
+  const out = JSON.parse(lumen_dispatch(src, g.state, Math.floor(tb.x + tb.w / 2), Math.floor(tb.y + tb.h / 2)));
+  const ids1 = out.boxes.map((b) => b.id);
+  (out.handled === true && out.state.includes('selected=tab_b') &&
+   ids1.includes('panel_b') && !ids1.includes('panel_a') && !ids1.includes('panel_c'))
+    ? ok('render 的 state 递回 dispatch：面板换到 panel_b，且没有「全显」中间态')
+    : bad(`初态与运行态不同源：${JSON.stringify([out.state, ids1]).slice(0, 240)}`);
+
+  // 15d 真语料的 09_tabs 首帧：只有一块面板、且声明的标签已点亮（这条盯的是 D24）
+  const tabs = corpus.find((c) => c.name === '09_tabs');
+  const t = JSON.parse(lumen_render(tabs.source));
+  const tids = t.boxes.map((b) => b.id);
+  (t.state === 'hidden=panel_b,panel_c;selected=tab_a' && tids.includes('panel_a') &&
+   !tids.includes('panel_b') && !tids.includes('panel_c') && t.boxes.length === 9 &&
+   t.boxes.filter((b) => b.sel).map((b) => b.id).join(',') === 'tab_a')
+    ? ok(`09_tabs 首帧只有一块面板且标签已亮：9 盒、state=${JSON.stringify(t.state)}`)
+    : bad(`09_tabs 首帧不对：${JSON.stringify([t.state, t.boxes.length, tids]).slice(0, 260)}`);
 }
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);

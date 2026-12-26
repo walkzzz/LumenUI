@@ -38,6 +38,9 @@
   function render() {
     const t0 = performance.now();
     const r = JSON.parse(window.lumen_render(ta.value));
+    // M2-G：render 现在把「这一帧的初态」一起回（源码里 `visible:false` 折成的 hidden）。
+    // 没有外部传入的 state 时就用它——否则首帧画的是「初始不可见」，一点击却把它们全放出来。
+    if (!state && r.state) state = r.state;
     // render 不带状态，所以这里按「当前 state」再过一次 dispatch（点屏外=只取几何），
     // 保证「重画」后选中态和隐藏态都没丢——否则一按运行界面就跳回默认形态。
     const d = state ? JSON.parse(window.lumen_dispatch(ta.value, state, -9, -9)) : null;
@@ -128,9 +131,9 @@
   function show(i) {
     idx = (i + corpus.length) % corpus.length;
     ta.value = corpus[idx].source;
-    // 演示用的初始状态由宿主给：库里不写死「哪个标签默认亮」。
-    // 09_tabs 如果不给初始状态，三个面板会同时出现（那是如实反映空状态，不是 bug）。
-    state = corpus[idx].name === '09_tabs' ? 'hidden=panel_b,panel_c;selected=tab_a' : '';
+    // M2-G：初态由库给（`visible:false` / `selected:true` 折成 state，render 一起回）。
+    // 这里原来写死了「09_tabs 的初始状态」——那正是 D24 的根源：宿主被迫懂屏的内容。
+    state = '';
     render();
   }
 

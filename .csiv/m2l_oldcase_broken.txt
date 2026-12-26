@@ -1,0 +1,24 @@
+# D39 现场：M2-K 的 S25b 在 M2-L 下语义失效
+
+M2-K 写的 S25b「滚动复制保住 on」用 `dispatch(nodes, "", px, py)` 触发一次滚动，然后断言 `agree.on === true`。
+
+这条在 M2-K 是对的：那时 `Box.on` 直接读声明 `checked`，而 `dispatch` 用 `parse_state("")` 得到空状态，`on_of` 仍从节点字段里读到 `true`，所以「滚动之后 on 还在」成立。
+
+M2-L 把口径改成「state 是唯一真相」后，空 state 就等于「一个都没勾」，`mark_checked` 会用空集合覆盖掉声明值，于是 `agree.on === false`，这条用例变红。
+
+## 判断
+
+这不是回归，是**口径变更的连带成本**：旧用例钉的是旧口径。正确处置不是把新实现改回去，而是让用例走真实链路——先 `encode_state(init_state(nodes))`（宿主第一次 render 拿到的 state），再把它递回 `dispatch`。
+
+```moonbit
+// M2-L 起 `state` 是唯一真相：空串等于「一个都没勾」。
+// 真实链路是 render 先回一份 `state`（里面折了声明），宿主再把它递回 dispatch。
+let first = encode_state(init_state(nodes))
+let d = dispatch(nodes, first, px, py)
+```
+
+## 教训
+
+口径变更时，**先找出所有依赖旧口径的旧用例并全部改到新链路上**，再谈「绿了」。否则「全绿」只是旧口径与新实现恰好一致的巧合；而这次它们不一致，反而证明了新口径真的接管了。
+
+已写进规格卡 §7 诚实边界与 E63 附近的条文。

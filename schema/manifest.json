@@ -1,10 +1,10 @@
 {
   "schemaVersion": "0.1",
   "components": 21,
-  "containers": 6,
+  "containers": 7,
   "fieldsTotal": 348,
   "anims": 25,
-  "sourceSha256": "3fdb08ca423ddcd5d0881808a5477f5a83917be25ca6dddbf58eecfca056bd9a",
-  "generatedSha256": "de736e99704c313d9ce39260ba9c3190e9d81b043d4a68c99d74342bb0ec05fb",
+  "sourceSha256": "b7c50b558e1afa48ff41455974156703157f3c39a60db1eb54721f25366bad97",
+  "generatedSha256": "ac05c9e088284775813e1e38a87d178ed695fb28af8b42d07833349843562461",
   "generator": "tools/gen_schema.py"
 }

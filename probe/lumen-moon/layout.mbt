@@ -460,32 +460,69 @@ fn elev_of(node : Node) -> Int {
 }
 
 ///|
-/// M2-Z：`Tabs.count`（1..32）。**没写 → `-1`**，只在 `Tabs` 上生效。
-/// 其余 kind 恒 `-1`——同 `mask` 只 Dialog 有、`elev` 只 Card 有的口径。
+/// M2-AA：`Tabs` 变成容器后，**段数 = 真实子节点数**；没有子时才回落到声明值。
 ///
-/// 为什么不给缺省 `1`：`tabs == 1` 是「只有一格」——一条指示条盖满整条。
-/// 那与「没声明槽位」（只有基线）是两张不同的画，缺省必须表达「没说」，不是「说了 1」。
-fn tabs_of(node : Node) -> Int {
+/// 这条替代了 M2-Z 的「`tabs` 只来自 `count`」。为什么顺序必须是「子数优先」：
+/// 有子实体的那天起，「段」是结构，不是数字——`count: 5` 配 3 个子时，
+/// 要么相信数字画出 5 格、要么相信结构画出 3 格，两个答案不能同时存在。
+/// 闸门用 `E3` 把这种自相矛盾在声明侧拒掉，所以合法的输入里两者必然相等；
+/// 这里的「子数优先」只负责一件事：**不写 `count` 也能有段数**。
+///
+/// 无子时保留 M2-Z 的全部语义（`count` 画 N 个空槽），1.28.0 的像素零回归。
+fn tabs_of(nodes : Array[Node], node : Node) -> Int {
   if node.kind != "Tabs" {
     return -1
+  }
+  let n = kids_of(nodes, node.id).length()
+  if n > 0 {
+    return n
   }
   int_field(node.fields, "count", -1)
 }
 
 ///|
-/// M2-Z：`Tabs.active`。解析后的最终值，绘制层直接当索引用：
-/// - 没有 `count` → `-1`（整条 Tabs 只有基线，与 1.27.0 像素一致）；
-/// - 有 `count`、没写 `active` → `0`（有槽位就总得有一格亮）；
+/// M2-AA：`Tabs.active`。解析后的最终值：
+/// - 没有段（无子且无 `count`）→ `-1`（整条只有基线，与 1.27.0 像素一致）；
+/// - 有段、没写 `active` → `0`（有段就总得有一段亮）；
 /// - 都写了 → 声明值。
 ///
-/// `active >= count` 在这里**不再校验**：闸门新增的 `E3` 已经在声明侧拒掉，
+/// `active >= 段数` 在这里**不再校验**：闸门 `E3` 已经在声明侧拒掉，
 /// 这里写一个钳位分支等于留一块永远不被执行的代码（同 `prog_of` 的口径）。
-fn tab_of(node : Node) -> Int {
-  let n = tabs_of(node)
+fn tab_of(nodes : Array[Node], node : Node) -> Int {
+  let n = tabs_of(nodes, node)
   if n < 0 {
     return -1
   }
   int_field(node.fields, "active", 0)
+}
+
+///|
+/// M2-AA：这个节点是不是「某条 `Tabs` 的第 `tab` 段」。
+///
+/// 段的选中**初值**必须由布局核给（E99）：`mark_selected` 只处理「state 里说了什么」，
+/// 而首帧 state 是空的——初值缺了，第一屏就是「一格都不亮」，且要等到点一下才自愈
+/// （与 D24「09_tabs 首帧三面板同时出现」同型：错的只有首帧，所有交互用例都绿）。
+///
+/// 判据口径：只有父是 `Tabs`、父有段、且我的索引 == 父的 `tab` 时才为真。
+/// 其余一切情况（顶层、非 Tabs 父、父无段、找不到父）恒 `false`。
+fn tab_sel_of(nodes : Array[Node], node : Node) -> Bool {
+  let mut pkind = ""
+  let mut ptab = -1
+  let mut idx = -1
+  for n in nodes {
+    if n.id == node.parent && node.parent.length() > 0 {
+      pkind = n.kind
+      ptab = tab_of(nodes, n)
+      let mut j = 0
+      for c in kids_of(nodes, n.id) {
+        if c.id == node.id {
+          idx = j
+        }
+        j = j + 1
+      }
+    }
+  }
+  pkind == "Tabs" && ptab >= 0 && idx == ptab
 }
 
 ///|
@@ -853,7 +890,12 @@ fn sizeof(
   let h = match dim(node.fields, "height", avail_h) {
     Some(v) => v
     None =>
-      if !is_container(node.kind) {
+      // M2-AA：`Tabs` 现在是容器，但它的高度**仍由自己定**（40）。
+      // 若走下面的容器分支，高度会变成「子高 + 2*pad」，而子高又是从 40 推出来的
+      // ——循环依赖。所以这里必须先截住：容器化不等于「高度交给子」。
+      if node.kind == "Tabs" {
+        40
+      } else if !is_container(node.kind) {
         leaf_h(node.kind, node.fields, avail_h)
       } else {
         let cs = kids_of(nodes, node.id)
@@ -976,15 +1018,17 @@ fn emit(
     frac: frac_of(node),
     mask: mask_of(node),
     elev: elev_of(node),
-    tabs: tabs_of(node),
-    tab: tab_of(node),
+    tabs: tabs_of(nodes, node),
+    tab: tab_of(nodes, node),
     src: str_field(node.fields, "src"),
     fit: fit_of(node),
     radius: radius_of(node),
     size: int_field(node.fields, "size", 16),
     wt: wt_of(node.fields),
     ink: ink_of(node.fields),
-    sel: false,
+    // M2-AA：段的选中**初值**由布局核给（E99）。其余组件恒 `false`。
+    // `mark_selected` 之后按 state 覆盖：state 里点到这一组就完全听 state，没点到就保留初值。
+    sel: tab_sel_of(nodes, node),
     vis: true,
     clip: "",
   })
@@ -1006,7 +1050,25 @@ fn emit(
     let cs = kids_of(nodes, node.id)
     let sp = spacing_of(node.fields)
     let al = str_field(node.fields, "align")
-    if node.kind == "Row" {
+    if node.kind == "Tabs" {
+      // M2-AA：段 = 真子节点，水平**边界式**等分（E97）。
+      // `L(i) = cx + (cw*i)/n` 是整数整除；累加式 `L(i+1) = R(i)` 只在 `cw % n ≠ 0` 时
+      // 少 1 像素（A173 钉的就是这个：inner=336、n=5 → 67,67,67,67,68，累加式停在 347）。
+      //
+      // 子高 = `ch - 4`：底部 4px 留给父盒的基线（2px）与指示条（2px）。
+      // 不留这 4px，指示条（最后画）就会被子的底色盖掉——绘制顺序的最后一步等于白做。
+      let n = cs.length()
+      if n > 0 {
+        let th = if ch - 4 > 0 { ch - 4 } else { 0 }
+        let mut i = 0
+        for c in cs {
+          let lx = cx + (cw * i) / n
+          let rx = cx + (cw * (i + 1)) / n
+          emit(nodes, c, lx, cy, rx - lx, th, depth + 1, out) |> ignore
+          i = i + 1
+        }
+      }
+    } else if node.kind == "Row" {
       // M2-U 主轴（水平）：整排按 align 的**水平**成分落位。
       // `cross_x` 就是「取水平成分」（Left→0 / Center→1 / Right→2），主轴只是换个轴问同一个函数。
       // 偏移基准是**内容区**（cx..cx+cw），不是整个盒子。
@@ -1569,6 +1631,23 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
         hit = true
       }
     }
+    // M2-AA：`sel` 现在有**初值**了（Tabs 的段），所以「state 里没提到这一组」时不能一律置 false，
+    // 否则首帧刚由布局核点亮的段会被这一趟擦掉。规则：
+    //   - state 里有**本盒同父**的任一 id → 这一组完全听 state（`hit`）；
+    //   - 否则保留初值（非 Tabs 子的初值恒 false，行为与 1.28.0 逐字节相同）。
+    // `hit == true` 时 `touched` 必然为 true（自己就在 selected 里），所以这条规则不会漏判。
+    let mut touched = false
+    if b.parent.length() > 0 && selected.length() > 0 {
+      for b2 in boxes {
+        if b2.parent == b.parent {
+          for s in selected {
+            if s == b2.id {
+              touched = true
+            }
+          }
+        }
+      }
+    }
     out.push({
       id: b.id,
       kind: b.kind,
@@ -1587,7 +1666,8 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       size: b.size,
       wt: b.wt,
       ink: b.ink,
-      sel: hit,
+      // M2-AA：见上方 `touched` 的说明——没点到这一组就保留布局核给的初值。
+      sel: if touched { hit } else { b.sel },
       vis: b.vis,
       clip: b.clip,
       ph: b.ph,

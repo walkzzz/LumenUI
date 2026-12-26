@@ -206,30 +206,12 @@
         // M2-Z：`Tabs.count` / `Tabs.active` 经盒字段 `tabs` / `tab` 到这里。
         // 1.27.0 这里只有「白底 + 底部 2px 灰线」，两个声明一次都没读过（第十二例）。
         //
-        // 等分用**边界式**（E97）：`L(i) = x + w*i/n`、`R(i) = x + w*(i+1)/n`。
-        // 不用累加（`L(i+1) = R(i)`）：每格的整数截断会逐格右偏，最后一格的右边界
-        // 到不了 `x + w`，指示条与分隔线一起往左挤，格数越多偏得越明显。
-        //
-        // 三条限制：`tabs < 1` 不进这个分支（像素与 1.27.0 一致）；格宽 < 4*S 不画分隔
-        // （1px 线挤在 2–3px 格里只会糊成一条灰带）；`tab` 不钳位——`E3` 已在声明侧拒掉越界。
+        // M2-AA：`Tabs` 成了容器，段是**真子盒**——这里只画「垫在段下面的那一层」：
+        // 白底 + 底部 2px 基线。竖线与指示条挪到 `overlayTabs`（全部盒之后），
+        // 因为它们在段**上面**：子盒有自己的底色，父先于子画，留在主循环里必被盖掉。
+        // 子高留了 4px（`ch - 4`），正好露出这 2px 基线 + 2px 指示条。
         ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h);
         ctx.fillStyle = MUTED; ctx.fillRect(x, y + h - 2 * S, w, 2 * S);
-        const n0 = b.tabs | 0;
-        if (n0 >= 1) {
-          for (let i = 1; i < n0; i++) {
-            const lx = x + Math.trunc((w * i) / n0);
-            const rx = x + Math.trunc((w * (i + 1)) / n0);
-            if (rx - lx >= 4 * S) {
-              ctx.fillStyle = MUTED;
-              ctx.fillRect(lx, y + 8 * S, S, h - 12 * S);
-            }
-          }
-          const t0 = b.tab | 0;
-          const ax = x + Math.trunc((w * t0) / n0);
-          const bx = x + Math.trunc((w * (t0 + 1)) / n0);
-          ctx.fillStyle = PRIMARY;
-          ctx.fillRect(ax, y + h - 2 * S, bx - ax, 2 * S);
-        }
         return;
       }
       case 'ProgressBar': {
@@ -260,7 +242,11 @@
   // M2-A 选中态：只加装饰，不动几何（几何唯一来源仍是布局核）。
   // 必须跟 drawKind 分开——各个 case 里都 return，写在同一个函数末尾会永远执行不到
   // （第一版就是这样：图案没变，截图里根本看不出选中）。
-  function drawSel(ctx, b) {
+  //
+  // M2-AA：`underTabs` 时**不画**底部 4px 条。Tabs 的段已经被父盒的指示条标出来了，
+  // 再叠一条 4px 粗条就是同一件事画两遍（而且两条会错位 2px：段底 vs 父底）。
+  // 描边留着——它和指示条是两种强度，不是重复。
+  function drawSel(ctx, b, underTabs) {
     if (!b.sel) return;
     const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S;
     ctx.save();
@@ -270,8 +256,17 @@
     ctx.roundRect(x + S, y + S, w - 2 * S, h - 2 * S, 8 * S);
     ctx.stroke();
     ctx.restore();
+    if (underTabs) return;
     ctx.fillStyle = SEL;
     ctx.fillRect(x + 8 * S, y + h - 4 * S, Math.max(0, w - 16 * S), 4 * S);
+  }
+
+  // M2-AA：父是 Tabs 时选中态只留描边（见 drawSel 的注释）。
+  // 用盒表索引查父——`CLIP_INDEX` 本来就是这个索引，不另建一张。
+  function underTabsOf(b) {
+    if (!b.parent || !CLIP_INDEX) return false;
+    const p = CLIP_INDEX.get(b.parent);
+    return !!(p && p.kind === 'Tabs');
   }
 
   function drawBox(ctx, b) {
@@ -282,7 +277,75 @@
       return drawClipped(ctx, b);
     }
     drawKind(ctx, b);
-    drawSel(ctx, b);
+    drawSel(ctx, b, underTabsOf(b));
+  }
+
+  // M2-AA：`Tabs` 的分隔线与指示条必须在**所有盒之后**画。
+  //
+  // 段是真子盒，子盒有自己的底色；主循环里父先于子，父画的竖线落在子盒区域里会被
+  // 子盒底色盖掉（M2-Z 那版没有真子盒，所以一直没暴露）。所以分两层：
+  // 底色/基线在主循环（子盒叠上去，底部 4px 空隙正好露出），竖线/指示条后置。
+  //
+  // 位置只认子盒（E87 单一真源）：布局核已把边界算好，这里不再按 `tabs` 等分一次
+  // ——两个后端各等分一遍，就是两份会漂移的真源。
+  // 无子时回落 1.28.0 旧语义（画 `count` 个空槽），M2-Z 那 8 格验收图零回归。
+  function overlayTabs(ctx, boxes) {
+    const kidsOf = new Map();
+    for (const b of boxes) {
+      if (b.parent) {
+        if (!kidsOf.has(b.parent)) kidsOf.set(b.parent, []);
+        kidsOf.get(b.parent).push(b);
+      }
+    }
+    for (const b of boxes) {
+      if (b.kind !== 'Tabs' || b.vis === false) continue;
+      const y = b.y * S, w = b.w * S, h = b.h * S;
+      // 被滚动祖先裁着的 Tabs 也要裁这一层，否则指示条会画到视口外去
+      // ——「有裁剪声明却不裁」正是本项目反复栽的那一类。
+      const r = b.clip ? clipRectOf(b) : null;
+      if (r) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(r[0], r[1], r[2], r[3]);
+        ctx.clip();
+      }
+      const kids = (kidsOf.get(b.id) || []).filter(k => k.vis !== false);
+      if (kids.length > 0) {
+        for (let i = 1; i < kids.length; i++) {
+          const k = kids[i];
+          if (k.w * S < 4 * S) continue;   // 1px 线挤在 2–3px 格里只会糊成一条灰带
+          ctx.fillStyle = MUTED;
+          ctx.fillRect(k.x * S, y + 8 * S, S, h - 12 * S);
+        }
+        const act = kids.filter(k => k.sel)[0];
+        if (act) {
+          ctx.fillStyle = PRIMARY;
+          ctx.fillRect(act.x * S, y + h - 2 * S, act.w * S, 2 * S);
+        }
+        if (r) ctx.restore();
+        continue;
+      }
+      const n0 = b.tabs | 0;
+      if (n0 < 1) {
+        if (r) ctx.restore();
+        continue;
+      }
+      const x = b.x * S;
+      for (let i = 1; i < n0; i++) {
+        const lx = x + Math.trunc((w * i) / n0);
+        const rx = x + Math.trunc((w * (i + 1)) / n0);
+        if (rx - lx >= 4 * S) {
+          ctx.fillStyle = MUTED;
+          ctx.fillRect(lx, y + 8 * S, S, h - 12 * S);
+        }
+      }
+      const t0 = b.tab | 0;
+      const ax = x + Math.trunc((w * t0) / n0);
+      const bx = x + Math.trunc((w * (t0 + 1)) / n0);
+      ctx.fillStyle = PRIMARY;
+      ctx.fillRect(ax, y + h - 2 * S, bx - ax, 2 * S);
+      if (r) ctx.restore();
+    }
   }
 
   // 裁剪要拿祖先的矩形，而 drawBox 只有一个盒——用 findClip 在盒表上查。
@@ -295,13 +358,13 @@
   }
   function drawClipped(ctx, b) {
     const r = clipRectOf(b);
-    if (!r) { drawKind(ctx, b); drawSel(ctx, b); return; }
+    if (!r) { drawKind(ctx, b); drawSel(ctx, b, underTabsOf(b)); return; }
     ctx.save();
     ctx.beginPath();
     ctx.rect(r[0], r[1], r[2], r[3]);
     ctx.clip();
     drawKind(ctx, b);
-    drawSel(ctx, b);
+    drawSel(ctx, b, underTabsOf(b));
     ctx.restore();
   }
 
@@ -329,6 +392,17 @@
     return { outer, inner };
   }
 
+  // M2-AA：宿主**只需要**这一个入口。`drawBox` 是「一个盒」，但一屏的绘制不是
+  // 「对每个盒调一次 drawBox」——Tabs 的竖线/指示条必须压在全部盒之上。
+  // 把这层顺序藏进 `paintAll`，宿主就没有「漏调 overlayTabs」这条路可走
+  // （本项目栽过十三次「闸门认、链路不认」，最典型的就是靠调用方自觉）。
+  function paintAll(ctx, boxes) {
+    CLIP_INDEX = new Map(boxes.map(b => [b.id, b]));
+    boxes.forEach(b => drawBox(ctx, b));
+    overlayTabs(ctx, boxes);
+    CLIP_INDEX = null;
+  }
+
   function figure(doc) {
     const boxes = doc.boxes;
     const W = Math.max(...boxes.map(b => b.x + b.w), 1);
@@ -341,7 +415,7 @@
     CLIP_INDEX = new Map(boxes.map(b => [b.id, b]));
     const split = maskSplit(boxes);
     if (!split) {
-      boxes.forEach(b => drawBox(ctx, b));
+      paintAll(ctx, boxes);
     } else {
       split.outer.forEach(b => drawBox(ctx, b));
       // 同屏多个遮罩只铺一次、不叠 alpha（规格卡 §3.4）：两次 blend 会得到 0.70，
@@ -349,6 +423,10 @@
       ctx.fillStyle = MASK_FILL;
       ctx.fillRect(0, 0, cv.width, cv.height);
       split.inner.forEach(b => drawBox(ctx, b));
+      // 指示条一律最后画，**含遮罩之上的那一层**：同一张图只有一条规则才证明得了。
+      // 已知代价：对话框里的 Tabs 指示条不会被遮罩的 alpha 蒙灰（1px 级、无样本）。
+      // 这一条写进了规格卡 §7「本轮不做」——不为没有样本的分支造第二种画法。
+      overlayTabs(ctx, boxes);
     }
     CLIP_INDEX = null;
     const vis = boxes.filter(b => b.vis === false).length;
@@ -387,6 +465,7 @@
         ctx.clearRect(0, 0, cv.width, cv.height);
         CLIP_INDEX = new Map(d.boxes.map(b => [b.id, b]));
         d.boxes.forEach(b => drawBox(ctx, b));
+        overlayTabs(ctx, d.boxes);
       });
       CLIP_INDEX = null;
     };
@@ -401,7 +480,9 @@
 
   // M2-W：`maskSplit` 也导出——它是唯一「不靠像素也判得了」的纯函数，
   // check_api 的 31i 直接拿它喂盒表验分组（源码审计只能看到语法，看不到语义）。
-  window.LumenCanvas = { mount, drawBox, bench, maskSplit };
+  // M2-AA：`paintAll` 是宿主唯一需要的入口（内部含 Tabs 的后置层）；
+  // `overlayTabs` 单独导出只为门禁能只喂一个盒、只看那几笔。
+  window.LumenCanvas = { mount, drawBox, paintAll, overlayTabs, bench, maskSplit };
 })();
 
 

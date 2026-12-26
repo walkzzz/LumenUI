@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-AA Tabs 段 = 真子节点 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1240px; }
+  #grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-AA · <code>Tabs</code> 从叶子变容器：段 = 真子节点</h1>
+<p class="sub">八格。①②③ 是同一件事的三个切面：<b>段是真盒</b>（各自有 <code>label</code>、各自的 <code>sel</code>），
+段位由布局核按<b>边界式</b>等分（<code>L(i)=x+trunc(w*i/n)</code>，除不尽时余数落在最后一格）。
+④ 是交互：点第二段之后指示条与面板一起换（<code>dispatch</code> 回包里的盒表直接重画）。
+⑤ 是<b>反向对照</b>：无子 <code>Tabs { count: 3 }</code> 仍是 1.28.0 的「三个空槽」——两条路径并存，旧像素零回归。
+⑥ 是真语料 <code>09_tabs</code>（M2-AA 里从 Row+3 Ghost Button 改写而来）。
+⑦⑧ 是抽稀在<b>段</b>这条路径上的对照：96 宽 8 段每段 12px（≥ 4px 阈值，照画 7 条线）、32 段每段 3px（低于阈值，分隔线 0 条）。
+⑧ 里那一片密集竖线<b>不是分隔线</b>——是 3px 宽的段盒自身的 Ghost 描边糊在一起；段窄到这个程度缺少降级策略，
+这是本段明确留下的视觉欠账（D80），不在这里假装解决。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  // 段 = Button{ variant: Ghost } + on_tap: select: —— 与真语料 09_tabs 同一写法。
+  // `inner` 是内容宽：Column 两侧 padding 20，外面要加回 40。
+  const segScreen = (label, segs, extra, inner) => {
+    const w = (inner || 300) + 40;
+    const out = [
+      'Column { id: "root", padding: 20, spacing: 6, width: ' + w + ' }',
+      'Text { id: "t", parent_id: "root", text: "' + label + '", size: 12, color: Named("on_surface_variant") }',
+      'Tabs { id: "bar", parent_id: "root"' + (extra || '') + ' }',
+    ];
+    segs.forEach((s, i) => out.push(
+      'Button { id: "s' + i + '", parent_id: "bar", label: "' + s + '", variant: Ghost, on_tap: "select:s' + i + '" }'));
+    return out.join('\n');
+  };
+
+  const three = ['全部', '已支付', '已取消'];
+  const five = ['全部', '待付款', '待发货', '已收货', '已取消'];
+
+  const corpus = JSON.parse(window.lumen_corpus());
+  const tabs09 = corpus.find((c) => c.name === '09_tabs').source;
+
+  const cases = [
+    ['① 3 段（段 = 真盒，各有 label）', segScreen('3 段 · active 缺省 → 第一段亮', three)],
+    ['② 5 段（336/5 = 67,67,67,67,68）', segScreen('5 段 · 除不尽，余数落最后一格', five)],
+    ['③ 5 段 · active: 2', segScreen('active: 2 → 第三段亮', five, ', active: 2')],
+    ['④-a 2 段 · 点前', segScreen('点前：第一段亮', ['未完成', '已完成'])],
+    ['④-b 2 段 · 点第二段后', null], // 占位，下面用 dispatch 填
+    ['⑤ 反向对照：无子 count: 3（1.28.0 旧语义）',
+      [
+        'Column { id: "root", padding: 20, spacing: 6, width: 340 }',
+        'Text { id: "t", parent_id: "root", text: "无子 · count: 3 → 三个空槽（旧路径不变）", size: 12, color: Named("on_surface_variant") }',
+        'Tabs { id: "bar", parent_id: "root", count: 3, active: 1 }',
+      ].join('\n')],
+    ['⑥ 真语料 09_tabs（11 屏之一）', tabs09],
+    ['⑦ 96 宽 8 段（每段 12px ≥ 4px 阈值，照画 7 条）',
+      segScreen('96 宽 8 段（空段，只演示分隔线抽稀）', ['', '', '', '', '', '', '', ''], ', active: 3', 96)],
+    ['⑧ 96 宽 32 段（分隔线抽稀 0 条；3px 段自身描边糊成一片 → D80）',
+      segScreen('96 宽 32 段（空段）',
+        ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+         '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''], ', active: 7', 96)],
+  ];
+
+  // ④-b：真的点一下第二段（用 dispatch 回包里的盒表，演示「一次点击换整屏」）
+  const d0 = JSON.parse(window.lumen_render(cases[3][1]));
+  const s1 = d0.boxes.find((b) => b.id === 's1');
+  const clicked = JSON.parse(window.lumen_dispatch(cases[3][1], '{}',
+    Math.floor(s1.x + s1.w / 2), Math.floor(s1.y + s1.h / 2)));
+  cases[4][1] = cases[3][1];
+
+  const screens = [];
+  const rows = [];
+  let boxes = 0, rejected = 0;
+  for (const [name, src] of cases) {
+    const d = (name.indexOf('④-b') === 0) ? clicked : JSON.parse(window.lumen_render(src));
+    boxes += d.boxes.length;
+    rejected += (d.rejected || 0);   // dispatch 回包里没有 rejected 字段（不是渲染回包）
+    screens.push({ screen: name, boxes: d.boxes });
+    const segs = d.boxes.filter((b) => b.parent === 'bar');
+    const bar = d.boxes.find((b) => b.id === 'bar');
+    rows.push(name + ' → 父 ' + (bar ? 'tabs=' + bar.tabs + ' tab=' + bar.tab + ' ' + bar.w + '×' + bar.h : '-')
+      + ' · 段 ' + (segs.length ? segs.map((b) => b.id + '@' + b.x + ',' + b.y + ' ' + b.w + '×' + b.h
+        + (b.sel ? '★' : '')).join(' ') : '（无）'));
+  }
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  // E99：`active` 是初值 —— 不写 `selected` 也有且只有一个段亮
+  const selOf = (src) => JSON.parse(window.lumen_render(src)).boxes
+    .filter((b) => b.parent === 'bar' && b.sel).map((b) => b.id).join(',');
+  const e99a = selOf(segScreen('x', three));
+  const e99b = selOf(segScreen('x', three, ', active: 2'));
+
+  // E3：有子时 count 必须等于子数；active 上界由子数给
+  const rej = (src) => JSON.parse(window.lumen_check(src)).diags.map((d) => d.code).join(',');
+  const bad1 = rej(segScreen('x', three, ', count: 5'));
+  const good1 = rej(segScreen('x', three, ', count: 3'));
+  const bad2 = rej(segScreen('x', three, ', active: 3'));
+  const none = rej(segScreen('x', three));
+
+  // 边界式（E97）：5 段时 x 序列必须逐项等于 12+trunc(336*i/5)（不是累加）
+  const b5 = JSON.parse(window.lumen_render(cases[1][1])).boxes.filter((b) => b.parent === 'bar');
+  const edge = b5.map((b) => b.x + '+' + b.w).join(' ');
+
+  const lines = [];
+  lines.push('屏数 ' + screens.length + ' · 盒合计 ' + boxes + ' · 拒绝 ' + rejected
+    + ' · API ' + window.lumen_version());
+  lines.push('E99（初值）：不写 active → 亮 ' + (e99a || '（无）') + '；active: 2 → 亮 ' + (e99b || '（无）')
+    + '（语料里一个 selected 都没写）');
+  lines.push('E3（有子）：count:5 配 3 段 → [' + bad1 + ']；count:3 → [' + good1
+    + ']；active:3 越界 → [' + bad2 + ']；三样都不写 → [' + none + ']（空 = 通过）');
+  lines.push('E97（边界式）：5 段的 (x,w) = ' + edge + '（累加式会停在 347）');
+  lines.push('E98（段是节点）：段各有 id/label/sel，父盒一个字段都没新增（Box 仍 31 字段）。');
+  lines.push('');
+  lines.push(...rows);
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

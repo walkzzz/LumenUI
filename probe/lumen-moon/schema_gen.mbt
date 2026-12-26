@@ -10,7 +10,7 @@ pub fn gen_components() -> Array[String] {
 
 ///|
 pub fn gen_containers() -> Array[String] {
-  ["Column", "Row", "Stack", "ScrollView", "Dialog", "Card"]
+  ["Column", "Row", "Stack", "ScrollView", "Dialog", "Card", "Tabs"]
 }
 
 ///|
@@ -167,7 +167,7 @@ pub fn gen_fields(ty : String) -> Array[FSpec]? {
     }
     "Tabs" => {
       let out = common.copy()
-      out.push({ name: "active", k: KInt, lo: 0, hi: 32, opts: [] })
+      out.push({ name: "active", k: KInt, lo: 0, hi: 31, opts: [] })
       out.push({ name: "count", k: KInt, lo: 1, hi: 32, opts: [] })
       out.push({ name: "on_change", k: KBind, lo: 0, hi: 0, opts: [] })
       Some(out)

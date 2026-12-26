@@ -66,17 +66,31 @@ test "A158 count=1 下界" {
 }
 
 ///|
-/// A159：闸门 `E3` 第一条——写了 `active` 却没有 `count`。
-test "A159 active 无 count → E3" {
-  let r = check_file(["Column { id: \"root\" }", "Tabs { id: \"bar\", parent_id: \"root\", active: 2 }"])
-  assert_eq(r.rejected, 1)
-  let mut hit = false
+/// A159：闸门 `E3` 第一条——**1.29.0 起撤销**（缺陷 D77）。
+///
+/// M2-Z 时这条是「写了 `active` 却没有 `count` → `E3`」。它错在拿**跨行事实**做
+/// **单行判定**：单独一行 `Tabs { active: 0 }` 到底有没有段、有没有槽位，逐行阶段不知道。
+/// 项目的 P8 铁律是「合法程序的每一行都必须能单行通过」——真实语料一写
+/// `Tabs { active: 0 }`（段由子给出、不必写 `count`），这条就把合法程序拒掉了一行
+/// （M2-AA 起点实测：逐行闸门 101/102）。规则本身是缺陷，不是语料的问题。
+///
+/// 现在 `active` 只跟**有效槽位数**比：有子 = 子数、无子 = `count`；
+/// 两者都没有时 `active` 是无意义声明，不拒，盒表老实给 `-1`（没有槽位可指）。
+test "A159 active 无 count 不拒（1.29.0 撤销，D77）" {
+  let lines = ["Column { id: \"root\" }", "Tabs { id: \"bar\", parent_id: \"root\", active: 2 }"]
+  let r = check_file(lines)
+  assert_eq(r.rejected, 0)
+  let mut has_e3 = false
   for d in r.diags {
-    if d.code == "E3" && d.msg.contains("count") {
-      hit = true
+    if d.code == "E3" {
+      has_e3 = true
     }
   }
-  assert_true(hit)
+  assert_false(has_e3)
+  // 不拒 ≠ 装作有槽位：两个字段仍是哨兵，绘制层据此只画底色与基线
+  let b = find_box(layout_screen(r.nodes), "bar")
+  assert_eq(b.tabs, -1)
+  assert_eq(b.tab, -1)
 }
 
 ///|

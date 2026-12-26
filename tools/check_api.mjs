@@ -575,14 +575,16 @@ for (const c of corpus) {
     ? ok('render 的 state 递回 dispatch：面板换到 panel_b，且没有「全显」中间态')
     : bad(`初态与运行态不同源：${JSON.stringify([out.state, ids1]).slice(0, 240)}`);
 
-  // 15d 真语料的 09_tabs 首帧：只有一块面板、且声明的标签已点亮（这条盯的是 D24）
+  // 15d 真语料的 09_tabs 首帧：只有一块面板、且 `active: 0` 那段已点亮（这条盯的是 D24）
+  // M2-AA：语料里的 `selected: true` 删了——段的选中改由 `Tabs.active` 派生（E99 单一真源，
+  // 同一件事不再有两处声明）。所以 state 里**没有** `selected=`，但盒表里 tab_a 仍是 sel。
   const tabs = corpus.find((c) => c.name === '09_tabs');
   const t = JSON.parse(lumen_render(tabs.source));
   const tids = t.boxes.map((b) => b.id);
-  (t.state === 'hidden=panel_b,panel_c;selected=tab_a' && tids.includes('panel_a') &&
+  (t.state === 'hidden=panel_b,panel_c' && tids.includes('panel_a') &&
    !tids.includes('panel_b') && !tids.includes('panel_c') && t.boxes.length === 9 &&
    t.boxes.filter((b) => b.sel).map((b) => b.id).join(',') === 'tab_a')
-    ? ok(`09_tabs 首帧只有一块面板且标签已亮：9 盒、state=${JSON.stringify(t.state)}`)
+    ? ok(`09_tabs 首帧只有一块面板、active 段已亮且不靠 state：9 盒、state=${JSON.stringify(t.state)}`)
     : bad(`09_tabs 首帧不对：${JSON.stringify([t.state, t.boxes.length, tids]).slice(0, 260)}`);
 }
 // 16) M2-H tone：`variant` 从「有 11 处人在写、没有一行搬到绘制层」变成可绘制属性（修 D26）
@@ -3013,11 +3015,15 @@ const zCtx = () => {
   });
   return { ctx, got };
 };
-const zDraw = (b) => {
+// M2-AA：Tabs 的竖线与指示条挪到了 `overlayTabs`（必须在全部盒之后画），
+// 所以「画一个 Tabs」变成两步：`drawBox` 画底色/基线，`overlayTabs` 压竖线/指示条。
+// 判据本身一条没改——改的是取证方式（不然门禁看不见那几笔，就会误判成「没画」）。
+const zDraw = (b, boxes) => {
   const fakeWin = {};
   new Function('window', readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8'))(fakeWin);
   const { ctx, got } = zCtx();
   fakeWin.LumenCanvas.drawBox(ctx, b);
+  fakeWin.LumenCanvas.overlayTabs(ctx, boxes || [b]);
   return got;
 };
 const zClusters = (xs) => {
@@ -3091,14 +3097,28 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
           : bad('34f 缺省 active 与显式 0 的盒不同');
 }
 
-// 34g E96 闸门：跨字段约束真的拒了——`count: 2, active: 5` 与「active 无 count」都要出 E3
+// 34g E96 闸门：跨字段约束真的拒了。
+//
+// M2-AA 改了两条（缺陷 D77 + 结构层合并）：
+//   1. 「有 active 无 count」不再拒——那是拿**跨行**事实做**单行**判定，真实语料
+//      `Tabs { active: 0 }`（段由子给出、不写 count）会被误伤，违反 P8；
+//   2. 「count ≠ 子数」与「active ≥ 子数」是新规则，在**结构层**判（单行判不出来），
+//      所以剃刀点的取证也换了：拿整屏喂 `lumen_check`，不是单行。
 {
-  const a = zDiag(', count: 2, active: 5');
-  const b = zDiag(', active: 2');
-  const c = zDiag(', count: 2, active: 1');
-  a.includes('E3') && b.includes('E3') && !c.includes('E3')
-    ? ok('34g E3 跨字段（越界拒、无 count 拒、合法不拒）')
-    : bad(`34g E3 判定不对：越界=${JSON.stringify(a)} 无count=${JSON.stringify(b)} 合法=${JSON.stringify(c)}`);
+  const a = zDiag(', count: 2, active: 5');           // 单行可判：2 槽第 5 个
+  const b = zDiag(', active: 2');                     // 单行不可判：不拒（D77）
+  const c = zDiag(', count: 2, active: 1');           // 合法
+  const kids3 = 'Column { id: "root" }\nTabs { id: "bar", parent_id: "root", active: 0 }\n' +
+    'Button { id: "s1", parent_id: "bar", label: "A" }\nButton { id: "s2", parent_id: "bar", label: "B" }\n' +
+    'Button { id: "s3", parent_id: "bar", label: "C" }';
+  const dCount = JSON.parse(lumen_check(kids3.replace('active: 0 }', 'count: 2, active: 0 }'))).diags.map((x) => x.code);
+  const dAct = JSON.parse(lumen_check(kids3.replace('active: 0 }', 'active: 3 }'))).diags.map((x) => x.code);
+  const dOk = JSON.parse(lumen_check(kids3)).diags.map((x) => x.code);
+  a.includes('E3') && !b.includes('E3') && !c.includes('E3') &&
+    dCount.includes('E3') && dAct.includes('E3') && !dOk.includes('E3')
+    ? ok('34g E3 五态（单行越界拒 / 单行无 count 不拒- D77 / 单行合法 / count≠子数拒 / active≥子数拒）')
+    : bad(`34g E3 判定不对：越界=${JSON.stringify(a)} 无count=${JSON.stringify(b)} 合法=${JSON.stringify(c)} ` +
+          `count≠子数=${JSON.stringify(dCount)} active≥子数=${JSON.stringify(dAct)} 有子合法=${JSON.stringify(dOk)}`);
 }
 
 // 34h 抽稀：窄屏 count:32（格宽 6px < 4*S）一条分隔都不画；count:16（12px）画 15 条
@@ -3152,6 +3172,149 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   bads.length === 0
     ? ok('34k 分隔线位置 == x+trunc(w*i/n)（3/6/7/12 逐条对准，累加式会逐格右偏）')
     : bad(`34k 分隔线位置偏移：${bads.slice(0, 4).join(',')}`);
+}
+
+// ===== 35) M2-AA：`Tabs` 段 = 真子节点（API 1.29.0）=====
+//
+// 34 段判的是「无子 Tabs」的槽位绘制（`count` 等分出来的空槽），1.29.0 原样保留。
+// 这一段判**有子** Tabs：段是真盒、`active` 是初值、`count` 与子数必须一致。
+// 两条路径同时存在，所以两组判据并存、互不替代。
+//
+// 判据一律走**公开调用面**（render/check/dispatch）：这一段的改动全在布局核与闸门，
+// 用源码审计只能看到「有没有写」，看不到「写出来的盒对不对」。
+{
+  // 段带 `on_tap: select:`（真语料 09_tabs 就是这么写的）：不带动作的盒不可点，
+  // `dispatch` 不会改 state，35e 就会「点了一个不可点的段」而误判成规则失效。
+  const seg = (n, extra) => {
+    let s = 'Column { id: "root", padding: 12, width: 360 }\nTabs { id: "bar", parent_id: "root"' + (extra || '') + ' }\n';
+    for (let i = 0; i < n; i++) s += `Button { id: "s${i}", parent_id: "bar", label: "T${i}", on_tap: "select:s${i}" }\n`;
+    return s;
+  };
+  const R = (s) => JSON.parse(lumen_render(s));
+  const kBoxes = (o) => o.boxes.filter((b) => b.parent === 'bar');
+
+  // 35a 起点缺陷的正面：1.28.0 时这 2 个子盒**根本不存在**（check 收、盒表不收）。
+  const o3 = R(seg(3, ', active: 0'));
+  const k3 = kBoxes(o3);
+  (o3.rejected === 0 && k3.length === 3 && k3.map((b) => b.id).join(',') === 's0,s1,s2')
+    ? ok(`35a Tabs 挂 3 子：盒表有 3 段（1.28.0 是 0 段）——${k3.map((b) => b.id)}`)
+    : bad(`35a 段没进盒表：rej=${o3.rejected} 段=${JSON.stringify(k3.map((b) => b.id))}`);
+
+  // 35b 等分是**边界式**，且除不尽时余数落在最后一格（336/5 → 67,67,67,67,68）
+  const k5 = kBoxes(R(seg(5)));
+  const w5 = k5.map((b) => b.w).join(',');
+  const x5 = k5.map((b) => b.x).join(',');
+  (w5 === '67,67,67,67,68' && x5 === '12,79,146,213,280')
+    ? ok(`35b 336/5 边界式等分（宽 ${w5}；x ${x5}）`)
+    : bad(`35b 等分不对：宽 ${w5} x ${x5}（累加式会停在 347）`);
+
+  // 35c 段高 = 父高 - 4，父高恒 40（容器化不等于「高度交给子」）
+  const bar3 = o3.boxes.find((b) => b.id === 'bar');
+  (bar3.h === 40 && k3.every((b) => b.h === 36 && b.y === bar3.y))
+    ? ok('35c 父高恒 40、段高 36（底部 4px 让给基线+指示条）')
+    : bad(`35c 高度不对：父 ${bar3.h} 段 ${k3.map((b) => b.h)}`);
+
+  // 35d `active` 是**初值**：不写 `selected` 也有 sel，且只亮一个
+  const selOf = (o) => kBoxes(o).filter((b) => b.sel).map((b) => b.id).join(',');
+  (selOf(o3) === 's0' && selOf(R(seg(3, ', active: 2'))) === 's2' && selOf(R(seg(3))) === 's0')
+    ? ok('35d active 派生 sel（0→s0、2→s2、缺省→s0），语料不写 selected')
+    : bad(`35d active 没派生成 sel：${selOf(o3)} / ${selOf(R(seg(3, ', active: 2')))} / ${selOf(R(seg(3)))}`);
+
+  // 35e 同父被 state 触碰后**完全听 state**（touched 规则）；
+  //     别的组被触碰不影响这一组（否则「点了别处的按钮，标签自己跳了」）
+  const o3b = o3.boxes.find((b) => b.id === 's1');
+  const d1 = JSON.parse(lumen_dispatch(seg(3, ', active: 0'), '{}', o3b.x + 4, o3b.y + 4));
+  const d2 = JSON.parse(lumen_dispatch(seg(3, ', active: 0') + 'Button { id: "ext", parent_id: "root", label: "X" }\n',
+    '{}', 20, 200));
+  const selD1 = d1.boxes.filter((b) => b.parent === 'bar' && b.sel).map((b) => b.id).join(',');
+  const selD2 = d2.boxes.filter((b) => b.parent === 'bar' && b.sel).map((b) => b.id).join(',');
+  (selD1 === 's1' && selD2 === 's0')
+    ? ok(`35e 点到本组 → 听 state（${selD1}）；点到别处 → 保留初值（${selD2}）`)
+    : bad(`35e touched 规则不对：本组=${selD1} 别处=${selD2}`);
+
+  // 35f `count` 与子数的一致性：写了不等 → E3；相等 → 过；不写 → 过
+  const dg = (s) => JSON.parse(lumen_check(s)).diags.map((d) => d.code);
+  const cBad = dg(seg(3, ', count: 5'));
+  const cEq = dg(seg(3, ', count: 3'));
+  const cNone = dg(seg(3));
+  (cBad.includes('E3') && !cEq.includes('E3') && !cNone.includes('E3'))
+    ? ok('35f count≠子数 → E3；相等/不写 → 过（有子时 count 可选）')
+    : bad(`35f count 一致性不对：5=${JSON.stringify(cBad)} 3=${JSON.stringify(cEq)} none=${JSON.stringify(cNone)}`);
+
+  // 35g `active` ≥ 子数 → E3（有子时的上界由子数给，不是 count）
+  const aBad = dg(seg(3, ', active: 3'));
+  const aOk = dg(seg(3, ', active: 2'));
+  (aBad.includes('E3') && !aOk.includes('E3'))
+    ? ok('35g active ≥ 子数 → E3（上界由子数给）')
+    : bad(`35g active 上界不对：3=${JSON.stringify(aBad)} 2=${JSON.stringify(aOk)}`);
+
+  // 35h 无子 Tabs 仍是 1.28.0 语义（`count` 画空槽）——零回归的那一半
+  const oNone = R('Column { id: "root", padding: 12, width: 360 }\nTabs { id: "bar", parent_id: "root", count: 4, active: 1 }\n');
+  const nb = oNone.boxes.find((b) => b.id === 'bar');
+  (oNone.boxes.length === 2 && nb.tabs === 4 && nb.tab === 1 && kBoxes(oNone).length === 0)
+    ? ok('35h 无子 Tabs 保留旧语义（tabs=4/tab=1、无段盒）')
+    : bad(`35h 无子语义变了：盒=${oNone.boxes.length} tabs=${nb.tabs} tab=${nb.tab}`);
+
+  // 35i `Box` 字段数仍是 31：E86 的硬账——段是节点，节点自有 `label`/`sel`，
+  //     所以「让 Tabs 有段」这条需求**没有**换来一个新字段
+  const keys = Object.keys(bar3);
+  (keys.length === 31)
+    ? ok('35i Tabs 容器化不吃新字段（Box 仍 31 字段，E86）')
+    : bad(`35i 字段数变了：${keys.length} → ${keys.join(',')}`);
+
+  // 35j 段的位置只认子盒：`Box.tabs` 是段数（子数优先），`Box.tab` 是 active 解析值
+  (bar3.tabs === 3 && bar3.tab === 0)
+    ? ok('35j tabs=子数、tab=active（子数优先，无子回落 count）')
+    : bad(`35j tabs/tab 不对：${bar3.tabs}/${bar3.tab}`);
+
+  // 35k/35l：**canvas 侧**的后置层（`overlayTabs`）也要判。
+  //
+  // 为什么补这两条：变异检验里 MUT-10（指示条永远画第一段）与 MUT-11（指示条铺满父盒）
+  // 都 MISS 了——因为 `check_paint.py` 只跑 Pillow，canvas 侧一条像素判据都没有。
+  // 真去截浏览器再数像素太重；这里用同一个假 ctx（34b 的范式）直接记账**有子**路径的
+  // 那几笔，成本是零，且抓的正是「结论错误」而不是「写法不同」。
+  {
+    const mkBox = (id, parent, x, w, sel, kind) => ({
+      id, parent, kind: kind || 'Button', x, y: 12, w, h: 36, depth: 2,
+      vis: true, clip: '', sel: !!sel, tabs: -1, tab: -1, label: id, radius: -1,
+      size: 16, wt: 0, ink: '', tone: 'ghost', ph: false, mask: false, elev: -1,
+    });
+    const bar = Object.assign(mkBox('bar', 'root', 12, 336, false, 'Tabs'), { h: 40, tabs: 3, tab: 1 });
+    const kids = [mkBox('k0', 'bar', 12, 112, false), mkBox('k1', 'bar', 124, 112, true), mkBox('k2', 'bar', 236, 112, false)];
+    const rs = zDraw(bar, [bar].concat(kids));
+    const prim = rs.filter((r) => r.fill === Z_PRIMARY);
+    // 指示条：只一笔（35k），且落在 sel 那一段上（x=124*2、宽 112*2）
+    const kOk = prim.length === 1 && prim[0].x === 248 && prim[0].w === 224 && prim[0].y === (12 + 40 - 2) * 2;
+    kOk
+      ? ok(`35k canvas 指示条压在 sel 段上（x=${prim[0].x} w=${prim[0].w}，只一笔）`)
+      : bad(`35k canvas 指示条不对：${JSON.stringify(prim.slice(0, 2))}`);
+
+    const vert = rs.filter((r) => r.fill === Z_MUTED && r.w <= 2 && r.h < 40 * 2).map((r) => r.x).sort((a, b2) => a - b2);
+    const uniq = [];
+    for (const x of vert) if (!uniq.length || x - uniq[uniq.length - 1] > 1) uniq.push(x);
+    (uniq.length === 2 && uniq[0] === 248 && uniq[1] === 472)
+      ? ok(`35l canvas 分隔线贴段边界（${uniq}）`)
+      : bad(`35l canvas 分隔线不对：${JSON.stringify(uniq)}（应为 [248,472]）`);
+
+    // 35m 有子路径的**抽稀**：段宽 < 4*S 时不画竖线。
+    // 这条单开，因为「段宽」是子盒给的、和无子路径的「count 等分宽」是两个来源：
+    // 只判一条，另一条的阈值被删掉了也没人知道（MUT-12 同型）。
+    const narrow = (n, w) => {
+      const bar2 = Object.assign(mkBox('bar', 'root', 12, w, false, 'Tabs'), { h: 40, tabs: n, tab: 0 });
+      const ks = [];
+      for (let i = 0; i < n; i++) ks.push(mkBox('n' + i, 'bar', 12 + Math.trunc((w * i) / n), Math.trunc((w * (i + 1)) / n) - Math.trunc((w * i) / n), i === 0));
+      const rs2 = zDraw(bar2, [bar2].concat(ks));
+      const v2 = rs2.filter((r) => r.fill === Z_MUTED && r.w <= 2 && r.h < 40 * 2).map((r) => r.x).sort((a, b3) => a - b3);
+      const u2 = [];
+      for (const x of v2) if (!u2.length || x - u2[u2.length - 1] > 1) u2.push(x);
+      return u2.length;
+    };
+    const n8 = narrow(8, 96);    // 每段 12px → 7 条
+    const n32 = narrow(32, 96);  // 每段 3px  → 0 条
+    (n8 === 7 && n32 === 0)
+      ? ok(`35m canvas 段宽抽稀（96 宽：8 段 ${n8} 条、32 段 ${n32} 条）`)
+      : bad(`35m canvas 段宽抽稀不对：8 段=${n8}、32 段=${n32}`);
+  }
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

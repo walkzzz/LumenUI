@@ -1,0 +1,67 @@
+{
+ "MUT-1": {
+  "status": "CAUGHT",
+  "desc": "tabs_of 不认子（回到只看 count）：段数没了，指示条按 count 等分",
+  "detail": "test:红(───╯) ; api:红(RESULT FAIL errors=6)"
+ },
+ "MUT-2": {
+  "status": "CAUGHT",
+  "desc": "tab_sel_of 恒 false（首帧一格都不亮，交互用例全绿——D24 同型）",
+  "detail": "test:红(───╯) ; api:红(RESULT FAIL errors=5)"
+ },
+ "MUT-3": {
+  "status": "CAUGHT",
+  "desc": "tab_sel_of 不判索引（同组全亮）",
+  "detail": "test:红(───╯) ; api:红(RESULT FAIL errors=5)"
+ },
+ "MUT-4": {
+  "status": "CAUGHT",
+  "desc": "段高占满父高（指示条被段底色盖掉——绘制顺序陷阱）",
+  "detail": "paint:红(TOTAL 76 项，红 3；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249))"
+ },
+ "MUT-5": {
+  "status": "CAUGHT",
+  "desc": "等分改累加式（E97 反例：除不尽时最后一格到不了右边界）",
+  "detail": "test:红(───╯) ; api:红(RESULT FAIL errors=1)"
+ },
+ "MUT-6": {
+  "status": "CAUGHT",
+  "desc": "sizeof 去掉 Tabs→40 特例（高度交给子，子高又从 40 推——循环依赖）",
+  "detail": "test:红(───╯)"
+ },
+ "MUT-7": {
+  "status": "CAUGHT",
+  "desc": "E3 不判 count ≠ 子数（自相矛盾的段数被静默接受）",
+  "detail": "api:红(RESULT FAIL errors=2)"
+ },
+ "MUT-8": {
+  "status": "CAUGHT",
+  "desc": "E3 不判 active ≥ 子数（活动段可能指向不存在的段）",
+  "detail": "api:红(RESULT FAIL errors=2)"
+ },
+ "MUT-9": {
+  "status": "CAUGHT",
+  "desc": "mark_selected 硬覆盖初值（点别处就把标签擦掉）",
+  "detail": "test:绿(───╯) ; api:红(RESULT FAIL errors=5)"
+ },
+ "MUT-10": {
+  "status": "CAUGHT",
+  "desc": "canvas 指示条永远画第一段（不跟 active）",
+  "detail": "api:红(RESULT FAIL errors=1) ; paint:绿(TOTAL 76 项，红 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249))"
+ },
+ "MUT-11": {
+  "status": "CAUGHT",
+  "desc": "canvas 指示条铺满父盒（不认段宽）",
+  "detail": "api:红(RESULT FAIL errors=1) ; paint:绿(TOTAL 76 项，红 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249))"
+ },
+ "MUT-12": {
+  "status": "CAUGHT",
+  "desc": "Pillow 只画第一条分隔线",
+  "detail": "paint:红(TOTAL 76 项，红 1；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249))"
+ },
+ "MUT-13": {
+  "status": "CAUGHT",
+  "desc": "Pillow 指示条永远画第一段",
+  "detail": "paint:红(TOTAL 76 项，红 1；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249))"
+ }
+}

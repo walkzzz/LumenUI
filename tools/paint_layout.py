@@ -293,21 +293,11 @@ def draw_box(d, b):
         # M2-Z：`Tabs.count` / `Tabs.active` 经盒字段 `tabs` / `tab` 到这里。
         # 1.27.0 这里只有「白底 + 底部 2px 灰线」，两个声明一次都没读过（第十二例）。
         #
-        # 等分与 canvas 逐字同一套**边界式**（E97）：`L(i) = x + w*i/n`、`R(i) = x + w*(i+1)/n`。
-        # 两侧各写累加版就会各自右偏、且偏得不一样，跨端判据立刻变成「看着差不多」（E95 的反面）。
+        # M2-AA：`Tabs` 成了容器，段是**真子盒**——这一层只画「垫在段下面」的部分：
+        # 白底 + 底部 2px 基线。竖线与指示条挪到 `draw_tabs_overlay`（全部盒之后），
+        # 与 canvas 侧 `overlayTabs` 同一套规则（E87：两侧不许各写一份）。
         d.rectangle(r, fill=WHITE)
         d.line([x, y + h - 2 * SCALE, x + w, y + h - 2 * SCALE], fill=MUTED, width=2 * SCALE)
-        n0 = int(b.get("tabs") or -1)
-        if n0 >= 1:
-            for i in range(1, n0):
-                lx = x + (w * i) // n0
-                rx = x + (w * (i + 1)) // n0
-                if rx - lx >= 4 * SCALE:
-                    d.line([lx, y + 8 * SCALE, lx, y + h - 4 * SCALE], fill=MUTED, width=SCALE)
-            t0 = int(b.get("tab") or 0)
-            ax = x + (w * t0) // n0
-            bx = x + (w * (t0 + 1)) // n0
-            d.rectangle((ax, y + h - 2 * SCALE, bx - 1, y + h - 1), fill=PRIMARY)
         return
     if k == "ProgressBar":
         # M2-N：填充比例只来自盒里的 `prog`（千分比）。原来这里写死 0.4——
@@ -340,15 +330,76 @@ def draw_box(d, b):
     rounded(d, r, 6 * SCALE, fill=MUTED)
 
 
-def draw_sel(d, b):
-    """M2-A 选中态：淡底 + 强调描边 + 底部粗线。只加装饰，不动几何。"""
+def draw_sel(d, b, under_tabs=False):
+    """M2-A 选中态：淡底 + 强调描边 + 底部粗线。只加装饰，不动几何。
+
+    M2-AA：`under_tabs` 时**不画**底部 4px 条——Tabs 的段已经被父盒的指示条标出来了，
+    再叠一条 4px 粗条就是同一件事画两遍（而且两条会错位 2px：段底 vs 父底）。描边留着。
+    """
     if not b.get("sel"):
         return
     x, y, w, h = (b["x"] * SCALE, b["y"] * SCALE, b["w"] * SCALE, b["h"] * SCALE)
     r = (x, y, x + w, y + h)
     # 不铺底：铺底会把已经画好的文字盖掉（第一版就是这个问题，肉眼一看标签没了）
     d.rounded_rectangle(r, radius=8 * SCALE, outline=SEL, width=3 * SCALE)
+    if under_tabs:
+        return
     d.rectangle((x + 8 * SCALE, y + h - 4 * SCALE, x + w - 8 * SCALE, y + h), fill=SEL)
+
+
+def _tabs_marks(d, boxes, b):
+    """画一个 Tabs 的竖线与指示条（画在段**上面**，所以只能由调用方在最后调用）。"""
+    x, y = b["x"] * SCALE, b["y"] * SCALE
+    w, h = b["w"] * SCALE, b["h"] * SCALE
+    kids = [k for k in boxes if (k.get("parent") or "") == b["id"] and k.get("vis") is not False]
+    if kids:
+        # 位置只认子盒（E87）：布局核已把边界算好，这里不再按 `tabs` 等分一次
+        # ——两侧各等分一遍就是两份会漂移的真源。
+        for k in kids[1:]:
+            if k["w"] * SCALE < 4 * SCALE:
+                continue
+            lx = k["x"] * SCALE
+            d.line([lx, y + 8 * SCALE, lx, y + h - 4 * SCALE], fill=MUTED, width=SCALE)
+        act = next((k for k in kids if k.get("sel")), None)
+        if act is not None:
+            ax = act["x"] * SCALE
+            bx = (act["x"] + act["w"]) * SCALE
+            d.rectangle((ax, y + h - 2 * SCALE, bx - 1, y + h - 1), fill=PRIMARY)
+        return
+    # 无子：1.28.0 旧语义（画 `count` 个空槽），M2-Z 那 8 格验收图零回归
+    n0 = int(b.get("tabs") or -1)
+    if n0 < 1:
+        return
+    for i in range(1, n0):
+        lx = x + (w * i) // n0
+        rx = x + (w * (i + 1)) // n0
+        if rx - lx >= 4 * SCALE:
+            d.line([lx, y + 8 * SCALE, lx, y + h - 4 * SCALE], fill=MUTED, width=SCALE)
+    t0 = int(b.get("tab") or 0)
+    ax = x + (w * t0) // n0
+    bx = x + (w * (t0 + 1)) // n0
+    d.rectangle((ax, y + h - 2 * SCALE, bx - 1, y + h - 1), fill=PRIMARY)
+
+
+def paint_tabs_overlay(img, boxes, b, W, H):
+    """M2-AA：`Tabs` 的竖线与指示条必须在**所有盒之后**画。
+
+    段是真子盒，子盒有自己的底色；主循环里父先于子，竖线落在子盒区域里会被底色盖掉
+    （M2-Z 那版没有真子盒，所以一直没暴露）。
+    被滚动祖先裁着的 Tabs 也要裁这一层，否则指示条会画到视口外去。
+    """
+    cr = clip_rect(boxes, b)
+    if cr is None:
+        _tabs_marks(ImageDraw.Draw(img), boxes, b)
+        return img
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    _tabs_marks(ImageDraw.Draw(layer), boxes, b)
+    x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
+    if x1 <= x0 or y1 <= y0:
+        return img
+    part = layer.crop((x0, y0, x1, y1))
+    img.paste(part, (x0, y0), part)
+    return img
 
 
 def clip_rect(boxes, b):
@@ -441,10 +492,19 @@ def render(doc):
         # 选中态在本趟盒全部画完之后再画，否则会被后画的兄弟盖掉
         # （同 depth 取后画的在上，和命中口径一致）；遮罩下与遮罩上各画各的一趟。
         d = ImageDraw.Draw(img)
+        idx = {b["id"]: b for b in boxes}
         for b in group:
             if b.get("vis") is False:
                 continue
-            draw_sel(d, b)
+            p = idx.get(b.get("parent") or "")
+            draw_sel(d, b, under_tabs=bool(p and p.get("kind") == "Tabs"))
+    # M2-AA：Tabs 的竖线与指示条在**所有盒之后**统一画一次（与 canvas 侧
+    # `overlayTabs(ctx, boxes)` 同一条规则：每屏一次、全量、内部自行裁 vis）。
+    # 不为「对话框里的 Tabs」造第二种画法——没有样本的分支不许存在。
+    for b in boxes:
+        if b.get("kind") != "Tabs" or b.get("vis") is False:
+            continue
+        img = paint_tabs_overlay(img, boxes, b, W, H)
     if hidden:
         print(f"    （{hidden} 个盒 vis=false，未绘制）")
     return img

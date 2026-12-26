@@ -85,13 +85,14 @@ pub fn corpus() -> Array[(String, Array[String])] {
       "Text { id: \"s3\", parent_id: \"stats\", text: \"获赞 1.2k\", size: 14 }",
       "ListTile { id: \"edit\", parent_id: \"root\", title: \"编辑资料\", trailing: \">\", on_tap: \"edit_profile\" }",
     ]),
-    // M2-A：标签栏。一个动作串里同时做「选中 + 换面板」，原子执行。
-    // 面板必须各自装在一个容器里：只隐藏标题文本的话，列表行还留在屏幕上
-    // （第一版就是平的，画出来底部两行不消失——子树隐藏才真的换页）。
+    // M2-AA：这里原来是 `Row` + 三个 `Ghost Button` **手搭**的标签栏——
+    // `Tabs` 组件从 M0 起就没被任何真实界面用过（11 屏 0 个），所以它「有没有段」
+    // 一直没人知道。现在段是真子节点：`Tabs` 是容器，三个 `Button` 各占一段。
+    // 动作串不变（`select:` 仍是同父互斥，正好等于「切标签」的语义）。
     ("09_tabs", [
       "Column { id: \"root\", spacing: 0, padding: 12 }",
-      "Row { id: \"tabs\", parent_id: \"root\", spacing: 0, padding: 0 }",
-      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, selected: true, on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }",
+      "Tabs { id: \"tabs\", parent_id: \"root\", active: 0 }",
+      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }",
       "Button { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", variant: Ghost, on_tap: \"select:tab_b;show:panel_b;hide:panel_a;hide:panel_c\" }",
       "Button { id: \"tab_c\", parent_id: \"tabs\", label: \"已取消\", variant: Ghost, on_tap: \"select:tab_c;show:panel_c;hide:panel_a;hide:panel_b\" }",
       "Column { id: \"panel_a\", parent_id: \"root\", spacing: 0 }",

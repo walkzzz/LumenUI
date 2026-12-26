@@ -726,6 +726,107 @@ def main():
         (f"M2-Z 分隔线位置对准（count:4 的三条线 == x+w*i/4）", sep_pos_ok),
     ]
 
+    # ===== M2-AA：`Tabs` 段 = 真子节点（P70–P76）=====
+    # 上一段（P63–P69）判的是**无子** Tabs：`count` 等分出来的空槽。
+    # 这一段判**有子** Tabs：段是真的盒、段里有真文字、指示条压在段**上面**。
+    # 为什么不改上一段：1.29.0 两条路径都在（无子保留旧语义、有子走新路径），
+    # 一组判据只能证明其中一条——把旧的改掉，旧路径就再也没人看着了。
+    #
+    # 语料用真的 `09_tabs`（M2-AA 里从 Row+3 Ghost Button 改写而来），不另外手搓：
+    # 手搓屏证明的是「我写的这条路径能跑」，真语料证明的是「界面的这条路能跑」。
+    def seg_paint(tag, click=None):
+        bj6 = CSIV / f"seg_boxes_{tag}.json"
+        png6 = CSIV / f"seg_paint_{tag}.png"
+        run6 = CSIV / f"_seg_boxes_{tag}.cjs"
+        run6.write_text(
+            "const fs = require('fs');\n"
+            "const code = fs.readFileSync('assets/render/lumen_api.js','utf8');\n"
+            "const api = new Function(code + '; return {lumen_render,lumen_dispatch,lumen_corpus};')();\n"
+            "const SRC = JSON.parse(api.lumen_corpus()).find(p=>p.name==='09_tabs').source;\n"
+            f"const CLICK = {json.dumps(click)};\n"
+            "let boxes;\n"
+            "if (CLICK) {\n"
+            "  const bs = JSON.parse(api.lumen_render(SRC)).boxes;\n"
+            "  const t = bs.find(b=>b.id===CLICK);\n"
+            "  boxes = JSON.parse(api.lumen_dispatch(SRC,'{}',t.x+Math.floor(t.w/2),t.y+Math.floor(t.h/2))).boxes;\n"
+            "} else { boxes = JSON.parse(api.lumen_render(SRC)).boxes; }\n"
+            f"fs.writeFileSync({json.dumps(str(bj6).replace(chr(92), '/'))}, JSON.stringify({{screen:'M2-AA seg {tag}', nodes:boxes.length, boxes:boxes}}, null, 1));\n",
+            encoding="utf-8")
+        r6 = subprocess.run(["node", str(run6.relative_to(ROOT))], cwd=str(ROOT),
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r6.returncode != 0:
+            raise RuntimeError(f"取盒表失败(seg {tag})：{(r6.stderr or '')[-300:]}")
+        d6 = json.loads(bj6.read_text(encoding="utf-8"))
+        p6 = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj6), "-o", str(png6)],
+                            cwd=str(ROOT), capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+        if p6.returncode != 0:
+            raise RuntimeError(f"Pillow 画布失败(seg {tag})：{(p6.stderr or p6.stdout)[-300:]}")
+        return Image.open(png6).convert("RGB"), d6
+
+    def band_text(img, b, y0, y1):
+        """盒内某条横向带里的**蓝色系**像素数——判「这段真有字」。
+
+        为什么不用「墨色」：Ghost 按钮的 `label` 是主色（未选中 `PRIMARY`、选中 `SEL`），
+        不是墨色。第一版按暗像素数，三段全数出 0——判据自己错了，不是代码错了
+        （`tab_b` 实测 1197 个 PRIMARY 像素）。
+        判法用「蓝通道显著大于红通道」（PRIMARY Δ198、SEL Δ150、抗锯齿边缘也有），
+        灰线 Δ6 不算，白底 Δ0 不算。
+        """
+        n = 0
+        for yy in range(int((b["y"] + y0) * 2), int((b["y"] + y1) * 2)):
+            for xx in range(int((b["x"] + 4) * 2), int((b["x"] + b["w"] - 4) * 2)):
+                p = img.getpixel((xx, yy))
+                if p[2] - p[0] > 80:
+                    n += 1
+        return n
+
+    im_s0, doc_s0 = seg_paint("first")
+    im_s1, doc_s1 = seg_paint("tabb", "tab_b")
+    s0 = {b["id"]: b for b in doc_s0["boxes"]}
+    s1 = {b["id"]: b for b in doc_s1["boxes"]}
+    SEG = ["tab_a", "tab_b", "tab_c"]
+    bar0 = s0.get("tabs")
+    bar1 = s1.get("tabs")
+    seg_ok = bar0 is not None and all(k in s0 for k in SEG)
+
+    # P70 段盒真的存在且**边界式**等分：三段等宽、x 逐段 +w、与父盒同 y
+    p70 = seg_ok and [s0[k]["w"] for k in SEG] == [112, 112, 112] and \
+        [s0[k]["x"] for k in SEG] == [bar0["x"], bar0["x"] + 112, bar0["x"] + 224] and \
+        all(s0[k]["y"] == bar0["y"] for k in SEG)
+    # P71 段高 = 父高 - 4：底部 4px 让给父盒基线（2px）+ 指示条（2px）
+    p71 = seg_ok and s0["tab_a"]["h"] == bar0["h"] - 4 == 36
+    # P72 分隔线落在**段边界**上（不是 count 等分出来的位置）：2 条，各贴第二/三段左缘
+    cols = sep_cols(im_s0, bar0) if seg_ok else []
+    p72 = seg_ok and len(cols) == 2 and \
+        abs(cols[0] - s0["tab_b"]["x"] * 2) <= 1 and abs(cols[1] - s0["tab_c"]["x"] * 2) <= 1
+    # P73 首帧指示条在 `active: 0` 那一段（**不写 `selected`** 也有——E99 单一真源）
+    b0 = bar_pixels(im_s0, bar0) if seg_ok else None
+    p73 = b0 is not None and b0[0] == s0["tab_a"]["x"] * 2 and \
+        abs(b0[1] - (s0["tab_a"]["x"] + s0["tab_a"]["w"]) * 2) <= 2
+    # P74 点 `tab_b`：指示条搬到第二段（同一像素口径，不是盒字段口径）
+    b1 = bar_pixels(im_s1, bar1) if (bar1 is not None and "tab_b" in s1) else None
+    p74 = b1 is not None and b1[0] == s1["tab_b"]["x"] * 2 and \
+        abs(b1[1] - (s1["tab_b"]["x"] + s1["tab_b"]["w"]) * 2) <= 2
+    # P75 指示条**没被段底色盖掉**：那 2px 带里主色像素要够密（≥ 段宽*2*1.5）
+    #     这条盯的是绘制顺序——M2-AA 第一版就是指示条被子盒底色盖掉（父子顺序陷阱）
+    p75 = b0 is not None and b0[2] >= int(112 * 2 * 1.5)
+    # P76 段里真有字（`label` 到了像素）：三段文字带各有墨点
+    p76 = seg_ok and all(band_text(im_s0, s0[k], 6, 30) > 20 for k in SEG)
+
+    checks += [
+        (f"M2-AA 段 = 真盒且边界式等分（三段 {[s0[k]['w'] for k in SEG] if seg_ok else '缺盒'}"
+         f"、x={[s0[k]['x'] for k in SEG] if seg_ok else '-'}）", p70),
+        (f"M2-AA 段高 = 父高-4（{s0['tab_a']['h'] if seg_ok else '-'} = "
+         f"{bar0['h'] if seg_ok else '-'}-4）", p71),
+        (f"M2-AA 分隔线贴段边界（{cols[:2] if cols else '无'} vs "
+         f"{[s0[k]['x'] * 2 for k in SEG[1:]] if seg_ok else '-'}）", p72),
+        (f"M2-AA 首帧指示条在第一段、不靠 state（{b0[:2] if b0 else '无'}）", p73),
+        (f"M2-AA 点 tab_b 后指示条搬到第二段（{b1[:2] if b1 else '无'}）", p74),
+        (f"M2-AA 指示条没被段底色盖掉（主色 {b0[2] if b0 else 0} ≥ 336）", p75),
+        ("M2-AA 三段文字都到像素（每段墨点 > 20）", p76),
+    ]
+
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {n}")

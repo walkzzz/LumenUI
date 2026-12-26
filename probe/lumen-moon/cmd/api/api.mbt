@@ -16,7 +16,15 @@
 /// 且诊断集新增 **`E3`**（跨字段约束，本段只在 `Tabs` 上生效）。
 /// 加错误码比加字段更容易被旧宿主忽略——旧宿主见到不认识的 `code: "E3"` 若只当普通诊断
 /// 打印、却仍把该行挂上去，就会画出一条「active 越界」的 Tabs。所以这条提升不只是例行。
-const API_VERSION : String = "1.28.0"
+///
+/// 1.29.0（M2-AA）：`Tabs` 由叶子变**容器**——段是真子节点（子盒自带 `label` 与 `sel`）。
+/// **一个盒字段都没加**（E86）。但这条对宿主不是纯加法，所以必须升版：
+///   1. 同样是 `Tabs`，以前子节点被**静默丢弃**，现在会挂上去并占据等分段位
+///      ——旧宿主若假设「Tabs 下面不会有盒」，它的盒序/点击树会变；
+///   2. `Tabs.count` 语义收窄：有子时写了必须等于子数，否则 `E3`（以前任意值都收）；
+///   3. `Tabs.active` 收窄为**初值**：现在它会被布局核派生成第 active 段的 `sel`，
+///      而 `state.selected` 仍可覆盖（同父被 state 触碰后完全听 state）。
+const API_VERSION : String = "1.29.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

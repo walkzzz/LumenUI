@@ -299,29 +299,12 @@ pub fn check_line(
       // 一旦放到绘制层，就是让绘制层去钳位一个「本来就不该存在」的索引，
       // 而钳位分支永远得不到合法输入、也就永远不会被用例证明。
       //
-      // 两条边界：
-      // 1. **只对 Tabs**：其它组件的「跨字段」各有各的语义（Slider 的 min/max 等），
-      //    本段不为它们开口子，也不假装已经覆盖；
-      // 2. **只在单字段都通过时判**：值域错报 E1b，不叠加 E3。
-      if p.kind == "Tabs" {
-        match (count_v, active_v) {
-          (Some(n), Some(a)) =>
-            if a >= n {
-              diags.push({
-                code: "E3",
-                line: ln,
-                msg: "Tabs 的 `active: \{a}` 越界：`count: \{n}` 只有 \{n} 个槽位（下标 0..\{n - 1}）",
-              })
-            }
-          (None, Some(a)) =>
-            diags.push({
-              code: "E3",
-              line: ln,
-              msg: "Tabs 写了 `active: \{a}` 却没有 `count`：活动槽位需要槽位数才成立",
-            })
-          _ => ()
-        }
-      }
+      // M2-AA 把这段**整块下移到结构层**（`check_file` 循环之后）：`Tabs` 成为容器后，
+      // 「合法槽位数」不再只由 `count` 决定——有子实体时段数就是子数，而子行还在后面。
+      // 在逐行阶段判，只能判出「active 无 count」，却判不出「active 超过子数」，
+      // 两条规则分居两处必然漂移。所以：逐行阶段不碰 Tabs 的跨字段约束，
+      // 统一由循环后的结构层一次判完（见 `check_file` 末尾；Tabs 的 `count`/`active`
+      // 一致性全部在那里，本函数不再对 Tabs 做任何跨字段判定）。
       if parent.length() > 0 && !known_ids.contains(parent) {
         diags.push({ code: "E2", line: ln, msg: "父级 `\{parent}` 尚未挂载，进入延迟队列" })
       }
@@ -364,11 +347,26 @@ fn owner_of(owner : Array[(String, String)], parent : String) -> String {
 }
 
 ///|
+/// M2-AA：结构层的跨字段约束要报行号，而 `Node` 里没有行号。
+/// 用一个「id → 行号」小表把行号带到循环之后，比给 `Node` 加字段便宜得多
+/// （加字段会动到所有构造点与两侧的 `Node` 字面量）。
+fn tab_line_of(lines : Array[(String, Int)], id : String) -> Int {
+  for p in lines {
+    if p.0 == id {
+      return p.1
+    }
+  }
+  0
+}
+
+///|
 pub fn check_file(lines : Array[String]) -> CheckResult {
   let ids : Array[String] = []
   let kinds : Array[(String, String)] = []
   let diags : Array[Diag] = []
   let nodes : Array[Node] = []
+  // M2-AA：`Tabs` 的 id → 行号（结构层报错要用）
+  let tab_lines : Array[(String, Int)] = []
   // 已被占用的选中组（parent id）与占位者（node id），用来在报错时说清「谁先占了组」
   let sel_groups : Array[String] = []
   let sel_owner : Array[(String, String)] = []
@@ -407,6 +405,9 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
         } else {
           mounted = mounted + 1
           nodes.push(nd)
+          if nd.kind == "Tabs" {
+            tab_lines.push((nd.id, ln))
+          }
           ids.push(nd.id)
           kinds.push((nd.id, nd.kind))
           if nd.parent != "" && selected_true(nd) {
@@ -424,6 +425,98 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
     }
     ln = ln + 1
   }
-  { mounted, rejected, deferred, diags, nodes }
+  // M2-AA / M2-Z：`Tabs` 的槽位一致性，**全部**在结构层一次判完。
+  //
+  // 为什么必须在**循环之后**：合法槽位数不再只由 `count` 决定。有段实体时
+  // 槽位数就是子节点数，而子行排在父行后面——逐行阶段「子数」无从谈起。
+  // 为什么仍归 `E3`：每一条都是「两个各自合法的东西合起来矛盾」——
+  // `count: 2` 合法、3 个子合法、一起就自相矛盾（E96：跨字段约束属闸门职责，
+  // 不许下移绘制层去钳位一个本来就不该存在的段数/活动下标）。
+  // 为什么**有子**时 `count` 可选：段位置由子盒给出，`count` 已无信息量，
+  // 写了就是冗余的第二真源，所以只校验「写了就必须对」；**无子**时保留 1.28.0
+  // 旧语义（画 N 个空槽），四条旧规则一条不减，1.28.0 的像素与用例零回归。
+  let keep : Array[Node] = []
+  let mut rejected2 = rejected
+  for nd in nodes {
+    let mut cdecl : Int? = None
+    let mut adecl : Int? = None
+    if nd.kind == "Tabs" {
+      for (k, v) in nd.fields {
+        if k == "count" {
+          cdecl = to_int(v)
+        }
+        if k == "active" {
+          adecl = to_int(v)
+        }
+      }
+    }
+    let mut kids = 0
+    if nd.kind == "Tabs" {
+      for o in nodes {
+        if o.parent == nd.id {
+          kids = kids + 1
+        }
+      }
+    }
+    let mut bad = false
+    let ln = tab_line_of(tab_lines, nd.id)
+    if nd.kind == "Tabs" {
+      if kids > 0 {
+        // 有段实体：段数 = 子数
+        match cdecl {
+          Some(c) =>
+            if c != kids {
+              diags.push({
+                code: "E3",
+                line: ln,
+                msg: "Tabs 的 `count: \{c}` 与真实段数 \{kids} 不一致：有段实体时段数就是子数，`count` 要么不写，要么必须相等",
+              })
+              bad = true
+            }
+          None => ()
+        }
+        match adecl {
+          Some(a) =>
+            if a >= kids {
+              diags.push({
+                code: "E3",
+                line: ln,
+                msg: "Tabs 的 `active: \{a}` 越界：本组只有 \{kids} 个段（下标 0..\{kids - 1}）",
+              })
+              bad = true
+            }
+          None => ()
+        }
+      } else {
+        // 无段实体：1.28.0 旧语义
+        match (cdecl, adecl) {
+          (Some(n), Some(a)) =>
+            if a >= n {
+              diags.push({
+                code: "E3",
+                line: ln,
+                msg: "Tabs 的 `active: \{a}` 越界：`count: \{n}` 只有 \{n} 个槽位（下标 0..\{n - 1}）",
+              })
+              bad = true
+            }
+          // M2-AA 撤掉了 M2-Z 的「有 `active` 无 `count` → E3」那一条（缺陷 D77）。
+          // 它把一个**跨行事实**当成**单行事实**来判：单独一行 `Tabs { active: 0 }`
+          // 有没有段、有没有槽位，逐行阶段根本不知道。而项目的 P8 铁律是
+          // 「合法程序的每一行都必须能单行通过」——真实语料一写 `Tabs { active: 0 }`
+          // （段由子给出、不写 count），这条就立刻误伤，把合法程序拒掉一行。
+          // 现在：`active` 的合法性只跟「有效槽位数」比，而有效槽位数在整屏阶段
+          // 才确定（有子=子数、无子=count）；无子又无 count 时 `active` 是无意义声明，
+          // 不拒（`tabs`/`tab` 仍为 -1，画面上没有槽位可指）。这条欠账记在规格卡 §7。
+          _ => ()
+        }
+      }
+    }
+    if !bad {
+      keep.push(nd)
+    } else {
+      rejected2 = rejected2 + 1
+    }
+  }
+  { mounted: mounted - (rejected2 - rejected), rejected: rejected2, deferred, diags, nodes: keep }
 }
 

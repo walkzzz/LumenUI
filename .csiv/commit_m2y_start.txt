@@ -1,0 +1,14 @@
+M2-Y 起点：Card.radius / Card.elevation 是第十一例，规格卡与实验入库
+
+exp_m2y.cjs 实测（1.26.0）：Card 的 radius（0/24/64）与 elevation（0/12/24）
+七种写法盒表与不写逐字节相同，盒里 radius 恒 -1、elevation 没有对应字段；
+两侧源码 elevation/shadow 各 0 次，而两个后端都已有 Card 分支（画的是写死样式）。
+闸门完备：越界与非卡片都被 E1b+E2 / E1a 拒。
+
+规格卡 docs/规格卡-M2-Y-card.md：一段同时收两个字段，且两种形态不同——
+radius 复用既有盒字段（零新增），elevation 必须加第 29 个字段 elev（缺省 -1，
+因为 elevation:0 是有意义的显式值，E89）。新判据 E95：跨端机理不同（canvas
+shadowBlur vs Pillow 高斯模糊）时，判据只许判存在性/单调性/边界性，不许判等值
+——否则这条判据永远红，最终会被放宽成「看着差不多」，等于没有判据。
+预判两处必撞红：28f 的「非 Image 不许带 radius」要改成「只许 Image 与 Card」；
+加第 29 字段必须同步改契约 renderShape.boxes，否则 shapeOk 会红在键序列而不是值。

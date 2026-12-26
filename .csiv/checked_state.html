@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-L checked 段与点击翻转 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 18px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 12px; max-width: 1120px; }
+  #grid { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 10px; color: #334155; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 10px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.65; }
+  b.hot { color: #b91c1c; }
+</style>
+</head>
+<body>
+<h1>M2-L · <code>checked</code> 段接管 <code>on</code>，点一下真的翻</h1>
+<p class="sub">前三个画布是<b>同一份声明</b>（<code>checked: true</code> + <code>on: true</code>），只换 <code>state</code>：初态、不含 <code>checked</code> 段、只勾一个。第四五格是真点击的两跳——点 Checkbox 一次开、再点一次关，全程没有写 <code>on_tap</code>。改之前：<b class="hot">state 完全不影响 on，点一下 handled=false</b>。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  // 同一份声明：两个都声明为开。state 才是唯一真相。
+  const decl = [
+    'Column { id: "root", spacing: 12, padding: 16 }',
+    'Checkbox { id: "cb", parent_id: "root", label: "记住我（声明 checked: true）", checked: true }',
+    'Switch { id: "sw", parent_id: "root", label: "推送（声明 on: true）", on: true }',
+  ].join('\n');
+
+  const r0 = JSON.parse(window.lumen_render(decl));          // 首帧：折声明
+  const s0 = r0.state;                                        // "checked=cb,sw"
+  const r1 = JSON.parse(window.lumen_dispatch(decl, 'hidden=nope', -1, -1));   // 不含 checked
+  const r2 = JSON.parse(window.lumen_dispatch(decl, 'checked=cb', -1, -1));    // 只勾一个
+
+  // 真点击两跳：坐标从当前 state 的盒取
+  const cb0 = r0.boxes.find((b) => b.id === 'cb');
+  const d1 = JSON.parse(window.lumen_dispatch(decl, '', cb0.x + 8, cb0.y + 16)); // 从空 state 点
+  const cb1 = d1.boxes.find((b) => b.id === 'cb');
+  const d2 = JSON.parse(window.lumen_dispatch(decl, d1.state, cb1.x + 8, cb1.y + 16));
+
+  window.LumenCanvas.mount(
+    [{ screen: '① 首帧 state=' + JSON.stringify(s0), boxes: r0.boxes },
+     { screen: '② state="hidden=nope"（无 checked）', boxes: r1.boxes },
+     { screen: '③ state="checked=cb"（只勾 cb）', boxes: r2.boxes },
+     { screen: '④ 点一下 → state="' + d1.state + '"', boxes: d1.boxes },
+     { screen: '⑤ 再点一下 → state="' + d2.state + '"', boxes: d2.boxes }],
+    'grid', 'stats');
+
+  const pick = (r, id) => (r.boxes.find((b) => b.id === id) || {}).on;
+  const lines = [];
+  lines.push('屏① 首帧：cb.on=' + pick(r0, 'cb') + ' sw.on=' + pick(r0, 'sw') + '  state=' + JSON.stringify(s0));
+  lines.push('屏② 无 checked 段：cb.on=' + pick(r1, 'cb') + ' sw.on=' + pick(r1, 'sw') + '  ← 声明不再生效（state 是唯一真相）');
+  lines.push('屏③ 只勾 cb：cb.on=' + pick(r2, 'cb') + ' sw.on=' + pick(r2, 'sw'));
+  lines.push('屏④ 点一次：hit=' + d1.hit + ' kind=' + JSON.stringify(d1.kind) + ' handler=' + JSON.stringify(d1.handler) +
+             ' handled=' + d1.handled + ' state=' + JSON.stringify(d1.state) + ' cb.on=' + pick(d1, 'cb'));
+  lines.push('屏⑤ 再点一次：handled=' + d2.handled + ' state=' + JSON.stringify(d2.state) + ' cb.on=' + pick(d2, 'cb') +
+             '  ← 翻转回去，段消失');
+  lines.push('版本 API=' + window.lumen_version() + ' · 段序 hidden→selected→checked→scroll→value · 未知段接末尾');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

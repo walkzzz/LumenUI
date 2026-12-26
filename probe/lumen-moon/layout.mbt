@@ -844,6 +844,74 @@ pub fn hit_path(boxes : Array[Box], x : Int, y : Int) -> Array[String] {
 ///|
 /// M2-A：把选中态标到盒上。布局是纯几何，选中是视图属性，
 /// 混进 emit 会让每一层递归都多背一个参数；事后一遍过更简单，也不会算出不同几何。
+///|
+/// M2-L：视图属性的**唯一收口**。`sel` 与 `on` 都是「几何之外、由 state 决定」的视图位，
+/// 分散到七处调用点去各套一次，早晚会漏掉一处（`mark_selected` 当年就是这么漏过 `on` 的）。
+/// 所以收成一个函数，所有出盒表的地方只许调它。
+pub fn mark_view(
+  boxes : Array[Box],
+  selected : Array[String],
+  checked : Array[String],
+) -> Array[Box] {
+  mark_checked(mark_selected(boxes, selected), checked)
+}
+
+///|
+/// M2-L：`Box.on` 的唯一真相是 state 的 `checked` 集合，**不再直接读声明**。
+///
+/// M2-K 把 `on` 写成 `on_of(node)`（直接读 `checked: true` / `on: true`），那让首帧对了，
+/// 但让「点一下」在结构上无处落脚：state 里没有任何东西能表达「我把它关了」，
+/// 于是 `Box.on` 永远是声明值。这和 M2-G 之前的 `selected` 是同一个病，
+/// 当时（M2-I）的结论是「声明折进 state，state 成为唯一真相」，`mark_selected` 就是覆盖语义。
+/// 这里照同一条路走：`on_of` 从此只服务 `init_checked`，盒表由本函数覆盖。
+///
+/// 非 `Checkbox`/`Switch` 恒 false：它们在 `checked` 集合里出现也当没看见
+/// （集合是宿主的运行态数据，可能脏，库不替它猜语义）。
+pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
+  let out : Array[Box] = []
+  for b in boxes {
+    let mut on = false
+    if b.kind == "Checkbox" || b.kind == "Switch" {
+      on = in_list_of(checked, b.id)
+    }
+    out.push({
+      id: b.id,
+      kind: b.kind,
+      parent: b.parent,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      depth: b.depth,
+      label: b.label,
+      src: b.src,
+      size: b.size,
+      sel: b.sel,
+      vis: b.vis,
+      clip: b.clip,
+      ph: b.ph,
+      sec: b.sec,
+      tone: b.tone,
+      en: b.en,
+      on,
+    })
+  }
+  out
+}
+
+///|
+/// `in_list` 的超集：接受 `Array[String]` 与 id 比较。放在 layout.mbt 是为了
+/// `mark_checked` 不依赖 event.mbt 的私有函数（包内可见也算耦合，方向要单向）。
+fn in_list_of(xs : Array[String], s : String) -> Bool {
+  for x in xs {
+    if x == s {
+      return true
+    }
+  }
+  false
+}
+
+///|
 pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box] {
   let out : Array[Box] = []
   for b in boxes {

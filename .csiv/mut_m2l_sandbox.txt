@@ -1,0 +1,15 @@
+[CAUGHT] MUT-1 mark_checked 恒 false
+        check_api: FAIL 19a 差异不止 on 或 on 没生效：[false,false,[]]
+[CAUGHT] MUT-2 mark_checked 恒 true
+        check_api: FAIL 19a 差异不止 on 或 on 没生效：[true,true,[]]
+[CAUGHT] MUT-3 init_checked 不折声明
+        check_api: FAIL 19a 差异不止 on 或 on 没生效：[false,false,[]]
+[CAUGHT] MUT-4 dispatch 不自动翻转
+        check_api: FAIL 20c 自动翻转不对：t1=["Checkbox","",false,"",false] t2=[false,"",false]
+[CAUGHT] MUT-5 未知段丢弃
+        check_api: FAIL 20e 未知段被吞：["",2,"hidden=nope",2]
+[CAUGHT] MUT-6 encode 不写 checked
+        check_api: FAIL 20b state 未接管 on：state="" first=[true,true] keep=[false,false] kill=[false,false]
+
+CAUGHT 6/6
+exit=0

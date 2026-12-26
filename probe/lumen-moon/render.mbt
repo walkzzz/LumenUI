@@ -12,7 +12,7 @@ pub fn layout_doc(n : Int) -> String {
   // M2-C：无状态也要注入一遍（空值表 = 用声明里的初始 value）
   // M2-G：`visible:false` / `selected:true` 折成初态再布局，落盘的 JSON 才是「首帧」而不是「全显、全不亮」
   let st0 = init_state(nodes)
-  let boxes = mark_selected(apply_scroll(layout_screen(with_values(filter_hidden(nodes, st0.hidden), [])), []), st0.selected)
+  let boxes = mark_view(apply_scroll(layout_screen(with_values(filter_hidden(nodes, st0.hidden), [])), []), st0.selected, st0.checked)
   "{\"screen\":\"\{s.0}\",\"nodes\":\{boxes.length()},\"state\":\"\{encode_state(st0)}\",\"boxes\":\{layout_json(boxes)}}"
 }
 

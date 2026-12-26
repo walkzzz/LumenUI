@@ -1,0 +1,29 @@
+# D37 现场：变异检验的「原地改写」把源码留在变异态，并制造了假红信号
+
+## 事实序列
+
+1. `.csiv/mut_m2l.py` 沿用 M2-K 的写法：`shutil.copy2(path, path + ".bak")` → 写变异 → `rebuild()` → 跑门禁 → `finally: shutil.move(path + ".bak", path)`。
+2. 第一次用 `Bash(run_in_background=true)` 跑全量六处变异，任务落在沙箱里（输出显示 python 来自 `sandbox_runtime\bases\...`），**超过 6 分钟后被超时终止**。
+3. 再次前台跑脚本，报：
+
+```
+FileNotFoundError: [WinError 2] ... 'layout.mbt.bak' -> 'layout.mbt'
+```
+
+4. 检查现场：`layout.mbt` 的 `mark_checked` 里一行是 `on = true`（MUT-2 的变异体），`.bak` 文件存在，内容是原版 `on = in_list_of(checked, b.id)`。即**源码停在变异态、备份是被上一轮污染的**——如果此时误用 `.bak` 覆盖，等于把原版彻底丢掉（本次侥幸没丢，靠 git 复核确认）。
+5. 用 `.bak` 恢复后立刻 `moon test`，得到 `140 tests, 137 passed, 3 failed`：
+   - `m2k_wbtest.mbt` A23（版本断言）
+   - `m2l_wbtest.mbt` S26f（on 由 state 覆盖）
+   - `m2k_wbtest.mbt` S25b（滚动复制保住 on）
+6. 逐行核对三处源码（`mark_checked` / `init_checked` / `unknown.push`）**全部是原版**，`git diff` 也只有预期改动。此时唯一解释是编译缓存：`moon clean` 之后重跑，`140/140` 全绿。
+
+## 两条可复用的结论
+
+- **`.bak` 文件在沙箱化/被中断的执行里不可信**：它可能没生成、可能被隔离、可能内容来自上一轮。恢复必须用**进程内存里的原文**（脚本开头 `src = open(path).read()`，`finally` 里 `open(path,"w").write(src)`），不落任何中间文件。
+- **源码恢复不等于构建恢复**：`_build` 里可能仍是变异体的编译产物，表现为「源码正确、moon test 却红」。判据：整段变异检验结束后必须 `moon clean` + 全量重跑 + 核对源码指纹，否则红绿都不可信（吉凶都可能是假的）。
+
+## 处置
+
+- 新脚本 `.csiv/mut_m2l2.py`：带编号、一次只跑一处、前台串行、内存恢复、不写 `.bak`。
+- 六处变异逐条跑完 `6/6 CAUGHT`，收尾 `moon clean` → `moon build`（js+native）→ `gate.py` 8 道全绿。
+- 规矩写进 `docs/准出判据.md` E63。

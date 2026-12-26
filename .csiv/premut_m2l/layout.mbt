@@ -1,0 +1,948 @@
+///|
+/// M0-B 布局核：把校验通过的组件表按盒模型算成绝对矩形。
+/// 规则与判据见 docs/规格卡-M0-B-布局核.md；本文件是唯一实现，纯函数、不碰 IO。
+/// 坐标系：屏幕左上为原点，单位 px，整数；父矩形恒包含子矩形（除显式 offset 外）。
+
+///|
+pub struct Box {
+  id : String
+  kind : String
+  /// 声明的父 id（根为空串）。命中链必须走这里，不能靠矩形包含猜祖先——
+  /// 05_dialog 的 row2 与按钮区重叠，靠包含关系会把兄弟错认成祖先（实测踩过）。
+  parent : String
+  x : Int
+  y : Int
+  w : Int
+  h : Int
+  depth : Int
+  label : String
+  src : String
+  size : Int
+  /// M2-A 选中态：几何与布局无关，所以不在 emit 里判，由 mark_selected 事后标。
+  sel : Bool
+  /// M2-B 可见性：完全滚出滚动视口时为 false，但盒仍在表里（滚回来要能恢复）。
+  vis : Bool
+  /// M2-B 最近的滚动容器 id（空串 = 不裁）。绘制层按它裁，布局核不做像素级裁剪。
+  clip : String
+  /// M2-C：label 显示的是占位符而不是值（绘制层据此画灰字），只对 TextField 有意义。
+  ph : Bool
+  /// M2-E：这是个密码框——label 已被掩成 `••••`，宿主不得把它当真值回填。
+  /// 掩码只作用于显示，状态串里的值仍是明文（见规格卡 §2/§8）。
+  sec : Bool
+  /// M2-H：绘制语汇（primary/secondary/ghost/danger；非 Button 为空串）。
+  /// 声明侧是 `variant: Primary` 这类枚举，绘制层不该理解组件的声明枚举，所以中间过一层朴素值
+  /// （与 ADR-008 同一条思路：声明归声明、绘制归绘制）。`tone` 不参与布局。
+  tone : String
+  /// M2-J：能不能点。只有 Button 读 `enabled`，其它组件恒 `true`。
+  /// 语义（不只是视觉）：`en == false` 的盒会**吞掉**点击、且不冒泡给祖先——
+  /// 否则「卡片可点 + 卡片里一个禁用的删除按钮」就是误触即删。
+  en : Bool
+  /// M2-K：这个组件自己的开关是不是开着。`Checkbox` 读 `checked`、`Switch` 读 `on`，
+  /// **其余组件恒 `false`**。
+  /// 注意方向与 `en` 相反：`en` 恒 `true` 表示「不拦」，`on` 恒 `false` 表示「没开」——
+  /// 默认值不对称是语义决定的，谁把这里写成恒 `true` 等于把所有开关默认打开。
+  /// 与 `sel` 也不同：`sel` 是「同父互斥地选一项」，`on` 可以全开。
+  on : Bool
+}
+
+///|
+/// M2-H：`variant` → `tone`。
+/// 口径：
+/// 1. 只有 Button 有 tone（非 Button 一律空串，不假装有语义）；
+/// 2. 缺省 `primary`（Button 的默认外观不变）；
+/// 3. **精确拼写**：`variant` 是声明侧枚举，`check` 只放行
+///    `Primary|Secondary|Ghost|Danger`，其它写法（含 `GHOST`/`ghost`）整行被拒、
+///    节点根本不进盒表 —— 所以这里收不到大小写变体，**不做大小写归一化**。
+///    （M2-H 一开始照规格卡写了 `to_lower()`，实测 `variant: GHOST` → rejected=1，
+///    说明那层归一化是永不执行的空话；已删除并把规格卡改成实情，见规格卡 §8、D27。）
+///|
+/// M2-J：`enabled` → `en`。只有 Button 有这个字段（它不在 `common` 里，写在 `Text` 上会被 E1a 拒，
+/// 实测 `E1a:Text 无字段 enabled`），所以非 Button 一律 `true`——**「没有这个字段」与
+/// 「这个字段为真」在这里被压成同一个值**，绘制层不许因为 `en == true` 就以为「这个组件支持禁用」，
+/// 那要先看 `kind`。
+///
+/// 闸门（KBool）保证 raw 只可能是 `"true"` / `"false"` / 空（写 `"no"` → E1b 整行拒），
+/// 这里只做翻译，不做校验。
+fn enabled_of(node : Node) -> Bool {
+  if node.kind != "Button" {
+    return true
+  }
+  str_field(node.fields, "enabled") != "false"
+}
+
+///|
+/// M2-K：`on`（组件自己的开关态）的派生。
+/// 口径：
+/// 1. `Checkbox` 读 `checked`、`Switch` 读 `on`；**其余组件恒 `false`**；
+/// 2. 空串（没写）→ `false`：默认是「没开」。「已同意隐私协议」这种默认勾上的东西
+///    不该由库里替人决定，要勾就写 `checked: true`；
+/// 3. 只有 `"true"` 才算开：闸门（KBool）保证 raw 只可能是 `"true"`/`"false"`/空，
+///    所以这里不做校验，只做翻译。
+/// 为什么方向与 `enabled_of` 相反：`en` 是「限制」（默认不限制 → true），
+/// `on` 是「状态」（默认没开 → false）。两者语义不同，默认值不同是对的。
+fn on_of(node : Node) -> Bool {
+  if node.kind == "Checkbox" {
+    return str_field(node.fields, "checked") == "true"
+  }
+  if node.kind == "Switch" {
+    return str_field(node.fields, "on") == "true"
+  }
+  false
+}
+
+///|
+fn tone_of(node : Node) -> String {
+  if node.kind != "Button" {
+    return ""  }
+  let raw = str_field(node.fields, "variant")
+  if raw == "Secondary" {
+    "secondary"
+  } else if raw == "Ghost" {
+    "ghost"
+  } else if raw == "Danger" {
+    "danger"
+  } else {
+    // 空（没写 variant）与 Primary 都归主色；非法拼写到不了这里，闸门先拒。
+    "primary"
+  }
+}
+
+///|
+fn field_raw(fields : Array[(String, String)], key : String) -> String? {
+  for p in fields {
+    if p.0 == key {
+      return Some(p.1)
+    }
+  }
+  None
+}
+
+///|
+fn paren_int(raw : String) -> Int? {
+  match raw.find("(") {
+    None => None
+    Some(i) => {
+      match raw.find(")") {
+        None => None
+        Some(j) => {
+          if j > i + 1 {
+            to_int(raw[i + 1:j].to_owned())
+          } else {
+            None
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+/// 取长度值：裸整数按 px；Px(n) 按 px；Pct(n) 按可用宽的百分比。
+fn dim(fields : Array[(String, String)], key : String, avail : Int) -> Int? {
+  match field_raw(fields, key) {
+    None => None
+    Some(raw) => {
+      let v = unquote(raw)
+      match to_int(v) {
+        Some(n) =>
+          if n < 0 {
+            Some(0)
+          } else {
+            Some(n)
+          }
+        None =>
+          match call_name(v) {
+            None => None
+            Some(name) =>
+              if name == "Px" {
+                paren_int(v)
+              } else if name == "Pct" {
+                match paren_int(v) {
+                  None => None
+                  Some(p) => Some(avail * p / 100)
+                }
+              } else {
+                None
+              }
+          }
+      }
+    }
+  }
+}
+
+///|
+/// 布尔字段：`visible: true/false`。默认值由调用方给（`visible` 默认 true）。
+fn bool_field(fields : Array[(String, String)], key : String, dflt : Bool) -> Bool {
+  match field_raw(fields, key) {
+    None => dflt
+    Some(raw) => {
+      let v = unquote(raw)
+      if v == "false" {
+        false
+      } else if v == "true" {
+        true
+      } else {
+        dflt
+      }
+    }
+  }
+}
+
+///|
+fn int_field(fields : Array[(String, String)], key : String, dflt : Int) -> Int {
+  match field_raw(fields, key) {
+    None => dflt
+    Some(raw) =>
+      match to_int(unquote(raw)) {
+        None => dflt
+        Some(n) => n
+      }
+  }
+}
+
+///|
+fn str_field(fields : Array[(String, String)], key : String) -> String {
+  match field_raw(fields, key) {
+    None => ""
+    Some(raw) => unquote(raw)
+  }
+}
+
+///|
+/// 内边距缺省值：Card 16、Dialog 24，其余 0（与 L07 对齐）
+fn pad_default(kind : String) -> Int {
+  if kind == "Card" {
+    16
+  } else if kind == "Dialog" {
+    24
+  } else {
+    0
+  }
+}
+
+///|
+fn pad_of(kind : String, fields : Array[(String, String)]) -> Int {
+  int_field(fields, "padding", pad_default(kind))
+}
+
+///|
+/// Dialog 有标题时，标题要占一条高度，子内容从标题下方开始（否则按钮会压住标题）
+fn title_h_of(kind : String, fields : Array[(String, String)]) -> Int {
+  if kind == "Dialog" && str_field(fields, "title").length() > 0 {
+    30
+  } else {
+    0
+  }
+}
+
+///|
+fn spacing_of(fields : Array[(String, String)]) -> Int {
+  int_field(fields, "spacing", 0)
+}
+
+///|
+fn label_of(fields : Array[(String, String)]) -> String {
+  let keys = ["text", "label", "title", "name"]
+  for k in keys {
+    let v = str_field(fields, k)
+    if v.length() > 0 {
+      return v
+    }
+  }
+  ""
+}
+
+///|
+/// TextField 的显示文本：有值显示值，无值显示占位符（此时盒 ph=true，绘制层画灰）。
+/// 单独一支而不并进 label_of：`value` 在 Slider/ProgressBar 上是数字，混进去会把滑块的 label 改坏。
+/// M2-E：声明了 `secure: true` 的值要在**这里**就掩掉——交给宿主各写一遍必然双后端漂移（见规格卡 §3）。
+/// 顺序是「先按码点截断（field_text 的上游已截）、再掩码」；空值走占位符分支，不画点。
+fn field_text(fields : Array[(String, String)]) -> (String, Bool) {
+  let v = str_field(fields, "value")
+  if v != "" {
+    // 显示层也要按 max_chars 钳一次：宿主可能直接 with_values 注入超长值（规格卡 §5 第 2 条）。
+    // 输入侧（lumen_input）已经截过，这里再截一次不改变任何合法输入的显示。
+    let clipped = trunc_chars(v, int_field(fields, "max_chars", 0))
+    if str_field(fields, "secure") == "true" {
+      (mask_cps(clipped), false)
+    } else {
+      (clipped, false)
+    }
+  } else {
+    (str_field(fields, "placeholder"), true)
+  }
+}
+
+///|
+/// M2-E 掩码：一个码点一个 `•`（U+2022）。按码点而非 UTF-16 码元——
+/// emoji 在 `length()` 里算 2，会画出两倍的点（与 max_chars 的截断口径必须一致）。
+fn mask_cps(s : String) -> String {
+  let mut out = ""
+  for _c in s.iter() {
+    out = out + "\u{2022}"
+  }
+  out
+}
+
+///|
+/// 叶子默认宽度（无 width 字段时）
+fn leaf_w(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
+  if kind == "Button" {
+    120
+  } else if kind == "Image" {
+    96
+  } else if kind == "Badge" {
+    24
+  } else if kind == "Avatar" {
+    int_field(fields, "size", 40)
+  } else if kind == "Icon" {
+    int_field(fields, "size", 24)
+  } else if kind == "Checkbox" || kind == "Switch" {
+    140
+  } else if kind == "Toast" {
+    160
+  } else if kind == "TextField" {
+    avail
+  } else {
+    avail
+  }
+}
+
+///|
+/// 叶子默认高度（无 height 字段时）
+fn leaf_h(kind : String, fields : Array[(String, String)], avail : Int) -> Int {
+  if kind == "Text" {
+    let size = int_field(fields, "size", 16)
+    let lines = int_field(fields, "max_lines", 1)
+    let n = if lines < 1 {
+      1
+    } else {
+      lines
+    }
+    size * 14 / 10 * n
+  } else if kind == "Button" {
+    44
+  } else if kind == "Image" {
+    96
+  } else if kind == "Divider" {
+    int_field(fields, "thickness", 1)
+  } else if kind == "ListTile" {
+    48
+  } else if kind == "Badge" {
+    18
+  } else if kind == "Avatar" {
+    int_field(fields, "size", 40)
+  } else if kind == "Icon" {
+    int_field(fields, "size", 24)
+  } else if kind == "Checkbox" || kind == "Switch" {
+    32
+  } else if kind == "Slider" || kind == "ProgressBar" {
+    32
+  } else if kind == "Tabs" {
+    40
+  } else if kind == "Toast" {
+    40
+  } else if kind == "TextField" {
+    44
+  } else {
+    avail
+  }
+}
+
+///|
+/// Text 的内在宽度：按字数 × 字号估算（CJK 按 1 em 取上界，宁宽不窄），夹在 [20, 可用宽]。
+/// 只在 Row 里生效——纵向容器里 Text 是块级，占满内容区宽。
+fn intrinsic_text_w(fields : Array[(String, String)], avail : Int) -> Int {
+  let n = label_of(fields).length()
+  let size = int_field(fields, "size", 16)
+  let w = n * size
+  if w < 20 {
+    20
+  } else if w > avail {
+    avail
+  } else {
+    w
+  }
+}
+
+///|
+fn row_child_size(
+  nodes : Array[Node],
+  c : Node,
+  avail_w : Int,
+  avail_h : Int,
+) -> (Int, Int) {
+  let (w, h) = sizeof(nodes, c, avail_w, avail_h)
+  if c.kind == "Text" {
+    (intrinsic_text_w(c.fields, avail_w), h)
+  } else {
+    (w, h)
+  }
+}
+
+///|
+fn kids_of(nodes : Array[Node], pid : String) -> Array[Node] {
+  let out : Array[Node] = []
+  for n in nodes {
+    if n.parent == pid {
+      out.push(n)
+    }
+  }
+  out
+}
+
+///|
+/// 量尺寸：显式 width/height 优先，否则按容器/叶子规则推断（容器递归 sizeof）
+fn sizeof(
+  nodes : Array[Node],
+  node : Node,
+  avail_w : Int,
+  avail_h : Int,
+) -> (Int, Int) {
+  let pad = pad_of(node.kind, node.fields)
+  let inner_avail_w = if avail_w - 2 * pad > 0 {
+    avail_w - 2 * pad
+  } else {
+    0
+  }
+  let w = match dim(node.fields, "width", avail_w) {
+    Some(v) => v
+    None =>
+      if node.kind == "Dialog" {
+        // B13 Dialog 是覆盖层：宽度受 max_width（缺省 320）约束，不撑满父级
+        let cap = int_field(node.fields, "max_width", 320)
+        if avail_w < cap { avail_w } else { cap }
+      } else if is_container(node.kind) {
+        avail_w
+      } else {
+        leaf_w(node.kind, node.fields, inner_avail_w)
+      }
+  }
+  let h = match dim(node.fields, "height", avail_h) {
+    Some(v) => v
+    None =>
+      if !is_container(node.kind) {
+        leaf_h(node.kind, node.fields, avail_h)
+      } else {
+        let cs = kids_of(nodes, node.id)
+        let inner_w = if w - 2 * pad > 0 {
+          w - 2 * pad
+        } else {
+          0
+        }
+        let sp = spacing_of(node.fields)
+        if node.kind == "Row" {
+          let mut acc = 0
+          for c in cs {
+            let (cw, _) = row_child_size(nodes, c, inner_w, avail_h)
+            acc = acc + cw
+          }
+          if cs.length() > 1 {
+            acc = acc + sp * (cs.length() - 1)
+          }
+          // Row 的自动高度取最高子节点，不是宽度累加（曾把宽度加进高度，03 屏被撑到 968）
+          let mut mh = 0
+          for c in cs {
+            let (_, ch) = sizeof(nodes, c, inner_w, avail_h)
+            if ch > mh {
+              mh = ch
+            }
+          }
+          mh + 2 * pad + title_h_of(node.kind, node.fields)
+        } else if node.kind == "Stack" {
+          let mut m = 0
+          for c in cs {
+            let (_, ch) = sizeof(nodes, c, inner_w, avail_h)
+            if ch > m {
+              m = ch
+            }
+          }
+          m + 2 * pad + title_h_of(node.kind, node.fields)
+        } else {
+          let mut acc = 0
+          for c in cs {
+            let (_, ch) = sizeof(nodes, c, inner_w, avail_h)
+            acc = acc + ch
+          }
+          if cs.length() > 1 {
+            acc = acc + sp * (cs.length() - 1)
+          }
+          acc + 2 * pad + title_h_of(node.kind, node.fields)
+        }
+      }
+  }
+  (w, h)
+}
+
+///|
+/// 交叉轴判定：0=靠前(Start/Left/Top) 1=居中 2=靠后(End/Right/Bottom)
+fn cross_x(a : String) -> Int {
+  if a.contains("Right") || a.contains("End") {
+    2
+  } else if a.contains("Left") {
+    0
+  } else if a.contains("Center") {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+fn cross_y(a : String) -> Int {
+  if a.contains("Bottom") {
+    2
+  } else if a.contains("Top") {
+    0
+  } else if a.contains("Center") {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+/// 入表：给定已定尺寸 (w,h)，把节点与子孙放进绘制序列。
+/// 单独拆出来是因为 Row 的子节点尺寸要按内在宽度定，不能再用 sizeof 覆写。
+fn emit(
+  nodes : Array[Node],
+  node : Node,
+  x : Int,
+  y : Int,
+  w : Int,
+  h : Int,
+  depth : Int,
+  out : Array[Box],
+) -> Int {
+  let ox = int_field(node.fields, "offset_x", 0)
+  let oy = int_field(node.fields, "offset_y", 0)
+  let fx = x + ox
+  let fy = y + oy
+  out.push({
+    id: node.id,
+    kind: node.kind,
+    parent: node.parent,
+    x: fx,
+    y: fy,
+    w,
+    h,
+    depth,
+    label: if node.kind == "TextField" {
+      let (t, _) = field_text(node.fields)
+      t
+    } else {
+      label_of(node.fields)
+    },
+    ph: node.kind == "TextField" && field_text(node.fields).1,
+    sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
+    tone: tone_of(node),
+    en: enabled_of(node),
+    on: on_of(node),
+    src: str_field(node.fields, "src"),
+    size: int_field(node.fields, "size", 16),
+    sel: false,
+    vis: true,
+    clip: "",
+  })
+  if is_container(node.kind) {
+    let pad = pad_of(node.kind, node.fields)
+    let cw = if w - 2 * pad > 0 {
+      w - 2 * pad
+    } else {
+      0
+    }
+    let th = title_h_of(node.kind, node.fields)
+    let ch = if h - 2 * pad - th > 0 {
+      h - 2 * pad - th
+    } else {
+      0
+    }
+    let cx = fx + pad
+    let cy = fy + pad + th
+    let cs = kids_of(nodes, node.id)
+    let sp = spacing_of(node.fields)
+    let al = str_field(node.fields, "align")
+    if node.kind == "Row" {
+      let mut cursor = cx
+      for c in cs {
+        let (cwd, chd) = row_child_size(nodes, c, cw, ch)
+        // 主轴溢出保护（B10）：子宽夹到剩余宽度，宁可被裁也不许把画布撑出去
+        let remain = cw - (cursor - cx)
+        let cwd_eff = if cwd > remain {
+          if remain > 0 {
+            remain
+          } else {
+            0
+          }
+        } else {
+          cwd
+        }
+        let own_y = str_field(c.fields, "alignment")
+        let eff_y = if own_y.length() > 0 {
+          own_y
+        } else {
+          al
+        }
+        let cyy = if cross_y(eff_y) == 1 {
+          cy + (ch - chd) / 2
+        } else if cross_y(eff_y) == 2 {
+          cy + ch - chd
+        } else {
+          cy
+        }
+        emit(nodes, c, cursor, cyy, cwd_eff, chd, depth + 1, out) |> ignore
+        cursor = cursor + cwd_eff + sp
+      }
+    } else if node.kind == "Stack" {
+      for c in cs {
+        if c.kind == "Dialog" {
+          // B13 覆盖层居中：水平与竖直都在父内容区居中，而不是贴左上角
+          let (dwd, dhd) = sizeof(nodes, c, cw, ch)
+          let dx = cx + (cw - dwd) / 2
+          let dy0 = cy + (ch - dhd) / 2
+          let dy = if dy0 < cy { cy } else { dy0 }
+          emit(nodes, c, dx, dy, dwd, dhd, depth + 1, out) |> ignore
+        } else {
+          place(nodes, c, cx, cy, cw, ch, depth + 1, out) |> ignore
+        }
+      }
+    } else {
+      let mut cursor = cy
+      for c in cs {
+        let (cwd, chd) = sizeof(nodes, c, cw, ch)
+        // 子节点自己的 alignment 优先于容器 align（协议 N3：就近原则）
+        let own = str_field(c.fields, "alignment")
+        let eff = if own.length() > 0 {
+          own
+        } else {
+          al
+        }
+        let cxx = if cross_x(eff) == 1 {
+          cx + (cw - cwd) / 2
+        } else if cross_x(eff) == 2 {
+          cx + cw - cwd
+        } else {
+          cx
+        }
+        emit(nodes, c, cxx, cursor, cwd, chd, depth + 1, out) |> ignore
+        cursor = cursor + chd + sp
+      }
+    }
+  }
+  h
+}
+
+///|
+/// 摆放：先量尺寸，再入表
+fn place(
+  nodes : Array[Node],
+  node : Node,
+  x : Int,
+  y : Int,
+  avail_w : Int,
+  avail_h : Int,
+  depth : Int,
+  out : Array[Box],
+) -> Int {
+  let (w, h) = sizeof(nodes, node, avail_w, avail_h)
+  emit(nodes, node, x, y, w, h, depth, out)
+}
+
+///|
+/// 入口：把组件表算成绘制序列（父先于子，按 depth 递增）
+pub fn layout_screen(nodes : Array[Node]) -> Array[Box] {
+  let out : Array[Box] = []
+  // 根只有一个来源：显式无父。父级不存在的节点属 E2 延迟挂载，等父到达再上屏，
+  // 不能在这种状态下当成根画出来（否则坏输入会画出一堆散块）。
+  let roots : Array[Node] = []
+  for n in nodes {
+    if n.parent == "" {
+      roots.push(n)
+    }
+  }
+  for r in roots {
+    place(nodes, r, 0, 0, 360, 640, 0, out) |> ignore
+  }
+  out
+}
+
+///|
+fn esc(s : String) -> String {
+  let mut out = ""
+  let mut i = 0
+  while i < s.length() {
+    let c = s[i]
+    if c == 34 {
+      out = out + "\\\""
+    } else if c == 92 {
+      out = out + "\\\\"
+    } else if c == 10 || c == 13 {
+      out = out + " "
+    } else {
+      out = out + s[i:i + 1].to_owned()
+    }
+    i = i + 1
+  }
+  out
+}
+
+///|
+/// 序列化为绘制用 JSON：字段顺序固定，整数不带小数点
+pub fn layout_json(boxes : Array[Box]) -> String {
+  let mut s = "["
+  let mut first = true
+  for b in boxes {
+    if !first {
+      s = s + ","
+    }
+    first = false
+    s = s +
+      "{\"id\":\"" +
+      esc(b.id) +
+      "\",\"kind\":\"" +
+      esc(b.kind) +
+      "\",\"parent\":\"" +
+      esc(b.parent) +
+      "\",\"x\":" +
+      b.x.to_string() +
+      ",\"y\":" +
+      b.y.to_string() +
+      ",\"w\":" +
+      b.w.to_string() +
+      ",\"h\":" +
+      b.h.to_string() +
+      ",\"depth\":" +
+      b.depth.to_string() +
+      ",\"label\":\"" +
+      esc(b.label) +
+      "\",\"src\":\"" +
+      esc(b.src) +
+      "\",\"size\":" +
+      b.size.to_string() +
+      ",\"sel\":" +
+      (if b.sel { "true" } else { "false" }) +
+      ",\"vis\":" +
+      (if b.vis { "true" } else { "false" }) +
+      ",\"clip\":\"" +
+      esc(b.clip) +
+      "\",\"ph\":" +
+      (if b.ph { "true" } else { "false" }) +
+      ",\"sec\":" +
+      (if b.sec { "true" } else { "false" }) +
+      ",\"tone\":\"" + esc(b.tone) + "\"" +
+      ",\"en\":" +
+      (if b.en { "true" } else { "false" }) +
+      ",\"on\":" +
+      (if b.on { "true" } else { "false" }) +
+      "}"
+  }
+  s + "]"
+}
+
+///|
+/// 从协议文本挂出组件表（坏行整行丢弃，与 check_file 的 fatal 口径一致）。
+/// M1-C：不再自己扫一遍文本——直接取 `check_file` 那一趟挂上来的节点。
+/// 两份重复的 fatal 判定曾经各自维护，改一处漏一处的风险太高。
+pub fn mount_nodes(lines : Array[String]) -> Array[Node] {
+  check_file(lines).nodes
+}
+
+///|
+/// 命中测试（M1-C）：返回点 (x, y) 命中的最内层盒；都没命中给 None。
+/// 口径：矩形含左/上边、不含右/下边（半开区间），与 Canvas 铺贴一致；
+/// 同深度重叠取后者（后画的在上）。不返回「最近的盒」——点空就是空。
+pub fn hit_test(boxes : Array[Box], x : Int, y : Int) -> Box? {
+  let mut best : Box? = None
+  for b in boxes {
+    // M2-B：看不见的盒点不到。滚出视口的行几何上还压在屏外那块坐标上，
+    // 不跳过它，滚到顶时点屏幕上方的空白会命中一个早已滚走的列表项。
+    if b.vis {
+      // 半行压在视口边上的，只算视口里那一截：
+      // 不按 clip 裁命中矩形，滚出来的半行会「压住」下面的兄弟盒（B07 就是这么抓到的）。
+      let mut x0 = b.x
+      let mut y0 = b.y
+      let mut x1 = b.x + b.w
+      let mut y1 = b.y + b.h
+      if b.clip != "" {
+        for a in boxes {
+          if a.id == b.clip {
+            if a.x > x0 {
+              x0 = a.x
+            }
+            if a.y > y0 {
+              y0 = a.y
+            }
+            if a.x + a.w < x1 {
+              x1 = a.x + a.w
+            }
+            if a.y + a.h < y1 {
+              y1 = a.y + a.h
+            }
+          }
+        }
+      }
+      let inside = x >= x0 && x < x1 && y >= y0 && y < y1
+      if inside {
+        match best {
+          None => best = Some(b)
+          Some(cur) =>
+            if b.depth >= cur.depth {
+              best = Some(b)
+            }
+        }
+      }
+    }
+  }
+  best
+}
+
+///|
+/// 命中链：从根到命中的盒，按**声明的 parent** 回溯，供页面做事件冒泡。
+/// 不能用「矩形包含」推祖先：兄弟盒重叠时会把并列的兄弟错认成祖先
+/// （05_dialog 的 row2 y=72..120 与按钮 y=61..105 重叠，实测按包含推出
+/// `root/bg/confirm/row2/acts/ok` 这条假链，被 check_api 抓红）。
+pub fn hit_path(boxes : Array[Box], x : Int, y : Int) -> Array[String] {
+  let out : Array[String] = []
+  match hit_test(boxes, x, y) {
+    None => ()
+    Some(h) => {
+      let chain : Array[String] = []
+      let mut cur_id = h.id
+      let mut alive = true
+      while alive && chain.length() <= h.depth {
+        chain.push(cur_id)
+        let mut pid = ""
+        let mut found = false
+        for b in boxes {
+          if b.id == cur_id {
+            pid = b.parent
+            found = true
+          }
+        }
+        if found && pid != "" {
+          cur_id = pid
+        } else {
+          alive = false
+        }
+      }
+      // 上面得到「命中 → 根」，翻过来才是冒泡顺序
+      let mut i = chain.length() - 1
+      while i >= 0 {
+        out.push(chain[i])
+        i = i - 1
+      }
+    }
+  }
+  out
+}
+
+
+
+
+
+
+///|
+/// M2-A：把选中态标到盒上。布局是纯几何，选中是视图属性，
+/// 混进 emit 会让每一层递归都多背一个参数；事后一遍过更简单，也不会算出不同几何。
+///|
+/// M2-L：视图属性的**唯一收口**。`sel` 与 `on` 都是「几何之外、由 state 决定」的视图位，
+/// 分散到七处调用点去各套一次，早晚会漏掉一处（`mark_selected` 当年就是这么漏过 `on` 的）。
+/// 所以收成一个函数，所有出盒表的地方只许调它。
+pub fn mark_view(
+  boxes : Array[Box],
+  selected : Array[String],
+  checked : Array[String],
+) -> Array[Box] {
+  mark_checked(mark_selected(boxes, selected), checked)
+}
+
+///|
+/// M2-L：`Box.on` 的唯一真相是 state 的 `checked` 集合，**不再直接读声明**。
+///
+/// M2-K 把 `on` 写成 `on_of(node)`（直接读 `checked: true` / `on: true`），那让首帧对了，
+/// 但让「点一下」在结构上无处落脚：state 里没有任何东西能表达「我把它关了」，
+/// 于是 `Box.on` 永远是声明值。这和 M2-G 之前的 `selected` 是同一个病，
+/// 当时（M2-I）的结论是「声明折进 state，state 成为唯一真相」，`mark_selected` 就是覆盖语义。
+/// 这里照同一条路走：`on_of` 从此只服务 `init_checked`，盒表由本函数覆盖。
+///
+/// 非 `Checkbox`/`Switch` 恒 false：它们在 `checked` 集合里出现也当没看见
+/// （集合是宿主的运行态数据，可能脏，库不替它猜语义）。
+pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
+  let out : Array[Box] = []
+  for b in boxes {
+    let mut on = false
+    if b.kind == "Checkbox" || b.kind == "Switch" {
+      on = in_list_of(checked, b.id)
+    }
+    out.push({
+      id: b.id,
+      kind: b.kind,
+      parent: b.parent,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      depth: b.depth,
+      label: b.label,
+      src: b.src,
+      size: b.size,
+      sel: b.sel,
+      vis: b.vis,
+      clip: b.clip,
+      ph: b.ph,
+      sec: b.sec,
+      tone: b.tone,
+      en: b.en,
+      on,
+    })
+  }
+  out
+}
+
+///|
+/// `in_list` 的超集：接受 `Array[String]` 与 id 比较。放在 layout.mbt 是为了
+/// `mark_checked` 不依赖 event.mbt 的私有函数（包内可见也算耦合，方向要单向）。
+fn in_list_of(xs : Array[String], s : String) -> Bool {
+  for x in xs {
+    if x == s {
+      return true
+    }
+  }
+  false
+}
+
+///|
+pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box] {
+  let out : Array[Box] = []
+  for b in boxes {
+    let mut hit = false
+    for s in selected {
+      if s == b.id {
+        hit = true
+      }
+    }
+    out.push({
+      id: b.id,
+      kind: b.kind,
+      parent: b.parent,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      depth: b.depth,
+      label: b.label,
+      src: b.src,
+      size: b.size,
+      sel: hit,
+      vis: b.vis,
+      clip: b.clip,
+      ph: b.ph,
+      sec: b.sec,
+    tone: b.tone,
+    en: b.en,
+    on: b.on,
+    })
+  }
+  out
+}
+

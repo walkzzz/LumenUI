@@ -76,7 +76,10 @@ test "S25b 滚动复制保住 on" {
       py = b.y + b.h / 2
     }
   }
-  let d = dispatch(nodes, "", px, py)
+  // M2-L 起 `state` 是唯一真相：空串等于「一个都没勾」。
+  // 真实链路是 render 先回一份 `state`（里面折了声明），宿主再把它递回 dispatch。
+  let first = encode_state(init_state(nodes))
+  let d = dispatch(nodes, first, px, py)
   assert_eq(d.handled, true)
   let mut found = false
   let mut on_ok = false

@@ -19,8 +19,9 @@ test "A23 跨界 on 两态都出现在盒表里" {
   assert_true(out.contains("\"tone\":\"\",\"en\":true,\"on\":false}"))
   // root 是 Column，恒 false
   assert_true(out.contains("\"id\":\"root\",\"kind\":\"Column\""))
-  // 版本已经升过
-  assert_true(lumen_version() == "1.13.0")
+  // 版本断言随契约升：这里钉的是「与 schema/api-contract.json 同步」，
+  // 不是历史值——真正防漂移的是 check_api.mjs 的版本一致性那一段（读契约文件比）。
+  assert_true(lumen_version() == "1.14.0")
 }
 
 ///|

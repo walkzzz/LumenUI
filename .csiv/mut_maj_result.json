@@ -1,0 +1,122 @@
+{
+ "cases": [
+  {
+   "id": "DAJ-1",
+   "label": "副本改 1 字节（同长度）",
+   "verdict": "OK",
+   "observed": {
+    "paint_rc": 3,
+    "p0": "FAIL",
+    "total": "TOTAL 107 项 未执行（P0 前置红），红 1，skip 0",
+    "api_38a": "FAIL"
+   },
+   "want": {
+    "p0": "FAIL",
+    "rc_nonzero": true,
+    "api_38a": "FAIL"
+   }
+  },
+  {
+   "id": "DAJ-2",
+   "label": "副本不存在",
+   "verdict": "OK",
+   "observed": {
+    "paint_rc": 3,
+    "p0": "FAIL",
+    "total": "TOTAL 107 项 未执行（P0 前置红），红 1，skip 0",
+    "api_38a": "—"
+   },
+   "want": {
+    "p0": "FAIL",
+    "rc_nonzero": true,
+    "api_38a": null
+   }
+  },
+  {
+   "id": "DAJ-3",
+   "label": "副本尾部多 18 字节",
+   "verdict": "OK",
+   "observed": {
+    "paint_rc": 3,
+    "p0": "FAIL",
+    "total": "TOTAL 107 项 未执行（P0 前置红），红 1，skip 0",
+    "api_38a": "—"
+   },
+   "want": {
+    "p0": "FAIL",
+    "rc_nonzero": true,
+    "api_38a": null
+   }
+  },
+  {
+   "id": "DAJ-4",
+   "label": "构建产物不存在（不可测）",
+   "verdict": "OK",
+   "observed": {
+    "paint_rc": 0,
+    "p0": "SKIP",
+    "total": "TOTAL 107 项，红 0，skip 0；P0 未判定（无构建产物）；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)",
+    "api_38a": "—"
+   },
+   "want": {
+    "p0": "SKIP",
+    "rc_nonzero": false,
+    "api_38a": null
+   }
+  },
+  {
+   "id": "DAJ-5",
+   "label": "内容同、mtime 不同（反向）",
+   "verdict": "OK",
+   "observed": {
+    "paint_rc": 0,
+    "p0": "PASS",
+    "total": "TOTAL 107 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)",
+    "api_38a": "—"
+   },
+   "want": {
+    "p0": "PASS",
+    "rc_nonzero": false,
+    "api_38a": null
+   }
+  },
+  {
+   "id": "DAJ-6",
+   "label": "内容不同、mtime 相同",
+   "verdict": "OK",
+   "observed": {
+    "paint_rc": 3,
+    "p0": "FAIL",
+    "total": "TOTAL 107 项 未执行（P0 前置红），红 1，skip 0",
+    "api_38a": "—"
+   },
+   "want": {
+    "p0": "FAIL",
+    "rc_nonzero": true,
+    "api_38a": null
+   }
+  }
+ ],
+ "ok": 6,
+ "mismatch": 0,
+ "limits": [
+  {
+   "id": "LIM-1",
+   "label": "probe 的 sha 比较短路成 True",
+   "observed_p0": "PASS",
+   "expect_broken": true,
+   "note": "仪器坏了 → 判据读不出真相；可信基的三行里点名这一条"
+  },
+  {
+   "id": "LIM-2",
+   "label": "no-build 判成 fresh",
+   "observed_p0": "PASS",
+   "expect_broken": true,
+   "note": "仪器坏了 → 判据读不出真相；可信基的三行里点名这一条"
+  }
+ ],
+ "limits_as_expected": 2,
+ "restored_p0": "PASS",
+ "restored_rc": 0,
+ "restored_total": "TOTAL 107 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+}

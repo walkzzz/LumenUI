@@ -116,6 +116,36 @@ def near(c, want, tol=NEAR_TOL):
 
 
 def main():
+    # ---- P0（M2-AJ）：先证明「接下来要画的那份 JS」就是「check_api 判的那份」----
+    # 判据实现在 tools/sync_api.py（唯一拷贝入口 + 只读比对），这里只消费它的结论（规则 13①）。
+    # 三态：fresh=PASS；stale=FAIL 且 107 项不再跑（副本旧了，后面每条都在赌运气）；
+    #       no-build=SKIP，把「本轮没看」写出来，但 107 项照跑（它们本来就是对着副本判的）。
+    _p0 = subprocess.run([sys.executable, "tools/sync_api.py", "--check", "--json"],
+                         cwd=str(ROOT), capture_output=True, text=True,
+                         encoding="utf-8", errors="replace")
+    try:
+        _p0j = json.loads((((_p0.stdout or "").strip().splitlines()) or ["{}"])[-1])
+    except Exception:
+        _p0j = {}
+    _p0st = _p0j.get("status") or "unknown"
+    _p0d = _p0j.get("detail") or {}
+
+    def _p0sig(x):
+        return (x["sha256"][:16] + " " + str(x["bytes"]) + "B") if x else "不存在"
+
+    if _p0st == "fresh":
+        print("[PASS] P0 api 副本与构建产物一致（" + _p0sig(_p0d.get("src")) + "，两面同一份代码）")
+        p0_note = ""
+    elif _p0st == "stale":
+        print("[FAIL] P0 api 副本落后于构建产物：src=" + _p0sig(_p0d.get("src"))
+              + " / dst=" + _p0sig(_p0d.get("dst")) + "（" + str(_p0d.get("why") or "") + "）"
+              + "——修法：python tools/sync_api.py --apply")
+        print("TOTAL 107 项 未执行（P0 前置红），红 1，skip 0")
+        return 3
+    else:
+        print("[SKIP] P0 api 副本新鲜度未判定：缺构建产物"
+              "（本轮没看，不是通过；先 moon build --target js --release）")
+        p0_note = "；P0 未判定（无构建产物）"
     runner = CSIV / "_en_boxes.cjs"
     runner.parent.mkdir(parents=True, exist_ok=True)
     runner.write_text(
@@ -1524,7 +1554,7 @@ def main():
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")
     skip_n = sum(1 for n, _ in checks if is_skipped(n))
-    print(f"TOTAL {len(checks)} 项，红 {len(bad)}，skip {skip_n}；"
+    print(f"TOTAL {len(checks)} 项，红 {len(bad)}，skip {skip_n}{p0_note}；"
           f"dan_off 底色={px('dan_off')} pri_off 底色={px('pri_off')}")
     return 0 if (not bad and not skip_n) else 3
 

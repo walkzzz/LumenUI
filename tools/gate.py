@@ -86,13 +86,12 @@ def build_js_artifact():
         st, rc = run("build_js", ["moon", "build", "--target", "js", "--release"], PROBE)
         if st != "ok":
             return st, rc
-        src = PROBE / "_build" / "js" / "release" / "build" / "cmd" / "api" / "api.js"
-        dst = ROOT / "assets" / "render" / "lumen_api.js"
-        if not src.exists():
-            print(f"[FAIL] copy_api  rc=2  缺少产物 {src}")
-            return "fail", 2
-        shutil.copy2(src, dst)
-        print(f"[PASS] build_js  api.js -> {dst}")
+        # 拷贝实现只在 tools/sync_api.py 一处（规则 13①）：这里调它，不再自己 shutil.copy2。
+        # 它同时是「两面是否同一份」的判据主人：check_paint 的 P0 与 check_api 的 38a
+        # 都消费同一份结论，所以「拷了但拷错源」「没拷」两种病只有一处判法。
+        st2, rc2 = run("build_js", [sys.executable, "tools/sync_api.py", "--apply"], ROOT)
+        if st2 != "ok":
+            return st2, rc2
         return "ok", 0
 
 

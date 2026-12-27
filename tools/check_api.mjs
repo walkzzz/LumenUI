@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -3530,6 +3531,32 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   (dCan.blocked === false && dCan.handled === true && !idsCan.includes('note'))
     ? ok(`37f 12_loading/cancel 照旧执行（note 已藏，state=${dCan.state}）`)
     : bad(`37f 语料普通按钮被误拦：blocked=${dCan.blocked} handled=${dCan.handled} note=${idsCan.includes('note')}`);
+}
+
+// ===== 38) M2-AJ：我读的这一份 == check_paint 读的那一份（D96）=====
+// `check_api` 读 `_build` 产物，`check_paint` / `canvas_kind.py` / `assets/render/*.html` 读
+// `assets/render/lumen_api.js` 副本。两面是不是同一份代码，此前没有任何判据问过：
+// M2-AJ 起点实测——把副本追加 18 字节后，`check_paint` 仍 `TOTAL 107 项，红 0`、
+// 本脚本仍 `RESULT OK`，两张脸对着两份代码都绿。
+// 判据实现在 `tools/sync_api.py`（唯一拷贝入口），这里只消费它的结论（规则 13①：一个主人）。
+{
+  let r38 = null;
+  try {
+    const out = execFileSync(process.env.PYTHON || 'python', ['tools/sync_api.py', '--check', '--json'],
+      { cwd: root, encoding: 'utf8' });
+    r38 = JSON.parse(out.trim().split('\n').pop());
+  } catch (e) {
+    // stale(3) / no-build(4) 也会抛异常，但 stdout 里那行 JSON 仍是有效结论
+    const s = ((e && e.stdout) || '').toString().trim().split('\n').pop();
+    try { r38 = JSON.parse(s); } catch { r38 = null; }
+  }
+  const d38 = (r38 && r38.detail) || {};
+  const sig38 = (x) => (x ? `${x.sha256.slice(0, 16)} ${x.bytes}B` : '不存在');
+  const st38 = r38 && r38.status;
+  st38 === 'fresh'
+    ? ok(`38a 两面同一份代码（assets 副本 == _build 产物：${sig38(d38.src)}）`)
+    : bad(`38a 两面不同源：status=${st38} src=${sig38(d38.src)} dst=${sig38(d38.dst)}`
+        + `（修法：python tools/sync_api.py --apply）`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

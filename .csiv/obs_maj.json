@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AJ（lumen_api.js 副本新鲜度，关 D96）：新增 tools/sync_api.py 为唯一拷贝入口与唯一比对实现（fresh0/stale3/no-build4），gate.build_js_artifact 与 mut_mai.rebuild 的 copy2 收敛到它；check_paint 前置 P0（项数仍 107、stale 时 107 项不再跑）、check_api 37→38 段 255→256（+38a）；API 契约不变（1.32.0 / rules 49 / 错误码 8 / 盒字段 32 / 12 屏）；gate 十道全绿（moon test 305、check_api 256、check_paint 107 红 0 skip 0、check_skip 5、check_phase 5）；变异口径改为注入坏状态 6/6 OK + 2 条可信基局限登记；台账 134/125 闭/9 开（补记并关闭 D96 与「D 编号只在散文里存在」）；p=1.0 取自 gate 十道全绿，c=1.0 承继（本段改动均在 tools/ 判据链，无新增业务分支），tau 承继（本轮新关两条无修复时长样本）"
+}

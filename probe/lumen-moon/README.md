@@ -2491,3 +2491,48 @@ MAI-1 第一轮就是这样被判 UNCLEAR 的：判据没红，因为缺陷根�
 - **`Dispatch.why`**：宿主对两种不可点只有一个正确动作；
 - **把 `lumen_api.js` 的拷贝塞进 gate**：改十道的顺序与预算属于下一段（D96 留口）；
 - **`12_loading` 写 `enabled: false`**：18e/21e 的零污染基线靠它，且 37b/P105 的专图已单独覆盖「两者同时为真」。
+
+### M2-AJ 副本新鲜度判据（API 不升版，仍 1.32.0）
+
+本段不碰 MoonBit 一行代码，只回答一个此前没人问过的问题：**`check_api` 读的那份 JS，
+和 `check_paint` 读的那份，是不是同一份？**
+
+#### 起点读数
+
+| 命令 | 读数 |
+| :--- | :--- |
+| `python tools\sync_api.py --check`（新脚本，构建前后各一次） | `RESULT OK fresh 561110cb… 10082732B`，rc=0 |
+| 副本追加 18 字节后 `python tools\check_paint.py` | `TOTAL 107 项，红 0，skip 0`，rc=**0** |
+| 同一状态下 `node tools\check_api.mjs` | `RESULT OK`，rc=**0** |
+| 同一状态下 `python tools\sync_api.py --check` | `RESULT FAIL stale src=561110cb… / dst=7869d525…`，rc=3 |
+
+即：坏状态在场时，两条主力判据链一起说绿。D96 记的就是这件事。
+
+#### 三个态与两个消费方
+
+- `sync_api.py`：`--apply` 写、`--check` 读（默认）、`--json` 给机器；结论 `fresh(0) / stale(3) / no-build(4)`。
+- `check_paint` 的 **`P0`**（前置，不进 `checks`，项数仍 107）：stale 时打 `[FAIL] P0 …` 与
+  `TOTAL 107 项 未执行（P0 前置红）` 后退 3；no-build 时打 `[SKIP] P0 …（本轮没看，不是通过）`，107 项照跑。
+- `check_api` 第 38 段 **`38a`**：`PASS 38a 两面同一份代码（assets 副本 == _build 产物：…）` /
+  `FAIL 38a 两面不同源：status=stale …`。
+- `gate.build_js_artifact()` 与 `mut_mai.rebuild()` 的 `shutil.copy2` 改为调 `sync_api --apply`——
+  拷贝实现只剩一处。
+
+#### 变异（`.csiv/mut_maj.py`）
+
+被测对象是判据链自己，所以口径从「改生产代码」换成**注入坏/良状态**：
+DAJ-1 同长度改字节 / DAJ-2 副本不存在 / DAJ-3 尾部多 18 字节 / DAJ-4 构建产物缺失 /
+DAJ-5 内容同而 mtime 不同 / DAJ-6 内容不同而 mtime 相同 —— **6/6 判据给出正确结论**。
+另登记 **LIM-1/LIM-2**（把 `probe` 的比较逻辑改坏 → `P0` 变 PASS）：那是可信基，不是得分。
+
+#### 门禁与读数
+
+`gate.py` 十道全绿（`moon test` 305 / `check_api` **256 项 38 段** / `check_paint` **107 项** 红 0 skip 0 /
+`check_skip` 5 / `check_phase` 5）。契约零变化，故不升版。
+
+#### 本段不做
+
+- **把副本纳入 git**：10 MB 构建物，判据已能发现「副本旧了」，入库解决的是另一个问题；
+- **给 `canvas_kind.py` / 页面再加同样的判据**：它们读的是同一份副本，`P0` 已覆盖（规则 13①）；
+- **让 `check_api` 在 `_build` 缺失时优雅退出**：那是既有行为，改了会让「跑了但没真跑」变得可能；
+- **改 `check_skip.py` 里 `TOTAL 107` 的字面量**：那是 `parse_total` 的单元用例字符串，与真实项数无关。

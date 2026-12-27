@@ -1,0 +1,113 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1500px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AJ 验收：证明「两张脸对着同一份代码」</h1>
+<p class="sub">API 不升版（仍 <b>1.32.0</b>，本段零 MoonBit 变更）· 新增 <code>tools/sync_api.py</code>（74 行，
+唯一拷贝入口 + 唯一新鲜度判据）· 拷贝实现从 3 处收敛到 1 处 ·
+<code>check_paint</code> <b>107</b> 项不变（多一行 <code>P0</code> 前置，不进项数）·
+<code>check_api</code> 255 → <b>256</b> 项（+<code>38a</code>）· 不可测基线仍 <b>18</b></p>
+<section><div class="lab">① sync_api 三态：fresh 0 / stale 3 / no-build 4（现场注入，逐态真跑）</div><div class="cmd">python tools\sync_api.py --check</div><pre># fresh：两面同一份代码
+  rc=0  RESULT OK fresh  561110cb305aa022 10082732B  （两面同一份）
+
+# stale：副本尾部 +9 字节（构建产物未变）
+  rc=3  RESULT FAIL stale  src=561110cb305aa022 10082732B  dst=3b29b81de2ce87c1 10082741B
+
+# no-build：构建产物不在场
+  rc=4  RESULT SKIP no-build  缺少构建产物 D:\forMoonbit365\LumenUI\probe\lumen-moon\_build\js\release\build\cmd\api\api.js
+
+# 恢复后复验
+  rc=0  RESULT OK fresh  561110cb305aa022 10082732B  （两面同一份）</pre></section>
+<section><div class="lab">② stale 在场时判据链的红，与「顺序不是判据」的证据</div><div class="cmd">python tools\check_paint.py / node tools\check_api.mjs</div><pre>stale 在场时（上面那次注入），两条链的真反应：
+
+python tools\check_paint.py        rc=3  （P0 前置红，107 项不执行）
+    [FAIL] P0 api 副本落后于构建产物：src=561110cb305aa022 10082732B / dst=3b29b81de2ce87c1 10082741B（两侧 sha256 不同）——修法：python tools/sync_api.py --apply
+    TOTAL 107 项 未执行（P0 前置红），红 1，skip 0
+
+node tools\check_api.mjs           rc=2
+    FAIL 38a 两面不同源：status=stale src=561110cb305aa022 10082732B dst=3b29b81de2ce87c1 10082741B（修法：python tools/sync_api.py --apply）
+    RESULT FAIL errors=1
+
+起点读数（M2-AJ §1 审计，规格卡落盘时实测）：
+    副本追加 18 字节后  check_paint → TOTAL 107 项，红 0，skip 0   rc=0
+    同一状态下         check_api   → RESULT OK                     rc=0
+    即：362 项判据一起说绿，而两面不是同一份代码。</pre></section>
+<section><div class="lab">③ 变异 mut_maj：被测对象是判据链自己，故注入坏/良状态（6 例 + 2 局限）</div><div class="cmd">python .csiv\mut_maj.py  →  .csiv/mut_maj_result.json</div><pre>SUMMARY {&quot;cases&quot;:6,&quot;ok&quot;:6,&quot;mismatch&quot;:0,&quot;limits&quot;:2,&quot;limits_as_expected&quot;:2, &quot;restored_p0&quot;:&quot;PASS&quot;,&quot;restored_rc&quot;:0}
+
+DAJ-1  OK   副本改 1 字节（同长度）
+       p0         FAIL
+       paint_rc   3
+       api_38a    FAIL
+       total      TOTAL 107 项 未执行（P0 前置红），红 1，skip 0
+
+DAJ-2  OK   副本不存在
+       p0         FAIL
+       paint_rc   3
+       api_38a    —
+       total      TOTAL 107 项 未执行（P0 前置红），红 1，skip 0
+
+DAJ-3  OK   副本尾部多 18 字节
+       p0         FAIL
+       paint_rc   3
+       api_38a    —
+       total      TOTAL 107 项 未执行（P0 前置红），红 1，skip 0
+
+DAJ-4  OK   构建产物不存在（不可测）
+       p0         SKIP
+       paint_rc   0
+       api_38a    —
+       total      TOTAL 107 项，红 0，skip 0；P0 未判定（无构建产物）；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+
+DAJ-5  OK   内容同、mtime 不同（反向）
+       p0         PASS
+       paint_rc   0
+       api_38a    —
+       total      TOTAL 107 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+
+DAJ-6  OK   内容不同、mtime 相同
+       p0         FAIL
+       paint_rc   3
+       api_38a    —
+       total      TOTAL 107 项 未执行（P0 前置红），红 1，skip 0
+
+LIM-1  LIMIT probe 的 sha 比较短路成 True
+       observed_p0=PASS  可信基局限：仪器坏了，消费方读不出真相（规则 12⑤）
+
+LIM-2  LIMIT no-build 判成 fresh
+       observed_p0=PASS  可信基局限：仪器坏了，消费方读不出真相（规则 12⑤）
+</pre></section>
+<section><div class="lab">④ gate 十道全绿（项数 107 不变、P0 不占项、基线 18 不变）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 305 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 107 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=113 post=0 unphased=19
+TOTAL 10 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+D96 的原话（M2-AI 收口）：「<code>lumen_api.js</code> 的拷贝靠人手，变异因此读到旧代码」。
+追下去发现比这更糟：<strong>拷贝不缺</strong>（<code>gate</code> 每次都 <code>moon build</code> + <code>copy2</code>），
+缺的是<strong>任何一条能说「两面现在是不是同一份」的判据</strong>。顺序在场时一切正确，顺序不在场时
+362 项判据对着两份不同的代码一起说绿——而且没有人会先跑 <code>gate</code> 再跑 <code>check_paint</code>，
+因为后者快十倍，这正是它被单独跑的原因。
+<br>本段真正多出来的不是 3 个返回码，而是让「<b>顺序</b>」变成「<b>判据</b>」：
+<code>P0</code> 说「副本旧了，后面 107 项不算数」，<code>38a</code> 说「我读的这份不是她读的那份」。
+两条都红的时候，人才会去看那 18 个字节。
+</footer>
+</body></html>

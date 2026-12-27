@@ -76,7 +76,9 @@ def rebuild():
     api = os.path.join(MB, "_build", "js", "release", "build", "cmd", "api", "api.js")
     if not os.path.exists(api):
         return False
-    io.open("assets/render/lumen_api.js", "wb").write(io.open(api, "rb").read())
+    r = run([sys.executable, "tools/sync_api.py", "--apply"])
+    if r.returncode != 0:
+        return False
     web = os.path.join(MB, "_build", "js", "release", "build", "cmd", "web", "web.js")
     txt = run(["node", web]).stdout or ""
     write(os.path.join(".csiv", "js_screens.txt"), txt)

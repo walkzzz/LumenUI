@@ -1,6 +1,6 @@
 {
- "total": 8,
- "pass": 8,
+ "total": 10,
+ "pass": 10,
  "cases": [
   {
    "id": "BAR-1",
@@ -16,6 +16,8 @@
    "paintCode": 3,
    "paintReds": [
     "M2-AR 条随偏移移动（canvas：BAR0 顶 12、BARMAX 顶 108，差 96 ≥40；期望 12 / 69）",
+    "M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 36）、共行 0；条 12..36 = barH 24）",
+    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）",
     "M2-AR Pillow 同盒表同判（顶 12.0 / 108.0；左 340.0 / 右 344.0）"
    ],
    "paintSkips": 0,
@@ -103,7 +105,9 @@
     "M2-AR 条宽与右边距（BAR0 左缘 None / 右缘 None，期望 340 / 344：距右 4、宽 4）",
     "M2-AR Thin 更窄（左 None 右 None → 宽 None，期望 3）",
     "M2-AS 24 下限与视口上限都执行（BARMIN 顶 None / 底 None，视口高 20；视口下沿以下条色 0 ≤0.001）",
-    "M2-AS 两种样式同屏各生效（右缘 thin None / rounded None 都 344；宽 thin None、rounded None，期望 3 / 6）"
+    "M2-AS 两种样式同屏各生效（右缘 thin None / rounded None 都 344；宽 thin None、rounded None，期望 3 / 6）",
+    "M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 None）、共行 0；条 None..None = barH 50）",
+    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）"
    ],
    "paintSkips": 0,
    "expectApi": [],
@@ -112,7 +116,7 @@
     "条宽与右边距",
     "Thin 更窄"
    ],
-   "why": "canvas 不画：canvas 五项红（P128a/c/d + M2-AS 两条）、P129 仍绿（各判一次）"
+   "why": "canvas 不画：canvas 七项红（P128a/c/d + M2-AS 两条 + M2-AT 两条）、P129 仍绿（各判一次）"
   },
   {
    "id": "BAR-4",
@@ -130,7 +134,7 @@
    "expectPaint": [
     "Pillow 同盒表同判"
    ],
-   "why": "Pillow 不画：唯 P129 红，canvas 五项仍绿"
+   "why": "Pillow 不画：唯 P129 红，canvas 七项仍绿"
   },
   {
    "id": "BAR-7",
@@ -167,6 +171,46 @@
     "两种样式同屏各生效"
    ],
    "why": "rounded 只比 thin 宽 1：同屏对照抓得到，单看 thin 抓不到"
+  },
+  {
+   "id": "BAR-9",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 0 像素 rgb []、y None 起（条底 140）、共行 0；条 12..140 = barH 50）",
+    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 0 像素 rgb None、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "带内第三色可识别且不污染条读数",
+    "第三色与条共行的情形真实存在"
+   ],
+   "why": "容差放到 ±90：分隔线 229/231/235 全落进条色，third 塌成 0"
+  },
+  {
+   "id": "BAR-10",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 0 像素 rgb []、y None 起（条底 62）、共行 0；条 12..62 = barH 50）",
+    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 0 像素 rgb None、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "带内第三色可识别且不污染条读数",
+    "第三色与条共行的情形真实存在"
+   ],
+   "why": "近白阈值降到 200：分隔线 229 被判成底色，third 塌成 0"
   }
  ]
 }

@@ -2144,6 +2144,58 @@
       "status": "closed",
       "resolution": "已修：is_skipped 与 ck_why 前缀元组同加 M2-AS，SKIP_BASE 47→49；门禁 check_skip 5/5 自证 [SKIP]=49 [FAIL]=0",
       "closed_at": "2026-12-27T13:53:16Z"
+    },
+    {
+      "severity": "major",
+      "stage": "M2-AT",
+      "summary": "10_feed 是带内第三色最不分离的那一个（rowsBoth=3），原打算拿它当分离样本",
+      "target": "project",
+      "found_at": "2026-12-27T14:18:01Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T14:18:01Z",
+      "detail": "# M2-AT 偏差取证\n\n## B1 `10_feed` 是最不分离的那一个（`rowsBoth` = 3）\n\n`python .csiv/_probe_at.py`\n\n```\n== screens 10_feed ==\n10_feed    feed cov=0.2545  top=12     bot=180    barH=168  | third n=144   rgb=[229, 231, 235]   y=59    ..204    rowsThird=1     rowsBoth=3\n== nest 面 ==\nBARTILE    bar  cov=0.1042  top=12     bot=62     barH=50   | third n=96    rgb=[229, 231, 235]   y=75    ..140    rowsThird=2     rowsBoth=0\n```\n\n原计划拿 `10_feed` 当「分离」样本，实测它恰恰是最不分离的：分隔线横跨整宽、与条的 y 区间\n（12..180）重叠，3 个逻辑行同时有条色与分隔线色。\n处置：判据样本换成 `BARTILE`（分隔线在条下方、零共行），`10_feed` 升格成**对照**——\nP132 钉住它必须为 3，否则「`rowsBoth` 恒为 0」会变成永远为真的伪判据。\n\n## B2 变异 BAR-1 连带让 P132 红\n\n`python .csiv/mut_bar.py --only BAR-1` 的输出里多出两条 M2-AT：\n\n```\nM2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 36）、共行 0；条 12..36 = barH 24）\nM2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）\n```\n\n`thumbH` 恒 24 之后条变短（`barH` 168 → 24），`10_feed` 的条不再覆盖分隔线所在的 y 区间，\n`rowsBoth` 从 3 变成 0 → P132 红。属同向扩展：它顺带证明 `rowsBoth` 是随条长变的量，\n不是布局常量，所以 P132 判的是「这一屏的布局事实」，不是「一个恒为 0 的空条件」。\n\n## B3 方向一开始想偏了：列分布 vs 行分类\n\n规格卡初稿写「要收它需要逐列直方图」。实测 `bars` 的 `left`/`right` 已经是条色的水平范围\n（`BARTILE` 左 341 / 右 344、宽 3），列级分布没有任何判据要用它。\n真正缺的是**行级颜色分类**——「这一行里除了条色还有什么」。\n\n## B4 「近白」阈值是判据的一部分\n\nBAR-10 把 `isNear` 的阈值从 240 降到 200：\n\n```\nM2-AT 带内第三色可识别且不污染条读数（BARTILE：third 0 像素 rgb []、y None 起（条底 62）、共行 0；条 12..62 = barH 50）\n```\n\n分隔线 `(229,231,235)` 被判成底、`third` 从 96 塌到 0，而条读数完全不变。\n阈值 240 与底色 `(248,250,252)` 只差 8 —— 这条判据最脆的地方，已写进规格卡 §7 的 LIM-8。\n",
+      "status": "closed",
+      "resolution": "已修：判据样本换成 BARTILE（分隔线在条下方、rowsBoth 0），10_feed 升格成对照；用例 check_paint P132 钉住 10_feed 的 rowsBoth 必须为 3",
+      "closed_at": "2026-12-27T14:18:01Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-AT",
+      "summary": "变异 BAR-1 连带让 P132 红：rowsBoth 随条长变，不是布局常量",
+      "target": "project",
+      "found_at": "2026-12-27T14:18:01Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T14:18:01Z",
+      "detail": "# M2-AT 偏差取证\n\n## B1 `10_feed` 是最不分离的那一个（`rowsBoth` = 3）\n\n`python .csiv/_probe_at.py`\n\n```\n== screens 10_feed ==\n10_feed    feed cov=0.2545  top=12     bot=180    barH=168  | third n=144   rgb=[229, 231, 235]   y=59    ..204    rowsThird=1     rowsBoth=3\n== nest 面 ==\nBARTILE    bar  cov=0.1042  top=12     bot=62     barH=50   | third n=96    rgb=[229, 231, 235]   y=75    ..140    rowsThird=2     rowsBoth=0\n```\n\n原计划拿 `10_feed` 当「分离」样本，实测它恰恰是最不分离的：分隔线横跨整宽、与条的 y 区间\n（12..180）重叠，3 个逻辑行同时有条色与分隔线色。\n处置：判据样本换成 `BARTILE`（分隔线在条下方、零共行），`10_feed` 升格成**对照**——\nP132 钉住它必须为 3，否则「`rowsBoth` 恒为 0」会变成永远为真的伪判据。\n\n## B2 变异 BAR-1 连带让 P132 红\n\n`python .csiv/mut_bar.py --only BAR-1` 的输出里多出两条 M2-AT：\n\n```\nM2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 36）、共行 0；条 12..36 = barH 24）\nM2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）\n```\n\n`thumbH` 恒 24 之后条变短（`barH` 168 → 24），`10_feed` 的条不再覆盖分隔线所在的 y 区间，\n`rowsBoth` 从 3 变成 0 → P132 红。属同向扩展：它顺带证明 `rowsBoth` 是随条长变的量，\n不是布局常量，所以 P132 判的是「这一屏的布局事实」，不是「一个恒为 0 的空条件」。\n\n## B3 方向一开始想偏了：列分布 vs 行分类\n\n规格卡初稿写「要收它需要逐列直方图」。实测 `bars` 的 `left`/`right` 已经是条色的水平范围\n（`BARTILE` 左 341 / 右 344、宽 3），列级分布没有任何判据要用它。\n真正缺的是**行级颜色分类**——「这一行里除了条色还有什么」。\n\n## B4 「近白」阈值是判据的一部分\n\nBAR-10 把 `isNear` 的阈值从 240 降到 200：\n\n```\nM2-AT 带内第三色可识别且不污染条读数（BARTILE：third 0 像素 rgb []、y None 起（条底 62）、共行 0；条 12..62 = barH 50）\n```\n\n分隔线 `(229,231,235)` 被判成底、`third` 从 96 塌到 0，而条读数完全不变。\n阈值 240 与底色 `(248,250,252)` 只差 8 —— 这条判据最脆的地方，已写进规格卡 §7 的 LIM-8。\n",
+      "status": "closed",
+      "resolution": "已确认非缺陷：rowsBoth 随条长变（barH 168→24 时 3→0），P132 判的是该屏的布局事实；回归 mut_bar 十例全跑，BAR-9/BAR-10 两例各钉一个失效方向",
+      "closed_at": "2026-12-27T14:18:01Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-AT",
+      "summary": "规格卡初稿写「逐列直方图」，实测 left/right 已有水平范围，真正缺的是行级分类",
+      "target": "project",
+      "found_at": "2026-12-27T14:18:01Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T14:18:01Z",
+      "detail": "# M2-AT 偏差取证\n\n## B1 `10_feed` 是最不分离的那一个（`rowsBoth` = 3）\n\n`python .csiv/_probe_at.py`\n\n```\n== screens 10_feed ==\n10_feed    feed cov=0.2545  top=12     bot=180    barH=168  | third n=144   rgb=[229, 231, 235]   y=59    ..204    rowsThird=1     rowsBoth=3\n== nest 面 ==\nBARTILE    bar  cov=0.1042  top=12     bot=62     barH=50   | third n=96    rgb=[229, 231, 235]   y=75    ..140    rowsThird=2     rowsBoth=0\n```\n\n原计划拿 `10_feed` 当「分离」样本，实测它恰恰是最不分离的：分隔线横跨整宽、与条的 y 区间\n（12..180）重叠，3 个逻辑行同时有条色与分隔线色。\n处置：判据样本换成 `BARTILE`（分隔线在条下方、零共行），`10_feed` 升格成**对照**——\nP132 钉住它必须为 3，否则「`rowsBoth` 恒为 0」会变成永远为真的伪判据。\n\n## B2 变异 BAR-1 连带让 P132 红\n\n`python .csiv/mut_bar.py --only BAR-1` 的输出里多出两条 M2-AT：\n\n```\nM2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 36）、共行 0；条 12..36 = barH 24）\nM2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）\n```\n\n`thumbH` 恒 24 之后条变短（`barH` 168 → 24），`10_feed` 的条不再覆盖分隔线所在的 y 区间，\n`rowsBoth` 从 3 变成 0 → P132 红。属同向扩展：它顺带证明 `rowsBoth` 是随条长变的量，\n不是布局常量，所以 P132 判的是「这一屏的布局事实」，不是「一个恒为 0 的空条件」。\n\n## B3 方向一开始想偏了：列分布 vs 行分类\n\n规格卡初稿写「要收它需要逐列直方图」。实测 `bars` 的 `left`/`right` 已经是条色的水平范围\n（`BARTILE` 左 341 / 右 344、宽 3），列级分布没有任何判据要用它。\n真正缺的是**行级颜色分类**——「这一行里除了条色还有什么」。\n\n## B4 「近白」阈值是判据的一部分\n\nBAR-10 把 `isNear` 的阈值从 240 降到 200：\n\n```\nM2-AT 带内第三色可识别且不污染条读数（BARTILE：third 0 像素 rgb []、y None 起（条底 62）、共行 0；条 12..62 = barH 50）\n```\n\n分隔线 `(229,231,235)` 被判成底、`third` 从 96 塌到 0，而条读数完全不变。\n阈值 240 与底色 `(248,250,252)` 只差 8 —— 这条判据最脆的地方，已写进规格卡 §7 的 LIM-8。\n",
+      "status": "closed",
+      "resolution": "已修方向：实测 left/right 已给水平范围，改为行级颜色分类（third.rowsThird / rowsBoth）；规格卡 §4 写明不做列分布（YAGNI），§6 记为 B3",
+      "closed_at": "2026-12-27T14:18:01Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-AT",
+      "summary": "third 的近白阈值 240 与底色 248 只差 8，阈值本身是判据的一部分",
+      "target": "project",
+      "found_at": "2026-12-27T14:18:01Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T14:18:01Z",
+      "detail": "# M2-AT 偏差取证\n\n## B1 `10_feed` 是最不分离的那一个（`rowsBoth` = 3）\n\n`python .csiv/_probe_at.py`\n\n```\n== screens 10_feed ==\n10_feed    feed cov=0.2545  top=12     bot=180    barH=168  | third n=144   rgb=[229, 231, 235]   y=59    ..204    rowsThird=1     rowsBoth=3\n== nest 面 ==\nBARTILE    bar  cov=0.1042  top=12     bot=62     barH=50   | third n=96    rgb=[229, 231, 235]   y=75    ..140    rowsThird=2     rowsBoth=0\n```\n\n原计划拿 `10_feed` 当「分离」样本，实测它恰恰是最不分离的：分隔线横跨整宽、与条的 y 区间\n（12..180）重叠，3 个逻辑行同时有条色与分隔线色。\n处置：判据样本换成 `BARTILE`（分隔线在条下方、零共行），`10_feed` 升格成**对照**——\nP132 钉住它必须为 3，否则「`rowsBoth` 恒为 0」会变成永远为真的伪判据。\n\n## B2 变异 BAR-1 连带让 P132 红\n\n`python .csiv/mut_bar.py --only BAR-1` 的输出里多出两条 M2-AT：\n\n```\nM2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 36）、共行 0；条 12..36 = barH 24）\nM2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）\n```\n\n`thumbH` 恒 24 之后条变短（`barH` 168 → 24），`10_feed` 的条不再覆盖分隔线所在的 y 区间，\n`rowsBoth` 从 3 变成 0 → P132 红。属同向扩展：它顺带证明 `rowsBoth` 是随条长变的量，\n不是布局常量，所以 P132 判的是「这一屏的布局事实」，不是「一个恒为 0 的空条件」。\n\n## B3 方向一开始想偏了：列分布 vs 行分类\n\n规格卡初稿写「要收它需要逐列直方图」。实测 `bars` 的 `left`/`right` 已经是条色的水平范围\n（`BARTILE` 左 341 / 右 344、宽 3），列级分布没有任何判据要用它。\n真正缺的是**行级颜色分类**——「这一行里除了条色还有什么」。\n\n## B4 「近白」阈值是判据的一部分\n\nBAR-10 把 `isNear` 的阈值从 240 降到 200：\n\n```\nM2-AT 带内第三色可识别且不污染条读数（BARTILE：third 0 像素 rgb []、y None 起（条底 62）、共行 0；条 12..62 = barH 50）\n```\n\n分隔线 `(229,231,235)` 被判成底、`third` 从 96 塌到 0，而条读数完全不变。\n阈值 240 与底色 `(248,250,252)` 只差 8 —— 这条判据最脆的地方，已写进规格卡 §7 的 LIM-8。\n",
+      "status": "closed",
+      "resolution": "已修：阈值写进规格卡 §2 D3 并配变异 BAR-10（240→200 即红）；残余风险记入规格卡 §7 的 LIM-8（240 与底色 248 只差 8）",
+      "closed_at": "2026-12-27T14:18:01Z"
     }
   ]
 }

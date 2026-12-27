@@ -22,6 +22,7 @@ PL = os.path.join(ROOT, "tools", "paint_layout.py")
 SCROLL = os.path.join(ROOT, "probe", "lumen-moon", "scroll.mbt")
 LAYOUT = os.path.join(ROOT, "probe", "lumen-moon", "layout.mbt")
 APIJS = os.path.join(ROOT, "assets", "render", "lumen_api.js")
+CKP = os.path.join(ROOT, "tools", "canvas_kind.py")
 
 
 def rd(p):
@@ -112,7 +113,7 @@ case("BAR-3", CANVAS,
      [("  function overlayBars(ctx, boxes) {\n    for (const b of boxes) {",
        "  function overlayBars(ctx, boxes) {\n    return;   // 变异 BAR-3：canvas 不画条\n    for (const b of boxes) {")],
      [], ["条随偏移移动", "条宽与右边距", "Thin 更窄"],
-     "canvas 不画：canvas 五项红（P128a/c/d + M2-AS 两条）、P129 仍绿（各判一次）")
+     "canvas 不画：canvas 七项红（P128a/c/d + M2-AS 两条 + M2-AT 两条）、P129 仍绿（各判一次）")
 
 # BAR-4 Pillow 不画条：只有 P129 红、canvas 四项全绿
 case("BAR-4", PL,
@@ -120,7 +121,7 @@ case("BAR-4", PL,
        '    bar = b.get("bar") or ""\n    bh = 0   # 变异 BAR-4：Pillow 不画条（其余流程照走）\n'
        '    _bh = b.get("barH") or 0')],
      [], ["Pillow 同盒表同判"],
-     "Pillow 不画：唯 P129 红，canvas 五项仍绿")
+     "Pillow 不画：唯 P129 红，canvas 七项仍绿")
 
 # ---- M2-AS：两条可信基各自的钉 ----
 # BAR-7 库侧删掉「不超过视口」那一支：BARMIN 的 th 抬到 24 后不再被钳回 20，
@@ -138,6 +139,25 @@ case("BAR-8", CANVAS,
        "        BAR_W = { auto: 4, thin: 3, rounded: 4 };   // 变异 BAR-8：rounded 宽错成 4")],
      [], ["两种样式同屏各生效"],
      "rounded 只比 thin 宽 1：同屏对照抓得到，单看 thin 抓不到")
+
+# ---- M2-AT：带内第三色（LIM-6）的两条钉 ----
+# BAR-9 观测器把「第三色」当条色（容差 ±6 → ±90）：分隔线 (229,231,235) 与条色差 (81,68,51)
+# 全部落进容差，于是 third 塌成 0、条的 bot 被拉到分隔线底边。
+case("BAR-9", CKP,
+     [("  const isBar = (p) => Math.abs(p[0] - BAR_RGB[0]) <= 6\n"
+       "    && Math.abs(p[1] - BAR_RGB[1]) <= 6 && Math.abs(p[2] - BAR_RGB[2]) <= 6;",
+       "  const isBar = (p) => Math.abs(p[0] - BAR_RGB[0]) <= 90   // 变异 BAR-9：把分隔线当条色\n"
+       "    && Math.abs(p[1] - BAR_RGB[1]) <= 90 && Math.abs(p[2] - BAR_RGB[2]) <= 90;")],
+     [], ["带内第三色可识别且不污染条读数", "第三色与条共行的情形真实存在"],
+     "容差放到 ±90：分隔线 229/231/235 全落进条色，third 塌成 0")
+
+# BAR-10 观测器把「第三色」当底色（近白阈值 240 → 200）：分隔线 229 ≥ 200 被判成底，
+# 第三色被自己的观测器吃掉 —— 这一类假绿正是 LIM-6 要防的。
+case("BAR-10", CKP,
+     [("    const isNear = (p) => p[0] >= 240 && p[1] >= 240 && p[2] >= 240;",
+       "    const isNear = (p) => p[0] >= 200 && p[1] >= 200 && p[2] >= 200;   // 变异 BAR-10：把分隔线当底色")],
+     [], ["带内第三色可识别且不污染条读数", "第三色与条共行的情形真实存在"],
+     "近白阈值降到 200：分隔线 229 被判成底色，third 塌成 0")
 
 ONLY = None
 for i, a in enumerate(sys.argv):

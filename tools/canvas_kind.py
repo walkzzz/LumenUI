@@ -497,18 +497,39 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
     const bx1 = Math.min(W, Math.round((b.x + b.w) * sc));
     const by0 = Math.max(0, Math.round(b.y * sc));
     const by1 = Math.min(H, Math.round((b.y + b.h) * sc));
+    // M2-AT：带内「第三色」——既不是条色（±6），也不是底色（三通道都 ≥240 的近白）。
+    // 由来：ListTile 的分隔线 (229,231,235) 就落在同一条竖带里，它与条色差 81、与底色差 19，
+    // 两边都不沾。原来的 cov 只能报「这一带有多少条色」，报不出「带里还有别的东西」，
+    // 所以「带里出现第三种同色像素」这条限制（LIM-6）只能在文档里认。
+    // 现在按**行**分类：一行里有条色 → barRow；有条色之外的非底像素 → thirdRow；两者都有 → bothRow。
+    // 抗锯齿会在条的边缘那一两行造出中间色，所以 bothRow 允许很小（≤2 逻辑行），
+    // 而 thirdRow 是实体（分隔线一般有 5 行以上）。
+    const isNear = (p) => p[0] >= 240 && p[1] >= 240 && p[2] >= 240;
     let n = 0, k = 0, top = null, bot = null, left = null, right = null;
+    let rowsBar = 0, rowsThird = 0, rowsBoth = 0;
+    let tn = 0, tr = 0, tg = 0, tb = 0, ttop = null, tbot = null;
     for (let y = by0; y < by1; y++) {
+      let kb = 0, kt = 0;
       for (let x = bx0; x < bx1; x++) {
         n++;
-        if (isBar(at(x, y))) {
+        const p = at(x, y);
+        if (isBar(p)) {
           k++;
+          kb++;
           if (top === null) top = y;
           bot = y;
           if (left === null || x < left) left = x;
           if (right === null || x > right) right = x;
+        } else if (!isNear(p)) {
+          kt++;
+          tn++; tr += p[0]; tg += p[1]; tb += p[2];
+          if (ttop === null) ttop = y;
+          tbot = y;
         }
       }
+      if (kb && kt) rowsBoth++;
+      else if (kb) rowsBar++;
+      else if (kt) rowsThird++;
     }
     // M2-AS：视口**下沿以下**同一竖带的条色（12 逻辑像素）。
     // 为什么需要它：`barH` 被算成比视口高时（`if th > vh` 那一支不执行），条会溢出视口——
@@ -527,6 +548,14 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
     // 左缘用 floor、右缘用 ceil，读数保守（宁可报宽一格，也不让「差 1 像素」被 2x 采样吃掉）。
     bars[b.id] = {
       spill: sn ? +(sk / sn).toFixed(4) : null,
+      third: {
+        n: tn,
+        rgb: tn ? [Math.round(tr / tn), Math.round(tg / tn), Math.round(tb / tn)] : null,
+        top: ttop === null ? null : +(ttop / sc).toFixed(2),
+        bot: tbot === null ? null : +((tbot + 1) / sc).toFixed(2),
+        rowsThird: +(rowsThird / sc).toFixed(2),
+        rowsBoth: +(rowsBoth / sc).toFixed(2),
+      },
       cov: n ? +(k / n).toFixed(4) : null,
       top: top === null ? null : +(top / sc).toFixed(2),
       bot: bot === null ? null : +((bot + 1) / sc).toFixed(2),

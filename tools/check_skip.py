@@ -62,7 +62,7 @@ def main():
     # 会变 [FAIL] 而不是 [SKIP]，那时这里会先红（S1 同时验 rc=3 与 FAIL=0）。
     # P127 也计入：它的**判读**只用 Pillow（不需要 chrome 像素），但盒表是 canvas 采集的副产物，
     # 无 chrome 时拿不到盒表 → 同样只能 skip。所以是 42 而不是 41。
-    SKIP_BASE = 49
+    SKIP_BASE = 51
     s1 = (rc == 3 and len(skips) == SKIP_BASE and not fails
           and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"

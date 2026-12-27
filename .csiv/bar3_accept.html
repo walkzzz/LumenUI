@@ -1,0 +1,87 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AT 验收：把「带里的第三种色」从一条限制变成一个读数</h1>
+<p class="sub">契约 <b>1.35.0 零变化</b> · 库层 <b>零改动</b>（<code>moon test</code> 346）·
+<code>check_paint</code> <b>138 → 140</b> · 变异 <b>8 → 10/10</b> · skip 基线 <b>49 → 51</b> · E119<br>
+本段做：<code>canvas_kind</code> 的 <code>bars</code> 加 <code>third</code>（按行分类：条色行 / 第三色行 / 共行）+
+<code>BARTILE</code> 样本 + 两条判据（P131/P132）+ 两例变异（BAR-9/BAR-10）。</p>
+<section><div class="lab">① 起点实测：`10_feed` 的第三色就是分隔线 (229,231,235)，且与条**共行 3 行**——它是最不分离的那一个</div><div class="cmd">python .csiv\_probe_at.py  →  rc=0（10_feed / BARTILE / BAR0 / BARMAX / BARMIN / BARSTYLE）</div><pre>$ python .csiv/_probe_at.py   →  rc=0（带内第三色的行级分布）
+
+== screens 10_feed ==
+10_feed    feed cov=0.2545  top=12     bot=180    barH=168  | third n=144   rgb=[229, 231, 235]  y=59    ..204    rowsThird=1     rowsBoth=3
+== nest 面 ==
+BAR0       bar  cov=0.175   top=12     bot=75     barH=63   | third n=0     rgb=None             y=None  ..None   rowsThird=0     rowsBoth=0
+BARMAX     bar  cov=0.175   top=69     bot=132    barH=63   | third n=0     rgb=None             y=None  ..None   rowsThird=0     rowsBoth=0
+BARMIN     bar  cov=0.3333  top=12     bot=32     barH=20   | third n=0     rgb=None             y=None  ..None   rowsThird=0     rowsBoth=0
+BARSTYLE   a    cov=0.1313  top=12     bot=75     barH=63   | third n=0     rgb=None             y=None  ..None   rowsThird=0     rowsBoth=0
+BARSTYLE   b    cov=0.2625  top=140    bot=203    barH=63   | third n=0     rgb=None             y=None  ..None   rowsThird=0     rowsBoth=0
+BARTILE    bar  cov=0.1042  top=12     bot=62     barH=50   | third n=96    rgb=[229, 231, 235]  y=75    ..140    rowsThird=2     rowsBoth=0
+saved .csiv/_probe_at.json</pre></section>
+<section><div class="lab">② 像素两条：P131 判「可识别且不污染条读数」（BARTILE），P132 判「共行情形真实存在」（10_feed 当对照）</div><div class="cmd">python tools\check_paint.py  →  rc=0（140 项）</div><pre>$ python tools/check_paint.py   →  rc=0（140 项）
+
+[PASS] M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 62）、共行 0；条 12..62 = barH 50）
+[PASS] M2-AT 第三色与条共行的情形真实存在（10_feed：third 144 像素 rgb [229, 231, 235]、共行 3 —— 与 BARTILE 的 0 对照，判据不是恒为 0）
+TOTAL 140 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异十例：BAR-9 容差 ±90 把第三色当条（条 bot 62→140，污染方向）、BAR-10 近白 200 把第三色当底（third 96→0，失明方向）</div><div class="cmd">python .csiv\mut_bar.py  →  每例备份/改/（库侧 rebuild+sync）/跑两层判据/还原</div><pre>SUMMARY cases=10 ok=10
+
+BAR-1  OK   api=2 red=43a,43b,43g  paint=3 red=4
+       thumbH 不再按比例：10_feed 的 168 变 24、小节样本的 63 变 24
+BAR-2  OK   api=2 red=43e          paint=3 red=1
+       Hidden 不再被认：声明层认、绘制层画
+BAR-5  OK   api=2 red=43b,43g      paint=3 red=2
+       barY 分母从 max 变 span：off 满格时条冲到视口底外
+BAR-6  OK   api=0 red=-            paint=0 red=0
+       下界在 vh&lt;24 时退化成 vh（本样本 vh=120，逐值等价）
+BAR-3  OK   api=0 red=-            paint=3 red=7
+       canvas 不画：canvas 七项红（P128a/c/d + M2-AS 两条 + M2-AT 两条）、P129 仍绿（各判一次）
+BAR-4  OK   api=0 red=-            paint=3 red=1
+       Pillow 不画：唯 P129 红，canvas 七项仍绿
+BAR-7  OK   api=0 red=-            paint=3 red=1
+       视口高 20 时条高 24：溢出 4 像素，只 spill 抓到
+BAR-8  OK   api=0 red=-            paint=3 red=1
+       rounded 只比 thin 宽 1：同屏对照抓得到，单看 thin 抓不到
+BAR-9  OK   api=0 red=-            paint=3 red=2
+       容差放到 ±90：分隔线 229/231/235 全落进条色，third 塌成 0
+BAR-10 OK   api=0 red=-            paint=3 red=2
+       近白阈值降到 200：分隔线 229 被判成底色，third 塌成 0</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 零变化 / 37 字段；check_paint 140、check_api 297、moon test 346、skip 基线 51）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 140 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=158 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0</pre></section>
+<footer>
+起点：<code>cov</code> 只报「这一带里有多少条色」，带里还有第二种颜色它也是同一个数——
+所以「条与分隔线同带」（LIM-6）只能写在可信基里等人来踩。实测两件事同时成立才有意义：
+第三色<b>确实是分隔线</b>（rgb 精确落在 <code>(229,231,235)</code>，不是抗锯齿灰），
+且 <code>10_feed</code> 上它与条<b>共行 3 行</b>（分隔线横跨整宽、与条 y 区间重叠）。
+<br>于是判断反了一次：<code>10_feed</code> 是最不干净的那一个，不能当「分离」样本；
+新增 <code>BARTILE</code>（8 个 <code>ListTile</code>，分隔线在条下方、零共行）当判据样本，
+<code>10_feed</code> 升格成<b>对照</b>——否则「<code>rowsBoth</code> 恒为 0」就是一条永远为真、换屏也绿的判据。
+<br>两条失效方向必须分别钉：容差放宽（±6→±90）把第三色吃进条色，<b>条被拉长</b>（<code>bot</code> 62→140）；
+近白阈值降低（240→200）把第三色吃进底色，<b>第三色整个消失</b>（96→0）而条读数不变。
+只堵一个，另一个照样绿。
+<br>最脆的地方：近白 240 与底色 <code>(248,250,252)</code> 只差 <b>8</b>——已记入规格卡 §7 的 LIM-8。
+一句话：<strong>一个读数能报「有多少」，不等于能报「是什么」——分辨力也是判据的一部分。</strong>
+</footer>
+</body></html>

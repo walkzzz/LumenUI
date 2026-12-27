@@ -1247,6 +1247,11 @@ def main():
         'Column { id: "root", spacing: 0, padding: 12 }',
         'ScrollView { id: "bar", parent_id: "root", height: 20, padding: 0, direction: Vertical, scrollbar: Auto }',
     ] + ['Text { id: "m%d", parent_id: "bar", text: "行 %d", size: 14 }' % (i, i) for i in range(1, 21)])
+    BAR_TILE_SRC = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "bar", parent_id: "root", height: 160, padding: 0, direction: Vertical, scrollbar: Auto }',
+    ] + ['ListTile { id: "l%d", parent_id: "bar", title: "第 %d 项", subtitle: "说明 %d" }' % (i, i, i)
+         for i in range(1, 9)])
     BAR_STYLE_SRC = "\n".join([
         'Column { id: "root", spacing: 8, padding: 12 }',
         'ScrollView { id: "a", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Thin }',
@@ -1269,6 +1274,9 @@ def main():
         # 实测 `Row` 并排拿不到两条宽度（第一个吃满 336、第二个宽 0，`_probe_as2.mjs`），
         # 纵向堆叠反而更干净：右缘相同，左缘差就是宽度的差。
         {"tag": "BARSTYLE", "source": BAR_STYLE_SRC, "state": ""},
+        # M2-AT：带内「第三色」的样本（LIM-6）。8 个带分隔线的 ListTile 撑到内容高于视口：
+        # 条 12..62 在上、分隔线 75..140 在下，`rowsBoth` = 0（与 10_feed 的 3 构成分辨力证据）。
+        {"tag": "BARTILE", "source": BAR_TILE_SRC, "state": ""},
     ]
     NEST_SPECS = NEST_SPECS + BAR_SPECS
 
@@ -2189,6 +2197,25 @@ def main():
             and abs((ga.get("right") - ga.get("left")) - 3) <= 1
             and abs((gb.get("right") - gb.get("left")) - 6) <= 1)
 
+    # M2-AT：带内第三色的两条读数（一个判分离、一个判「判据不是恒为 0」）。
+    gti = ((ns.get("BARTILE") or {}).get("bars") or {}).get("bar") or {}
+    ti = gti.get("third") or {}
+    gfd = ((ks.get("10_feed") or {}).get("bars") or {}).get("feed") or {}
+    tf = gfd.get("third") or {}
+    t_rgb = ti.get("rgb") or []
+    at_a = (bool(ti) and ti.get("n") == 96
+            and len(t_rgb) == 3
+            and abs(t_rgb[0] - 229) <= 4 and abs(t_rgb[1] - 231) <= 4 and abs(t_rgb[2] - 235) <= 4
+            and ti.get("top") is not None and gti.get("bot") is not None
+            and ti.get("top") >= gti.get("bot") - 1
+            and ti.get("rowsBoth") == 0
+            and abs((gti.get("top") or 0) - 12) <= 2
+            and abs((gti.get("bot") or 0) - 62) <= 2
+            and gti.get("barH") == 50)
+    at_b = (bool(tf) and tf.get("n") == 144
+            and abs((tf.get("rowsBoth") or 0) - 3) <= 1
+            and tf.get("rgb") == [229, 231, 235])
+
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
         if not boxes:
@@ -2271,6 +2298,11 @@ def main():
         (f"M2-AS 两种样式同屏各生效（右缘 thin {ga.get('right')} / rounded {gb.get('right')} 都 344；"
          f"宽 thin {None if ga.get('left') is None else round(ga.get('right') - ga.get('left'), 1)}、"
          f"rounded {None if gb.get('left') is None else round(gb.get('right') - gb.get('left'), 1)}，期望 3 / 6）", as_b),
+        (f"M2-AT 带内第三色可识别且不污染条读数（BARTILE：third {ti.get('n')} 像素 "
+         f"rgb {t_rgb}、y {ti.get('top')} 起（条底 {gti.get('bot')}）、共行 {ti.get('rowsBoth')}；"
+         f"条 {gti.get('top')}..{gti.get('bot')} = barH {gti.get('barH')}）", at_a),
+        (f"M2-AT 第三色与条共行的情形真实存在（10_feed：third {tf.get('n')} 像素 rgb {tf.get('rgb')}、"
+         f"共行 {tf.get('rowsBoth')} —— 与 BARTILE 的 0 对照，判据不是恒为 0）", at_b),
         (f"M2-AR Pillow 同盒表同判（顶 {None if ar_pl0 is None else ar_pl0.get('top')} / "
          f"{None if ar_plmax is None else ar_plmax.get('top')}；左 {None if ar_pl0 is None else ar_pl0.get('left')} / "
          f"右 {None if ar_pl0 is None else ar_pl0.get('right')}）", ar_e),
@@ -2307,13 +2339,14 @@ def main():
                                   or n.startswith("M2-AQ ")
                                   or n.startswith("M2-AR ")
                                   or n.startswith("M2-AS ")
+                                  or n.startswith("M2-AT ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
-                                         "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ",
+                                         "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
                                         "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:

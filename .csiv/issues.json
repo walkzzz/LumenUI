@@ -2,23 +2,23 @@
   "task_id": "M2-AO",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-27T09:52:47Z",
+  "finished_at": "2026-12-27T10:58:49Z",
   "counts": {
     "blocker": 0,
-    "major": 3,
-    "minor": 6,
+    "major": 0,
+    "minor": 0,
     "nit": 0
   },
-  "total": 9,
-  "closed": 142,
+  "total": 0,
+  "closed": 151,
   "closed_counts": {
     "blocker": 0,
-    "major": 68,
-    "minor": 70,
+    "major": 71,
+    "minor": 76,
     "nit": 4
   },
   "total_all": 151,
-  "blocking": true,
+  "blocking": false,
   "issues": [
     {
       "id": "ISS-issuesjsonl-5adbc597",
@@ -31,7 +31,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：D:/forMoonbit365/LumenUI 执行 git init 并做基线提交 d8f17dc（85 文件、工作区干净）；cDelta 采集链（覆盖率报告 + git diff -U0）自下一个变更提交起可产出数值，M0-B 的准出判据 E3 强制 --derive-c 必须给数，给不出即 FAIL",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T14:53:26Z",
       "found_phase": "",
       "found_at": "2026-12-25T14:50:15Z"
@@ -45,10 +45,10 @@
       "source": "issues.jsonl",
       "target": "skill",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-27T09:52:47Z",
-      "closed_at": "",
+      "status": "closed",
+      "resolution": "FIXED 已核实：scripts/关闭问题.py L166 现写 closed_at（当前 1.50.0 实测），事后复盘.py L54-55 已恢复 closed_at/found_phase 投影；本轮 9 条关闭产生的 closed_at 即回归证据；门禁 check_ledger 校验 closed_at 与 resolution 同源",
+      "at": "2026-12-27T10:58:49Z",
+      "closed_at": "2026-12-27T10:58:34Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:00:16Z"
     },
@@ -63,7 +63,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：parse.mbt 新增 strip_spreads（CR-001/N4），展开按 schema 默认值补齐；由 T07（改写后）与 L14 钉住，02 屏从 0 盒变 9 盒",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:00:25Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:00:16Z"
@@ -79,7 +79,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：sizeof 的 Row 分支改为 max(child h)+2pad+title_h；由 L18（Row 自动高度取最高子节点）钉住，03_detail 968→466",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:06:24Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:06:23Z"
@@ -95,7 +95,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "新增门禁 tools/check_tests.py：默认包集 0 失败且用例数≥48 基线、cmd/api 必须能被 -p 跑起且≥4、含测试的包全部登记；正反双向验证（临时摘掉 api_wbtest.mbt 时 rc=2，恢复后 rc=0）。覆盖率流程固化为「moon test --enable-coverage + moon test -p cmd/api --enable-coverage」，见 .csiv/cov_m1a3.sh",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:54:03Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:54:02Z"
@@ -111,7 +111,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：cmd/api 增 lumen_version()+lumen_render()（一次回包带 version/mounted/rejected/deferred/boxes/diags），live.js/play.js 全部改单次调用；schema/api-contract.json 绑定版本，tools/check_api.mjs 版本失配即 rc=2（实测契约改 9.9.9 → RESULT FAIL errors=1 rc=2）；用例 A05 钉住「一次调用==layout+check」与坏源码 0 盒+E1c；B1–B6 判据见 docs/规格卡-M1-B-单次调用与版本.md",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:57:50Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:57:43Z"
@@ -125,10 +125,10 @@
       "source": "issues.jsonl",
       "target": "skill",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-27T09:52:47Z",
-      "closed_at": "",
+      "status": "closed",
+      "resolution": "DEFER 未修（度量.py L1258 仍要 status==ok 才 --write）。裁决：不擅自改共享 skill 本体（会与 baseline MANIFEST 漂移、影响其它项目）。本地绕过：H 不可测的窗口把原始观测落 .csiv/obs_*.json，metrics 只在 ok 时追写。revisit 阈值：上游 1.51 发布即复核，若仍未修则本机 fork 把 L1258 改为 insufficient-data 也落盘（H=null）并登记差量规则",
+      "at": "2026-12-27T10:58:49Z",
+      "closed_at": "2026-12-27T10:58:34Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:59:08Z"
     },
@@ -143,7 +143,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：Box 增声明 parent（layout_json 同步输出），hit_path 沿 parent 回溯再反转；A06 断言 (60,70) 命中 ok 且 path 自洽；check_api 第 7 段「每屏最深盒中心均命中同深度且 path 自洽」把 8 屏全量钉住，改前实测 RESULT FAIL errors=1",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T16:05:08Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T16:05:08Z"
@@ -159,7 +159,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修并沉淀：schema 的 on_tap 进入 common（CR-003），check_api 第 8 段用「容器 on_tap 可执行」的 A10 用例钉住冒泡（handler=acts），逐行闸门 62/63 与 8 屏 62 盒均未回归",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T01:30:35Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T01:30:35Z"
@@ -175,7 +175,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：.csiv/cov_m2a.sh 每段前 rm -f _build/moonbit_coverage_*.txt，两段各出 xml，tools/merge_coverage.py 按行取或并规范化路径；同一份代码 cΔ 由 0.6667 回到 1.00；判据 E23",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T01:55:32Z",
       "found_phase": "",
       "found_at": "2026-12-26T01:55:05Z"
@@ -191,7 +191,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：CR-005 给 ScrollView 补 padding 字段（KInt 0-96，默认 0），fieldsTotal 306→307，schema_gen 重生成；门禁 node tools/check_api.mjs 10 屏 87 盒 RESULT OK 钉住，用例 B01-B06 六条同时转绿",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T02:16:58Z",
       "found_phase": "",
       "found_at": "2026-12-26T02:16:53Z"
@@ -207,7 +207,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：hit_test 对带 clip 的盒先与裁剪祖先求交再判包含；lumen_hittest 补 apply_scroll；用例 B07 钉住（tap 60,122 -> go，旧实现为 c），门禁 tools/check_api.mjs 10h PASS 半行不压兄弟，判据 E29 记录反向验证",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T02:17:02Z",
       "found_phase": "",
       "found_at": "2026-12-26T02:16:54Z"
@@ -223,7 +223,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "CR-006 加 TextField（value/placeholder/max_chars/on_change）+ Text.text_from，fieldsTotal 307→324（python tools/gen_schema.py 幂等产出，schema/manifest.json 已核对）；第 11 屏 11_form 专门验输入。沉淀物：api_wbtest I01–I07、lumen_wbtest S04–S07、check_api 第 11 段 11a–11h、准出判据 E30–E34",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T02:59:57Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T02:59:45Z"
@@ -239,7 +239,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "cmd/api/moon.pkg 的 exports 加 \"lumen_input\"；copy 后浏览器里 globalThis.lumen_input=function（.csiv/probe_api.html 实测 version=1.6.0 screens=11）。沉淀物：check_api.mjs 的 need 表列全 8 个导出，缺一个即 RESULT FAIL",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T02:59:58Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T02:59:45Z"
@@ -255,7 +255,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "play.js 的 ?type= 读取移到 const params 之后；play.html 加全局 error 监听把异常写进诊断框。实测 form_typed.png 里 bio 由灰占位符变墨色「写代码的人」、state=value=bio:写代码的人。沉淀物：play.html 的 error 兜底（白板不再无解释）+ 规格卡 §11 记下「file:// 读不到真堆栈要用本地 http」",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T02:59:58Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T02:59:46Z"
@@ -271,7 +271,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "01_login 迁 TextField（10 行 / 100 盒）+ 回显行 + submit 换 hide:hint；沉淀物：门禁第 12 段 12a-12c（E35-E37，check_api.mjs）+ S10/S11 + A08/A09/A10 + docs/准出判据.md E35-E37",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T03:31:18Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T03:30:23Z"
@@ -287,7 +287,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "CR-007 加 TextField.secure（fieldsTotal 325）+ Box.sec；掩码在库的 field_text 里做（按码点/先截断后掩码/空值走占位符）；API 1.7.0。沉淀物：用例 S12/S13、A11/A12、门禁第 13 段 13a-13c、准出判据 E38-E40",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T03:39:02Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T03:38:55Z"
@@ -303,7 +303,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "E45/E47 门禁 15a/15d 钉首帧与同源；init_state 折 visible:false+selected:true；play.js 写死初态删除；build_viewer 双后端一致兜底",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:26:20Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:15:37Z"
@@ -319,7 +319,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "实验语料纪律三条 + check_api 14 段的 boxIn/click helper + m2f_center 函数化",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:16:17Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:16:03Z"
@@ -335,7 +335,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "Box.tone + tone_of 落地（Button 四值精确映射，非 Button 空串），layout_json 吐 tone，两份绘制后端按 tone 四路取色；API 升 1.10.0；门禁第 16 段 16a-16f 钉住（四值齐/缺省与空串/几何不变/精确拼写/真语料配色/滚动复制不丢），变异检验 .csiv/mut_m2h.py 三处全被抓；视觉证据 dialog_tone.png 与 tabs_tone.png",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:36:43Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:26:19Z"
@@ -351,7 +351,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "门禁第 16 段 16f 改判据：用构造语料（ScrollView 内含 inner_ghost/inner_danger，点 pull 真滚 96）断言 tone 仍为 ghost/danger 且 y 已平移，规则写进规格卡 §8.4「判据必须覆盖它自称在测的那条路径」；变异检验 .csiv/mut_m2h.py 把 copy_box 的 tone 改成常量即 FAIL 滚动复制丢了 tone，三处变异全被抓",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:37:13Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:36:43Z"
@@ -367,7 +367,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "在项目侧加门禁 tools/check_ledger.py（规则：派生视图不许比真相源少字段，found_at/found_phase/closed_at/resolution 四项逐项比条数，少一条即 RESULT FAIL 退 3）+ 回填工具 tools/repair_ledger.py（只补缺不改值、只从 jsonl 搬、按 summary 全等匹配，52/52 命中无重复，匹配不上整体拒绝写盘）；回填后 check_ledger RESULT OK，度量 e 从 tagged=0 变成 44/52=84.6% 可判、e=0.0、H 首次非空 0.3853",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:39:37Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:39:37Z"
@@ -383,7 +383,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M2-V 段内实证封闭：E-SELGROUP 的 msg 改成泛化文案后 check_api 的 17a 判据立即红（RESULT FAIL errors=1）、moon test 的用例 S20 在 m2i_wbtest.mbt:40 的 contains 断言红；两条判据现在都用完整 token（tabs / tab_first / 反向 tab_second），单字母子串恒真的旧写法已被替换，沉淀为门禁 17a + 用例 S20 的双向断言",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T13:12:45Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:52:09Z"
@@ -399,7 +399,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M2-V 实测封闭：τ 统一走项目侧的检查器 tools/mttr.py（读 found_at 与 closed_at，跳过低于 major、仍开着、时间倒挂三类），本段实测 τ=0.0164 小时 / 样本 45 条，并把该值写进 obs 由度量.py 采信；同时定下门禁纪律：每次度量必须带实测 tau，度量.py 的 derive_mttr 缺口按用户拍板不修技能本体",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T13:12:51Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:54:40Z"
@@ -415,7 +415,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "修语料而非放宽闸门：padding 交给 Row 容器承载、双份语料同改；门禁第 18e 段「11 屏全盘 rejected===0」与逐行 102/102、T09 的 bad==0 三道用例共同钉住，盒数 94→96",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T07:15:07Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T07:14:59Z"
@@ -431,7 +431,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已收口（1.30.0，M2-AB）：非容器挂子从「rejected=0 无诊断」改为 **E1d 整行拒 + 报行号**（容器白名单写死在 check.mbt 的 containers 数组 = Column/Row/Stack/ScrollView/Dialog/Card/Tabs）。实测真相修正：这条原本记为「Button 可挂子」，1.30.0 起点实验证明是「挂了等于没挂」（mounted 照算、盒表少一个、零诊断），所以不是「可挂」而是「静默失效」。回归与检查器：moon 侧 A180（Button 挂 Text → rejected=1 / code=E1d / line=3 / nodes=2 / mounted=2）、A181（7 容器各挂一子零拒 + 父不存在仍 E2 软失败）、A182（Button→Text→Text 两行都拒）；JS 调用面 36g/36h/36i；变异 AB-12（把 Button 也加进容器集）→ 红 A180/A182，AB-9（E1d 只对 Button 生效）→ 红 A180/A182。门禁：check_api 第 36 段 + gate.py 八道全绿。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T01:19:35Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T07:15:00Z"
@@ -447,7 +447,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：lumen_canvas.js 与 paint_layout.py 的 Switch 分支改为按 b.on 取轨道色与圆钮位置（PRIMARY+右 / TRACK_OFF+左）。两侧色值统一到 #cbd5e1=(203,213,225)，未沿用 py 侧 BORDER=(209,213,219)。判据两条：check_api 第 19b（on:true→true、on:false→false、不写→false 默认关）与 check_paint 四态像素「Switch 关着是灰轨道 / 开在右关在左」（12 项）；变异 MUT-4 把 paint 的 on 写死 True，check_paint 立刻红，证明该门禁真的守这条。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T07:34:31Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T07:34:00Z"
@@ -463,7 +463,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：两侧 Checkbox 分支按 b.on 画主色方块+两段折线白勾（joint=curve）或空框。门禁与用例两条：第 19a 段控制变量用例（同 label 只改 checked，差异键集合必须恰好等于 [on]）、第 19d 段（同父两个 checked 合法、rejected=0），第 7 道门禁 check_paint 四态像素「Checkbox 勾上是主色填充 / 没勾不是主色」；变异检验 MUT-1/MUT-2 把 on_of 写死 true/false，19a 分别报 [true,true,[]] 与 [false,false,[]]，证明该门禁真的守这条。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T07:34:35Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T07:34:00Z"
@@ -479,7 +479,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "门禁补第 0 道 build_js：每次跑门禁先 moon build js 再拷产物到 assets/render/lumen_api.js，check_api/build_viewer 不再读上一次构建的残留；用例侧由 MUT-1/2 复验（改实现不重建时 check_api 必红）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T08:29:04Z",
       "found_phase": "",
       "found_at": "2026-12-26T08:28:31Z"
@@ -495,7 +495,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "变异检验改成 .csiv/mut_m2l2.py：带编号一次一处串行、原文只存内存不落 .bak、finally 必恢复；门禁收尾强制 moon clean + 全量重跑，否则红绿都不可信",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T08:29:04Z",
       "found_phase": "",
       "found_at": "2026-12-26T08:28:31Z"
@@ -511,7 +511,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "同上：内存恢复 + 单条串行 + 收尾 moon clean 全量重跑三道规则，写进准出判据 E63 作为规则沉淀",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T08:29:05Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T08:28:44Z"
@@ -527,7 +527,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "20d 改成只测跨边界真能观察到的行为（点 Switch 翻、点 Button/Text 不翻、两开关互不影响），三动词幂等交 S26c 独占；20e 改用 state 与盒数。规则：写跨边界判据前先抄真实签名与回包字段清单，并入 E55 条文",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T08:29:09Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T08:28:44Z"
@@ -543,7 +543,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "mut_m2m.py 增加 selfheal()：启动遍历 7 个变异，变异体在而原串不在就定点反向替换；恢复后强制重建两 target 与 api.js。判据升为 E69（自愈责任落在启动时，不只 finally）。检查器：python .csiv/mut_m2m.py 7 全链复跑 7/7 CAUGHT",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:12:35Z",
       "found_phase": "",
       "found_at": "2026-12-26T09:12:29Z"
@@ -559,7 +559,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "check_api.mjs 18a/21b/21c/21d 全部加空保护并显式 bad；dis1r 提到块外允许 null、18d 加前置断言。判据 E70：门禁取不到被测对象必须自己报红。门禁用例：重跑 MUT-7 现在输出 FAIL 18a 目标盒 sub 根本不存在（rejected=1）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:12:35Z",
       "found_phase": "",
       "found_at": "2026-12-26T09:12:29Z"
@@ -575,7 +575,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "变异脚本每条变异前强制重建产物（源码与产物每次观测同源），已落进脚本注释作为规则；并新增判据「同一变异批量跑与单独跑结论必须一致」，重跑 8 条后 MUT-7 由门禁 22g 点名，红行原文含 ProgressBar 分支体，不再是残留产物的间接红",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:26:05Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T09:25:56Z"
@@ -591,7 +591,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "check_api 新增 22g 检查器（源码审计，明确标注弱判据）：canvas 的 ProgressBar 分支体必须含 b.prog，否则红并打印分支体；MUT-7 检验器从 check_paint 改到 check_api，重跑 CAUGHT",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:26:00Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T09:25:56Z"
@@ -607,7 +607,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "本段起 p 按度量.py 的 LABELS「通过率 = 通过 ÷ 执行（跳过不计）」填（本轮 225/225 → 1.0），H 由 0.2272 纠正为 0.3626；历史条目不回填并在设计概要 §10 标注口径断层与不可横向比较；新增规则「填任何度量项前先读度量.py 的 LABELS 与 sign，口头别名不算」",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:27:11Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T09:27:11Z"
@@ -623,7 +623,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "新增门禁 23e：读 schema 的 default 与盒表实测缺省逐组件比对，对不上即红；default 从此具备门禁约束力",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:35:24Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T09:35:16Z"
@@ -639,7 +639,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "阈值改为 165 与 cmd/api 68，改完实测 check_tests.py 输出 PASS 165/165 与 PASS 68/68，规则：声称改基线必须附实测输出行",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:35:24Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T09:35:16Z"
@@ -655,7 +655,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "变异脚本改为：变异体必须构成语义变更（MUT-5 改分子）、判据通道按唯一能看见它的门绑定（MUT-10 走 check_api），并对 .mbt 变异强制先重建产物；重跑 11 条全 CAUGHT，用例已覆盖",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:03:59Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T11:03:49Z"
@@ -671,7 +671,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "Pillow 侧改为整数 half-up (w*prog+500)//1000；check_paint 新增 41 宽 + prog=250 的分歧点用例，断言半像素点(10.5)是主色；变异 MUT-11 换回 round() 立刻红；规则 E79 入准出判据",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:03:59Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T11:03:49Z"
@@ -687,7 +687,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "门禁 22f/24f 改为读契约 apiVersion 比对，不再硬写；新增 25f 三来源比对（runtime/契约/源码常量 API_VERSION）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:19:54Z",
       "found_phase": "",
       "found_at": "2026-12-26T11:19:47Z"
@@ -703,7 +703,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "门禁 25h 增加回包 state 文本断言 drag=t:0 / drag=t:1000；变异 MUT-8（去掉解析期钳位）由 MISS 转 CAUGHT",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:19:54Z",
       "found_phase": "",
       "found_at": "2026-12-26T11:19:47Z"
@@ -719,7 +719,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "paint_layout.py 的 tx 改为 x + w - 8*SCALE - tw（对齐量纲），check_paint 补第三条门禁断言「尾随在右端（右 60px 内有灰）」，MUT-8 左对齐变异由该断言 CAUGHT",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:37:43Z",
       "found_phase": "",
       "found_at": "2026-12-26T11:37:37Z"
@@ -735,7 +735,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "check_paint 的 ink_band 容差收到 tol=6 且带区挪到 36..50（避开尾随字上半），门禁成对断言（有副行 ≥30 / 无副行 ≤4）；MUT-6 副行改墨色由 MISS 转 CAUGHT",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:37:43Z",
       "found_phase": "",
       "found_at": "2026-12-26T11:37:37Z"
@@ -751,7 +751,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "检查器修复：check_api 第 27 段 27i 增加 wtPass 断言（Text 分支体内 b.wt 必须原样作为 text() 末参，正则 /,\\s*b\\.wt\\)/，b.wt*0 即不匹配），变异脚本把 MUT-7 靶门由 check_paint 改为 check_api 并注明理由；回归证据 mut_m2s.py 全量 10/10 CAUGHT、gate.py 8 道全绿、check_api 149 项 RESULT OK；沉淀物 .csiv/detail_m2s_mut7.md 与判据 E88",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:58:14Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T11:58:10Z"
@@ -767,7 +767,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "检验器修复：MUT-5 从 Pillow 侧迁到 canvas 侧（canvas 的 rr() 不钳位会画出半径 128 的弧，行为可观测），靶门改 check_api，28i 增加 jsClamp 断言 Math.min(r0*S, Math.min(iw,ih)/2)；回归证据 mut_m2t.py 全量 10/10 CAUGHT、gate.py 8 道全绿；沉淀物 .csiv/detail_m2t_mut5.md 与判据 E90",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T12:40:04Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T12:40:04Z"
@@ -783,7 +783,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "检验器修复：变异体同时改条件与返回体（free 用 h 而非 ch）+ check_api 补 29k 断言 a.y 必须 110（按整盒算会得 130，两值可分辨，E83）；回归证据 mut_m2u.py 全量 10/10 CAUGHT、gate.py 8 道全绿；沉淀物 .csiv/detail_m2u_mut9.md 与 E90 的动作化要求",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T12:54:15Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T12:54:10Z"
@@ -799,7 +799,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "检查器修复：28j 改为 ge(apiVersion,'1.22.0') + 模板存在性 + 规则存在性（不钉精确条数），并沉淀 E91「判据不许钉全局版本号与全局计数，只钉我引入的东西还在」；回归证据 check_api RESULT OK 且后续加段不再误红",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T12:54:15Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T12:54:10Z"
@@ -815,7 +815,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M2-V 修复并加严：palette() 成为唯一天色表（12 名），named_ink 与 check.mbt 的 KColor 分支读同一份，未知名一律闸门拒（E1b，诊断含「色板」与名字）；用例 A106-A113 七条钉住「能过闸门的名字 = 真能解析的名字」；门禁 check_api 第 30 段 30a-30i 九条（含 30i 从契约抠名字做同源性反向抽样）；变异 11/11 CAUGHT（MUT-1 就是本条缺陷复现）；新增判据 E92「覆盖率缺口优先用用例补，只许删永远执行不到的代码」，本段实测 c=1.0 且 BLIND 不增",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T13:10:03Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T12:58:11Z"
@@ -831,7 +831,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "按 E94 改 hit_test 只按盒表顺序取最后一个包含点的盒；回归：check_api 32f 全 11 屏 2145 点采样分歧 0，A135/A136/A138 + A140 用例守着，MUT-1 退回 depth 法实测红 8 行（分歧 530/2145）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T14:32:38Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T14:32:33Z"
@@ -847,7 +847,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "门禁补口：check_paint 新增 P56-P62（自建 Card 屏，同 P52 范式），盒数不动；MUT-4/5/9/10 四条变异只挂在 Pillow 侧像素判据上，规则与检查器同步写入契约第 44 条",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:07:27Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:07:21Z"
@@ -863,7 +863,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "盒加第30/31字段 tabs/tab + 两侧 Tabs 分支重写；用例 A154-A164、检查器 34a-34k 与 P63-P69 覆盖，变异 13 条全 CAUGHT",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:25:59Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:25:48Z"
@@ -879,7 +879,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "新增 E3 跨字段错误码（check_file 计入 fatal），规则两条；用例 A159-A161 + 检查器 34g 回归",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:25:59Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:25:48Z"
@@ -895,7 +895,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M2-AF 用 tools/fix_phase.py 单向纠错：#88 由 post-release 改为 pre-release，留 phase_fix{from,to,why,evidence,at}；新增第 10 道 check_phase T1-T5 与 mut_maf 6/6 CAUGHT；e 0.0093→0.0，H 0.3488→0.3617（纠错非质量变化）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T03:00:54Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:37:08Z"
@@ -911,7 +911,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则：Tabs 进 containers，段=真子节点，段位由布局核边界式等分（E97/E98）；段选中初值由 Tabs.active 派生（E99），state 只覆盖被触碰的同父组。回归：A165–A173 九条（先红 6 条后转绿）、35a–35m 十三条行为/记账判据、P70–P76 七条像素判据、语料 09_tabs 改写真 Tabs+3 段；moon test 290/290、check_paint 76 项。检查器/门禁：gate.py 八道全绿 + 变异 13/13 CAUGHT（mut_maa.py）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T16:04:22Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T16:03:55Z"
@@ -927,7 +927,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则：E3 的槽位一致性全部收进结构层（有子=子数、无子=count），撤掉「有 active 无 count」这条单行判定；active 域只跟有效槽位数比。回归：A159 改为「不拒且 tabs/tab 恒 -1」，check_api 34g 五态（含 D77 那条不拒）、逐行闸门 102/102、35f/35g 钉新规则；moon test 290/290。检查器/门禁：tools/check_api.mjs 34g + gate.py 八道全绿",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T16:04:17Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T16:04:00Z"
@@ -943,7 +943,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：textW 从各端字体度量改为字宽表（全角=字号、半角=0.55 字号四舍五入），两侧同一公式——tools/paint_layout.py::tabs_text_w 与 assets/render/lumen_canvas.js::tabsTextW（并从 LumenCanvas 导出）。钉住它的用例：check_paint P82 从「只比判定函数」扩到「判定 15/15 + 8 个真实 label 的 textW 两侧全等 8/8」，当前输出 [PASS] M2-AC 判定表跨端一致（判定 15/15 · 字宽 8/8）。定向破坏（负向证明）：把 canvas 的 0.55 改成 0.72 模拟另一套字体度量 -> 同一命令输出 [FAIL] M2-AC 判定表跨端一致（判定 15/15 · 字宽 4/8），rc=3；还原后复跑 rc=0 恢复 8/8。阈值就是恒等，无容差。验收图 assets/render/tabs4_accept.png 第②格（96/3 段）已复核不画字。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T05:19:33Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T01:41:34Z"
@@ -959,7 +959,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "盒表加第 32 字段 ld（末尾）、拦截归到 en 的同一出口（blocked=true handled=false state 不变）、两侧改画 3/4 弧（缺口左上、几何不变）；沉淀：check_paint 新增 6 条门禁判据 P102-P107（101→107 项）与阈值常量 SPAN_ARC_MAX=24.0/SPAN_TXT_MIN=26.0、check_api 新增第 37 段 37a-37f、变异 mut_mai 6/6 CAUGHT、语料第 12 屏 12_loading 作长期回归样本",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T06:43:37Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T05:46:02Z"
@@ -973,10 +973,10 @@
       "source": "issues.jsonl",
       "target": "skill",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
+      "status": "closed",
+      "resolution": "ACCEPTED 已裁决：远端 1.50.1 净回退（事后复盘删 closed_at/found_phase 投影、gate.sh 回硬编码 assets/state.json），已取并集只合 2 处正向（doctor 版本串、隔离.py 百分号转义）。规则：远端升级前必须先跑 sha256 全量比对，净删除数大于 0 即拒收；阈值：本地 1.50.0 为准",
       "at": "2026-12-27T07:05:26Z",
-      "closed_at": "",
+      "closed_at": "2026-12-27T10:58:34Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T07:05:26Z"
     },
@@ -1167,7 +1167,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：规格卡-M0-A §三 ADR-001 记录选型依据（JSON 零依赖）与复评条件；不是缺陷而是决策",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T14:50:38Z",
       "found_phase": "",
       "found_at": "2026-12-25T14:50:15Z"
@@ -1183,7 +1183,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：给 FK 加 #derive(Eq, Debug)；由 T02（断言 id.k == KStr）钉住，编译期缺派生即红",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T14:50:37Z",
       "found_phase": "",
       "found_at": "2026-12-25T14:50:16Z"
@@ -1199,7 +1199,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：词法层全部改码点比较（is_space/is_word/is_digit 按 32/97/48 判定），由 T05/T06/T15/T16 等解析用例集体钉住；README 与阶段0附录A.7 记录踩坑",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T14:50:47Z",
       "found_phase": "",
       "found_at": "2026-12-25T14:50:17Z"
@@ -1213,10 +1213,10 @@
       "source": "issues.jsonl",
       "target": "skill",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-27T09:52:47Z",
-      "closed_at": "",
+      "status": "closed",
+      "resolution": "DEFER 技能自审口径：AUD-7 理论覆盖 47/48、GATEEFFECT 未钉住、EFF-001..005 悬空用例，属 skill 侧审计面。裁决：项目侧门禁只认 gate 十一道（本轮 11 道红 0 skip 0），skill 自审作提示不作判据。revisit 阈值：skill 1.51 修完 AUD-7 后复核一次",
+      "at": "2026-12-27T10:58:49Z",
+      "closed_at": "2026-12-27T10:58:34Z",
       "found_phase": "",
       "found_at": "2026-12-25T14:53:25Z"
     },
@@ -1231,7 +1231,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：Row 内 Text 改取内在宽度（字数×字号，夹 [20,可用宽]），emit 收显式尺寸；由 L13、L15 钉住（08_profile 1008→360 宽）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:00:25Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:00:16Z"
@@ -1247,7 +1247,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：在 .csiv/cov.sh 里给 basename 补 probe/lumen-moon/ 前缀后再算 cΔ，产出 c=0.7402；口径写进规格卡 M0-B §六",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:00:25Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:00:17Z"
@@ -1263,7 +1263,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：layout.mbt 全量改 Array[T]；编译错误 [3002] 由 moon test 全绿钉住（37/37）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:00:25Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:00:17Z"
@@ -1279,7 +1279,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：改用 --enable-coverage 双横线，生成 .csiv/coverage.xml 并据此算 cΔ；命令写进 cov.sh 可复现",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:00:26Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:00:17Z"
@@ -1295,7 +1295,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：新增 title_h_of，Dialog 有标题时内容区下移 30；由 L19 钉住，05_dialog 标题不再被按钮压住",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:06:24Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:06:24Z"
@@ -1311,7 +1311,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已处置：取证改用 Chrome --headless=new --screenshot，命令写入 M0-C 段与 README，可复现",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:06:24Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:06:24Z"
@@ -1327,7 +1327,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "viewer.html 补引 lumen_canvas.js 并置于 viewer.js 之前，canvas_8screens.png 复核 8 屏/62 盒/越界 0",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:09:26Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:09:26Z"
@@ -1343,7 +1343,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M1-A 已给布局核装上导出符号：cmd/api 以 foreign_library + options(link js iife) 导出 lumen_layout/lumen_check/lumen_corpus，页面改调 window.lumen_layout(source)；门禁 tools/check_api.mjs 自动判 8/8 逐字段一致 + 62/63 逐行闸门",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:15:44Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:09:26Z"
@@ -1359,7 +1359,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "CR-002/B13：Dialog 宽=min(父宽,max_width 缺省 320)，在 Stack 内水平+竖直居中；L20 用例钉住（含窄父级反向）；05 屏由 360x122@(0,0) 改为 320x122@(20,7)，moon test 42/42",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:19:09Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:09:27Z"
@@ -1375,7 +1375,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "cmd/api 改用 format=iife（globalThis 导出），live/play 两页复核可 file:// 直开；check_pages.py 增加 lumen_api.js 加载顺序校验",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:15:45Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:15:44Z"
@@ -1391,7 +1391,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已沉淀：docs/规格卡-M1-B-单次调用与版本.md 第三节写明反向验证必须先 | Out-String 再取 $LASTEXITCODE（并附首次误读 rc=0 的实测）；本轮全部反向验证已按此口径取得真实 rc=2",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T15:57:50Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:57:43Z"
@@ -1405,10 +1405,10 @@
       "source": "issues.jsonl",
       "target": "project",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-27T09:52:47Z",
-      "closed_at": "",
+      "status": "closed",
+      "resolution": "ACCEPTED 21 条历史条目缺 found_phase 是记录格式历史，补值等于编造；e 走 ePartial 口径（明示不驱动 H，本轮 e=0.0 carried）。规则：此后新条目必须带 found_phase（记录问题.py 位置参数已要求 pre-release），门禁 check_ledger 校验字段完整",
+      "at": "2026-12-27T10:58:49Z",
+      "closed_at": "2026-12-27T10:58:34Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T15:59:08Z"
     },
@@ -1423,7 +1423,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已沉淀为规则：docs/规格卡-M1-C 第二节给出 2.40 vs 2.42 ms 对照并写明「不许当性能优化卖点，价值是几何与诊断同源」，避免下次有人拿它做提速结论",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-25T16:05:08Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-25T16:05:08Z"
@@ -1439,7 +1439,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修并沉淀：A11 改为 toggle:panel 的开关往返用例，断言 state 由 hidden=panel 回到空串且 panel 盒回到盒子表；规格卡 M1-D 第三节记录该前提错误",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T01:30:35Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T01:30:35Z"
@@ -1455,7 +1455,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：09_tabs 每个面板包一层 Column，藏容器即藏子树（盒数 15→8）；判据 E22 + 用例 A17/A19",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T01:55:32Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T01:55:12Z"
@@ -1471,7 +1471,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "tools/regen_layouts.ps1 改成 for(;;) 循环、layout <n> 回 error 才停，并打印 total screens；实测输出 11 屏（layout_11_form.json boxes=10 ph=2）与 total screens: 11。沉淀物：check_api 的屏数/盒数断言（11 屏 97 盒）与 build_viewer 的 11 屏期望",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T02:59:58Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T02:59:46Z"
@@ -1487,7 +1487,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "用例改用刚好 10 个字且含全部五个分隔符的 a~;b,c:d=e，实测 PASS 值内转义：state=value=bio:a~0~1b~2c~3d~4e，回读 label 一字不差。沉淀物：准出判据 E34 写明「先按码点截断、后转义」；check_api 11g 注释留因",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T02:59:58Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T02:59:46Z"
@@ -1503,7 +1503,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "Chrome 无头预算 6000→20000；沉淀物：README「M2-D 首屏真输入」节的截图坑 + 判据「stats 行必须写 11 屏」，实测 canvas_live.png 172KB/11 屏/盒合计 100",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T03:31:19Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T03:30:25Z"
@@ -1519,7 +1519,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "基线改 DEFAULT_MIN_TESTS=96 与 cmd/api 41；沉淀物：check_tests.py 自身「所有含测试的包都已登记」+ 本文件 rc=0 输出 96/41（按脚本收集口径复核，不用心算单包数）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T03:31:19Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T03:30:25Z"
@@ -1535,7 +1535,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "改用 boxes_part(r) 只数盒表；沉淀物：cmd/api/m2d_wbtest.mbt 的 A10（41/41 绿）+ 门禁 12c 同口径（数 boxes.length）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T03:31:19Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T03:30:40Z"
@@ -1551,7 +1551,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "断言改成 count_of(one, \"\\\"version\\\":\\\"\" + lumen_version() + \"\\\"\")，从产物自证不抄常量。沉淀物：api_wbtest.mbt A05 新写法（旧断言在升版时实测必红，新断言绿）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T03:39:02Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T03:38:55Z"
@@ -1567,7 +1567,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "显示层也按 max_chars 钳一次（field_text 内 trunc_chars），对合法输入无影响。沉淀物：用例 S13（emoji 4 码点→4 点、超长注入被钳）+ 门禁 13c（9 码点 + max_chars 4 → 4 个点）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T03:39:02Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T03:38:55Z"
@@ -1583,7 +1583,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "判据改成「相邻非 secure 框一个点都没有」，同时钉作用域与截断顺序。沉淀物：check_api.mjs 第 13 段 13c 现写法（守卫值与断言都在同一段）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T03:39:02Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T03:38:55Z"
@@ -1599,7 +1599,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "dispatch 改传完整 AST + 契约第 20 条 + A12/A17/A19 回归绿",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:16:17Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:16:03Z"
@@ -1615,7 +1615,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "m2f_center(src,hidden,id) 函数化 + 门禁 14 段统一 helper",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:16:17Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:16:04Z"
@@ -1631,7 +1631,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "check_file 加 sel_groups 跨行约束：同父第二个 selected:true 整行拒（rejected+1 + diag E-SELGROUP，msg 点名父 id 与占位者 id），顶层不参与、selected:false 不占组；用例 S20/S21/S22 与 A19/A20 钉住，门禁第 17 段 17a-17c 钉住，变异检验 .csiv/mut_m2i.py 三处全被抓；契约升 1.11.0（rejected 语义含语义冲突）；视觉证据 selgroup_accept.png",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:52:09Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:26:19Z"
@@ -1647,7 +1647,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规格卡 §2.5/§5/§8.2 改成实情（variant 精确拼写，GHOST 整行被 check 拒），tone_of 删掉永不执行的 to_lower 并加注释说明闸门更早更严；门禁 16d「GHOST 被闸门整行拒绝（不静默回落 primary）」钉住该口径，规格与实现不再分叉",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T06:36:55Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T06:36:43Z"
@@ -1663,7 +1663,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "用例改为带前缀上下文的定点匹配 (\"hit\":true,\"id\":\"del\")，E55 增补「同一字段在回包内合法多次出现」这一变种",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T07:15:07Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T07:15:00Z"
@@ -1679,7 +1679,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已固化为判据规则：准出判据 E59 第五条——判「两盒差异来自哪个字段」必须控制变量，且必须同时断言差异键集合恰好等于目标字段，只断言 a.on != b.on 不够（那还是「有差异就算对」）。落到资产：check_api 19a 的 diffKeys.length===1 && diffKeys[0]==='on'、exp_m2k3.mjs 的控制变量版；规格卡 §5 S25c 写明。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T07:34:31Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T07:34:00Z"
@@ -1695,7 +1695,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "S25b 改走真实链路（先 encode_state(init_state(nodes)) 再递回 dispatch）；规则：口径变更时必须先全量找出依赖旧口径的用例并改到新链路，否则全绿只是巧合，并入 E63",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T08:29:10Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T08:28:44Z"
@@ -1711,7 +1711,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "21d 改为断言副作用不漂移（第一次 checked=agree;disabled=submit，取消后 disabled=submit 且 en 仍 false）；A29/A30 的 en:true 计数改为 3 并注明 en 对每个盒都存在。规则：判计数前先确认字段定义域，已补进 E55 附注与门禁 21a-21d",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:12:35Z",
       "found_phase": "",
       "found_at": "2026-12-26T09:12:29Z"
@@ -1727,7 +1727,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "A33/A34 改用 box_field 按 id 取值并额外断言 root 的 prog=0；A35 改遍历 @lib.corpus() 与断言屏数==11 的用例，不再硬编码屏名；口径补进 E55 判据纪律「字段定义域」规则一条",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:26:05Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T09:25:56Z"
@@ -1743,7 +1743,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "A38 三条断言改用 E1a（实测 diags 而来）；判据纪律加规则：断言错误码前必须实跑一次看真实 diags，不许凭记忆选码",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T09:35:24Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T09:35:16Z"
@@ -1759,7 +1759,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "24j 判前先剥 // 注释；检查器已修，并在注释里留下首次 FAIL 原文作回归用例",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:04:03Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T11:03:53Z"
@@ -1775,7 +1775,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "21f 改为读 schema/api-contract.json 的 apiVersion 比对（不硬写），硬写守卫集中在最新段 24f 的检查器；规则入准出判据",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T11:04:03Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T11:03:53Z"
@@ -1791,7 +1791,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M2-V 已修：m2k/m2l wbtest 改为只断形状，check_api 29i 改为 n==27 && rules>=38 && 第38条存在性，30h 改用 s30Ge 做数字比较（字符串字典序会把 1.9.0 判成大于 1.24.0，新写法比钉死更糟）；沉淀为检查器 s30Ge + 判据 E91 反例清单扩到 7 处",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T13:10:28Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T13:10:23Z"
@@ -1807,7 +1807,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M2-V 已修：mut_m2v.py 增加 NOISE 过滤，只认目标判据红行（30x/27x/m2v_wbtest）并把产物同步类红单列计数，不计入 CAUGHT；沉淀为变异脚本的口径规则（E88/E90 补充：门禁同时含目标判据与一致性判据时，变异只认前者）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T13:10:28Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T13:10:23Z"
@@ -1823,7 +1823,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "盒加第 28 字段 mask + 两侧绘制分趟（E93）+ 用例 A114-A124 与 check_api 31a-31j + check_paint P48-P51 像素判据 + 变异 mut_m2w 10/10",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T14:07:05Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T14:06:34Z"
@@ -1839,7 +1839,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "5 条用例改为 box_field 按盒取字段、m2p 改用边界计数检查器 m2w_field_count、check_api 四处改为 shapeOk+fieldBefore 读契约；规则侧 E91 反例扩到 12 处",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T14:07:05Z",
       "found_phase": "",
       "found_at": "2026-12-26T14:06:38Z"
@@ -1855,7 +1855,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "补用例 A123/A124 绕过闸门钉 kind 守卫 + check_api 31i/31j 行为判据（导出 maskSplit 直接喂盒表）；重跑变异 10/10 CAUGHT",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T14:07:05Z",
       "found_phase": "",
       "found_at": "2026-12-26T14:06:39Z"
@@ -1871,7 +1871,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则修正：判据不许钉全局计数（E91），check_api 改用 layout_*.json 累加的 nativeBoxes 作基准；检查器 7 处 === 96 全部改掉，E91 反例清单 19 处清零，门禁 check_api 202 项 RESULT OK",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T14:32:38Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T14:32:33Z"
@@ -1887,7 +1887,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "门禁补口：check_api 新增 32m（drawBox 喂假 ctx，断言 fillText(\"×\") + fillStyle=MUTED_INK + font 32px）与 32n（vis=false 不画）；用例回归守两侧；变异 MUT-8 复跑 CAUGHT，10/10",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T14:32:42Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T14:32:33Z"
@@ -1903,7 +1903,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "用例补口：新增 A141（Dialog width Px(40)，断言 close.x==d.x+4 且不出框）；变更覆盖率复测 c=1.0（16/16），check_tests 下限 240→258",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T14:32:38Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T14:32:34Z"
@@ -1919,7 +1919,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则与检查器同步：28f 语义改为三张白名单（fit⊆Image、radius⊆Image∪Card、elev⊆Card），MUT-1 由新增的 33d 抓到，回归 214 项全绿",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:07:32Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:07:21Z"
@@ -1935,7 +1935,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "用例与回归：Box 新增字段后所有 struct 字面量编译期强制写全（主防线），补 fix_m2y_copies.py 幂等脚本（按 r?n 匹配）作辅助防线；moon test 270 绿、scroll.mbt 只增 2 行",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:07:32Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:07:21Z"
@@ -1951,7 +1951,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "门禁补口：P61 取样改到贴身 6px（下边落在偏移后矩形内部、上边在外部），实测正常 10.85、MUT-6 1.18，阈值 1.5；检查器已改并复跑 62 项红 0",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:07:32Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:07:21Z"
@@ -1967,7 +1967,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则：变异体语义必须不同（E90），换成语义真不同的「阴影画在盒之后」，实测 CAUGHT（盒内 255→203）；检查器不许绑中间层，paint_layout 的调用点加注释说明阴影必须在 draw_box 之前",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:07:32Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:07:21Z"
@@ -1983,7 +1983,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "schema 上界收到 31 并写 note；契约第 47 条同步；A160/A161 回归不变",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:25:59Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:25:53Z"
@@ -1999,7 +1999,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则：read/write 归一 LF 并按原行尾恢复；门禁：汇总行分三段且 skip 显式计数，退出码非零。用例：重跑后 5 条全部落到预期判定",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:26:06Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:25:53Z"
@@ -2015,7 +2015,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "34d 期望宽改为 trunc(w*2*3/4)-trunc(w*2*2/4)；检查器重跑 PASS",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:25:59Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:25:53Z"
@@ -2031,7 +2031,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "检查器：新增 34k 与 P69 逐条比对分隔线位置；回归：变异 MUT-4/13 重写后均 CAUGHT（13/13）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:26:07Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:25:53Z"
@@ -2047,7 +2047,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则：BASE 基线须满足同组件跨字段约束（Tabs 带 count:32 让 active 两候选都合法）。回归：审计 REJECT 0、VISION 56、BLIND 9；检查器 check_ledger RESULT OK",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-26T15:26:24Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T15:25:53Z"
@@ -2061,10 +2061,10 @@
       "source": "issues.jsonl",
       "target": "canvas",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-27T09:52:47Z",
-      "closed_at": "",
+      "status": "closed",
+      "resolution": "DEFER canvas Tabs 后置层像素判据未补；现由 check_api 35k/35l/35m 调用记账兜住（只一笔主色落在 sel 段 / 分隔线贴子盒左缘 / 段宽小于 4px 抽稀），MUT-10/11 已转 CAUGHT。缺口是「记账的坐标对不对」只有真截图能证。revisit 阈值：canvas 截图链纳入门禁时同批补 P 项",
+      "at": "2026-12-27T10:58:49Z",
+      "closed_at": "2026-12-27T10:58:34Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T16:04:12Z"
     },
@@ -2079,7 +2079,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "1.31.0 落地二值可见降级：textW<=段宽-8 才画字、段宽<8 不画描边、段宽<12 不画选中环；门禁 check_paint 新增 P77–P83 七条像素判据（含跨端判定表 15 组逐组一致）；规则写入准出判据 E102；变异 mut_mac.py 9/10 CAUGHT（唯一 MISS 是 canvas 侧无像素判据，已记 D87）",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T01:36:03Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-26T16:04:12Z"
@@ -2093,10 +2093,10 @@
       "source": "issues.jsonl",
       "target": "project",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-27T09:52:47Z",
-      "closed_at": "",
+      "status": "closed",
+      "resolution": "DEFER lumen_check 调用面加 nodes 属契约变更（要升 apiVersion），不在小段里顺手做。现由 diags 的 code+line 定位兜住。规则：调用面加字段必须升版并同步两面校验（E103/E109 同一课）。revisit：下一里程碑若需「拒后剩几个 / 谁被拒」即升 1.35.0",
+      "at": "2026-12-27T10:58:49Z",
+      "closed_at": "2026-12-27T10:58:34Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T01:17:27Z"
     },
@@ -2111,7 +2111,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "脚本已改：v2 先校验 Total tests: 行，缺失即判 BUILD-ERR（不算 CAUGHT）并打印前 4 行编译错误。回归：本段 15 条变异重跑 15/15 CAUGHT、0 SURVIVED、0 BUILD-ERR（.csiv/mut_ab_result.json）。规则：变异脚本必须把「没跑到断言」与「断言通过」分开——同 SKILL 定律 12③。检查器：.csiv/mut_ab.py v2。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T01:17:32Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T01:17:27Z"
@@ -2125,10 +2125,10 @@
       "source": "issues.jsonl",
       "target": "project",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
-      "at": "2026-12-27T09:52:47Z",
-      "closed_at": "",
+      "status": "closed",
+      "resolution": "ACCEPTED 能力边界非缺陷：动作语言无变量语义，面板显隐按段落 on_tap 分支是唯一正确写法；on_change 适用「切段即做与段无关的事」，11 屏无此需求。规则：不为 on_change 给动作语言加条件（那要引入变量读，属 1.31+ 规格）",
+      "at": "2026-12-27T10:58:49Z",
+      "closed_at": "2026-12-27T10:58:34Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T01:17:27Z"
     },
@@ -2143,7 +2143,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "归因已按八档实测更正并写进规格卡 §1.1 与 D86 证据档：蓝跨度恒为段宽 2 倍=label 居中不裁；分隔线抽稀无辜。据此定的降级规则由 check_paint P77–P83 七条像素判据钉住（96/16 中部蓝=0、96/32 主色=0、360/8 有字），变异 MAC-1/3/4/5/10 全部 CAUGHT",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T01:36:08Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T01:24:34Z"
@@ -2159,7 +2159,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "新增 tools/canvas_px.py 采集 canvas 真像素（页内 getImageData，一次 chrome 抓九屏），check_paint 增 P84–P89 共 6 条判据（83→89 项），口径与 Pillow 侧 glyph_box/mid_blue/primary_in/sel_in/nonwhite_ratio 五式同构；变异 mut_mad.py 14/14 CAUGHT，MAC-8（edge 恒 true）由 SURVIVED 转 CAUGHT（红在 P86 96/32 主色 152 与 P88 断开）；规则落 docs/准出判据.md E103「跨端一致性必须落到像素，函数级相等不构成证据」",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T02:27:30Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T01:35:48Z"
@@ -2175,7 +2175,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：check_paint 三态化（不可测打 [SKIP] 不计红、TOTAL 追加 skip s、有 skip 仍退 3）；canvas_px._chrome() 支持 LUMEN_CHROME=none 强制不可测；gate 新增第 9 道门禁 tools/check_skip.py（S1 用例钉住 rc=3 + skip 6 + [SKIP]x6 + 无 [FAIL]，S2 采集可用，S3/S5 parse_total 向后兼容，S4 verdict_of 四态）；.csiv/mut_mae.py 6 条协议变异 6/6 CAUGHT；规则 E104 入 docs/准出判据.md",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T02:47:51Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T02:27:46Z"
@@ -2191,7 +2191,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "M2-AG 在 check_paint 加第 8 道判据组 P90-P97（Image/ListTile/Divider/Dialog-mask 八条像素判据，变异 8/8），残余四类转入 D93 并写明各自前提",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T03:19:38Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T02:27:46Z"
@@ -2207,7 +2207,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已收窄：D93 里 Text/Button 两类已由 M2-AH 覆盖——check_paint 新增 P98（inkW<=tw+2，34 个样本 max 0.00）、P99（inkW>=tw*0.70，最小 0.769）、P100（两侧字宽表 95/95 同源）、P101（tw>=canvas measureText 且 >=Pillow textlength，34/34）；变异 MAH-1..4 4/4 CAUGHT（改表/改单侧/观测恒宽各自点名）。残余 TextField 5 与 ScrollView 2 的前提不同（前者需改 spanOf 采样口径、后者需造偏移非零语料），另开 D94 记明补齐条件。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T05:32:49Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T03:19:41Z"
@@ -2223,7 +2223,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "TextField 已上 P108/P109（占位符 inkWi vs advance + 边框闭合 + 灰占位符/墨真值分层）；口径落在 docs/规格卡-M2-AK §5 的 Test List、准出判据 E110，与 .csiv/mut_mak.py 的 7 例变异（6 例按预期红、1 例合法几何变更不误红）；ScrollView 另开第 135 条并带 --revisit-if（触发器：语料出现 scroll≠0 的屏且 lumen_render 盒表带 scroll 字段）。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T07:29:52Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T05:32:43Z"
@@ -2239,7 +2239,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：tools/canvas_kind.py 与 .csiv/exp_adv.py 的 --dump-dom 解析都改成 json.loads(html_unescape(body))。证据：字宽表生成器修前打印「表项 92 / 可打印 ASCII 95；缺测 24」，修后「表项 95 / 95；缺测 0」，且 check_paint 的 P100 报「95 项 vs 95 项；差异 无」。钉住它的判据是 P100 的条目数断言 95（少一个字符就红），外加生成器里三条断言（空格最窄、数字 0.55-0.62、W>=1.0）。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T05:32:50Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T05:32:44Z"
@@ -2269,10 +2269,10 @@
       "source": "issues.jsonl",
       "target": "tools/canvas_kind.py+check_paint.py",
       "fix_hint": "",
-      "status": "open",
-      "resolution": "",
+      "status": "closed",
+      "resolution": "DEFER canvas 侧 ScrollView 无像素判据；两个前提未就位：语料需偏移非 0 的 scrolled 屏、lumen_render 需盒表带 scroll 字段（均为契约变更）。规则：偏移恒 0 时与 Column 在像素上不可区分，不许拿「是容器」冒充「是 ScrollView」。revisit：契约升版带 scroll 字段时同批补",
       "at": "2026-12-27T07:29:32Z",
-      "closed_at": "",
+      "closed_at": "2026-12-27T10:58:35Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T07:29:32Z"
     },
@@ -2383,7 +2383,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则：E1d 改成单趟 for（删 gone/changed/while），注释写明「父都在同一批 keep 里，一趟就够」。回归：moon test 301/301 绿；变异 AB-9 换成「E1d 只对 Button 生效」后 CAUGHT（红 A180/A182）。检查器：A182 钉「Button→Text→Text 两行都拒」。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T01:17:32Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T01:17:27Z"
@@ -2399,7 +2399,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "规则：A178 的失败样本改用 show:nope（show 要求目标存在）。回归：moon test 301 绿 + 变异 AB-6「on_change 失败就回滚本体」红 S27f/A178。检查器：A178 断言终态 state==selected=t1。",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T01:17:32Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T01:17:27Z"
@@ -2415,7 +2415,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "已修：判据名改固定形态、读数取不到留空、原因只在 [SKIP] 后缀出现一次；门禁 tools/check_skip.py S1 的用例钉住 [SKIP]x6 且无 [FAIL]，三态文案不再重复",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T02:48:05Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T02:48:04Z"
@@ -2431,7 +2431,7 @@
       "fix_hint": "",
       "status": "closed",
       "resolution": "记项目账不在本段改技能（改度量字段要单独一轮回归）；本项目侧 output 统一用 unphased；已在 .csiv/iss_maf_1.md 留建议与兼容方案",
-      "at": "2026-12-27T09:52:47Z",
+      "at": "2026-12-27T10:58:49Z",
       "closed_at": "2026-12-27T03:00:55Z",
       "found_phase": "pre-release",
       "found_at": "2026-12-27T03:00:47Z"

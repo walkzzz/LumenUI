@@ -8,12 +8,12 @@
   },
   "wired_by": "csiv 接线.py",
   "retrospective": {
-    "status": "blocked",
+    "status": "done",
     "issues_path": ".csiv/issues.json",
     "counts": {
       "blocker": 0,
-      "major": 3,
-      "minor": 6,
+      "major": 0,
+      "minor": 0,
       "nit": 0
     }
   }

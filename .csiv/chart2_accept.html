@@ -1,0 +1,88 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1560px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AM 验收：抽稀的坏法不在数量上（关台账 #136）</h1>
+<p class="sub">契约<b>零变化</b>（仍 1.33.0 / 34 字段 / 9 导出 / 9 错误码 / 12 屏 / 49 规则）·
+<code>canvas_kind</code> 支持 <code>chart_spec</code> 多值（<code>CHART</code> / <code>CHART2</code>，屏数底线 11 → 11+n）·
+<code>check_paint</code> 114 → <b>115</b> 项 · <code>skip</code> 基线 25 → <b>26</b> ·
+<code>check_api</code> <b>268 不变</b> · <code>moon test</code> <b>318 不变</b> · 台账 136 条 / <b>127</b> 闭 / 9 开</p>
+<section><div class="lab">① 两屏的真读数：同一份采集、两个样本，第一屏一个字没动</div><div class="cmd">python .csiv\_probe_am.py  →  .csiv/_probe_am.json（SPEC 与 check_paint 的 CHART_SPEC / CHART_SPEC2 逐字一致）</div><pre>屏              bar 数  labelX 数  槽  最宽  中线 x                                对柱偏移
+CHART             8       8    38    20   [63.0, 101.0, 139.0, 177.0, 215.0, 253.0, 291.0, 329.0] 恒 0.0
+CHART2           12       6    25    30   [56.0, 106.0, 156.0, 206.0, 256.0, 306.0] 恒 0.5
+
+CHART : 8 点两字标签 → 槽 38 &gt; 标签 20 → step=1（一个都不抽；P110–P114 的样本，未改动）
+CHART2: 12 点混 2/3 字标签 → 槽 25、最宽 30 → step=2 → 只留 6 个（i % step == 0 → c_lx_0/2/4/6/8/10）
+柱中心 = 44 + 25i + (25−15)/2 + 15/2 = 56.5 + 25i；标签中心 = 44 + 25i + 25/2 = 56 + 25i
+→ 恒差 0.5 是 slot/2 整数截断（真值 12.5 取 12）的代价，不是采样噪声；容差定 ±2 而非 0 就是为它。</pre></section>
+<section><div class="lab">② P115 真跑（判的是「留下的 6 个各自对着自己那根柱」，不是「只剩 6 个」）</div><div class="cmd">python tools\check_paint.py  →  rc=0</div><pre>[PASS] M2-AL 抽稀步长与规则一致（步长 1、盒数 8 期望 8、槽宽×步长 38 ≥ 标签宽 20）
+[PASS] M2-AM 抽稀的像素证据（柱 12/12、标签 6/6、出盒 0、相交 0、错位 0；CHART2：plot 304×164；柱 12；标签 6（中线 x [56.0, 106.0, 156.0, 206.0, 256.0, 306.0]）；对柱偏移 [0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
+TOTAL 115 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异 mut_mam：改**编译器**（chart.mbt）3 例，每例重建 + sync_api --apply + LIM 3 条</div><div class="cmd">python .csiv\mut_mam.py  →  末尾 sync_api --check 报 fresh</div><pre>SUMMARY {&quot;cases&quot;:3,&quot;ok&quot;:3,&quot;mismatch&quot;:0,&quot;limits&quot;:3}
+
+MAM-1  OK        P110=PASS P111=PASS P112=PASS P113=PASS P114=PASS P115=FAIL  rc=3  期望 P115→FAIL
+       step 恒 1（不抽稀：该少的没少）
+       [PASS] M2-AL 柱高服从数据（像素 inkH≈h 差 0 条、盒 h/plotH≈val/vmax 差 0 条、亮度层次差 0 条；plot 304×164 vmax=100；柱 8（h [19, 50, 45, 73, 85, 62, 0, 32] / inkH [20, 51, 46, 74, 86, 63, 1, 33]）；柱均亮 [124, 124, 124, 124, 124, 124, 0, 124] / 网格均亮 [27, 185,
+       [PASS] M2-AL 零基线（横轴覆盖 1 ≥0.9；柱脚偏离 plot 底 0 条）
+       [PASS] M2-AL 刻度等距（gridY 6 条、间距 [32, 33] 对 plotH/5=32、偏离 0 种）
+       [PASS] M2-AL 标签不重叠（8 个，区间相交 0 对、出盒 0 个、溢出 0 个；最大标签宽 20）
+       [PASS] M2-AL 抽稀步长与规则一致（步长 1、盒数 8 期望 8、槽宽×步长 38 ≥ 标签宽 20）
+       [FAIL] M2-AM 抽稀的像素证据（柱 12/12、标签 12/6、出盒 12、相交 1、错位 11；CHART2：plot 304×164；柱 12；标签 12（中线 x [56.0, 81.0, 106.0, 131.0, 156.0, 181.0, 206.0, 231.0, 256.0, 281.0, 306.0, 331.0]）；对柱偏移 [0.5, 25.5, 50.5, 75.5, 100.5, 125.5, None, None, N
+MAM-2  OK        P110=PASS P111=PASS P112=PASS P113=PASS P114=PASS P115=FAIL  rc=3  期望 P115→FAIL
+       标签中心整体平移一个槽（6 个标签仍不相交，但每个都对到隔壁柱）
+       [PASS] M2-AL 柱高服从数据（像素 inkH≈h 差 0 条、盒 h/plotH≈val/vmax 差 0 条、亮度层次差 0 条；plot 304×164 vmax=100；柱 8（h [19, 50, 45, 73, 85, 62, 0, 32] / inkH [20, 51, 46, 74, 86, 63, 1, 33]）；柱均亮 [124, 124, 124, 124, 124, 124, 0, 124] / 网格均亮 [27, 185,
+       [PASS] M2-AL 零基线（横轴覆盖 1 ≥0.9；柱脚偏离 plot 底 0 条）
+       [PASS] M2-AL 刻度等距（gridY 6 条、间距 [32, 33] 对 plotH/5=32、偏离 0 种）
+       [PASS] M2-AL 标签不重叠（8 个，区间相交 0 对、出盒 0 个、溢出 0 个；最大标签宽 20）
+       [PASS] M2-AL 抽稀步长与规则一致（步长 1、盒数 8 期望 8、槽宽×步长 38 ≥ 标签宽 20）
+       [FAIL] M2-AM 抽稀的像素证据（柱 12/12、标签 6/6、出盒 0、相交 0、错位 6；CHART2：plot 304×164；柱 12；标签 6（中线 x [81.0, 131.0, 181.0, 231.0, 281.0, 331.0]）；对柱偏移 [24.5, 24.5, 24.5, 24.5, 24.5, 24.5]
+MAM-3  OK        P110=PASS P111=PASS P112=PASS P113=PASS P114=PASS P115=PASS  rc=0  期望 P110→PASS,P111→PASS,P112→PASS,P113→PASS,P114→PASS,P115→PASS
+       柱宽 slot*6/10 → slot*5/10（合法几何变更，应仍绿）
+       [PASS] M2-AL 柱高服从数据（像素 inkH≈h 差 0 条、盒 h/plotH≈val/vmax 差 0 条、亮度层次差 0 条；plot 304×164 vmax=100；柱 8（h [19, 50, 45, 73, 85, 62, 0, 32] / inkH [20, 51, 46, 74, 86, 63, 1, 33]）；柱均亮 [124, 124, 124, 124, 124, 124, 0, 124] / 网格均亮 [27, 191,
+       [PASS] M2-AL 零基线（横轴覆盖 1 ≥0.9；柱脚偏离 plot 底 0 条）
+       [PASS] M2-AL 刻度等距（gridY 6 条、间距 [32, 33] 对 plotH/5=32、偏离 0 种）
+       [PASS] M2-AL 标签不重叠（8 个，区间相交 0 对、出盒 0 个、溢出 0 个；最大标签宽 20）
+       [PASS] M2-AL 抽稀步长与规则一致（步长 1、盒数 8 期望 8、槽宽×步长 38 ≥ 标签宽 20）
+       [PASS] M2-AM 抽稀的像素证据（柱 12/12、标签 6/6、出盒 0、相交 0、错位 0；CHART2：plot 304×164；柱 12；标签 6（中线 x [56.0, 106.0, 156.0, 206.0, 256.0, 306.0]）；对柱偏移 [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+LIM-1  LIMIT   P115 只钉 `ceil(n/step)` 与「对柱」两条
+        P115 不验「抽稀是否就该抽这么多」——step 的算法由 check_api 39f 与 P114 的「槽宽×步长 ≥ 最宽标签」钉
+LIM-2  LIMIT   第二屏的柱数（12）与标签宽（30）是样本性质，不是判据性质
+        换一个 6 点 4 字标签的样本，step 仍是 2 而柱数变 6，P115 的 a/b 会同时变
+LIM-3  LIMIT   MAM-2 的整体平移在盒表里是合法的几何（x 变、w 不变、不越界）
+        盒层没有任何判据能抓到它——39f 只看盒数与步长，P114 只看步长与槽宽</pre></section>
+<section><div class="lab">④ gate 十道全绿（check_paint 115 项 / skip 基线 25 → 26 / check_api 268 不变 / moon test 318 不变）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: ran 7 tasks, now up to date (11 warnings, 0 errors)
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 318 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 115 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=117 post=0 unphased=19
+TOTAL 10 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+抽稀是图表编译里<strong>唯一会改变元素数量</strong>的规则，所以它的坏法与其它规则不同：不是「位置偏了」，
+而是「该少的没少」或「<strong>少的不是该少的那几个</strong>」。后者在数量上完全隐身：
+6 个标签、都不溢出、互不相交、数量正好 <code>ceil(12/2)</code> —— 而每一个都对着隔壁的柱。
+所以 P115 的核心分项是 <code>e</code>：第 k 个标签的 x 中心必须落在第 <code>k·step</code> 根柱的中线上（±2）。
+<br>本段最值钱的发现不是「三例全中」，而是<strong>变异自己的假绿</strong>：
+规格卡原拟的 MAM-3（标签字号 10 → 9）根本不可达——绘制端的字号<strong>写死 10、不读 <code>b.size</code></strong>，
+盒里 9 而屏上 10px，<code>inkWi = 20 ≤ w+2 = 20</code> 恰好不红。
+<strong>「变异没生效」与「判据抓不住」在绿读数上长得一模一样</strong>，已换成柱宽变更（合法几何，六条全绿）。
+</footer>
+</body></html>

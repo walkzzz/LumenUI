@@ -140,7 +140,7 @@ def main():
         print("[FAIL] P0 api 副本落后于构建产物：src=" + _p0sig(_p0d.get("src"))
               + " / dst=" + _p0sig(_p0d.get("dst")) + "（" + str(_p0d.get("why") or "") + "）"
               + "——修法：python tools/sync_api.py --apply")
-        print("TOTAL 114 项 未执行（P0 前置红），红 1，skip 0")
+        print("TOTAL 115 项 未执行（P0 前置红），红 1，skip 0")
         return 3
     else:
         print("[SKIP] P0 api 副本新鲜度未判定：缺构建产物"
@@ -1164,6 +1164,19 @@ def main():
         '  y: "12,31,28,45,52,38,0,20",\n'
         "}"
     )
+    # M2-AM：第二屏样本，专为**抽稀**（R6）取像素证据。
+    # 12 点、每点 3 字 → `slot = 304/12 = 25`、`lw = 3×10 = 30` → `step = ceil(30/25) = 2`，
+    # 于是屏幕上应当只剩 6 个标签，且第 k 个必须对着第 `k·2` 根柱。
+    # 为什么不换掉第一屏：P110–P114 的每个读数（柱高表、网格间距、vmax）都是第一屏取的，
+    # 换样本等于让 5 条刚固化的判据重新取证据（规格卡 M2-AM §2 D1）。
+    CHART_SPEC2 = (
+        "chart {\n"
+        "  kind: Bar,\n"
+        '  title: "12 个月（抽稀样本）",\n'
+        '  x: "一月,二月,三月,四月,五月,六月,七月,八月,九月,十月,十一月,十二月",\n'
+        '  y: "12,31,28,45,52,38,17,25,33,48,41,29",\n'
+        "}"
+    )
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
     if not _ckp.exists():
@@ -1174,7 +1187,7 @@ def main():
             _spec3 = _ilu3.spec_from_file_location("canvas_kind", _ckp)
             _mod3 = _ilu3.module_from_spec(_spec3)
             _spec3.loader.exec_module(_mod3)
-            CK = _mod3.collect(chart_spec=CHART_SPEC)
+            CK = _mod3.collect(chart_spec=[CHART_SPEC, CHART_SPEC2])
         except Exception as e:
             CK = {"ok": False, "why": ("canvas_kind 抛错：" + repr(e))[:160]}
 
@@ -1702,6 +1715,50 @@ def main():
          f"槽宽×步长 {al_slot * al_step} ≥ 标签宽 {al_lw}）", p114),
     ]
 
+    # ===== M2-AM：抽稀的像素证据（第二屏 `CHART2`，step=2）=====
+    # R6 是图表编译里**唯一会改变元素数量**的规则，所以它的坏法与其它规则不同：
+    # 不是「位置偏了」，是「该少的没少」或「少的不是该少的那几个」。
+    # 盒层（check_api 39f）已经判了「少没少」（步长、盒数）——这里判「少的对不对」：
+    # 留下的 6 个标签是否各自对着**自己那根柱**。后者是唯一不能由盒数推出来的事。
+    ch2 = [p for p in ((ks.get("CHART2") or {}).get("per") or [])
+           if (p.get("cov") or 0) >= 0.9]
+    a_bars = sorted([p for p in ch2 if p.get("role") == "bar"], key=lambda p: p["x"])
+    a_lx = sorted([p for p in ch2 if p.get("role") == "labelX"], key=lambda p: p["x"])
+    a_plot = [p for p in ch2 if p.get("role") == "plot"]
+    AL2_N, AL2_STEP = 12, 2
+    am_bars = len(a_bars) == AL2_N                      # a) 柱一根不少（抽稀不许顺手抽柱）
+    am_expect = (AL2_N + AL2_STEP - 1) // AL2_STEP
+    am_count = len(a_lx) == am_expect                   # b) 只剩 6 个标签
+    am_in = [p["id"] for p in a_lx                      # c) 墨在自己盒里
+             if (p.get("inkWi") is not None and p["inkWi"] > p["w"] + 2)
+             or (p.get("bl") or 0) > 0 or (p.get("br") or 0) > 0]
+    am_over = [(a["id"], b["id"]) for a, b in zip(a_lx, a_lx[1:])   # d) 不相交
+               if a["x"] + a["w"] > b["x"]]
+    am_cx, am_off, am_align = [], [], []
+    for k, p in enumerate(a_lx):
+        idx = k * AL2_STEP                              # e) 第 k 个标签 ↔ 第 k·step 根柱
+        cx = p["x"] + p["w"] / 2
+        am_cx.append(round(cx, 1))
+        if idx < len(a_bars):
+            bb = a_bars[idx]
+            d = abs(cx - (bb["x"] + bb["w"] / 2))
+            am_off.append(round(d, 2))
+            if d > 2:
+                am_align.append((p["id"], round(d, 2)))
+        else:
+            am_off.append(None)
+            am_align.append((p["id"], "no-bar"))
+    p115 = (am_bars and am_count and not am_in and not am_over and not am_align)
+    am_note = ("CHART2：plot %s×%s；柱 %d；标签 %d（中线 x %s）；对柱偏移 %s"
+               % (a_plot[0]["w"] if a_plot else "?",
+                  a_plot[0]["h"] if a_plot else "?",
+                  len(a_bars), len(a_lx), am_cx, am_off))
+    checks += [
+        ("M2-AM 抽稀的像素证据（柱 %d/%d、标签 %d/%d、出盒 %d、相交 %d、错位 %d；%s"
+         % (len(a_bars), AL2_N, len(a_lx), am_expect, len(am_in), len(am_over),
+            len(am_align), am_note), p115),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -1711,12 +1768,13 @@ def main():
                (bool(ck_why) and (n.startswith("M2-AG ") or n.startswith("M2-AH ")
                                   or n.startswith("M2-AK ")
                                   or n.startswith("M2-AL ")
+                                  or n.startswith("M2-AM ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
-            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AI canvas ")) else cpx_why
+            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

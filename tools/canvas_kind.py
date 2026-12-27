@@ -381,18 +381,27 @@ canvas{outline:1px solid #eee}</style></head><body>
 <script>
 const KINDS = %s;
 %s
-const CHART_SPEC = %s;
+// M2-AM：**多个**图表样本（数组）。此前是单值 `CHART_SPEC`——那让「step>1」的抽稀分支
+// 在缺省样本下不可达（8 个两字标签 → 槽 38 > 标签 20 → step=1），像素层永远只验「一个都不抽」。
+const CHART_SPECS = %s;
 (function () {
   const corpus = JSON.parse(window.lumen_corpus());
   const screens = corpus.map((c) => ({
     tag: c.name, screen: 'KIND ' + c.name,
     boxes: JSON.parse(window.lumen_render(c.source)).boxes,
   }));
-  if (CHART_SPEC && typeof window.lumen_chart === 'function') {
-    // M2-AL：图表屏不在 12 屏语料里（语料是 Lumen 源），单独注入一屏 `CHART`。
+  if (typeof window.lumen_chart === 'function') {
+    // M2-AL：图表屏不在 12 屏语料里（语料是 Lumen 源），单独注入。
     // 盒表与 lumen_render 的盒**逐字段同构**，所以后面那条「按 canvas 数量对屏」的老代码不用改。
-    const cr = JSON.parse(window.lumen_chart(CHART_SPEC));
-    screens.push({ tag: 'CHART', screen: 'CHART chart', boxes: cr.boxes });
+    // M2-AM：第一屏仍叫 `CHART`（P110–P114 读的就是这个名字），后续 `CHART2`、`CHART3`…
+    for (let ci = 0; ci < CHART_SPECS.length; ci++) {
+      const cr = JSON.parse(window.lumen_chart(CHART_SPECS[ci]));
+      screens.push({
+        tag: 'CHART' + (ci ? ci + 1 : ''),
+        screen: 'CHART chart ' + ci,
+        boxes: cr.boxes,
+      });
+    }
   }
   window.LumenCanvas.mount(screens, 'grid', 'kind_stats');
   const cvs = document.querySelectorAll('#grid canvas');
@@ -409,11 +418,24 @@ const CHART_SPEC = %s;
 """
 
 
+def _norm_specs(chart_spec):
+    """把 `chart_spec` 归一成 list。单值仍是单屏（`CHART`），多值依次 `CHART` / `CHART2` / …
+
+    M2-AM 的 D1：**不把缺省样本换成 12 点**——那会让 P110–P114 的读数（柱高表、网格间距、
+    `vmax`）全部作废。多屏是加法：老样本留在 `CHART`，新样本进 `CHART2`。
+    """
+    if not chart_spec:
+        return []
+    if isinstance(chart_spec, str):
+        return [chart_spec]
+    return [s for s in chart_spec if s]
+
+
 def _build_html(kinds=None, chart_spec=None):
     return HTML % (
         json.dumps(kinds or KINDS, ensure_ascii=False),
         JS,
-        json.dumps(chart_spec, ensure_ascii=False) if chart_spec else "null",
+        json.dumps(_norm_specs(chart_spec), ensure_ascii=False),
     )
 
 
@@ -422,6 +444,7 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None):
 
     `kinds` 允许调用方换采样面（M2-AH 要看 Text/Button）；缺省仍是 `KINDS`，
     所以 P90–P97 的样本集不受影响。
+    `chart_spec` 接受 str 或 list（M2-AM）：str 单屏、list 多屏。
     """
     chrome = canvas_px._chrome()
     if not chrome:
@@ -467,9 +490,13 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None):
     except Exception as e:
         return {"ok": False, "why": "统计 JSON 解析失败：" + repr(e), "screens": {}}
     obj.setdefault("screens", {})
-    if len(obj["screens"]) < 11:
+    # M2-AM：底线从「11 屏」抬到「11 屏 + 图表屏数」。
+    # 原来的 `< 11` 是宽松底线（12 语料少一屏也过）——单图表时它被 13 屏盖住，
+    # 多图表时「少一屏」就会被它放过。期望值必须跟着样本数走。
+    want = 11 + len(_norm_specs(chart_spec))
+    if len(obj["screens"]) < want:
         why = obj.get("why") or ""
-        return {"ok": False, "why": "缺屏：只拿到 %d/11%s" % (len(obj["screens"]),
+        return {"ok": False, "why": "缺屏：只拿到 %d/%d%s" % (len(obj["screens"]), want,
                                                           ("；" + why) if why else ""),
                 "screens": obj["screens"]}
     return obj

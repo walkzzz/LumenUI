@@ -1,6 +1,6 @@
 {
- "total": 6,
- "pass": 6,
+ "total": 8,
+ "pass": 8,
  "cases": [
   {
    "id": "BAR-1",
@@ -101,7 +101,9 @@
    "paintReds": [
     "M2-AR 条随偏移移动（canvas：BAR0 顶 None、BARMAX 顶 None，差 None ≥40；期望 12 / 69）",
     "M2-AR 条宽与右边距（BAR0 左缘 None / 右缘 None，期望 340 / 344：距右 4、宽 4）",
-    "M2-AR Thin 更窄（左 None 右 None → 宽 None，期望 3）"
+    "M2-AR Thin 更窄（左 None 右 None → 宽 None，期望 3）",
+    "M2-AS 24 下限与视口上限都执行（BARMIN 顶 None / 底 None，视口高 20；视口下沿以下条色 0 ≤0.001）",
+    "M2-AS 两种样式同屏各生效（右缘 thin None / rounded None 都 344；宽 thin None、rounded None，期望 3 / 6）"
    ],
    "paintSkips": 0,
    "expectApi": [],
@@ -110,7 +112,7 @@
     "条宽与右边距",
     "Thin 更窄"
    ],
-   "why": "canvas 不画：canvas 三项红、Pillow 仍绿（各判一次）"
+   "why": "canvas 不画：canvas 五项红（P128a/c/d + M2-AS 两条）、P129 仍绿（各判一次）"
   },
   {
    "id": "BAR-4",
@@ -128,7 +130,43 @@
    "expectPaint": [
     "Pillow 同盒表同判"
    ],
-   "why": "Pillow 不画：唯 P129 红，canvas 四项仍绿"
+   "why": "Pillow 不画：唯 P129 红，canvas 五项仍绿"
+  },
+  {
+   "id": "BAR-7",
+   "ok": true,
+   "build": true,
+   "buildLog": " D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\main\\main.js\n  walkzzz/lumen-moon/cmd/web   js  D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\web\\web.js\n | RESULT OK applied  332e5cf38fda383b 10179610B  -> D:\\forMoonbit365\\LumenUI\\assets\\render\\lumen_api.js\n",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0.1111 ≤0.001）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "24 下限与视口上限都执行"
+   ],
+   "why": "视口高 20 时条高 24：溢出 4 像素，只 spill 抓到"
+  },
+  {
+   "id": "BAR-8",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AS 两种样式同屏各生效（右缘 thin 344 / rounded 344 都 344；宽 thin 3、rounded 4，期望 3 / 6）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "两种样式同屏各生效"
+   ],
+   "why": "rounded 只比 thin 宽 1：同屏对照抓得到，单看 thin 抓不到"
   }
  ]
 }

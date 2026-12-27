@@ -1,0 +1,82 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AS 验收：把「只有库层能咬」的两条可信基补上像素证据</h1>
+<p class="sub">契约 <b>1.35.0 零变化</b> · 库层 <b>零改动</b>（<code>moon test</code> 346 逐值不变）·
+<code>check_paint</code> <b>136 → 138</b> · 变异 <b>6 → 8/8</b> · skip 基线 <b>47 → 49</b> · E118<br>
+本段做：两个内联样本（<code>BARMIN</code>、<code>BARSTYLE</code>）+ <code>canvas_kind</code> 的 <code>spill</code> 读数 +
+两条像素判据（P130a/P130b）+ 两例变异（BAR-7/BAR-8）。</p>
+<section><div class="lab">① 像素两条：P130a 同时钉住「抬到 24」与「钳回 vh」，P130b 同屏钉住 thin(3) / rounded(6)</div><div class="cmd">python tools\check_paint.py  →  rc=0（138 项）</div><pre>$ python tools/check_paint.py   →  rc=0
+
+[PASS] M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0 ≤0.001）
+[PASS] M2-AS 两种样式同屏各生效（右缘 thin 344 / rounded 344 都 344；宽 thin 3、rounded 6，期望 3 / 6）
+TOTAL 138 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">② 样本可行性：纵向堆叠成立（x/w 相同、右缘对齐），并排不成立（Row 里第二个 ScrollView 宽 0）</div><div class="cmd">node .csiv\_probe_as3.mjs  rc=0     node .csiv\_probe_as2.mjs  rc=0</div><pre>$ node .csiv/_probe_as3.mjs   →  rc=0（BARSTYLE 纵向两样式，27 盒）
+
+boxes=27
+root  Column      x=   0 y=   0 w= 360 h= 272 bar=&quot;&quot;       barH=   0barY=0
+a     ScrollView  x=  12 y=  12 w= 336 h= 120 bar=thin     barH=  63barY=0
+b     ScrollView  x=  12 y= 140 w= 336 h= 120 bar=rounded  barH=  63barY=0
+
+$ node .csiv/_probe_as2.mjs   →  rc=0（Row 并排：第二个 ScrollView w=0，样本不成立）
+
+== BARSTYLE  boxes=28
+row   Row         x=  12 y=  12 w= 336 h= 120 bar=&quot;&quot;       barH=   0barY=0
+a     ScrollView  x=  12 y=  12 w= 336 h= 120 bar=thin     barH=  63barY=0
+b     ScrollView  x= 356 y=  12 w=   0 h= 120 bar=rounded  barH=  63barY=0</pre></section>
+<section><div class="lab">③ 变异 mut_bar 八例：BAR-7 删「不超视口」那一支 → spill 0.1111 而盒内 bot 仍 32；BAR-8 rounded 宽错成 4；BAR-4 仍只红 P129</div><div class="cmd">python .csiv\mut_bar.py  →  每例备份/改/（库侧 rebuild+sync）/跑两层判据/还原</div><pre>SUMMARY cases=8 ok=8
+
+BAR-1  OK   api=2 red=43a,43b,43g  paint=3 red=2
+       thumbH 不再按比例：10_feed 的 168 变 24、小节样本的 63 变 24
+BAR-2  OK   api=2 red=43e          paint=3 red=1
+       Hidden 不再被认：声明层认、绘制层画
+BAR-5  OK   api=2 red=43b,43g      paint=3 red=2
+       barY 分母从 max 变 span：off 满格时条冲到视口底外
+BAR-6  OK   api=0 red=-            paint=0 red=0
+       下界在 vh&lt;24 时退化成 vh（本样本 vh=120，逐值等价）
+BAR-3  OK   api=0 red=-            paint=3 red=5
+       canvas 不画：canvas 五项红（P128a/c/d + M2-AS 两条）、P129 仍绿（各判一次）
+BAR-4  OK   api=0 red=-            paint=3 red=1
+       Pillow 不画：唯 P129 红，canvas 五项仍绿
+BAR-7  OK   api=0 red=-            paint=3 red=1
+       视口高 20 时条高 24：溢出 4 像素，只 spill 抓到
+BAR-8  OK   api=0 red=-            paint=3 red=1
+       rounded 只比 thin 宽 1：同屏对照抓得到，单看 thin 抓不到</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 零变化 / 37 字段；check_paint 138、check_api 297、moon test 346、skip 基线 49）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 138 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=154 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0</pre></section>
+<footer>
+起点：<code>.csiv/_probe_as.mjs</code> 扫 12 屏语料——<code>ScrollView</code> 只有 <b>2</b> 个（h=241 内容不超、h=220 auto），
+视口高分布 <b>220/241</b>，样式只有 <code>""</code> 与 <code>auto</code>。于是 <code>BAR_MIN=24</code> 那一支一次都不执行，
+<code>rounded</code> 的 6 宽一个像素样本都没有：判据绿，是因为它从没被考到。
+<br>核心发现：<strong>盒内读数看不见盒外</strong>。<code>BARMIN</code> 的条一旦溢出（24 &gt; 视口 20），
+盒内最后一个条色像素恰好等于盒边界——「刚好填满」与「溢出」读数完全相同（BAR-7 下 <code>bot</code> 仍是 <b>32</b>）。
+所以 <code>bars</code> 加了 <code>spill</code>（盒下沿以下 12 逻辑像素的条色占比），P130a 把「高 = 视口高」与「盒外零条色」<b>成对</b>读。
+<br>样本口径：h=20 一个样本同时压在「抬到 24」与「24 &gt; 20 钳回」两个条件上，改任一支都必然改到它的像素；
+两种样式走 <b>同屏对照</b>（右缘同 344、左缘差 3），单点绝对值判宽时与 thin 一起错成 4/4 仍会绿。
+布局先实测再设计：<code>Row</code> 并排时第二个 <code>ScrollView</code> 宽 <b>0</b>，改纵向堆叠才拿到两条宽度。
+一句话：<strong>「绿」和「被考到」是两件事</strong>。
+</footer>
+</body></html>

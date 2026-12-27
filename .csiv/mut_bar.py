@@ -112,7 +112,7 @@ case("BAR-3", CANVAS,
      [("  function overlayBars(ctx, boxes) {\n    for (const b of boxes) {",
        "  function overlayBars(ctx, boxes) {\n    return;   // 变异 BAR-3：canvas 不画条\n    for (const b of boxes) {")],
      [], ["条随偏移移动", "条宽与右边距", "Thin 更窄"],
-     "canvas 不画：canvas 三项红、Pillow 仍绿（各判一次）")
+     "canvas 不画：canvas 五项红（P128a/c/d + M2-AS 两条）、P129 仍绿（各判一次）")
 
 # BAR-4 Pillow 不画条：只有 P129 红、canvas 四项全绿
 case("BAR-4", PL,
@@ -120,7 +120,24 @@ case("BAR-4", PL,
        '    bar = b.get("bar") or ""\n    bh = 0   # 变异 BAR-4：Pillow 不画条（其余流程照走）\n'
        '    _bh = b.get("barH") or 0')],
      [], ["Pillow 同盒表同判"],
-     "Pillow 不画：唯 P129 红，canvas 四项仍绿")
+     "Pillow 不画：唯 P129 红，canvas 五项仍绿")
+
+# ---- M2-AS：两条可信基各自的钉 ----
+# BAR-7 库侧删掉「不超过视口」那一支：BARMIN 的 th 抬到 24 后不再被钳回 20，
+# 条溢出视口 4 像素 → 只 `spill` 读到（盒内 bot 因盒内采样填满而仍是 32）。
+# 这正是 P130a 要把「高 20」与「视口下沿以下零条色」配对读的原因。
+case("BAR-7", SCROLL,
+     [("  if th > vh {\n    th = vh\n  }",
+       "  // 变异 BAR-7：删掉「不超过视口」那一支（只抬到 24，不钳回 vh）")],
+     [], ["24 下限与视口上限都执行"],
+     "视口高 20 时条高 24：溢出 4 像素，只 spill 抓到", build=True)
+
+# BAR-8 绘制侧 rounded 宽度 6 → 4：与 thin 的差从 3 塌成 1 → P130b 红，P128d（Thin 更窄）仍绿。
+case("BAR-8", CANVAS,
+     [("        BAR_W = { auto: 4, thin: 3, rounded: 6 };",
+       "        BAR_W = { auto: 4, thin: 3, rounded: 4 };   // 变异 BAR-8：rounded 宽错成 4")],
+     [], ["两种样式同屏各生效"],
+     "rounded 只比 thin 宽 1：同屏对照抓得到，单看 thin 抓不到")
 
 ONLY = None
 for i, a in enumerate(sys.argv):

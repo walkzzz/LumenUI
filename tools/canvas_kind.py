@@ -510,9 +510,23 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
         }
       }
     }
+    // M2-AS：视口**下沿以下**同一竖带的条色（12 逻辑像素）。
+    // 为什么需要它：`barH` 被算成比视口高时（`if th > vh` 那一支不执行），条会溢出视口——
+    // 盒内的 `bot` 读不出「多出来那截」，因为盒内采样到此为止。P130a 用这个读数判「不溢出」。
+    const sy0 = by1;
+    const sy1 = Math.min(H, by1 + Math.round(12 * sc));
+    let sn = 0, sk = 0;
+    for (let y = sy0; y < sy1; y++) {
+      for (let x = bx0; x < bx1; x++) {
+        sn++;
+        if (isBar(at(x, y))) sk++;
+      }
+    }
+
     // 一律换回**逻辑坐标**（观测器的判据与调用方都按逻辑像素说话）：
     // 左缘用 floor、右缘用 ceil，读数保守（宁可报宽一格，也不让「差 1 像素」被 2x 采样吃掉）。
     bars[b.id] = {
+      spill: sn ? +(sk / sn).toFixed(4) : null,
       cov: n ? +(k / n).toFixed(4) : null,
       top: top === null ? null : +(top / sc).toFixed(2),
       bot: bot === null ? null : +((bot + 1) / sc).toFixed(2),

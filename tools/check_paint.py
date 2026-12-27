@@ -1243,6 +1243,17 @@ def main():
         'Text { id: "s1", parent_id: "bar", text: "一行", size: 14 }',
     ])
     BAR_HID = BAR_SRC.replace("scrollbar: Auto", "scrollbar: Hidden")
+    BAR_MIN_SRC = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "bar", parent_id: "root", height: 20, padding: 0, direction: Vertical, scrollbar: Auto }',
+    ] + ['Text { id: "m%d", parent_id: "bar", text: "行 %d", size: 14 }' % (i, i) for i in range(1, 21)])
+    BAR_STYLE_SRC = "\n".join([
+        'Column { id: "root", spacing: 8, padding: 12 }',
+        'ScrollView { id: "a", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Thin }',
+        'ScrollView { id: "b", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Rounded }',
+    ] + sum([['Text { id: "a%d", parent_id: "a", text: "甲 %d", size: 14 }' % (i, i),
+              'Text { id: "b%d", parent_id: "b", text: "乙 %d", size: 14 }' % (i, i)]
+             for i in range(1, 13)], []))
     BAR_THIN = BAR_SRC.replace("scrollbar: Auto", "scrollbar: Thin")
     BAR_SPECS = [
         {"tag": "BAR0", "source": BAR_SRC, "state": ""},
@@ -1250,6 +1261,14 @@ def main():
         {"tag": "BARSHORT", "source": BAR_SHORT, "state": ""},
         {"tag": "BARHID", "source": BAR_HID, "state": ""},
         {"tag": "BARTHIN", "source": BAR_THIN, "state": ""},
+        # M2-AS：两条可信基的样本（LIM-4 的 24 下限与视口上限、LIM-5 的两种样式同屏）。
+        # BARMIN：视口 h=20、内容 20×19=380、max=360 → thumb 算 2 → 抬 24 → **必须钳回 20**。
+        # 一支不执行都能读到：不抬 → 条高 2；不钳 → 条 24 高、溢出视口 4 像素（`spill` 读数）。
+        {"tag": "BARMIN", "source": BAR_MIN_SRC, "state": ""},
+        # BARSTYLE：同屏 a=Thin、b=Rounded（纵向堆叠，x/w 相同：12 / 336）。
+        # 实测 `Row` 并排拿不到两条宽度（第一个吃满 336、第二个宽 0，`_probe_as2.mjs`），
+        # 纵向堆叠反而更干净：右缘相同，左缘差就是宽度的差。
+        {"tag": "BARSTYLE", "source": BAR_STYLE_SRC, "state": ""},
     ]
     NEST_SPECS = NEST_SPECS + BAR_SPECS
 
@@ -2155,6 +2174,21 @@ def main():
     ar_d = (bool(gthin) and (gthin.get("left") is not None) and (gthin.get("right") is not None)
             and abs((gthin.get("right") - gthin.get("left")) - 3) <= 1)
 
+    # M2-AS：两条可信基的读数。
+    gmin = ((ns.get("BARMIN") or {}).get("bars") or {}).get("bar") or {}
+    gst = (ns.get("BARSTYLE") or {}).get("bars") or {}
+    ga = gst.get("a") or {}
+    gb = gst.get("b") or {}
+    as_a = (bool(gmin) and gmin.get("top") is not None
+            and abs(gmin.get("top") - 12) <= 2
+            and abs((gmin.get("bot") or 0) - 32) <= 2
+            and (gmin.get("spill") or 0) <= 0.001)
+    as_b = (bool(ga) and bool(gb)
+            and ga.get("right") is not None and gb.get("right") is not None
+            and abs(ga.get("right") - 344) <= 2 and abs(gb.get("right") - 344) <= 2
+            and abs((ga.get("right") - ga.get("left")) - 3) <= 1
+            and abs((gb.get("right") - gb.get("left")) - 6) <= 1)
+
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
         if not boxes:
@@ -2232,6 +2266,11 @@ def main():
         (f"M2-AR 条宽与右边距（BAR0 左缘 {ar_left} / 右缘 {ar_right}，期望 340 / 344：距右 4、宽 4）", ar_c),
         (f"M2-AR Thin 更窄（左 {gthin.get('left')} 右 {gthin.get('right')} → 宽 "
          f"{None if gthin.get('left') is None else round(gthin.get('right') - gthin.get('left'), 1)}，期望 3）", ar_d),
+        (f"M2-AS 24 下限与视口上限都执行（BARMIN 顶 {gmin.get('top')} / 底 {gmin.get('bot')}，"
+         f"视口高 20；视口下沿以下条色 {gmin.get('spill')} ≤0.001）", as_a),
+        (f"M2-AS 两种样式同屏各生效（右缘 thin {ga.get('right')} / rounded {gb.get('right')} 都 344；"
+         f"宽 thin {None if ga.get('left') is None else round(ga.get('right') - ga.get('left'), 1)}、"
+         f"rounded {None if gb.get('left') is None else round(gb.get('right') - gb.get('left'), 1)}，期望 3 / 6）", as_b),
         (f"M2-AR Pillow 同盒表同判（顶 {None if ar_pl0 is None else ar_pl0.get('top')} / "
          f"{None if ar_plmax is None else ar_plmax.get('top')}；左 {None if ar_pl0 is None else ar_pl0.get('left')} / "
          f"右 {None if ar_pl0 is None else ar_pl0.get('right')}）", ar_e),
@@ -2267,13 +2306,15 @@ def main():
                                   or n.startswith("M2-AP ")
                                   or n.startswith("M2-AQ ")
                                   or n.startswith("M2-AR ")
+                                  or n.startswith("M2-AS ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
-                                         "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ",
+                                        "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

@@ -2092,6 +2092,58 @@
       "status": "closed",
       "resolution": "已修：S16 改判满格 57 + 反向证据 999→527；这条反向证据就是「钳位只有入口一处」的规则。",
       "closed_at": "2026-12-27T13:25:08Z"
+    },
+    {
+      "severity": "major",
+      "stage": "M2-AS",
+      "summary": "Row 里并排两个 ScrollView 时第二个 w=0，并排样本不成立",
+      "target": "project",
+      "found_at": "2026-12-27T13:52:56Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T13:52:56Z",
+      "detail": "# M2-AS 偏差取证\n\n## B1 `Row` 里并排两个 `ScrollView`，第二个宽 0\n\n`node .csiv/_probe_as2.mjs`\n\n```\n== BARSTYLE  boxes=28\nroot  Column      x=   0 y=   0 w= 360 h= 144\nrow   Row         x=  12 y=  12 w= 336 h= 120\na     ScrollView  x=  12 y=  12 w= 336 h= 120 bar=thin    barH= 63\nb     ScrollView  x= 356 y=  12 w=   0 h= 120 bar=rounded barH= 63\n```\n\n第二个 `ScrollView` 被摆到 `x=356`、`w=0`：第一个在 `Row` 主轴里吃满宽度。\n并排样本不成立 → 改纵向堆叠（`node .csiv/_probe_as3.mjs`：`a` y=12 / `b` y=140，\nx/w 都是 12 / 336，27 盒）。\n\n## B2 盒内读数对「溢出」是盲的\n\nBAR-7（删掉 `if th > vh { th = vh }`）之后：\n\n```\n[FAIL] M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0.1111 ≤0.001）\n```\n\n`spill` 读到了 **0.1111**（溢出 4 逻辑像素），而同一行里的 `bot` **仍是 32** ——\n盒内最后一个条色像素恰好等于盒边界，「刚好填满」与「溢出」两种情况下读数完全相同。\n所以 `canvas_kind.kindStats` 的 `bars` 加了 `spill`（盒下沿以下 12 逻辑像素的条色占比）。\n\n## B3 `BAR-3` 从红三项变红五项\n\n`python .csiv/mut_bar.py --only BAR-3`（canvas 不画条）：\n\n```\nM2-AR 条随偏移移动（BAR0 顶 None、BARMAX 顶 None）\nM2-AR 条宽与右边距（左缘 None / 右缘 None）\nM2-AR Thin 更窄（左 None 右 None → 宽 None）\nM2-AS 24 下限与视口上限都执行（BARMIN 顶 None / 底 None；盒外条色 0 ≤0.001）\nM2-AS 两种样式同屏各生效（右缘 thin None / rounded None）\n```\n\n五条同红属于同向扩展；`BAR-4`（Pillow 不画）**仍只红 P129**，说明两侧判据没有互相盖住。\n注：此时 `spill` 读 0（条没画），所以 P130a 的第二半在「完全不画」时是绿的——\n第一半（顶/底为 None）把它拉红，两半互为补充。\n\n## B4 新判据前缀要进两个名单\n\n`tools/check_paint.py` 的 `is_skipped()` 与 `_w()` 的 ck_why 前缀元组都要加 `\"M2-AS \"`，\n否则强制不可测（`CSIV_FORCE_SKIP`）时新项被算成 FAIL 而不是 SKIP。\n改完 `python tools/check_skip.py` → `[PASS] S1 强制不可测：rc=3、[SKIP]=49、[FAIL]=0、skip=49`\n（`SKIP_BASE` 47 → 49 由它自证）。\n",
+      "status": "closed",
+      "resolution": "已修：样本改纵向堆叠（BARSTYLE 两个 ScrollView，x/w 同 12/336）；用例 check_paint P130b 钉住两侧同一空间位置",
+      "closed_at": "2026-12-27T13:53:15Z"
+    },
+    {
+      "severity": "major",
+      "stage": "M2-AS",
+      "summary": "盒内读数对「条溢出视口」是盲的：bot 在刚好填满与溢出时读数相同",
+      "target": "project",
+      "found_at": "2026-12-27T13:52:56Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T13:52:56Z",
+      "detail": "# M2-AS 偏差取证\n\n## B1 `Row` 里并排两个 `ScrollView`，第二个宽 0\n\n`node .csiv/_probe_as2.mjs`\n\n```\n== BARSTYLE  boxes=28\nroot  Column      x=   0 y=   0 w= 360 h= 144\nrow   Row         x=  12 y=  12 w= 336 h= 120\na     ScrollView  x=  12 y=  12 w= 336 h= 120 bar=thin    barH= 63\nb     ScrollView  x= 356 y=  12 w=   0 h= 120 bar=rounded barH= 63\n```\n\n第二个 `ScrollView` 被摆到 `x=356`、`w=0`：第一个在 `Row` 主轴里吃满宽度。\n并排样本不成立 → 改纵向堆叠（`node .csiv/_probe_as3.mjs`：`a` y=12 / `b` y=140，\nx/w 都是 12 / 336，27 盒）。\n\n## B2 盒内读数对「溢出」是盲的\n\nBAR-7（删掉 `if th > vh { th = vh }`）之后：\n\n```\n[FAIL] M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0.1111 ≤0.001）\n```\n\n`spill` 读到了 **0.1111**（溢出 4 逻辑像素），而同一行里的 `bot` **仍是 32** ——\n盒内最后一个条色像素恰好等于盒边界，「刚好填满」与「溢出」两种情况下读数完全相同。\n所以 `canvas_kind.kindStats` 的 `bars` 加了 `spill`（盒下沿以下 12 逻辑像素的条色占比）。\n\n## B3 `BAR-3` 从红三项变红五项\n\n`python .csiv/mut_bar.py --only BAR-3`（canvas 不画条）：\n\n```\nM2-AR 条随偏移移动（BAR0 顶 None、BARMAX 顶 None）\nM2-AR 条宽与右边距（左缘 None / 右缘 None）\nM2-AR Thin 更窄（左 None 右 None → 宽 None）\nM2-AS 24 下限与视口上限都执行（BARMIN 顶 None / 底 None；盒外条色 0 ≤0.001）\nM2-AS 两种样式同屏各生效（右缘 thin None / rounded None）\n```\n\n五条同红属于同向扩展；`BAR-4`（Pillow 不画）**仍只红 P129**，说明两侧判据没有互相盖住。\n注：此时 `spill` 读 0（条没画），所以 P130a 的第二半在「完全不画」时是绿的——\n第一半（顶/底为 None）把它拉红，两半互为补充。\n\n## B4 新判据前缀要进两个名单\n\n`tools/check_paint.py` 的 `is_skipped()` 与 `_w()` 的 ck_why 前缀元组都要加 `\"M2-AS \"`，\n否则强制不可测（`CSIV_FORCE_SKIP`）时新项被算成 FAIL 而不是 SKIP。\n改完 `python tools/check_skip.py` → `[PASS] S1 强制不可测：rc=3、[SKIP]=49、[FAIL]=0、skip=49`\n（`SKIP_BASE` 47 → 49 由它自证）。\n",
+      "status": "closed",
+      "resolution": "已修：canvas_kind 的 bars 新增 spill 读数（盒下沿以下 12 逻辑像素的条色占比）；用例 P130a 成对读顶底与溢出，变异 BAR-7 钉住",
+      "closed_at": "2026-12-27T13:53:16Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-AS",
+      "summary": "BAR-3 变异从红三项变红五项（新判据与老判据同向，需确认没互相覆盖）",
+      "target": "project",
+      "found_at": "2026-12-27T13:52:56Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T13:52:56Z",
+      "detail": "# M2-AS 偏差取证\n\n## B1 `Row` 里并排两个 `ScrollView`，第二个宽 0\n\n`node .csiv/_probe_as2.mjs`\n\n```\n== BARSTYLE  boxes=28\nroot  Column      x=   0 y=   0 w= 360 h= 144\nrow   Row         x=  12 y=  12 w= 336 h= 120\na     ScrollView  x=  12 y=  12 w= 336 h= 120 bar=thin    barH= 63\nb     ScrollView  x= 356 y=  12 w=   0 h= 120 bar=rounded barH= 63\n```\n\n第二个 `ScrollView` 被摆到 `x=356`、`w=0`：第一个在 `Row` 主轴里吃满宽度。\n并排样本不成立 → 改纵向堆叠（`node .csiv/_probe_as3.mjs`：`a` y=12 / `b` y=140，\nx/w 都是 12 / 336，27 盒）。\n\n## B2 盒内读数对「溢出」是盲的\n\nBAR-7（删掉 `if th > vh { th = vh }`）之后：\n\n```\n[FAIL] M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0.1111 ≤0.001）\n```\n\n`spill` 读到了 **0.1111**（溢出 4 逻辑像素），而同一行里的 `bot` **仍是 32** ——\n盒内最后一个条色像素恰好等于盒边界，「刚好填满」与「溢出」两种情况下读数完全相同。\n所以 `canvas_kind.kindStats` 的 `bars` 加了 `spill`（盒下沿以下 12 逻辑像素的条色占比）。\n\n## B3 `BAR-3` 从红三项变红五项\n\n`python .csiv/mut_bar.py --only BAR-3`（canvas 不画条）：\n\n```\nM2-AR 条随偏移移动（BAR0 顶 None、BARMAX 顶 None）\nM2-AR 条宽与右边距（左缘 None / 右缘 None）\nM2-AR Thin 更窄（左 None 右 None → 宽 None）\nM2-AS 24 下限与视口上限都执行（BARMIN 顶 None / 底 None；盒外条色 0 ≤0.001）\nM2-AS 两种样式同屏各生效（右缘 thin None / rounded None）\n```\n\n五条同红属于同向扩展；`BAR-4`（Pillow 不画）**仍只红 P129**，说明两侧判据没有互相盖住。\n注：此时 `spill` 读 0（条没画），所以 P130a 的第二半在「完全不画」时是绿的——\n第一半（顶/底为 None）把它拉红，两半互为补充。\n\n## B4 新判据前缀要进两个名单\n\n`tools/check_paint.py` 的 `is_skipped()` 与 `_w()` 的 ck_why 前缀元组都要加 `\"M2-AS \"`，\n否则强制不可测（`CSIV_FORCE_SKIP`）时新项被算成 FAIL 而不是 SKIP。\n改完 `python tools/check_skip.py` → `[PASS] S1 强制不可测：rc=3、[SKIP]=49、[FAIL]=0、skip=49`\n（`SKIP_BASE` 47 → 49 由它自证）。\n",
+      "status": "closed",
+      "resolution": "已确认非覆盖：BAR-4（Pillow 不画）仍只红 P129；回归 mut_bar 八例全跑，P130a 在完全不画时由顶/底为 None 拉红，与 P129 分工不重合",
+      "closed_at": "2026-12-27T13:53:16Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-AS",
+      "summary": "新判据前缀 M2-AS 要同时进 is_skipped 与 ck_why 两组名单",
+      "target": "project",
+      "found_at": "2026-12-27T13:52:56Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T13:52:56Z",
+      "detail": "# M2-AS 偏差取证\n\n## B1 `Row` 里并排两个 `ScrollView`，第二个宽 0\n\n`node .csiv/_probe_as2.mjs`\n\n```\n== BARSTYLE  boxes=28\nroot  Column      x=   0 y=   0 w= 360 h= 144\nrow   Row         x=  12 y=  12 w= 336 h= 120\na     ScrollView  x=  12 y=  12 w= 336 h= 120 bar=thin    barH= 63\nb     ScrollView  x= 356 y=  12 w=   0 h= 120 bar=rounded barH= 63\n```\n\n第二个 `ScrollView` 被摆到 `x=356`、`w=0`：第一个在 `Row` 主轴里吃满宽度。\n并排样本不成立 → 改纵向堆叠（`node .csiv/_probe_as3.mjs`：`a` y=12 / `b` y=140，\nx/w 都是 12 / 336，27 盒）。\n\n## B2 盒内读数对「溢出」是盲的\n\nBAR-7（删掉 `if th > vh { th = vh }`）之后：\n\n```\n[FAIL] M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0.1111 ≤0.001）\n```\n\n`spill` 读到了 **0.1111**（溢出 4 逻辑像素），而同一行里的 `bot` **仍是 32** ——\n盒内最后一个条色像素恰好等于盒边界，「刚好填满」与「溢出」两种情况下读数完全相同。\n所以 `canvas_kind.kindStats` 的 `bars` 加了 `spill`（盒下沿以下 12 逻辑像素的条色占比）。\n\n## B3 `BAR-3` 从红三项变红五项\n\n`python .csiv/mut_bar.py --only BAR-3`（canvas 不画条）：\n\n```\nM2-AR 条随偏移移动（BAR0 顶 None、BARMAX 顶 None）\nM2-AR 条宽与右边距（左缘 None / 右缘 None）\nM2-AR Thin 更窄（左 None 右 None → 宽 None）\nM2-AS 24 下限与视口上限都执行（BARMIN 顶 None / 底 None；盒外条色 0 ≤0.001）\nM2-AS 两种样式同屏各生效（右缘 thin None / rounded None）\n```\n\n五条同红属于同向扩展；`BAR-4`（Pillow 不画）**仍只红 P129**，说明两侧判据没有互相盖住。\n注：此时 `spill` 读 0（条没画），所以 P130a 的第二半在「完全不画」时是绿的——\n第一半（顶/底为 None）把它拉红，两半互为补充。\n\n## B4 新判据前缀要进两个名单\n\n`tools/check_paint.py` 的 `is_skipped()` 与 `_w()` 的 ck_why 前缀元组都要加 `\"M2-AS \"`，\n否则强制不可测（`CSIV_FORCE_SKIP`）时新项被算成 FAIL 而不是 SKIP。\n改完 `python tools/check_skip.py` → `[PASS] S1 强制不可测：rc=3、[SKIP]=49、[FAIL]=0、skip=49`\n（`SKIP_BASE` 47 → 49 由它自证）。\n",
+      "status": "closed",
+      "resolution": "已修：is_skipped 与 ck_why 前缀元组同加 M2-AS，SKIP_BASE 47→49；门禁 check_skip 5/5 自证 [SKIP]=49 [FAIL]=0",
+      "closed_at": "2026-12-27T13:53:16Z"
     }
   ]
 }

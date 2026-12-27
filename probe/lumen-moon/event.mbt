@@ -936,25 +936,72 @@ pub fn dispatch(
           toggled = true
         }
       }
-      // M2-M：`on_change` —— 开关翻转之后，跑它自己声明的那条动作。
+      // M2-AB：段点击 = `Tabs` 的**控件本体育义**，与 Checkbox/Switch 的翻转同构。
       //
-      // 为什么在 toggle 之后：标签就是「change」，它该看到**变化之后**的状态
+      // 为什么不让页面写 `on_tap: "select:<自己的id>"`：那等于强迫宿主把段的 id 抄一遍，
+      // 抄错就静默不生效（M2-L 对 Checkbox 的原话，A175 的起点实测就是这句的实证：
+      // 段上不写 on_tap 时 `hit=true kind=Button handled=false`——点了个哑块）。
+      // 而且每加一段要改两处（一条子行 + 一处动作串），段是数据这件事被搅成「段自带动作」。
+      //
+      // 为什么不新增 `tabto:` 动词：`select:<段 id>` 已经能表达「把哪一段选上」，
+      // 再加一个按序号的入口就是「同一能力的第二个入口」——M2-I 收口过的那类问题
+      // （同父互斥在 `select_one` 里只有一处实现，第二个入口必然分叉）。
+      //
+      // 判据是「父是不是 Tabs」，不是「段是不是 Button」：段长什么样归 Tabs 管，
+      // 将来段要换成图标按钮/文字块，这一条不用再改（E98：段是节点，不是一种组件）。
+      let mut st_after_own = st_after_toggle
+      let mut tabbed = false
+      let mut tab_owner = ""
+      // 这里没有 `if !toggled && h.parent != ""` 守卫，两条都经不起用例（变异 AB-14）：
+      // - `!toggled`：不可达。blocked 早已 `return`，而 `toggled` 只对 Checkbox/Switch 成立；
+      //   真要让 Tabs 下的 Checkbox 只翻不切，那是另一种语义，当前没有样本要求（A184 钉的是两义并存）。
+      // - `h.parent != ""`：被 `kind_of` 的 `None` 兜住——顶层节点 `parent` 是空串，查不到 kind。
+      // 不可达的分支一律删（E87：不可达的防御等于没有判据）。
+      let mut pk = ""
+      for n in nodes {
+        if n.id == h.parent {
+          pk = n.kind
+        }
+      }
+      if pk == "Tabs" {
+        let (tok, tns) = apply_step(nodes, "select:" + h.id, st_after_toggle)
+        if tok {
+          st_after_own = tns
+          tabbed = true
+          tab_owner = h.parent
+        }
+      }
+      // M2-M / M2-AB：`on_change` —— 本体育义落地之后，跑**声明它的那个节点**的动作。
+      //
+      // 谁是「它」：开关读**自己**（`Checkbox`/`Switch` 是控件，声明写在它身上），
+      // 段读**父**（段是数据，声明写在 `Tabs` 上，段自己不带声明）。
+      // 这条区分要写死：让段也去读自己的 on_change，等于承认「段是一种控件」，
+      // 与 E98「段是节点」冲突。
+      //
+      // 为什么在本体育义之后：标签就是「change」，它该看到**变化之后**的状态
       // （S27h 用自指的 `check:agree` 分辨这个顺序：先 toggle 再 check 幂等 → 终态 on；
       //  反过来则 check 成 on 又被 toggle 翻成 off）。
       // 为什么在 on_tap 之前：on_tap 是页面自己的业务动作，on_change 是控件的副作用，
       // 副作用先落地，业务动作看到的是「副作用已经生效」的世界。
-      // 失败不回滚翻转（S27f）：翻转是控件语义，on_change 是附加副作用——
+      // 失败不回滚本体育义（S27f / A178）：翻转与切段是控件语义，on_change 是附加副作用——
       // 宿主写错一个 id，不该让用户点了没反应（那样更问不出问题）。
-      let mut st_after_change = st_after_toggle
-      if toggled {
+      let change_id = if toggled {
+        h.id
+      } else if tabbed {
+        tab_owner
+      } else {
+        ""
+      }
+      let mut st_after_change = st_after_own
+      if change_id != "" {
         let mut ocv = ""
         for n in nodes {
-          if n.id == h.id {
+          if n.id == change_id {
             ocv = str_field(n.fields, "on_change")
           }
         }
         if ocv != "" {
-          let (cok, craw) = apply_action(nodes, ocv, st_after_toggle)
+          let (cok, craw) = apply_action(nodes, ocv, st_after_own)
           if cok {
             st_after_change = craw
           }
@@ -985,13 +1032,14 @@ pub fn dispatch(
         find_handler(visible, path)
       }
       let (handled, next_raw) = if handler == "" {
-        // 没有 on_tap：翻转本身已经算「处理了」（toggled），否则才是真的什么也没做
-        (toggled, st_after_change)
+        // 没有 on_tap：本体育义（翻转 / 切段）本身已经算「处理了」，
+        // 两者都没有才是真的什么也没做
+        (toggled || tabbed, st_after_change)
       } else {
         // M2-F：传**完整 AST**，不是过滤后的可见树。`show` 要回答两个问题——目标到底存不存在、
         // 它的祖先里谁被藏着——这两件事在过滤后的树上问不出来（被藏的恰好都被摘掉了）。
         let (aok, araw) = apply_action(nodes, action, st_after_change)
-        (aok || toggled, araw)
+        (aok || toggled || tabbed, araw)
       }
       let base2 = layout_screen(with_drag(with_values(filter_hidden(nodes, next_raw.hidden), next_raw.value), next_raw.drag))
       let next : UiState = {

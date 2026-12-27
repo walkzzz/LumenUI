@@ -1689,3 +1689,87 @@ canvas 指示条永远画第一段 / canvas 指示条铺满父盒 / Pillow 只�
 - **`on_change` 仍未接**：切段靠每段 `on_tap: "select:…;show:…;hide:…"` 手写三动作。
 - **`E1d`（非容器不许挂子）未落地**：`Button` 仍可挂子且闸门不拦（D32，已拍板不动）。
 - **`count` 上界 32 仍是拍的**；**`Tabs` 在 `ScrollView` 里滚出视口的裁剪无样本**。
+
+---
+
+### M2-AB `Tabs` 的段点得动 + `E1d` 非容器不许挂子（API 1.30.0）
+
+M2-AA 把段从「不存在的盒」变成「真盒」，但**画出来 ≠ 点得动**。本段做完行为那一半，
+外加一条**会拒掉旧写法**的结构规则。
+
+#### 起点：七组实测（`.csiv/exp_mab.cjs`，1.29.0）
+
+先纠一处口径错：`lumen_dispatch` 是 **4 参** `(source, state, x, y)`，M2-AA 的 `exp_maa.cjs`
+写成了 5 参，所以上一段「点 `(280,30)` → `hit=false`」那格不可信（M2-AA 的「`Tabs` 不下盒表」
+结论不受影响，由盒表直接证明）。重测：
+
+| 测什么 | 1.29.0 实测 |
+| :--- | :--- |
+| 真 `Tabs` + 3 段，点第 2 段 | `hit=true id=t1 kind=Button handler="" handled=false` —— **点段什么也不发生** |
+| 点段底部 `(180,46)` | 仍命中段（段高 36 覆盖到 y=48） |
+| 点父盒底部 4px `(180,50)` | `hit=true id=bar kind=Tabs handled=false` —— 父盒无点击语义 |
+| 段上写 `on_tap:"select:t1"` | `handled=true state="selected=t1"` —— 能切，但**每段要手抄自己的 id** |
+| `Tabs{on_change:"hide:t2"}` + 段无 `on_tap` | `handled=false`、盒数仍 5 —— **`on_change` 完全不执行** |
+| 对照 `Checkbox{on_change:"disable:go"}` | `handled=true state="checked=cb;disabled=go"` —— M2-M 那层是好的 |
+
+`E1d` 影响面：`Button`/`Text`/`ListTile`/`Slider` 挂子全部 `rej=0`、**零诊断**、子不进盒表；
+两级 `Button→Text→Text` 是 `rej=0 deferred=0 mounted=4` 而盒表只有 2 盒——**「挂上了」有两个意思**。
+11 屏语料父子对全部合法（非容器作父 0 处）→ `E1d` 不破现有语料。
+
+#### 决断
+
+1. **段点击 = 控件本体育义**：判据是「命中盒的父是 `Tabs`」，不是「段上写了动作」。
+   与 M2-L 对 `Checkbox` 同构（让宿主抄自己的 id，抄错静默不生效）。
+   **不新增 `tabto:` 动词**——`select:<段 id>` 已能表达，第二个入口必然分叉（M2-I 收口过）。
+2. **`Tabs.on_change` 在切段之后执行**，看得到变化后的世界；来源规则**「开关读自己、段读父」**
+   （段是数据、不带声明，同 E98）。
+3. **`E1d`**：父**存在**但非容器 → 整行拒 + 报行号；父**不存在** → 仍 `E2` 软失败（软硬不许合并）。
+   **一趟就够**，不需要迭代到不动点（D83）。
+4. **顺序写死一处**：`blocker` → 本体育义 → `on_change` → `find_handler`/`on_tap`；
+   `on_change` 失败**不回滚**本体（A178）。
+5. **D32 收口**：`Button` 可挂子这条实测真相是「挂了等于没挂」，由 `E1d` 关掉，台账同步关闭。
+
+#### 契约 1.29.0 → 1.30.0
+
+新增错误码 `E1d`（与 `E1a/E1b/E1c/E3` 同级）；段点击自选中；`Tabs.on_change` 接线；
+`dispatchRules` 47 → **49**；**盒字段仍 31**（E86，36j/35i 双钉）；`dispatchShape` 不变
+（`handler` 仍是段 id）。这是**唯一会让人升级后编译报错**的版本。
+
+#### 用例 A175–A184（十条）
+
+| 用例 | 钉什么 | 起点 |
+| :--- | :--- | :--- |
+| A175 | 点段自动选中（本体育义） | 红（`handled=false`） |
+| A176 | `Tabs.on_change` 在切段后执行（盒 5→4） | 红 |
+| A177 | 段的 `on_tap` 与切段并存 | 红（只跑了 `on_tap`） |
+| A178 | `on_change` 失败不回滚切段 | 红 |
+| A179 | `disabled` 的段点了不切 | **绿**（负向守卫，起点就该绿） |
+| A180 | `E1d`：`Button` 挂 `Text` → `rejected=1`/`line=3`/`nodes=2`/`mounted=2` | 红（`0 != 1`） |
+| A181 | 7 容器各挂一子零拒 + 父不存在仍 `E2` | **绿**（防过度） |
+| A182 | `E1d` 连带：`Button→Text→Text` 两行都拒 | 红（`0 != 2`） |
+| A183 | 顺序可分辨：`on_change:"select:t2"` 点 s1 → 亮 s2 | 绿（回归锁，AB-5 一来就红） |
+| A184 | `Tabs` 下挂 `Checkbox`：翻转与切段**两义并存** | 绿（把无判据的语义定下来） |
+
+#### 变异 15 条：**15/15 CAUGHT**
+
+`AB-1`…`AB-15`（见 `.csiv/mut_ab.py`）。首轮 3 条 SURVIVED / RED-OTHER，**全是真问题**：
+
+- **AB-5** 的初版改法是等价变异（`st` 与 `st_after_toggle` 在「点段不是 toggle」时相同）→ 改成刻画反序语义；
+- **AB-9** 的初版把 `E1d` 收窄到 `Text`，恰好覆盖所有用例 → 换成 `Button`；
+- **AB-14**（去掉 `!toggled`）暴露**两处不可达守卫**，删掉后补 A184 把「`Tabs` 下挂 `Checkbox`」定下来。
+
+#### 度量
+
+`moon test` **301**（`cmd/api` **87**）；`check_api` **248 项 / 36 段**；`check_paint` 76 项红 0
+（本段未改绘制，一条没加——理由见规格卡 §8.9：`check_paint` 只跑 Pillow 单盒，没有「点击前后」的链）；
+`gate.py` 8 道全绿；变异 **15/15**；覆盖率 merged **1370/1500 = 0.9133**；变更覆盖率 **c=1.0（24/24）**；
+**H=0.3485 healthy**（`e=0.0099` 仍被 D76 污染，涨的 0.0007 全来自 `τ` 0.2529→0.2438）；
+台账 **120 条 / 111 闭 / 9 开**。
+
+#### 欠账
+
+- **D79**：canvas 侧仍只有调用记账、没有像素判据。
+- **D80**：窄段（< ~24px）无降级策略。
+- **D81**：`lumen_check` 调用面不回 `nodes`，「拒完树里剩几个」JS 侧不可观测（加字段要升版）。
+- **D85**：`Tabs.on_change` 在 11 屏语料 **0 使用**——面板显隐必须按段分支，静态动作串无条件语义。
+- **`count` 上界 32 仍是拍的**；`Tabs` 在 `ScrollView` 里的裁剪无样本；段的 `label` 不截断。

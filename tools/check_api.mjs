@@ -3317,6 +3317,136 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   }
 }
 
+// ===== 36) M2-AB：`Tabs` 的段点得动 + `E1d` 非容器不许挂子（API 1.30.0）=====
+//
+// 第 35 段判的是「段是不是真盒」（几何）；这一段判**行为**：点下去发生什么、不合法结构会不会被拒。
+// 两组判据互不替代——盒对齐了但点不动，正是 1.29.0 的真相（起点实测 handled=false）。
+//
+// 36a–36f 一律走 `lumen_dispatch`（公开调用面），不读源码：
+// 这一段的改动全在事件链上，「写了 if」和「真的生效」差着一整套 state 编码。
+{
+  // 段上**不写** on_tap：1.30.0 之前这是哑块，现在由父的 kind 决定
+  const seg2 = (n, tabsExtra) => {
+    let s = 'Column { id: "root", padding: 12, width: 360 }\nTabs { id: "bar", parent_id: "root"' + (tabsExtra || '') + ' }\n';
+    for (let i = 0; i < n; i++) s += `Button { id: "s${i}", parent_id: "bar", label: "T${i}", variant: Ghost }\n`;
+    return s;
+  };
+  const R2 = (s) => JSON.parse(lumen_render(s));
+  const D2 = (s, st, x, y) => JSON.parse(lumen_dispatch(s, st, x, y));
+  const kidOf = (o, id) => o.boxes.find((b) => b.id === id);
+  const segSels = (o) => o.boxes.filter((b) => b.parent === 'bar' && b.sel).map((b) => b.id).join(',');
+
+  const s3 = seg2(3);
+  const k1 = kidOf(R2(s3), 's1');
+
+  // 36a 点段 = 选中它（本体育义）：`handled` 为真、state 里带上选中、盒上只亮一个
+  const d1 = D2(s3, '{}', k1.x + 4, k1.y + 4);
+  (d1.handled === true && d1.id === 's1' && d1.state.includes('selected=s1') && segSels(d1) === 's1')
+    ? ok(`36a 点段自动选中（handled=true、state=${d1.state}、只亮 ${segSels(d1)}）`)
+    : bad(`36a 点段没反应：handled=${d1.handled} state=${d1.state} sel=${segSels(d1)}`);
+
+  // 36b 段上写 `on_tap: select:<自己>` 的旧写法**照旧能用**（向后兼容，不是必须）
+  const s3old = s3.replace('variant: Ghost', 'variant: Ghost, on_tap: "select:s1"', 1).replace('id: "s1"', 'id: "s1"');
+  const s3old2 = 'Column { id: "root", padding: 12, width: 360 }\nTabs { id: "bar", parent_id: "root" }\n' +
+    ['s0', 's1', 's2'].map((id) => `Button { id: "${id}", parent_id: "bar", label: "T", variant: Ghost, on_tap: "select:${id}" }\n`).join('');
+  const dOld = D2(s3old2, '{}', kidOf(R2(s3old2), 's1').x + 4, kidOf(R2(s3old2), 's1').y + 4);
+  (dOld.handled === true && segSels(dOld) === 's1')
+    ? ok('36b 段上的旧写法（on_tap: select:自己）照旧生效——兼容而不是替换')
+    : bad(`36b 旧写法失效：${dOld.state} / ${segSels(dOld)}`);
+
+  // 36c `Tabs.on_change` 接线：切段之后执行（hide 掉一段 → 盒表少一盒）
+  const sChange = seg2(3, ', on_change: "hide:s2"');
+  const dCh = D2(sChange, '{}', kidOf(R2(sChange), 's1').x + 4, kidOf(R2(sChange), 's1').y + 4);
+  (dCh.handled === true && dCh.state.includes('hidden=s2') && dCh.state.includes('selected=s1') &&
+   dCh.boxes.filter((b) => b.parent === 'bar').length === 2)
+    ? ok(`36c Tabs.on_change 在切段后执行（${dCh.state}，段盒 3→2）`)
+    : bad(`36c on_change 没执行：${dCh.state} 段盒=${dCh.boxes.filter((b) => b.parent === 'bar').length}`);
+
+  // 36d 顺序：on_change 看到的是**切段之后**的世界（它改选中会赢过本体）
+  const sOrder = seg2(3, ', on_change: "select:s2"');
+  const dOrd = D2(sOrder, '{}', kidOf(R2(sOrder), 's1').x + 4, kidOf(R2(sOrder), 's1').y + 4);
+  (segSels(dOrd) === 's2')
+    ? ok('36d on_change 看到切段后的世界（select:s2 覆盖本体的 s1）')
+    : bad(`36d 顺序反了：终态亮 ${segSels(dOrd)}（应 s2）`);
+
+  // 36e on_change 失败不回滚本体（宿主写错 id 不该让用户点了没反应）
+  const sFail = seg2(3, ', on_change: "show:nope"');
+  const dFail = D2(sFail, '{}', kidOf(R2(sFail), 's1').x + 4, kidOf(R2(sFail), 's1').y + 4);
+  (dFail.handled === true && dFail.state === 'selected=s1')
+    ? ok(`36e on_change 失败不回滚切段（state=${dFail.state}）`)
+    : bad(`36e 失败路径不对：${dFail.state}`);
+
+  // 36f 禁用的段点不动（blocker 优先于本体）
+  const dDis = D2(s3, 'disabled=s1', k1.x + 4, k1.y + 4);
+  (dDis.blocked === true && dDis.handled === false && dDis.state === 'disabled=s1' && segSels(dDis) === 's0')
+    ? ok('36f disabled 的段点不动（blocked=true、state 不动、亮着的仍是 s0）')
+    : bad(`36f 禁用段还能切：blocked=${dDis.blocked} state=${dDis.state} sel=${segSels(dDis)}`);
+}
+
+// 36g–36j：`E1d`（非容器不许挂子）——闸门的判据，走 `lumen_check`。
+{
+  const C2 = (lines) => JSON.parse(lumen_check(lines.join('\n')));
+  const codes = (o) => o.diags.map((d) => d.code);
+
+  // 36g 起点缺陷（D32/D78 的整族）：`Button` 挂 `Text` 必须**被拒**，不是静默丢弃
+  const g = C2([
+    'Column { id: "root", width: 360 }',
+    'Button { id: "b", parent_id: "root", label: "B" }',
+    'Text { id: "x", parent_id: "b", text: "子" }',
+  ]);
+  // 注意：`lumen_check` 的 JSON 只有 mounted/rejected/deferred/diags，**没有 nodes**——
+  // 「拒完之后树里还剩几个」这一面只有 MoonBit 侧的 A180/A182 看得到（`check_file` 的返回值）。
+  // 调用面用 `mounted` 判同一件事：被拒的行不许再算进 mounted（D78 的老毛病正是「拒了照算」）。
+  (g.rejected === 1 && codes(g)[0] === 'E1d' && g.diags[0].line === 3 && g.mounted === 2)
+    ? ok(`36g Button 挂 Text → E1d（line 3、mounted 2，被拒的行不算挂上）`)
+    : bad(`36g 没拒：rej=${g.rejected} codes=${JSON.stringify(codes(g))} mounted=${g.mounted}`);
+
+  // 36h 7 个容器各挂一子全绿 + 父不存在仍走 E2 软失败（E1d 不许抢 E2 的活）
+  const hOk = C2([
+    'Column { id: "c", width: 360 }',
+    'Row { id: "r", parent_id: "c" }',
+    'Text { id: "t1", parent_id: "r", text: "甲" }',
+    'Stack { id: "s", parent_id: "c" }',
+    'Text { id: "t2", parent_id: "s", text: "乙" }',
+    'ScrollView { id: "sc", parent_id: "c" }',
+    'Column { id: "c2", parent_id: "sc" }',
+    'Dialog { id: "d", parent_id: "s" }',
+    'Text { id: "t3", parent_id: "d", text: "丙" }',
+    'Card { id: "cd", parent_id: "c" }',
+    'Text { id: "t4", parent_id: "cd", text: "丁" }',
+    'Tabs { id: "tb", parent_id: "c" }',
+    'Button { id: "tb0", parent_id: "tb", label: "段" }',
+  ]);
+  const hMiss = C2(['Column { id: "root", width: 360 }', 'Text { id: "x", parent_id: "nope", text: "子" }']);
+  (hOk.rejected === 0 && hOk.diags.length === 0 && hMiss.rejected === 0 && hMiss.deferred === 1 && codes(hMiss)[0] === 'E2')
+    ? ok('36h 7 容器挂子全过；父不存在仍是 E2 软失败（E2 软、E1d 硬）')
+    : bad(`36h 覆盖面/分工不对：ok=${JSON.stringify(codes(hOk))} miss=${JSON.stringify(codes(hMiss))} rej=${hMiss.rejected} def=${hMiss.deferred}`);
+
+  // 36i 连带：`Button→Text→Text` 三节点里后两个都拒（只拒父会让子成孤儿）
+  const i3 = C2([
+    'Column { id: "root", width: 360 }',
+    'Button { id: "b", parent_id: "root", label: "B" }',
+    'Text { id: "x", parent_id: "b", text: "子" }',
+    'Text { id: "y", parent_id: "x", text: "孙" }',
+  ]);
+  (i3.rejected === 2 && i3.mounted === 2 && codes(i3).join(',') === 'E1d,E1d')
+    ? ok('36i E1d 连带（Button→Text→Text 拒 2 个，mounted 仍 2）')
+    : bad(`36i 连带不对：rej=${i3.rejected} mounted=${i3.mounted} codes=${JSON.stringify(codes(i3))}`);
+}
+
+// 36j 真实语料 09_tabs：点第 2 段 → 段选中 + 面板换页（本体育义与页面 on_tap 并存）
+//     这条是全段唯一的「真语料」判据：单元用例都是三行小屏，语料才是「11 屏里那一个」。
+{
+  const tabsSrc = corpus.find((c) => c.name === '09_tabs').source;
+  const r0 = JSON.parse(lumen_render(tabsSrc));
+  const tb = r0.boxes.find((b) => b.id === 'tab_b');
+  const d = JSON.parse(lumen_dispatch(tabsSrc, '{}', tb.x + 4, tb.y + 6));
+  const ids = d.boxes.map((b) => b.id);
+  (d.handled === true && d.state.includes('selected=tab_b') && ids.includes('pa_b') && !ids.includes('pa_a') && !ids.includes('pa_c'))
+    ? ok(`36j 09_tabs 点第 2 段 → ${d.state}，面板 a→b`)
+    : bad(`36j 语料点段不对：handled=${d.handled} state=${d.state} 面板=${ids.filter((x) => x.startsWith('pa_'))}`);
+}
+
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
 

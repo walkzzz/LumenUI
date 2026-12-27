@@ -347,10 +347,10 @@ fn owner_of(owner : Array[(String, String)], parent : String) -> String {
 }
 
 ///|
-/// M2-AA：结构层的跨字段约束要报行号，而 `Node` 里没有行号。
-/// 用一个「id → 行号」小表把行号带到循环之后，比给 `Node` 加字段便宜得多
-/// （加字段会动到所有构造点与两侧的 `Node` 字面量）。
-fn tab_line_of(lines : Array[(String, Int)], id : String) -> Int {
+/// M2-AA / M2-AB：结构层的判定（`E3` 跨字段、`E1d` 挂载合法性）都要报行号，
+/// 而 `Node` 里没有行号。用一个「id → 行号」小表把行号带到循环之后，
+/// 比给 `Node` 加字段便宜得多（加字段会动到所有构造点与两侧的 `Node` 字面量）。
+fn line_of(lines : Array[(String, Int)], id : String) -> Int {
   for p in lines {
     if p.0 == id {
       return p.1
@@ -365,8 +365,8 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
   let kinds : Array[(String, String)] = []
   let diags : Array[Diag] = []
   let nodes : Array[Node] = []
-  // M2-AA：`Tabs` 的 id → 行号（结构层报错要用）
-  let tab_lines : Array[(String, Int)] = []
+  // M2-AA / M2-AB：id → 行号（结构层报错要用；`E3` 与 `E1d` 都在这层判）
+  let id_lines : Array[(String, Int)] = []
   // 已被占用的选中组（parent id）与占位者（node id），用来在报错时说清「谁先占了组」
   let sel_groups : Array[String] = []
   let sel_owner : Array[(String, String)] = []
@@ -405,9 +405,7 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
         } else {
           mounted = mounted + 1
           nodes.push(nd)
-          if nd.kind == "Tabs" {
-            tab_lines.push((nd.id, ln))
-          }
+          id_lines.push((nd.id, ln))
           ids.push(nd.id)
           kinds.push((nd.id, nd.kind))
           if nd.parent != "" && selected_true(nd) {
@@ -459,7 +457,7 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
       }
     }
     let mut bad = false
-    let ln = tab_line_of(tab_lines, nd.id)
+    let ln = line_of(id_lines, nd.id)
     if nd.kind == "Tabs" {
       if kids > 0 {
         // 有段实体：段数 = 子数
@@ -517,6 +515,64 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
       rejected2 = rejected2 + 1
     }
   }
-  { mounted: mounted - (rejected2 - rejected), rejected: rejected2, deferred, diags, nodes: keep }
+  // M2-AB：`E1d` —— 非容器不许挂子。
+  //
+  // 为什么必须在这层（结构层）：判的不是「这一行自己合法不合法」，而是
+  // 「这一行的父是谁、父能不能装子」。父行可能排在子行后面（合法写法），
+  // 逐行阶段看得见的只有前面几行。
+  //
+  // 为什么不能继续靠「静默丢弃」（1.29.0 以前的真相）：`mounted` 照算、盒表少一个，
+  // 每一步都在报成功。D78 是 `Tabs` 的个例，这一条是**整族**：`Button`/`Text`/
+  // `ListTile`/`Slider` 挂子全都静默消失（M2-AB 起点实验第 5 组）。
+  //
+  // 为什么「父不存在」不走这条：那是 `E2` 软失败——父可能还没来（骨架先画、数据后到），
+  // 这条子**可能**是合法程序的一部分，不能拒。两者语义不同，不许合并。
+  //
+  //
+  // 为什么一趟就够（不是「迭代到不动点」）：判据只看「父的 kind」，而父都在同一批 `keep`
+  // 里，所以 `A→B→C` 这种链在**同一趟**里会同时命中 B 与 C（B 的父是 A=叶子，C 的父是
+  // B=叶子）。第一版写成了不动点迭代（`gone` + `while changed`），变异 AB-9 关掉连带后
+  // A182 仍然全绿——连带分支不可达。不可达的分支等于没有判据，删掉（E87：宁可少写，
+  // 不要写一条钉不住的防御）。
+  let containers = ["Column", "Row", "Stack", "ScrollView", "Dialog", "Card", "Tabs"]
+  let kinds2 : Array[(String, String)] = []
+  for nd in keep {
+    kinds2.push((nd.id, nd.kind))
+  }
+  let cur : Array[Node] = []
+  let mut rejected3 = rejected2
+  for nd in keep {
+    let mut drop = false
+    let mut why = ""
+    if nd.parent != "" {
+      match kind_of(kinds2, nd.parent) {
+        Some(pk) =>
+          if !containers.contains(pk) {
+            drop = true
+            why = "父级 `\{pk}` 不是容器，不能挂子节点（容器只有 Column/Row/Stack/ScrollView/Dialog/Card/Tabs）"
+          }
+        None => ()
+      }
+    }
+    if drop {
+      diags.push({ code: "E1d", line: line_of(id_lines, nd.id), msg: why })
+      rejected3 = rejected3 + 1
+    } else {
+      cur.push(nd)
+    }
+  }
+  { mounted: mounted - (rejected3 - rejected), rejected: rejected3, deferred, diags, nodes: cur }
+}
+
+///|
+/// id → kind 小表查值（结构层用）。查不到给 `None`——
+/// 「父还没来」与「父是叶子」是两件事，调用方必须能分开（前者走 `E2`，后者走 `E1d`）。
+fn kind_of(m : Array[(String, String)], id : String) -> String? {
+  for p in m {
+    if p.0 == id {
+      return Some(p.1)
+    }
+  }
+  None
 }
 

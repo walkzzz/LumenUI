@@ -1,0 +1,851 @@
+diff --git a/.csiv/coverage.xml b/.csiv/coverage.xml
+index 4f2cbda..e27ce28 100644
+--- a/.csiv/coverage.xml
++++ b/.csiv/coverage.xml
+@@ -2 +2 @@
+-<coverage lines-valid="1481" lines-covered="1351"><sources><source>.</source></sources><packages><package name="merged"><classes><class filename="probe/lumen-moon/check.mbt"><lines><line number="23" hits="15629" /><line number="28" hits="8342" /><line number="29" hits="0" /><line number="34" hits="3" /><line number="37" hits="8342" /><line number="38" hits="0" /><line number="41" hits="22516" /><line number="42" hits="14984" /><line number="43" hits="14984" /><line number="44" hits="810" /><line number="46" hits="14174" /><line number="50" hits="3" /><line number="52" hits="7529" /><line number="58" hits="461" /><line number="59" hits="0" /><line number="63" hits="0" /><line number="67" hits="749" /><line number="68" hits="645" /><line number="69" hits="645" /><line number="70" hits="288" /><line number="71" hits="357" /><line number="72" hits="0" /><line number="74" hits="357" /><line number="83" hits="1264" /><line number="84" hits="1259" /><line number="85" hits="5" /><line number="91" hits="3782" /><line number="96" hits="13312" /><line number="97" hits="6507" /><line number="99" hits="6507" /><line number="101" hits="6507" /><line number="109" hits="430" /><line number="111" hits="2781" /><line number="112" hits="2351" /><line number="113" hits="1" /><line number="118" hits="429" /><line number="120" hits="1" /><line number="126" hits="8646" /><line number="128" hits="3773" /><line number="129" hits="3773" /><line number="131" hits="0" /><line number="134" hits="1550" /><line number="135" hits="0" /><line number="137" hits="1550" /><line number="138" hits="3" /><line number="140" hits="1547" /><line number="144" hits="0" /><line number="145" hits="0" /><line number="147" hits="0" /><line number="150" hits="148" /><line number="151" hits="146" /><line number="153" hits="2" /><line number="155" hits="430" /><line number="156" hits="430" /><line number="157" hits="430" /><line number="158" hits="428" /><line number="160" hits="2" /><line number="164" hits="461" /><line number="165" hits="104" /><line number="167" hits="357" /><line number="169" hits="357" /><line number="170" hits="357" /><line number="172" hits="0" /><line number="174" hits="0" /><line number="178" hits="103" /><line number="180" hits="98" /><line number="181" hits="98" /><line number="185" hits="80" /><line number="187" hits="79" /><line number="188" hits="77" /><line number="190" hits="2" /><line number="194" hits="1" /><line number="197" hits="18" /><line number="200" hits="0" /><line number="203" hits="5" /><line number="204" hits="4" /><line number="206" hits="1" /><line number="210" hits="0" /><line number="211" hits="0" /><line number="213" hits="0" /><line number="215" hits="40" /><line number="216" hits="40" /><line number="217" hits="40" /><line number="218" hits="40" /><line number="219" hits="40" /><line number="221" hits="0" /><line number="225" hits="2141" /><line number="226" hits="2141" /><line number="228" hits="0" /><line number="241" hits="2267" /><line number="242" hits="2267" /><line number="243" hits="5" /><line number="245" hits="2262" /><line number="246" hits="2" /><line number="247" hits="2260" /><line number="249" hits="2260" /><line number="250" hits="5" /><line number="255" hits="2255" /><line number="256" hits="2255" /><line number="257" hits="0" /><line number="266" hits="8654" /><line number="269" hits="0" /><line number="271" hits="8654" /><line number="273" hits="8" /><line number="274" hits="8646" /><line number="276" hits="2254" /><line number="279" hits="1752" /><line number="281" hits="8646" /><line number="282" hits="11" /><line number="284" hits="8635" /><line number="285" hits="8" /><line number="286" hits="8627" /><line number="287" hits="14" /><line number="294" hits="1" /><line number="308" hits="1752" /><line number="309" hits="1" /><line number="330" hits="3470" /><line number="331" hits="14572" /><line number="332" hits="14" /><line number="341" hits="2" /><line number="342" hits="2" /><line number="343" hits="2" /><line number="354" hits="2229" /><line number="355" hits="137" /><line number="356" hits="17" /><line number="364" hits="483" /><line number="378" hits="2253" /><line number="382" hits="23" /><line number="387" hits="22" /><line number="390" hits="1" /><line number="393" hits="2253" /><line number="395" hits="2246" /><line number="396" hits="15" /><line number="397" hits="7" /><line number="399" hits="2" /><line number="400" hits="2" /><line number="406" hits="2229" /><line number="407" hits="2229" /><line number="409" hits="17" /><line number="411" hits="2229" /><line number="412" hits="2229" /><line number="413" hits="1734" /><line number="414" hits="5" /><line number="415" hits="5" /><line number="418" hits="1" /><line number="422" hits="7" /><line number="423" hits="7" /><line number="441" hits="2229" /><line number="444" hits="17" /><line number="445" hits="55" /><line number="446" hits="7" /><line number="449" hits="14" /><line number="455" hits="17" /><line number="456" hits="137" /><line number="457" hits="30" /><line number="462" hits="2229" /><line number="464" hits="17" /><line number="466" hits="10" /><line number="468" hits="2" /><line number="469" hits="1" /><line number="476" hits="8" /><line number="478" hits="10" /><line number="480" hits="8" /><line number="481" hits="1" /><line number="488" hits="2" /><line number="492" hits="7" /><line number="494" hits="5" /><line number="495" hits="2" /><line number="510" hits="2" /><line number="515" hits="2225" /><line number="517" hits="4" /></lines></class><class filename="probe/lumen-moon/cmd\api\api.mbt"><lines><line number="30" hits="203" /><line number="31" hits="203" /><line number="32" hits="970" /><line number="33" hits="927" /><line number="40" hits="578" /><line number="42" hits="11928" /><line number="44" hits="632" /><line number="45" hits="11296" /><line number="46" hits="0" /><line number="47" hits="11296" /><line number="48" hits="91" /><line number="49" hits="11205" /><line number="50" hits="0" /><line number="51" hits="11205" /><line number="52" hits="0" /><line number="54" hits="11205" /><line number="62" hits="101" /><line number="65" hits="10" /><line number="66" hits="0" /><line number="70" hits="10" /><line number="71" hits="10" /><line number="78" hits="8" /><line number="85" hits="98" /><line number="91" hits="98" /><line number="92" hits="98" /><line number="93" hits="98" /><line number="94" hits="98" /><line number="95" hits="98" /><line number="96" hits="98" /><line number="97" hits="98" /><line number="102" hits="5" /><line number="103" hits="5" /><line number="104" hits="5" /><line number="105" hits="5" /><line number="110" hits="3" /><line number="111" hits="3" /><line number="112" hits="3" /><line number="113" hits="3" /><line number="119" hits="11" /><line number="122" hits="11" /><line number="123" hits="11" /><line number="124" hits="11" /><line number="125" hits="1" /><line number="126" hits="10" /><line number="129" hits="10" /><line number="130" hits="26" /><line number="131" hits="16" /><line number="134" hits="26" /><line number="136" hits="10" /><line number="137" hits="10" /><line number="145" hits="67" /><line number="146" hits="67" /><line number="147" hits="15" /><line number="148" hits="67" /><line number="149" hits="67" /><line number="150" hits="31" /><line number="151" hits="3" /><line number="152" hits="67" /><line number="158" hits="19" /><line number="159" hits="19" /><line number="160" hits="3" /><line number="161" hits="19" /><line number="162" hits="19" /><line number="163" hits="19" /><line number="168" hits="1" /><line number="170" hits="1" /><line number="171" hits="11" /><line number="172" hits="10" /><line number="178" hits="102" /><line number="179" hits="91" /><line number="184" hits="11" /></lines></class><class filename="probe/lumen-moon/cmd\main\main.mbt"><lines><line number="3" hits="0" /><line number="4" hits="0" /><line number="8" hits="0" /><line number="9" hits="0" /><line number="11" hits="0" /><line number="13" hits="0" /><line number="21" hits="0" /><line number="22" hits="0" /><line number="23" hits="0" /><line number="24" hits="0" /><line number="25" hits="0" /><line number="26" hits="0" /><line number="27" hits="0" /><line number="28" hits="0" /><line number="30" hits="0" /><line number="32" hits="0" /><line number="33" hits="0" /><line number="35" hits="0" /></lines></class><class filename="probe/lumen-moon/cmd\web\main.mbt"><lines><line number="6" hits="0" /><line number="7" hits="0" /><line number="11" hits="0" /><line number="12" hits="0" /><line number="13" hits="0" /></lines></class><class filename="probe/lumen-moon/corpus.mbt"><lines><line number="4" hits="24" /><line number="138" hits="1" /></lines></class><class filename="probe/lumen-moon/event.mbt"><lines><line number="12" hits="3115" /><line number="13" hits="898" /><line number="14" hits="123" /><line number="22" hits="152" /><line number="23" hits="152" /><line number="24" hits="174" /><line number="25" hits="172" /><line number="26" hits="170" /><line number="34" hits="110" /><line number="37" hits="127" /><line number="38" hits="17" /><line number="49" hits="20" /><line number="50" hits="2" /><line number="51" hits="1" /><line number="99" hits="32" /><line number="100" hits="2" /><line number="101" hits="1" /><line number="109" hits="178" /><line number="117" hits="178" /><line number="118" hits="209" /><line number="120" hits="153" /><line number="121" hits="1" /><line number="122" hits="152" /><line number="123" hits="152" /><line number="124" hits="152" /><line number="126" hits="27" /><line number="127" hits="35" /><line number="128" hits="35" /><line number="131" hits="125" /><line number="132" hits="15" /><line number="133" hits="16" /><line number="134" hits="16" /><line number="137" hits="110" /><line number="139" hits="19" /><line number="140" hits="21" /><line number="141" hits="1" /><line number="142" hits="20" /><line number="143" hits="20" /><line number="144" hits="20" /><line number="145" hits="20" /><line number="146" hits="19" /><line number="151" hits="91" /><line number="153" hits="15" /><line number="154" hits="17" /><line number="155" hits="17" /><line number="158" hits="76" /><line number="160" hits="20" /><line number="161" hits="21" /><line number="162" hits="21" /><line number="165" hits="56" /><line number="167" hits="18" /><line number="168" hits="21" /><line number="169" hits="1" /><line number="170" hits="20" /><line number="171" hits="20" /><line number="172" hits="20" /><line number="173" hits="1" /><line number="174" hits="19" /><line number="179" hits="38" /><line number="185" hits="33" /><line number="186" hits="34" /><line number="187" hits="1" /><line number="188" hits="33" /><line number="189" hits="33" /><line number="190" hits="33" /><line number="191" hits="1" /><line number="192" hits="32" /><line number="194" hits="1" /><line number="195" hits="31" /><line number="196" hits="1" /><line number="198" hits="30" /><line number="200" hits="32" /><line number="201" hits="31" /><line number="210" hits="5" /><line number="223" hits="265" /><line number="224" hits="265" /><line number="225" hits="41" /><line number="227" hits="265" /><line number="228" hits="26" /><line number="229" hits="13" /><line number="231" hits="26" /><line number="235" hits="265" /><line number="236" hits="20" /><line number="237" hits="3" /><line number="239" hits="20" /><line number="243" hits="265" /><line number="244" hits="23" /><line number="245" hits="4" /><line number="247" hits="23" /><line number="252" hits="22" /><line number="253" hits="21" /><line number="254" hits="3" /><line number="257" hits="21" /><line number="261" hits="18" /><line number="262" hits="8" /><line number="269" hits="32" /><line number="270" hits="31" /><line number="271" hits="3" /><line number="274" hits="31" /><line number="278" hits="28" /><line number="279" hits="7" /><line number="289" hits="10" /><line number="290" hits="1" /><line number="293" hits="10" /><line number="296" hits="9" /><line number="297" hits="1" /><line number="304" hits="5" /><line number="305" hits="3" /><line number="315" hits="1" /><line number="320" hits="2" /><line number="327" hits="1380" /><line number="328" hits="52" /><line number="332" hits="2679" /><line number="333" hits="2679" /><line number="336" hits="19249" /><line number="337" hits="2679" /><line number="342" hits="1283" /><line number="344" hits="1396" /><line number="345" hits="45" /><line number="356" hits="311" /><line number="358" hits="1380" /><line number="359" hits="1283" /><line number="367" hits="21" /><line number="368" hits="70" /><line number="369" hits="21" /><line number="378" hits="98" /><line number="379" hits="3" /><line number="380" hits="95" /><line number="388" hits="15" /><line number="391" hits="6" /><line number="392" hits="1" /><line number="395" hits="15" /><line number="401" hits="2" /><line number="403" hits="3" /><line number="404" hits="1" /><line number="421" hits="136" /><line number="423" hits="559" /><line number="424" hits="547" /><line number="430" hits="14" /><line number="431" hits="14" /><line number="432" hits="152" /><line number="433" hits="14" /><line number="434" hits="2" /><line number="442" hits="10" /><line number="453" hits="134" /><line number="455" hits="541" /><line number="456" hits="1" /><line number="468" hits="134" /><line number="470" hits="541" /><line number="472" hits="17" /><line number="475" hits="6" /><line number="478" hits="5" /><line number="491" hits="134" /><line number="493" hits="541" /><line number="496" hits="93" /><line number="499" hits="8" /><line number="509" hits="134" /><line number="510" hits="134" /><line number="511" hits="134" /><line number="514" hits="134" /><line number="515" hits="134" /><line number="524" hits="11" /><line number="525" hits="54" /><line number="526" hits="9" /><line number="536" hits="9" /><line number="539" hits="22" /><line number="540" hits="22" /><line number="543" hits="152" /><line number="544" hits="22" /><line number="549" hits="9" /><line number="551" hits="13" /><line number="552" hits="3" /><line number="568" hits="98" /><line number="570" hits="1" /><line number="573" hits="3" /><line number="579" hits="18" /><line number="582" hits="46" /><line number="583" hits="17" /><line number="585" hits="15" /><line number="590" hits="3" /><line number="592" hits="15" /><line number="594" hits="4" /><line number="595" hits="11" /><line number="596" hits="1" /><line number="598" hits="10" /><line number="602" hits="6" /><line number="603" hits="1" /><line number="607" hits="11" /><line number="628" hits="10" /><line number="631" hits="37" /><line number="632" hits="8" /><line number="634" hits="7" /><line number="639" hits="3" /><line number="641" hits="7" /><line number="643" hits="4" /><line number="645" hits="3" /><line number="651" hits="4" /><line number="652" hits="1" /><line number="656" hits="4" /><line number="673" hits="20" /><line number="675" hits="13" /><line number="677" hits="20" /><line number="678" hits="15" /><line number="688" hits="11" /><line number="689" hits="2" /><line number="691" hits="9" /><line number="694" hits="9" /><line number="695" hits="6" /><line number="701" hits="4" /><line number="704" hits="4" /><line number="705" hits="2" /><line number="707" hits="2" /><line number="711" hits="2" /><line number="716" hits="14" /><line number="719" hits="3" /><line number="720" hits="2" /><line number="722" hits="1" /><line number="727" hits="12" /><line number="728" hits="1" /><line number="729" hits="11" /><line number="730" hits="11" /><line number="733" hits="80" /><line number="734" hits="9" /><line number="737" hits="11" /><line number="738" hits="1" /><line number="739" hits="10" /><line number="741" hits="2" /><line number="746" hits="4" /><line number="747" hits="3" /><line number="749" hits="1" /><line number="753" hits="2" /><line number="755" hits="6" /><line number="757" hits="8" /><line number="776" hits="75" /><line number="777" hits="75" /><line number="778" hits="90" /><line number="780" hits="90" /><line number="782" hits="17" /><line number="810" hits="53" /><line number="812" hits="53" /><line number="814" hits="120" /><line number="815" hits="67" /><line number="817" hits="287" /><line number="818" hits="67" /><line number="819" hits="42" /><line number="820" hits="42" /><line number="822" hits="42" /><line number="826" hits="25" /><line number="844" hits="80" /><line number="846" hits="80" /><line number="848" hits="80" /><line number="852" hits="80" /><line number="859" hits="80" /><line number="860" hits="80" /><line number="861" hits="16" /><line number="871" hits="16" /><line number="876" hits="64" /><line number="877" hits="64" /><line number="884" hits="64" /><line number="886" hits="141" /><line number="888" hits="612" /><line number="889" hits="6" /><line number="895" hits="6" /><line number="897" hits="24" /><line number="898" hits="6" /><line number="910" hits="6" /><line number="928" hits="251" /><line number="929" hits="58" /><line number="933" hits="8" /><line number="935" hits="8" /><line number="950" hits="8" /><line number="952" hits="19" /><line number="953" hits="8" /><line number="957" hits="4" /><line number="959" hits="3" /><line number="973" hits="5" /><line number="975" hits="10" /><line number="976" hits="5" /><line number="980" hits="1" /><line number="982" hits="4" /><line number="985" hits="53" /><line number="989" hits="12" /><line number="993" hits="46" /><line number="996" hits="58" /><line number="1000" hits="58" /><line number="1015" hits="58" /><line number="1016" hits="58" /></lines></class><class filename="probe/lumen-moon/input.mbt"><lines><line number="13" hits="31" /><line number="14" hits="31" /><line number="15" hits="246" /><line number="16" hits="2" /><line number="17" hits="244" /><line number="18" hits="3" /><line number="19" hits="241" /><line number="20" hits="2" /><line number="21" hits="239" /><line number="22" hits="3" /><line number="23" hits="236" /><line number="24" hits="2" /><line number="26" hits="234" /><line number="36" hits="20" /><line number="38" hits="20" /><line number="39" hits="80" /><line number="40" hits="14" /><line number="41" hits="2" /><line number="42" hits="12" /><line number="43" hits="3" /><line number="44" hits="9" /><line number="45" hits="2" /><line number="46" hits="7" /><line number="47" hits="3" /><line number="48" hits="4" /><line number="49" hits="3" /><line number="51" hits="1" /><line number="54" hits="66" /><line number="55" hits="15" /><line number="57" hits="51" /><line number="61" hits="1" /><line number="70" hits="73" /><line number="71" hits="7" /><line number="73" hits="66" /><line number="74" hits="56" /><line number="78" hits="10" /><line number="79" hits="110" /><line number="80" hits="10" /><line number="82" hits="100" /><line number="91" hits="142" /><line number="92" hits="58" /><line number="93" hits="32" /><line number="102" hits="22" /><line number="104" hits="3" /><line number="105" hits="1" /><line number="109" hits="19" /><line number="121" hits="72" /><line number="124" hits="290" /><line number="125" hits="23" /><line number="128" hits="267" /><line number="132" hits="49" /><line number="139" hits="21" /><line number="140" hits="21" /><line number="141" hits="19" /><line number="156" hits="313" /><line number="158" hits="1299" /><line number="163" hits="110" /><line number="164" hits="23" /><line number="165" hits="87" /><line number="168" hits="1189" /><line number="170" hits="32" /><line number="172" hits="257" /><line number="173" hits="30" /><line number="177" hits="30" /><line number="178" hits="8" /><line number="179" hits="22" /><line number="181" hits="30" /><line number="185" hits="1299" /><line number="206" hits="179" /><line number="207" hits="158" /><line number="211" hits="44" /><line number="213" hits="21" /><line number="214" hits="19" /><line number="215" hits="19" /><line number="216" hits="19" /><line number="217" hits="19" /><line number="219" hits="1" /><line number="221" hits="18" /><line number="224" hits="7" /><line number="231" hits="2" /><line number="233" hits="16" /><line number="236" hits="19" /><line number="238" hits="2" /><line number="241" hits="44" /><line number="269" hits="19" /><line number="271" hits="126" /><line number="272" hits="17" /><line number="275" hits="19" /><line number="276" hits="2" /><line number="277" hits="17" /><line number="278" hits="17" /><line number="279" hits="17" /><line number="280" hits="17" /><line number="291" hits="17" /><line number="293" hits="15" /><line number="295" hits="2" /><line number="297" hits="1" /><line number="299" hits="1" /><line number="309" hits="19" /><line number="310" hits="19" /><line number="311" hits="19" /><line number="312" hits="3" /><line number="313" hits="19" /><line number="317" hits="19" /><line number="324" hits="19" /><line number="329" hits="19" /></lines></class><class filename="probe/lumen-moon/layout.mbt"><lines><line number="151" hits="2391" /><line number="152" hits="431" /><line number="168" hits="2391" /><line number="169" hits="45" /><line number="172" hits="7" /><line number="185" hits="2397" /><line number="186" hits="2347" /><line number="188" hits="50" /><line number="203" hits="2391" /><line number="204" hits="2364" /><line number="206" hits="27" /><line number="207" hits="27" /><line number="209" hits="2" /><line number="216" hits="2" /><line number="218" hits="23" /><line number="249" hits="2391" /><line number="250" hits="2351" /><line number="252" hits="40" /><line number="253" hits="40" /><line number="254" hits="40" /><line number="256" hits="2" /><line number="259" hits="6" /><line number="262" hits="7" /><line number="269" hits="2391" /><line number="270" hits="379" /><line number="272" hits="8" /><line number="273" hits="371" /><line number="274" hits="57" /><line number="275" hits="314" /><line number="276" hits="15" /><line number="279" hits="299" /><line number="281" hits="2012" /><line number="282" hits="27" /><line number="284" hits="1" /><line number="285" hits="26" /><line number="286" hits="1" /><line number="287" hits="25" /><line number="288" hits="2" /><line number="291" hits="23" /><line number="293" hits="1985" /><line number="294" hits="4" /><line number="296" hits="1" /><line number="297" hits="3" /><line number="298" hits="1" /><line number="299" hits="2" /><line number="300" hits="1" /><line number="303" hits="1" /><line number="306" hits="1981" /><line number="312" hits="63068" /><line number="313" hits="227253" /><line number="314" hits="8900" /><line number="322" hits="804" /><line number="323" hits="0" /><line number="324" hits="804" /><line number="325" hits="804" /><line number="326" hits="0" /><line number="327" hits="804" /><line number="329" hits="804" /><line number="331" hits="0" /><line number="342" hits="13608" /><line number="343" hits="12385" /><line number="344" hits="1223" /><line number="345" hits="1223" /><line number="346" hits="1223" /><line number="348" hits="419" /><line number="349" hits="0" /><line number="351" hits="419" /><line number="354" hits="804" /><line number="355" hits="0" /><line number="357" hits="804" /><line number="358" hits="725" /><line number="359" hits="79" /><line number="360" hits="79" /><line number="361" hits="0" /><line number="362" hits="79" /><line number="365" hits="0" /><line number="376" hits="1280" /><line number="377" hits="1230" /><line number="378" hits="50" /><line number="379" hits="50" /><line number="381" hits="25" /><line number="382" hits="25" /><line number="383" hits="23" /><line number="385" hits="2" /><line number="393" hits="24284" /><line number="394" hits="19671" /><line number="396" hits="4613" /><line number="397" hits="0" /><line number="398" hits="4613" /><line number="405" hits="21438" /><line number="406" hits="18548" /><line number="407" hits="2890" /><line number="414" hits="2391" /><line number="423" hits="2391" /><line number="424" hits="2270" /><line number="426" hits="121" /><line number="428" hits="21" /><line number="429" hits="100" /><line number="430" hits="7" /><line number="431" hits="93" /><line number="432" hits="5" /><line number="434" hits="88" /><line number="446" hits="2391" /><line number="447" hits="2232" /><line number="449" hits="159" /><line number="456" hits="2391" /><line number="457" hits="2353" /><line number="459" hits="38" /><line number="473" hits="6592" /><line number="474" hits="6522" /><line number="476" hits="70" /><line number="478" hits="52" /><line number="480" hits="18" /><line number="492" hits="4201" /><line number="494" hits="4154" /><line number="496" hits="47" /><line number="509" hits="2391" /><line number="513" hits="1810" /><line number="514" hits="1810" /><line number="515" hits="1810" /><line number="517" hits="1810" /><line number="518" hits="5988" /><line number="519" hits="1810" /><line number="532" hits="2391" /><line number="533" hits="2309" /><line number="534" hits="82" /><line number="540" hits="87" /><line number="541" hits="87" /><line number="542" hits="0" /><line number="544" hits="87" /><line number="545" hits="66" /><line number="546" hits="63" /><line number="547" hits="3" /><line number="549" hits="5" /><line number="550" hits="17" /><line number="551" hits="4" /><line number="552" hits="4" /><line number="553" hits="1" /><line number="554" hits="1" /><line number="556" hits="3" /><line number="559" hits="0" /><line number="576" hits="143" /><line number="594" hits="63" /><line number="595" hits="450" /><line number="596" hits="62" /><line number="605" hits="79" /><line number="606" hits="571" /><line number="607" hits="77" /><line number="615" hits="42" /><line number="619" hits="1" /><line number="620" hits="41" /><line number="621" hits="1" /><line number="623" hits="40" /><line number="630" hits="126" /><line number="636" hits="146" /><line number="639" hits="3204" /><line number="640" hits="284" /><line number="641" hits="142" /><line number="644" hits="2920" /><line number="645" hits="2044" /><line number="654" hits="17" /><line number="657" hits="249" /><line number="658" hits="17" /><line number="659" hits="232" /><line number="660" hits="16" /><line number="661" hits="216" /><line number="662" hits="164" /><line number="665" hits="17" /><line number="666" hits="17" /><line number="667" hits="2" /><line number="669" hits="15" /><line number="670" hits="14" /><line number="671" hits="1" /><line number="678" hits="7747" /><line number="679" hits="150" /><line number="680" hits="7597" /><line number="681" hits="138" /><line number="683" hits="7459" /><line number="689" hits="7747" /><line number="695" hits="128" /><line number="696" hits="124" /><line number="698" hits="2068" /><line number="704" hits="2192" /><line number="709" hits="2835" /><line number="711" hits="7882" /><line number="712" hits="7882" /><line number="713" hits="1569" /><line number="725" hits="176" /><line number="729" hits="50" /><line number="730" hits="50" /><line number="731" hits="10" /><line number="733" hits="40" /><line number="736" hits="126" /><line number="744" hits="10" /><line number="745" hits="10" /><line number="746" hits="172" /><line number="754" hits="4837" /><line number="755" hits="1555" /><line number="756" hits="3282" /><line number="757" hits="45" /><line number="758" hits="3237" /><line number="759" hits="12" /><line number="760" hits="3225" /><line number="761" hits="0" /><line number="762" hits="3225" /><line number="763" hits="0" /><line number="764" hits="3225" /><line number="765" hits="151" /><line number="766" hits="3074" /><line number="767" hits="0" /><line number="768" hits="3074" /><line number="769" hits="219" /><line number="771" hits="2855" /><line number="778" hits="4824" /><line number="779" hits="1753" /><line number="780" hits="1753" /><line number="782" hits="0" /><line number="784" hits="1753" /><line number="787" hits="3071" /><line number="788" hits="1501" /><line number="789" hits="1570" /><line number="790" hits="7" /><line number="791" hits="1563" /><line number="792" hits="93" /><line number="793" hits="1470" /><line number="795" hits="862" /><line number="796" hits="143" /><line number="798" hits="719" /><line number="800" hits="608" /><line number="801" hits="12" /><line number="802" hits="596" /><line number="803" hits="0" /><line number="804" hits="596" /><line number="805" hits="0" /><line number="806" hits="596" /><line number="807" hits="151" /><line number="808" hits="445" /><line number="809" hits="181" /><line number="810" hits="264" /><line number="811" hits="0" /><line number="812" hits="264" /><line number="813" hits="0" /><line number="814" hits="264" /><line number="815" hits="264" /><line number="817" hits="0" /><line number="825" hits="532" /><line number="826" hits="532" /><line number="829" hits="148" /><line number="830" hits="384" /><line number="831" hits="0" /><line number="833" hits="384" /><line number="844" hits="1116" /><line number="846" hits="532" /><line number="848" hits="584" /><line number="854" hits="4072" /><line number="856" hits="25288" /><line number="857" hits="10069" /><line number="871" hits="6804" /><line number="873" hits="6804" /><line number="875" hits="0" /><line number="877" hits="6804" /><line number="878" hits="549" /><line number="880" hits="6255" /><line number="882" hits="88" /><line number="883" hits="2" /><line number="884" hits="6167" /><line number="885" hits="1330" /><line number="887" hits="4837" /><line number="890" hits="6804" /><line number="891" hits="674" /><line number="896" hits="6130" /><line number="897" hits="57" /><line number="898" hits="6073" /><line number="899" hits="4824" /><line number="901" hits="1249" /><line number="903" hits="1247" /><line number="905" hits="2" /><line number="907" hits="1249" /><line number="909" hits="356" /><line number="911" hits="622" /><line number="914" hits="356" /><line number="915" hits="248" /><line number="920" hits="622" /><line number="922" hits="407" /><line number="925" hits="356" /><line number="926" hits="893" /><line number="927" hits="21" /><line number="929" hits="29" /><line number="931" hits="20" /><line number="934" hits="21" /><line number="936" hits="872" /><line number="938" hits="1450" /><line number="941" hits="872" /><line number="942" hits="289" /><line number="944" hits="872" /><line number="954" hits="2951" /><line number="955" hits="22" /><line number="956" hits="2951" /><line number="957" hits="17" /><line number="958" hits="2934" /><line number="959" hits="128" /><line number="961" hits="2806" /><line number="967" hits="1150" /><line number="968" hits="12" /><line number="969" hits="1138" /><line number="970" hits="12" /><line number="971" hits="1126" /><line number="972" hits="98" /><line number="974" hits="1028" /><line number="991" hits="2391" /><line number="992" hits="2391" /><line number="995" hits="2391" /><line number="1005" hits="88" /><line number="1008" hits="2303" /><line number="1010" hits="2391" /><line number="1011" hits="2391" /><line number="1012" hits="88" /><line number="1013" hits="88" /><line number="1014" hits="2391" /><line number="1015" hits="2391" /><line number="1016" hits="2391" /><line number="1017" hits="2391" /><line number="1018" hits="2391" /><line number="1019" hits="2391" /><line number="1020" hits="2391" /><line number="1021" hits="2391" /><line number="1022" hits="2391" /><line number="1023" hits="2391" /><line number="1024" hits="2391" /><line number="1025" hits="2391" /><line number="1026" hits="2391" /><line number="1027" hits="2391" /><line number="1028" hits="2391" /><line number="1031" hits="2391" /><line number="1035" hits="2391" /><line number="1036" hits="943" /><line number="1038" hits="942" /><line number="1040" hits="1" /><line number="1042" hits="943" /><line number="1044" hits="887" /><line number="1046" hits="56" /><line number="1050" hits="943" /><line number="1051" hits="943" /><line number="1052" hits="943" /><line number="1060" hits="19" /><line number="1062" hits="10" /><line number="1065" hits="32" /><line number="1067" hits="32" /><line number="1071" hits="924" /><line number="1076" hits="140" /><line number="1079" hits="247" /><line number="1084" hits="103" /><line number="1086" hits="37" /><line number="1089" hits="132" /><line number="1091" hits="8" /><line number="1093" hits="140" /><line number="1096" hits="247" /><line number="1100" hits="8" /><line number="1101" hits="8" /><line number="1103" hits="0" /><line number="1106" hits="239" /><line number="1108" hits="247" /><line number="1109" hits="247" /><line number="1110" hits="0" /><line number="1112" hits="247" /><line number="1114" hits="247" /><line number="1115" hits="90" /><line number="1116" hits="157" /><line number="1117" hits="6" /><line number="1119" hits="151" /><line number="1121" hits="247" /><line number="1124" hits="784" /><line number="1125" hits="38" /><line number="1126" hits="56" /><line number="1128" hits="20" /><line number="1131" hits="1" /><line number="1132" hits="20" /><line number="1134" hits="36" /><line number="1140" hits="746" /><line number="1143" hits="1475" /><line number="1148" hits="303" /><line number="1150" hits="443" /><line number="1153" hits="56" /><line number="1155" hits="690" /><line number="1157" hits="746" /><line number="1160" hits="1475" /><line number="1162" hits="1475" /><line number="1163" hits="1475" /><line number="1164" hits="108" /><line number="1166" hits="1367" /><line number="1168" hits="1475" /><line number="1169" hits="117" /><line number="1170" hits="1358" /><line number="1171" hits="1" /><line number="1173" hits="1357" /><line number="1175" hits="1475" /><line number="1191" hits="46" /><line number="1192" hits="29" /><line number="1197" hits="127" /><line number="1198" hits="1" /><line number="1202" hits="28" /><line number="1205" hits="1" /><line number="1208" hits="26" /><line number="1210" hits="2" /><line number="1212" hits="28" /><line number="1263" hits="617" /><line number="1264" hits="617" /><line number="1270" hits="571" /><line number="1275" hits="2392" /><line number="1276" hits="581" /><line number="1280" hits="581" /><line number="1287" hits="9779" /><line number="1289" hits="25874" /><line number="1290" hits="16095" /><line number="1292" hits="0" /><line number="1293" hits="16095" /><line number="1294" hits="0" /><line number="1295" hits="16095" /><line number="1296" hits="0" /><line number="1298" hits="16095" /><line number="1308" hits="213" /><line number="1311" hits="889" /><line number="1312" hits="678" /><line number="1317" hits="889" /><line number="1319" hits="889" /><line number="1321" hits="889" /><line number="1323" hits="889" /><line number="1325" hits="889" /><line number="1327" hits="889" /><line number="1329" hits="889" /><line number="1331" hits="889" /><line number="1333" hits="889" /><line number="1335" hits="889" /><line number="1337" hits="889" /><line number="1339" hits="889" /><line number="1341" hits="889" /><line number="1343" hits="889" /><line number="1345" hits="889" /><line number="1347" hits="889" /><line number="1349" hits="889" /><line number="1351" hits="16" /><line number="1353" hits="17" /><line number="1355" hits="889" /><line number="1357" hits="40" /><line number="1359" hits="14" /><line number="1360" hits="889" /><line number="1362" hits="6" /><line number="1364" hits="5" /><line number="1366" hits="889" /><line number="1368" hits="889" /><line number="1370" hits="5" /><line number="1372" hits="889" /><line number="1374" hits="889" /><line number="1376" hits="889" /><line number="1387" hits="55" /><line number="1403" hits="1179" /><line number="1407" hits="10661" /><line number="1410" hits="10632" /><line number="1415" hits="129" /><line number="1416" hits="1230" /><line number="1417" hits="129" /><line number="1418" hits="0" /><line number="1421" hits="15" /><line number="1424" hits="0" /><line number="1427" hits="23" /><line number="1435" hits="2350" /><line number="1448" hits="74" /><line number="1449" hits="74" /><line number="1450" hits="0" /><line number="1451" hits="74" /><line number="1455" hits="175" /><line number="1456" hits="175" /><line number="1460" hits="761" /><line number="1461" hits="175" /><line number="1466" hits="101" /><line number="1468" hits="74" /><line number="1472" hits="74" /><line number="1474" hits="175" /><line number="1500" hits="307" /><line number="1515" hits="307" /><line number="1517" hits="1282" /><line number="1519" hits="40" /><line number="1521" hits="1282" /><line number="1569" hits="307" /><line number="1571" hits="1282" /><line number="1573" hits="264" /><line number="1575" hits="1282" /><line number="1616" hits="304" /><line number="1617" hits="51" /><line number="1618" hits="34" /><line number="1626" hits="307" /><line number="1628" hits="1282" /><line number="1630" hits="98" /><line number="1631" hits="21" /><line number="1640" hits="977" /><line number="1641" hits="72" /><line number="1642" hits="408" /><line number="1643" hits="150" /><line number="1644" hits="156" /><line number="1645" hits="38" /><line number="1651" hits="1282" /><line number="1670" hits="38" /></lines></class><class filename="probe/lumen-moon/lumen-moon.mbt"><lines /></class><class filename="probe/lumen-moon/parse.mbt"><lines><line number="19" hits="69671" /><line number="24" hits="56746" /><line number="32" hits="10926" /><line number="33" hits="10926" /><line number="34" hits="10925" /><line number="35" hits="0" /><line number="37" hits="13172" /><line number="38" hits="2247" /><line number="46" hits="2265" /><line number="47" hits="2264" /><line number="48" hits="1" /><line number="55" hits="2260" /><line number="56" hits="2260" /><line number="57" hits="2260" /><line number="58" hits="2260" /><line number="59" hits="0" /><line number="62" hits="10919" /><line number="63" hits="8668" /><line number="66" hits="2260" /><line number="70" hits="0" /><line number="72" hits="0" /><line number="73" hits="0" /><line number="75" hits="0" /><line number="80" hits="56602" /><line number="81" hits="47943" /><line number="83" hits="8659" /><line number="84" hits="8659" /><line number="85" hits="0" /><line number="88" hits="8659" /><line number="90" hits="17318" /><line number="91" hits="8659" /><line number="98" hits="62324" /><line number="100" hits="35526" /><line number="101" hits="6000" /><line number="103" hits="26798" /><line number="104" hits="6000" /><line number="105" hits="20798" /><line number="106" hits="455" /><line number="107" hits="20343" /><line number="108" hits="455" /><line number="109" hits="19888" /><line number="110" hits="2259" /><line number="111" hits="2259" /><line number="114" hits="17629" /><line number="115" hits="6400" /><line number="119" hits="8659" /><line number="121" hits="6400" /><line number="133" hits="2265" /><line number="138" hits="154318" /><line number="140" hits="35545" /><line number="142" hits="6006" /><line number="148" hits="6007" /><line number="149" hits="6007" /><line number="153" hits="9" /><line number="154" hits="9" /><line number="155" hits="135" /><line number="156" hits="126" /><line number="158" hits="10" /><line number="159" hits="1" /><line number="162" hits="8" /><line number="166" hits="112757" /><line number="175" hits="2267" /><line number="176" hits="2267" /><line number="177" hits="2267" /><line number="178" hits="2" /><line number="180" hits="2265" /><line number="182" hits="2265" /><line number="183" hits="2265" /><line number="184" hits="2265" /><line number="185" hits="5" /><line number="187" hits="2260" /><line number="188" hits="2260" /><line number="189" hits="0" /><line number="192" hits="2260" /><line number="194" hits="2260" /><line number="195" hits="2260" /><line number="196" hits="0" /><line number="198" hits="0" /><line number="200" hits="2260" /><line number="201" hits="0" /><line number="202" hits="2260" /></lines></class><class filename="probe/lumen-moon/render.mbt"><lines><line number="5" hits="3" /><line number="6" hits="2" /><line number="7" hits="2" /><line number="10" hits="1" /><line number="14" hits="1" /><line number="15" hits="1" /><line number="22" hits="0" /></lines></class><class filename="probe/lumen-moon/report.mbt"><lines><line number="4" hits="0" /><line number="5" hits="0" /><line number="8" hits="0" /><line number="11" hits="0" /><line number="22" hits="0" /><line number="24" hits="0" /><line number="26" hits="0" /><line number="28" hits="0" /><line number="31" hits="0" /><line number="38" hits="0" /><line number="43" hits="0" /><line number="45" hits="0" /><line number="46" hits="0" /><line number="49" hits="0" /><line number="50" hits="0" /><line number="52" hits="0" /><line number="56" hits="0" /><line number="57" hits="0" /><line number="58" hits="0" /><line number="64" hits="0" /><line number="67" hits="0" /><line number="71" hits="0" /><line number="72" hits="0" /><line number="74" hits="0" /><line number="80" hits="0" /><line number="81" hits="0" /><line number="82" hits="0" /><line number="86" hits="0" /><line number="93" hits="0" /><line number="96" hits="0" /><line number="97" hits="0" /><line number="100" hits="0" /><line number="104" hits="0" /><line number="112" hits="0" /><line number="113" hits="0" /><line number="114" hits="0" /><line number="115" hits="0" /><line number="116" hits="0" /><line number="119" hits="0" /><line number="122" hits="0" /><line number="124" hits="0" /><line number="125" hits="0" /></lines></class><class filename="probe/lumen-moon/schema.mbt"><lines><line number="30" hits="2261" /><line number="35" hits="14633" /><line number="41" hits="2319" /><line number="46" hits="41" /><line number="51" hits="8675" /><line number="52" hits="68433" /><line number="53" hits="68425" /><line number="54" hits="8667" /></lines></class><class filename="probe/lumen-moon/schema_gen.mbt"><lines><line number="8" hits="2273" /><line number="13" hits="14634" /><line number="18" hits="41" /><line number="23" hits="2319" /><line number="38" hits="2319" /><line number="39" hits="557" /><line number="40" hits="557" /><line number="41" hits="557" /><line number="42" hits="557" /><line number="43" hits="557" /><line number="46" hits="142" /><line number="47" hits="142" /><line number="48" hits="142" /><line number="49" hits="142" /><line number="50" hits="142" /><line number="53" hits="33" /><line number="54" hits="33" /><line number="55" hits="33" /><line number="58" hits="47" /><line number="59" hits="47" /><line number="60" hits="47" /><line number="61" hits="47" /><line number="62" hits="47" /><line number="63" hits="47" /><line number="64" hits="47" /><line number="67" hits="433" /><line number="68" hits="433" /><line number="69" hits="433" /><line number="70" hits="433" /><line number="71" hits="433" /><line number="72" hits="433" /><line number="73" hits="433" /><line number="74" hits="433" /><line number="77" hits="321" /><line number="78" hits="321" /><line number="79" hits="321" /><line number="80" hits="321" /><line number="81" hits="321" /><line number="82" hits="321" /><line number="85" hits="133" /><line number="86" hits="133" /><line number="87" hits="133" /><line number="88" hits="133" /><line number="89" hits="133" /><line number="92" hits="41" /><line number="93" hits="41" /><line number="94" hits="41" /><line number="95" hits="41" /><line number="96" hits="41" /><line number="99" hits="308" /><line number="100" hits="308" /><line number="101" hits="308" /><line number="102" hits="308" /><line number="103" hits="308" /><line number="106" hits="36" /><line number="107" hits="36" /><line number="108" hits="36" /><line number="109" hits="36" /><line number="110" hits="36" /><line number="111" hits="36" /><line number="114" hits="29" /><line number="115" hits="29" /><line number="116" hits="29" /><line number="117" hits="29" /><line number="118" hits="29" /><line number="119" hits="29" /><line number="122" hits="8" /><line number="123" hits="8" /><line number="124" hits="8" /><line number="125" hits="8" /><line number="126" hits="8" /><line number="129" hits="3" /><line number="130" hits="3" /><line number="131" hits="3" /><line number="132" hits="3" /><line number="133" hits="3" /><line number="136" hits="3" /><line number="137" hits="3" /><line number="138" hits="3" /><line number="139" hits="3" /><line number="140" hits="3" /><line number="143" hits="30" /><line number="144" hits="30" /><line number="145" hits="30" /><line number="146" hits="30" /><line number="147" hits="30" /><line number="148" hits="30" /><line number="151" hits="9" /><line number="152" hits="9" /><line number="153" hits="9" /><line number="154" hits="9" /><line number="155" hits="9" /><line number="156" hits="9" /><line number="159" hits="30" /><line number="160" hits="30" /><line number="161" hits="30" /><line number="162" hits="30" /><line number="163" hits="30" /><line number="164" hits="30" /><line number="165" hits="30" /><line number="168" hits="21" /><line number="169" hits="21" /><line number="170" hits="21" /><line number="171" hits="21" /><line number="172" hits="21" /><line number="175" hits="31" /><line number="176" hits="31" /><line number="177" hits="31" /><line number="178" hits="31" /><line number="179" hits="31" /><line number="182" hits="3" /><line number="183" hits="3" /><line number="184" hits="3" /><line number="185" hits="3" /><line number="186" hits="3" /><line number="189" hits="100" /><line number="190" hits="100" /><line number="191" hits="100" /><line number="192" hits="100" /><line number="193" hits="100" /><line number="194" hits="100" /><line number="195" hits="100" /><line number="198" hits="1" /></lines></class><class filename="probe/lumen-moon/scroll.mbt"><lines><line number="15" hits="3489" /><line number="21" hits="476" /><line number="23" hits="687" /><line number="24" hits="687" /><line number="26" hits="6488" /><line number="27" hits="687" /><line number="31" hits="231" /><line number="34" hits="245" /><line number="46" hits="192" /><line number="48" hits="819" /><line number="49" hits="33" /><line number="51" hits="286" /><line number="52" hits="146" /><line number="54" hits="56" /><line number="59" hits="33" /><line number="67" hits="23" /><line number="68" hits="25" /><line number="69" hits="23" /><line number="82" hits="192" /><line number="85" hits="23" /><line number="87" hits="23" /><line number="88" hits="1" /><line number="89" hits="22" /><line number="90" hits="6" /><line number="92" hits="16" /><line number="95" hits="20" /><line number="104" hits="41" /><line number="105" hits="23" /><line number="106" hits="20" /><line number="115" hits="1292" /><line number="118" hits="2670" /><line number="119" hits="2670" /><line number="121" hits="18056" /><line number="122" hits="2670" /><line number="126" hits="1292" /><line number="129" hits="1378" /><line number="130" hits="192" /><line number="141" hits="99" /><line number="178" hits="1292" /><line number="217" hits="308" /><line number="219" hits="1292" /><line number="223" hits="1292" /><line number="224" hits="41" /><line number="226" hits="20" /><line number="227" hits="210" /><line number="228" hits="190" /><line number="229" hits="190" /><line number="230" hits="99" /><line number="240" hits="1292" /><line number="241" hits="1292" /><line number="242" hits="192" /><line number="244" hits="1100" /><line number="248" hits="192" /><line number="250" hits="1836" /><line number="251" hits="192" /><line number="252" hits="159" /><line number="257" hits="33" /><line number="260" hits="1292" /></lines></class></classes></package></packages></coverage>
+\ No newline at end of file
++<coverage lines-valid="1500" lines-covered="1370"><sources><source>.</source></sources><packages><package name="merged"><classes><class filename="probe/lumen-moon/check.mbt"><lines><line number="23" hits="15781" /><line number="28" hits="8402" /><line number="29" hits="0" /><line number="34" hits="3" /><line number="37" hits="8402" /><line number="38" hits="0" /><line number="41" hits="22716" /><line number="42" hits="15124" /><line number="43" hits="15124" /><line number="44" hits="810" /><line number="46" hits="14314" /><line number="50" hits="3" /><line number="52" hits="7589" /><line number="58" hits="465" /><line number="59" hits="0" /><line number="63" hits="0" /><line number="67" hits="765" /><line number="68" hits="657" /><line number="69" hits="657" /><line number="70" hits="300" /><line number="71" hits="357" /><line number="72" hits="0" /><line number="74" hits="357" /><line number="83" hits="1264" /><line number="84" hits="1259" /><line number="85" hits="5" /><line number="91" hits="3815" /><line number="96" hits="13523" /><line number="97" hits="6606" /><line number="99" hits="6606" /><line number="101" hits="6606" /><line number="109" hits="430" /><line number="111" hits="2781" /><line number="112" hits="2351" /><line number="113" hits="1" /><line number="118" hits="429" /><line number="120" hits="1" /><line number="126" hits="8701" /><line number="128" hits="3806" /><line number="129" hits="3806" /><line number="131" hits="0" /><line number="134" hits="1550" /><line number="135" hits="0" /><line number="137" hits="1550" /><line number="138" hits="3" /><line number="140" hits="1547" /><line number="144" hits="0" /><line number="145" hits="0" /><line number="147" hits="0" /><line number="150" hits="148" /><line number="151" hits="146" /><line number="153" hits="2" /><line number="155" hits="430" /><line number="156" hits="430" /><line number="157" hits="430" /><line number="158" hits="428" /><line number="160" hits="2" /><line number="164" hits="465" /><line number="165" hits="108" /><line number="167" hits="357" /><line number="169" hits="357" /><line number="170" hits="357" /><line number="172" hits="0" /><line number="174" hits="0" /><line number="178" hits="103" /><line number="180" hits="98" /><line number="181" hits="98" /><line number="185" hits="80" /><line number="187" hits="79" /><line number="188" hits="77" /><line number="190" hits="2" /><line number="194" hits="1" /><line number="197" hits="18" /><line number="200" hits="0" /><line number="203" hits="5" /><line number="204" hits="4" /><line number="206" hits="1" /><line number="210" hits="0" /><line number="211" hits="0" /><line number="213" hits="0" /><line number="215" hits="40" /><line number="216" hits="40" /><line number="217" hits="40" /><line number="218" hits="40" /><line number="219" hits="40" /><line number="221" hits="0" /><line number="225" hits="2159" /><line number="226" hits="2159" /><line number="228" hits="0" /><line number="241" hits="2289" /><line number="242" hits="2289" /><line number="243" hits="5" /><line number="245" hits="2284" /><line number="246" hits="2" /><line number="247" hits="2282" /><line number="249" hits="2282" /><line number="250" hits="5" /><line number="255" hits="2277" /><line number="256" hits="2277" /><line number="257" hits="0" /><line number="266" hits="8709" /><line number="269" hits="0" /><line number="271" hits="8709" /><line number="273" hits="8" /><line number="274" hits="8701" /><line number="276" hits="2276" /><line number="279" hits="1770" /><line number="281" hits="8701" /><line number="282" hits="11" /><line number="284" hits="8690" /><line number="285" hits="8" /><line number="286" hits="8682" /><line number="287" hits="14" /><line number="294" hits="1" /><line number="308" hits="1770" /><line number="309" hits="2" /><line number="330" hits="3506" /><line number="331" hits="14666" /><line number="332" hits="14" /><line number="341" hits="2" /><line number="342" hits="2" /><line number="343" hits="2" /><line number="354" hits="2254" /><line number="355" hits="9172" /><line number="356" hits="2254" /><line number="364" hits="487" /><line number="378" hits="2275" /><line number="382" hits="24" /><line number="387" hits="22" /><line number="390" hits="2" /><line number="393" hits="2275" /><line number="395" hits="2268" /><line number="396" hits="15" /><line number="397" hits="7" /><line number="399" hits="2" /><line number="400" hits="2" /><line number="406" hits="2251" /><line number="407" hits="2251" /><line number="408" hits="2251" /><line number="409" hits="2251" /><line number="410" hits="2251" /><line number="411" hits="1752" /><line number="412" hits="5" /><line number="413" hits="5" /><line number="416" hits="2" /><line number="420" hits="7" /><line number="421" hits="7" /><line number="439" hits="2251" /><line number="442" hits="18" /><line number="443" hits="57" /><line number="444" hits="7" /><line number="447" hits="14" /><line number="453" hits="18" /><line number="454" hits="150" /><line number="455" hits="31" /><line number="460" hits="2251" /><line number="462" hits="18" /><line number="464" hits="11" /><line number="466" hits="2" /><line number="467" hits="1" /><line number="474" hits="9" /><line number="476" hits="11" /><line number="478" hits="8" /><line number="479" hits="1" /><line number="486" hits="3" /><line number="490" hits="7" /><line number="492" hits="5" /><line number="493" hits="2" /><line number="508" hits="2" /><line number="513" hits="2247" /><line number="515" hits="4" /><line number="540" hits="2247" /><line number="545" hits="2247" /><line number="548" hits="1748" /><line number="550" hits="1740" /><line number="551" hits="3" /><line number="554" hits="8" /><line number="558" hits="3" /><line number="561" hits="2244" /><line number="571" hits="1748" /><line number="572" hits="3629" /><line number="573" hits="1740" /></lines></class><class filename="probe/lumen-moon/cmd\api\api.mbt"><lines><line number="30" hits="203" /><line number="31" hits="203" /><line number="32" hits="970" /><line number="33" hits="927" /><line number="40" hits="578" /><line number="42" hits="11889" /><line number="44" hits="632" /><line number="45" hits="11257" /><line number="46" hits="0" /><line number="47" hits="11257" /><line number="48" hits="91" /><line number="49" hits="11166" /><line number="50" hits="0" /><line number="51" hits="11166" /><line number="52" hits="0" /><line number="54" hits="11166" /><line number="62" hits="101" /><line number="65" hits="10" /><line number="66" hits="0" /><line number="70" hits="10" /><line number="71" hits="10" /><line number="78" hits="8" /><line number="85" hits="98" /><line number="91" hits="98" /><line number="92" hits="98" /><line number="93" hits="98" /><line number="94" hits="98" /><line number="95" hits="98" /><line number="96" hits="98" /><line number="97" hits="98" /><line number="102" hits="5" /><line number="103" hits="5" /><line number="104" hits="5" /><line number="105" hits="5" /><line number="110" hits="3" /><line number="111" hits="3" /><line number="112" hits="3" /><line number="113" hits="3" /><line number="119" hits="11" /><line number="122" hits="11" /><line number="123" hits="11" /><line number="124" hits="11" /><line number="125" hits="1" /><line number="126" hits="10" /><line number="129" hits="10" /><line number="130" hits="26" /><line number="131" hits="16" /><line number="134" hits="26" /><line number="136" hits="10" /><line number="137" hits="10" /><line number="145" hits="67" /><line number="146" hits="67" /><line number="147" hits="15" /><line number="148" hits="67" /><line number="149" hits="67" /><line number="150" hits="31" /><line number="151" hits="3" /><line number="152" hits="67" /><line number="158" hits="19" /><line number="159" hits="19" /><line number="160" hits="3" /><line number="161" hits="19" /><line number="162" hits="19" /><line number="163" hits="19" /><line number="168" hits="1" /><line number="170" hits="1" /><line number="171" hits="11" /><line number="172" hits="10" /><line number="178" hits="102" /><line number="179" hits="91" /><line number="184" hits="11" /></lines></class><class filename="probe/lumen-moon/cmd\main\main.mbt"><lines><line number="3" hits="0" /><line number="4" hits="0" /><line number="8" hits="0" /><line number="9" hits="0" /><line number="11" hits="0" /><line number="13" hits="0" /><line number="21" hits="0" /><line number="22" hits="0" /><line number="23" hits="0" /><line number="24" hits="0" /><line number="25" hits="0" /><line number="26" hits="0" /><line number="27" hits="0" /><line number="28" hits="0" /><line number="30" hits="0" /><line number="32" hits="0" /><line number="33" hits="0" /><line number="35" hits="0" /></lines></class><class filename="probe/lumen-moon/cmd\web\main.mbt"><lines><line number="6" hits="0" /><line number="7" hits="0" /><line number="11" hits="0" /><line number="12" hits="0" /><line number="13" hits="0" /></lines></class><class filename="probe/lumen-moon/corpus.mbt"><lines><line number="4" hits="24" /><line number="141" hits="1" /></lines></class><class filename="probe/lumen-moon/event.mbt"><lines><line number="12" hits="3349" /><line number="13" hits="918" /><line number="14" hits="125" /><line number="22" hits="154" /><line number="23" hits="154" /><line number="24" hits="176" /><line number="25" hits="174" /><line number="26" hits="172" /><line number="34" hits="120" /><line number="37" hits="137" /><line number="38" hits="17" /><line number="49" hits="20" /><line number="50" hits="2" /><line number="51" hits="1" /><line number="99" hits="32" /><line number="100" hits="2" /><line number="101" hits="1" /><line number="109" hits="186" /><line number="117" hits="186" /><line number="118" hits="217" /><line number="120" hits="155" /><line number="121" hits="1" /><line number="122" hits="154" /><line number="123" hits="154" /><line number="124" hits="154" /><line number="126" hits="27" /><line number="127" hits="35" /><line number="128" hits="35" /><line number="131" hits="127" /><line number="132" hits="15" /><line number="133" hits="16" /><line number="134" hits="16" /><line number="137" hits="112" /><line number="139" hits="19" /><line number="140" hits="21" /><line number="141" hits="1" /><line number="142" hits="20" /><line number="143" hits="20" /><line number="144" hits="20" /><line number="145" hits="20" /><line number="146" hits="19" /><line number="151" hits="93" /><line number="153" hits="15" /><line number="154" hits="17" /><line number="155" hits="17" /><line number="158" hits="78" /><line number="160" hits="22" /><line number="161" hits="23" /><line number="162" hits="23" /><line number="165" hits="56" /><line number="167" hits="18" /><line number="168" hits="21" /><line number="169" hits="1" /><line number="170" hits="20" /><line number="171" hits="20" /><line number="172" hits="20" /><line number="173" hits="1" /><line number="174" hits="19" /><line number="179" hits="38" /><line number="185" hits="33" /><line number="186" hits="34" /><line number="187" hits="1" /><line number="188" hits="33" /><line number="189" hits="33" /><line number="190" hits="33" /><line number="191" hits="1" /><line number="192" hits="32" /><line number="194" hits="1" /><line number="195" hits="31" /><line number="196" hits="1" /><line number="198" hits="30" /><line number="200" hits="32" /><line number="201" hits="31" /><line number="210" hits="5" /><line number="223" hits="272" /><line number="224" hits="272" /><line number="225" hits="43" /><line number="227" hits="272" /><line number="228" hits="32" /><line number="229" hits="15" /><line number="231" hits="32" /><line number="235" hits="272" /><line number="236" hits="21" /><line number="237" hits="4" /><line number="239" hits="21" /><line number="243" hits="272" /><line number="244" hits="24" /><line number="245" hits="4" /><line number="247" hits="24" /><line number="252" hits="22" /><line number="253" hits="21" /><line number="254" hits="3" /><line number="257" hits="21" /><line number="261" hits="18" /><line number="262" hits="8" /><line number="269" hits="32" /><line number="270" hits="31" /><line number="271" hits="3" /><line number="274" hits="31" /><line number="278" hits="28" /><line number="279" hits="7" /><line number="289" hits="10" /><line number="290" hits="1" /><line number="293" hits="10" /><line number="296" hits="9" /><line number="297" hits="1" /><line number="304" hits="5" /><line number="305" hits="3" /><line number="315" hits="1" /><line number="320" hits="2" /><line number="327" hits="1477" /><line number="328" hits="54" /><line number="332" hits="2904" /><line number="333" hits="2904" /><line number="336" hits="20347" /><line number="337" hits="2904" /><line number="342" hits="1378" /><line number="344" hits="1526" /><line number="345" hits="45" /><line number="356" hits="331" /><line number="358" hits="1477" /><line number="359" hits="1378" /><line number="367" hits="29" /><line number="368" hits="104" /><line number="369" hits="29" /><line number="378" hits="109" /><line number="379" hits="3" /><line number="380" hits="106" /><line number="388" hits="22" /><line number="391" hits="7" /><line number="392" hits="1" /><line number="395" hits="22" /><line number="401" hits="2" /><line number="403" hits="3" /><line number="404" hits="1" /><line number="421" hits="142" /><line number="423" hits="588" /><line number="424" hits="576" /><line number="430" hits="14" /><line number="431" hits="14" /><line number="432" hits="152" /><line number="433" hits="14" /><line number="434" hits="2" /><line number="442" hits="10" /><line number="453" hits="140" /><line number="455" hits="570" /><line number="456" hits="1" /><line number="468" hits="140" /><line number="470" hits="570" /><line number="472" hits="18" /><line number="475" hits="6" /><line number="478" hits="5" /><line number="491" hits="140" /><line number="493" hits="570" /><line number="496" hits="110" /><line number="499" hits="8" /><line number="509" hits="140" /><line number="510" hits="140" /><line number="511" hits="140" /><line number="514" hits="140" /><line number="515" hits="140" /><line number="524" hits="12" /><line number="525" hits="59" /><line number="526" hits="9" /><line number="536" hits="9" /><line number="539" hits="22" /><line number="540" hits="22" /><line number="543" hits="152" /><line number="544" hits="22" /><line number="549" hits="9" /><line number="551" hits="13" /><line number="552" hits="3" /><line number="568" hits="109" /><line number="570" hits="1" /><line number="573" hits="3" /><line number="579" hits="19" /><line number="582" hits="50" /><line number="583" hits="18" /><line number="585" hits="16" /><line number="590" hits="3" /><line number="592" hits="16" /><line number="594" hits="4" /><line number="595" hits="12" /><line number="596" hits="1" /><line number="598" hits="11" /><line number="602" hits="6" /><line number="603" hits="1" /><line number="607" hits="12" /><line number="628" hits="10" /><line number="631" hits="37" /><line number="632" hits="8" /><line number="634" hits="7" /><line number="639" hits="3" /><line number="641" hits="7" /><line number="643" hits="4" /><line number="645" hits="3" /><line number="651" hits="4" /><line number="652" hits="1" /><line number="656" hits="4" /><line number="673" hits="22" /><line number="675" hits="13" /><line number="677" hits="22" /><line number="678" hits="17" /><line number="688" hits="12" /><line number="689" hits="3" /><line number="691" hits="9" /><line number="694" hits="9" /><line number="695" hits="6" /><line number="701" hits="4" /><line number="704" hits="4" /><line number="705" hits="2" /><line number="707" hits="2" /><line number="711" hits="2" /><line number="716" hits="21" /><line number="719" hits="3" /><line number="720" hits="2" /><line number="722" hits="1" /><line number="727" hits="12" /><line number="728" hits="1" /><line number="729" hits="11" /><line number="730" hits="11" /><line number="733" hits="80" /><line number="734" hits="9" /><line number="737" hits="11" /><line number="738" hits="1" /><line number="739" hits="10" /><line number="741" hits="2" /><line number="746" hits="4" /><line number="747" hits="3" /><line number="749" hits="1" /><line number="753" hits="2" /><line number="755" hits="6" /><line number="757" hits="8" /><line number="776" hits="79" /><line number="777" hits="79" /><line number="778" hits="94" /><line number="780" hits="94" /><line number="782" hits="18" /><line number="810" hits="59" /><line number="812" hits="59" /><line number="814" hits="138" /><line number="815" hits="83" /><line number="817" hits="364" /><line number="818" hits="83" /><line number="819" hits="43" /><line number="820" hits="43" /><line number="822" hits="43" /><line number="826" hits="40" /><line number="844" hits="87" /><line number="846" hits="87" /><line number="848" hits="87" /><line number="852" hits="87" /><line number="859" hits="87" /><line number="860" hits="87" /><line number="861" hits="16" /><line number="871" hits="16" /><line number="876" hits="71" /><line number="877" hits="71" /><line number="884" hits="71" /><line number="886" hits="160" /><line number="888" hits="704" /><line number="889" hits="7" /><line number="895" hits="7" /><line number="897" hits="29" /><line number="898" hits="7" /><line number="910" hits="7" /><line number="928" hits="280" /><line number="929" hits="64" /><line number="933" hits="9" /><line number="935" hits="9" /><line number="962" hits="300" /><line number="963" hits="64" /><line number="967" hits="6" /><line number="969" hits="6" /><line number="989" hits="9" /><line number="990" hits="55" /><line number="991" hits="5" /><line number="993" hits="50" /><line number="997" hits="14" /><line number="999" hits="48" /><line number="1000" hits="14" /><line number="1004" hits="7" /><line number="1006" hits="5" /><line number="1020" hits="5" /><line number="1022" hits="10" /><line number="1023" hits="5" /><line number="1027" hits="1" /><line number="1029" hits="4" /><line number="1032" hits="59" /><line number="1037" hits="17" /><line number="1041" hits="47" /><line number="1044" hits="64" /><line number="1048" hits="64" /><line number="1063" hits="64" /><line number="1064" hits="64" /></lines></class><class filename="probe/lumen-moon/input.mbt"><lines><line number="13" hits="31" /><line number="14" hits="31" /><line number="15" hits="246" /><line number="16" hits="2" /><line number="17" hits="244" /><line number="18" hits="3" /><line number="19" hits="241" /><line number="20" hits="2" /><line number="21" hits="239" /><line number="22" hits="3" /><line number="23" hits="236" /><line number="24" hits="2" /><line number="26" hits="234" /><line number="36" hits="20" /><line number="38" hits="20" /><line number="39" hits="80" /><line number="40" hits="14" /><line number="41" hits="2" /><line number="42" hits="12" /><line number="43" hits="3" /><line number="44" hits="9" /><line number="45" hits="2" /><line number="46" hits="7" /><line number="47" hits="3" /><line number="48" hits="4" /><line number="49" hits="3" /><line number="51" hits="1" /><line number="54" hits="66" /><line number="55" hits="15" /><line number="57" hits="51" /><line number="61" hits="1" /><line number="70" hits="73" /><line number="71" hits="7" /><line number="73" hits="66" /><line number="74" hits="56" /><line number="78" hits="10" /><line number="79" hits="110" /><line number="80" hits="10" /><line number="82" hits="100" /><line number="91" hits="142" /><line number="92" hits="58" /><line number="93" hits="32" /><line number="102" hits="22" /><line number="104" hits="3" /><line number="105" hits="1" /><line number="109" hits="19" /><line number="121" hits="72" /><line number="124" hits="290" /><line number="125" hits="23" /><line number="128" hits="267" /><line number="132" hits="49" /><line number="139" hits="21" /><line number="140" hits="21" /><line number="141" hits="19" /><line number="156" hits="333" /><line number="158" hits="1394" /><line number="163" hits="110" /><line number="164" hits="23" /><line number="165" hits="87" /><line number="168" hits="1284" /><line number="170" hits="32" /><line number="172" hits="257" /><line number="173" hits="30" /><line number="177" hits="30" /><line number="178" hits="8" /><line number="179" hits="22" /><line number="181" hits="30" /><line number="185" hits="1394" /><line number="206" hits="199" /><line number="207" hits="178" /><line number="211" hits="44" /><line number="213" hits="21" /><line number="214" hits="19" /><line number="215" hits="19" /><line number="216" hits="19" /><line number="217" hits="19" /><line number="219" hits="1" /><line number="221" hits="18" /><line number="224" hits="7" /><line number="231" hits="2" /><line number="233" hits="16" /><line number="236" hits="19" /><line number="238" hits="2" /><line number="241" hits="44" /><line number="269" hits="19" /><line number="271" hits="126" /><line number="272" hits="17" /><line number="275" hits="19" /><line number="276" hits="2" /><line number="277" hits="17" /><line number="278" hits="17" /><line number="279" hits="17" /><line number="280" hits="17" /><line number="291" hits="17" /><line number="293" hits="15" /><line number="295" hits="2" /><line number="297" hits="1" /><line number="299" hits="1" /><line number="309" hits="19" /><line number="310" hits="19" /><line number="311" hits="19" /><line number="312" hits="3" /><line number="313" hits="19" /><line number="317" hits="19" /><line number="324" hits="19" /><line number="329" hits="19" /></lines></class><class filename="probe/lumen-moon/layout.mbt"><lines><line number="151" hits="2486" /><line number="152" hits="486" /><line number="168" hits="2486" /><line number="169" hits="48" /><line number="172" hits="7" /><line number="185" hits="2492" /><line number="186" hits="2442" /><line number="188" hits="50" /><line number="203" hits="2486" /><line number="204" hits="2459" /><line number="206" hits="27" /><line number="207" hits="27" /><line number="209" hits="2" /><line number="216" hits="2" /><line number="218" hits="23" /><line number="249" hits="2486" /><line number="250" hits="2446" /><line number="252" hits="40" /><line number="253" hits="40" /><line number="254" hits="40" /><line number="256" hits="2" /><line number="259" hits="6" /><line number="262" hits="7" /><line number="269" hits="2486" /><line number="270" hits="431" /><line number="272" hits="8" /><line number="273" hits="423" /><line number="274" hits="109" /><line number="275" hits="314" /><line number="276" hits="15" /><line number="279" hits="299" /><line number="281" hits="2055" /><line number="282" hits="27" /><line number="284" hits="1" /><line number="285" hits="26" /><line number="286" hits="1" /><line number="287" hits="25" /><line number="288" hits="2" /><line number="291" hits="23" /><line number="293" hits="2028" /><line number="294" hits="4" /><line number="296" hits="1" /><line number="297" hits="3" /><line number="298" hits="1" /><line number="299" hits="2" /><line number="300" hits="1" /><line number="303" hits="1" /><line number="306" hits="2024" /><line number="312" hits="64876" /><line number="313" hits="229897" /><line number="314" hits="9071" /><line number="322" hits="804" /><line number="323" hits="0" /><line number="324" hits="804" /><line number="325" hits="804" /><line number="326" hits="0" /><line number="327" hits="804" /><line number="329" hits="804" /><line number="331" hits="0" /><line number="342" hits="13768" /><line number="343" hits="12525" /><line number="344" hits="1243" /><line number="345" hits="1243" /><line number="346" hits="1243" /><line number="348" hits="439" /><line number="349" hits="0" /><line number="351" hits="439" /><line number="354" hits="804" /><line number="355" hits="0" /><line number="357" hits="804" /><line number="358" hits="725" /><line number="359" hits="79" /><line number="360" hits="79" /><line number="361" hits="0" /><line number="362" hits="79" /><line number="365" hits="0" /><line number="376" hits="1356" /><line number="377" hits="1306" /><line number="378" hits="50" /><line number="379" hits="50" /><line number="381" hits="25" /><line number="382" hits="25" /><line number="383" hits="23" /><line number="385" hits="2" /><line number="393" hits="24919" /><line number="394" hits="20266" /><line number="396" hits="4653" /><line number="397" hits="0" /><line number="398" hits="4653" /><line number="405" hits="22264" /><line number="406" hits="19264" /><line number="407" hits="3000" /><line number="414" hits="2486" /><line number="423" hits="2486" /><line number="424" hits="2365" /><line number="426" hits="121" /><line number="428" hits="21" /><line number="429" hits="100" /><line number="430" hits="7" /><line number="431" hits="93" /><line number="432" hits="5" /><line number="434" hits="88" /><line number="446" hits="2486" /><line number="447" hits="2327" /><line number="449" hits="159" /><line number="456" hits="2486" /><line number="457" hits="2448" /><line number="459" hits="38" /><line number="473" hits="6857" /><line number="474" hits="6692" /><line number="476" hits="165" /><line number="478" hits="147" /><line number="480" hits="18" /><line number="492" hits="4371" /><line number="494" hits="4249" /><line number="496" hits="122" /><line number="509" hits="2486" /><line number="513" hits="1885" /><line number="514" hits="1885" /><line number="515" hits="1885" /><line number="517" hits="1885" /><line number="518" hits="6163" /><line number="519" hits="1885" /><line number="532" hits="2486" /><line number="533" hits="2404" /><line number="534" hits="82" /><line number="540" hits="87" /><line number="541" hits="87" /><line number="542" hits="0" /><line number="544" hits="87" /><line number="545" hits="66" /><line number="546" hits="63" /><line number="547" hits="3" /><line number="549" hits="5" /><line number="550" hits="17" /><line number="551" hits="4" /><line number="552" hits="4" /><line number="553" hits="1" /><line number="554" hits="1" /><line number="556" hits="3" /><line number="559" hits="0" /><line number="576" hits="143" /><line number="594" hits="63" /><line number="595" hits="450" /><line number="596" hits="62" /><line number="605" hits="79" /><line number="606" hits="571" /><line number="607" hits="77" /><line number="615" hits="42" /><line number="619" hits="1" /><line number="620" hits="41" /><line number="621" hits="1" /><line number="623" hits="40" /><line number="630" hits="126" /><line number="636" hits="146" /><line number="639" hits="3204" /><line number="640" hits="284" /><line number="641" hits="142" /><line number="644" hits="2920" /><line number="645" hits="2044" /><line number="654" hits="17" /><line number="657" hits="249" /><line number="658" hits="17" /><line number="659" hits="232" /><line number="660" hits="16" /><line number="661" hits="216" /><line number="662" hits="164" /><line number="665" hits="17" /><line number="666" hits="17" /><line number="667" hits="2" /><line number="669" hits="15" /><line number="670" hits="14" /><line number="671" hits="1" /><line number="678" hits="7867" /><line number="679" hits="150" /><line number="680" hits="7717" /><line number="681" hits="138" /><line number="683" hits="7579" /><line number="689" hits="7867" /><line number="695" hits="128" /><line number="696" hits="124" /><line number="698" hits="2128" /><line number="704" hits="2252" /><line number="709" hits="2930" /><line number="711" hits="8152" /><line number="712" hits="8152" /><line number="713" hits="1624" /><line number="725" hits="176" /><line number="729" hits="50" /><line number="730" hits="50" /><line number="731" hits="10" /><line number="733" hits="40" /><line number="736" hits="126" /><line number="744" hits="10" /><line number="745" hits="10" /><line number="746" hits="172" /><line number="754" hits="4837" /><line number="755" hits="1555" /><line number="756" hits="3282" /><line number="757" hits="45" /><line number="758" hits="3237" /><line number="759" hits="12" /><line number="760" hits="3225" /><line number="761" hits="0" /><line number="762" hits="3225" /><line number="763" hits="0" /><line number="764" hits="3225" /><line number="765" hits="151" /><line number="766" hits="3074" /><line number="767" hits="0" /><line number="768" hits="3074" /><line number="769" hits="219" /><line number="771" hits="2855" /><line number="778" hits="4824" /><line number="779" hits="1753" /><line number="780" hits="1753" /><line number="782" hits="0" /><line number="784" hits="1753" /><line number="787" hits="3071" /><line number="788" hits="1501" /><line number="789" hits="1570" /><line number="790" hits="7" /><line number="791" hits="1563" /><line number="792" hits="93" /><line number="793" hits="1470" /><line number="795" hits="862" /><line number="796" hits="143" /><line number="798" hits="719" /><line number="800" hits="608" /><line number="801" hits="12" /><line number="802" hits="596" /><line number="803" hits="0" /><line number="804" hits="596" /><line number="805" hits="0" /><line number="806" hits="596" /><line number="807" hits="151" /><line number="808" hits="445" /><line number="809" hits="181" /><line number="810" hits="264" /><line number="811" hits="0" /><line number="812" hits="264" /><line number="813" hits="0" /><line number="814" hits="264" /><line number="815" hits="264" /><line number="817" hits="0" /><line number="825" hits="532" /><line number="826" hits="532" /><line number="829" hits="148" /><line number="830" hits="384" /><line number="831" hits="0" /><line number="833" hits="384" /><line number="844" hits="1116" /><line number="846" hits="532" /><line number="848" hits="584" /><line number="854" hits="4302" /><line number="856" hits="26388" /><line number="857" hits="10604" /><line number="871" hits="6884" /><line number="873" hits="6884" /><line number="875" hits="0" /><line number="877" hits="6884" /><line number="878" hits="569" /><line number="880" hits="6315" /><line number="882" hits="88" /><line number="883" hits="2" /><line number="884" hits="6227" /><line number="885" hits="1390" /><line number="887" hits="4837" /><line number="890" hits="6884" /><line number="891" hits="674" /><line number="896" hits="6210" /><line number="897" hits="117" /><line number="898" hits="6093" /><line number="899" hits="4824" /><line number="901" hits="1269" /><line number="903" hits="1267" /><line number="905" hits="2" /><line number="907" hits="1269" /><line number="909" hits="356" /><line number="911" hits="622" /><line number="914" hits="356" /><line number="915" hits="248" /><line number="920" hits="622" /><line number="922" hits="407" /><line number="925" hits="356" /><line number="926" hits="913" /><line number="927" hits="21" /><line number="929" hits="29" /><line number="931" hits="20" /><line number="934" hits="21" /><line number="936" hits="892" /><line number="938" hits="1470" /><line number="941" hits="892" /><line number="942" hits="289" /><line number="944" hits="892" /><line number="954" hits="2991" /><line number="955" hits="22" /><line number="956" hits="2991" /><line number="957" hits="17" /><line number="958" hits="2974" /><line number="959" hits="128" /><line number="961" hits="2846" /><line number="967" hits="1170" /><line number="968" hits="12" /><line number="969" hits="1158" /><line number="970" hits="12" /><line number="971" hits="1146" /><line number="972" hits="98" /><line number="974" hits="1048" /><line number="991" hits="2486" /><line number="992" hits="2486" /><line number="995" hits="2486" /><line number="1005" hits="88" /><line number="1008" hits="2398" /><line number="1010" hits="2486" /><line number="1011" hits="2486" /><line number="1012" hits="88" /><line number="1013" hits="88" /><line number="1014" hits="2486" /><line number="1015" hits="2486" /><line number="1016" hits="2486" /><line number="1017" hits="2486" /><line number="1018" hits="2486" /><line number="1019" hits="2486" /><line number="1020" hits="2486" /><line number="1021" hits="2486" /><line number="1022" hits="2486" /><line number="1023" hits="2486" /><line number="1024" hits="2486" /><line number="1025" hits="2486" /><line number="1026" hits="2486" /><line number="1027" hits="2486" /><line number="1028" hits="2486" /><line number="1031" hits="2486" /><line number="1035" hits="2486" /><line number="1036" hits="983" /><line number="1038" hits="982" /><line number="1040" hits="1" /><line number="1042" hits="983" /><line number="1044" hits="927" /><line number="1046" hits="56" /><line number="1050" hits="983" /><line number="1051" hits="983" /><line number="1052" hits="983" /><line number="1060" hits="39" /><line number="1062" hits="30" /><line number="1065" hits="87" /><line number="1067" hits="87" /><line number="1071" hits="944" /><line number="1076" hits="140" /><line number="1079" hits="247" /><line number="1084" hits="103" /><line number="1086" hits="37" /><line number="1089" hits="132" /><line number="1091" hits="8" /><line number="1093" hits="140" /><line number="1096" hits="247" /><line number="1100" hits="8" /><line number="1101" hits="8" /><line number="1103" hits="0" /><line number="1106" hits="239" /><line number="1108" hits="247" /><line number="1109" hits="247" /><line number="1110" hits="0" /><line number="1112" hits="247" /><line number="1114" hits="247" /><line number="1115" hits="90" /><line number="1116" hits="157" /><line number="1117" hits="6" /><line number="1119" hits="151" /><line number="1121" hits="247" /><line number="1124" hits="804" /><line number="1125" hits="38" /><line number="1126" hits="56" /><line number="1128" hits="20" /><line number="1131" hits="1" /><line number="1132" hits="20" /><line number="1134" hits="36" /><line number="1140" hits="766" /><line number="1143" hits="1495" /><line number="1148" hits="303" /><line number="1150" hits="463" /><line number="1153" hits="56" /><line number="1155" hits="710" /><line number="1157" hits="766" /><line number="1160" hits="1495" /><line number="1162" hits="1495" /><line number="1163" hits="1495" /><line number="1164" hits="108" /><line number="1166" hits="1387" /><line number="1168" hits="1495" /><line number="1169" hits="117" /><line number="1170" hits="1378" /><line number="1171" hits="1" /><line number="1173" hits="1377" /><line number="1175" hits="1495" /><line number="1191" hits="46" /><line number="1192" hits="29" /><line number="1197" hits="127" /><line number="1198" hits="1" /><line number="1202" hits="28" /><line number="1205" hits="1" /><line number="1208" hits="26" /><line number="1210" hits="2" /><line number="1212" hits="28" /><line number="1263" hits="637" /><line number="1264" hits="637" /><line number="1270" hits="591" /><line number="1275" hits="2487" /><line number="1276" hits="601" /><line number="1280" hits="601" /><line number="1287" hits="9779" /><line number="1289" hits="25874" /><line number="1290" hits="16095" /><line number="1292" hits="0" /><line number="1293" hits="16095" /><line number="1294" hits="0" /><line number="1295" hits="16095" /><line number="1296" hits="0" /><line number="1298" hits="16095" /><line number="1308" hits="213" /><line number="1311" hits="889" /><line number="1312" hits="678" /><line number="1317" hits="889" /><line number="1319" hits="889" /><line number="1321" hits="889" /><line number="1323" hits="889" /><line number="1325" hits="889" /><line number="1327" hits="889" /><line number="1329" hits="889" /><line number="1331" hits="889" /><line number="1333" hits="889" /><line number="1335" hits="889" /><line number="1337" hits="889" /><line number="1339" hits="889" /><line number="1341" hits="889" /><line number="1343" hits="889" /><line number="1345" hits="889" /><line number="1347" hits="889" /><line number="1349" hits="889" /><line number="1351" hits="16" /><line number="1353" hits="17" /><line number="1355" hits="889" /><line number="1357" hits="40" /><line number="1359" hits="14" /><line number="1360" hits="889" /><line number="1362" hits="6" /><line number="1364" hits="5" /><line number="1366" hits="889" /><line number="1368" hits="889" /><line number="1370" hits="5" /><line number="1372" hits="889" /><line number="1374" hits="889" /><line number="1376" hits="889" /><line number="1387" hits="55" /><line number="1403" hits="1193" /><line number="1407" hits="10729" /><line number="1410" hits="10700" /><line number="1415" hits="129" /><line number="1416" hits="1230" /><line number="1417" hits="129" /><line number="1418" hits="0" /><line number="1421" hits="15" /><line number="1424" hits="0" /><line number="1427" hits="23" /><line number="1435" hits="2392" /><line number="1448" hits="81" /><line number="1449" hits="81" /><line number="1450" hits="0" /><line number="1451" hits="81" /><line number="1455" hits="196" /><line number="1456" hits="196" /><line number="1460" hits="863" /><line number="1461" hits="196" /><line number="1466" hits="115" /><line number="1468" hits="81" /><line number="1472" hits="81" /><line number="1474" hits="196" /><line number="1500" hits="327" /><line number="1515" hits="327" /><line number="1517" hits="1377" /><line number="1519" hits="43" /><line number="1521" hits="1377" /><line number="1569" hits="327" /><line number="1571" hits="1377" /><line number="1573" hits="319" /><line number="1575" hits="1377" /><line number="1616" hits="362" /><line number="1617" hits="58" /><line number="1618" hits="37" /><line number="1626" hits="327" /><line number="1628" hits="1377" /><line number="1630" hits="125" /><line number="1631" hits="27" /><line number="1640" hits="1052" /><line number="1641" hits="93" /><line number="1642" hits="504" /><line number="1643" hits="195" /><line number="1644" hits="201" /><line number="1645" hits="53" /><line number="1651" hits="1377" /><line number="1670" hits="53" /></lines></class><class filename="probe/lumen-moon/lumen-moon.mbt"><lines /></class><class filename="probe/lumen-moon/parse.mbt"><lines><line number="19" hits="70144" /><line number="24" hits="57074" /><line number="32" hits="11003" /><line number="33" hits="11003" /><line number="34" hits="11002" /><line number="35" hits="0" /><line number="37" hits="13271" /><line number="38" hits="2269" /><line number="46" hits="2287" /><line number="47" hits="2286" /><line number="48" hits="1" /><line number="55" hits="2282" /><line number="56" hits="2282" /><line number="57" hits="2282" /><line number="58" hits="2282" /><line number="59" hits="0" /><line number="62" hits="10996" /><line number="63" hits="8723" /><line number="66" hits="2282" /><line number="70" hits="0" /><line number="72" hits="0" /><line number="73" hits="0" /><line number="75" hits="0" /><line number="80" hits="56930" /><line number="81" hits="48216" /><line number="83" hits="8714" /><line number="84" hits="8714" /><line number="85" hits="0" /><line number="88" hits="8714" /><line number="90" hits="17428" /><line number="91" hits="8714" /><line number="98" hits="62326" /><line number="100" hits="35388" /><line number="101" hits="6051" /><line number="103" hits="26938" /><line number="104" hits="6051" /><line number="105" hits="20887" /><line number="106" hits="455" /><line number="107" hits="20432" /><line number="108" hits="455" /><line number="109" hits="19977" /><line number="110" hits="2281" /><line number="111" hits="2281" /><line number="114" hits="17696" /><line number="115" hits="6433" /><line number="119" hits="8714" /><line number="121" hits="6433" /><line number="133" hits="2287" /><line number="138" hits="154914" /><line number="140" hits="35407" /><line number="142" hits="6057" /><line number="148" hits="6058" /><line number="149" hits="6058" /><line number="153" hits="9" /><line number="154" hits="9" /><line number="155" hits="135" /><line number="156" hits="126" /><line number="158" hits="10" /><line number="159" hits="1" /><line number="162" hits="8" /><line number="166" hits="113440" /><line number="175" hits="2289" /><line number="176" hits="2289" /><line number="177" hits="2289" /><line number="178" hits="2" /><line number="180" hits="2287" /><line number="182" hits="2287" /><line number="183" hits="2287" /><line number="184" hits="2287" /><line number="185" hits="5" /><line number="187" hits="2282" /><line number="188" hits="2282" /><line number="189" hits="0" /><line number="192" hits="2282" /><line number="194" hits="2282" /><line number="195" hits="2282" /><line number="196" hits="0" /><line number="198" hits="0" /><line number="200" hits="2282" /><line number="201" hits="0" /><line number="202" hits="2282" /></lines></class><class filename="probe/lumen-moon/render.mbt"><lines><line number="5" hits="3" /><line number="6" hits="2" /><line number="7" hits="2" /><line number="10" hits="1" /><line number="14" hits="1" /><line number="15" hits="1" /><line number="22" hits="0" /></lines></class><class filename="probe/lumen-moon/report.mbt"><lines><line number="4" hits="0" /><line number="5" hits="0" /><line number="8" hits="0" /><line number="11" hits="0" /><line number="22" hits="0" /><line number="24" hits="0" /><line number="26" hits="0" /><line number="28" hits="0" /><line number="31" hits="0" /><line number="38" hits="0" /><line number="43" hits="0" /><line number="45" hits="0" /><line number="46" hits="0" /><line number="49" hits="0" /><line number="50" hits="0" /><line number="52" hits="0" /><line number="56" hits="0" /><line number="57" hits="0" /><line number="58" hits="0" /><line number="64" hits="0" /><line number="67" hits="0" /><line number="71" hits="0" /><line number="72" hits="0" /><line number="74" hits="0" /><line number="80" hits="0" /><line number="81" hits="0" /><line number="82" hits="0" /><line number="86" hits="0" /><line number="93" hits="0" /><line number="96" hits="0" /><line number="97" hits="0" /><line number="100" hits="0" /><line number="104" hits="0" /><line number="112" hits="0" /><line number="113" hits="0" /><line number="114" hits="0" /><line number="115" hits="0" /><line number="116" hits="0" /><line number="119" hits="0" /><line number="122" hits="0" /><line number="124" hits="0" /><line number="125" hits="0" /></lines></class><class filename="probe/lumen-moon/schema.mbt"><lines><line number="30" hits="2283" /><line number="35" hits="14808" /><line number="41" hits="2341" /><line number="46" hits="41" /><line number="51" hits="8730" /><line number="52" hits="68669" /><line number="53" hits="68661" /><line number="54" hits="8722" /></lines></class><class filename="probe/lumen-moon/schema_gen.mbt"><lines><line number="8" hits="2295" /><line number="13" hits="14809" /><line number="18" hits="41" /><line number="23" hits="2341" /><line number="38" hits="2341" /><line number="39" hits="562" /><line number="40" hits="562" /><line number="41" hits="562" /><line number="42" hits="562" /><line number="43" hits="562" /><line number="46" hits="143" /><line number="47" hits="143" /><line number="48" hits="143" /><line number="49" hits="143" /><line number="50" hits="143" /><line number="53" hits="34" /><line number="54" hits="34" /><line number="55" hits="34" /><line number="58" hits="48" /><line number="59" hits="48" /><line number="60" hits="48" /><line number="61" hits="48" /><line number="62" hits="48" /><line number="63" hits="48" /><line number="64" hits="48" /><line number="67" hits="441" /><line number="68" hits="441" /><line number="69" hits="441" /><line number="70" hits="441" /><line number="71" hits="441" /><line number="72" hits="441" /><line number="73" hits="441" /><line number="74" hits="441" /><line number="77" hits="324" /><line number="78" hits="324" /><line number="79" hits="324" /><line number="80" hits="324" /><line number="81" hits="324" /><line number="82" hits="324" /><line number="85" hits="133" /><line number="86" hits="133" /><line number="87" hits="133" /><line number="88" hits="133" /><line number="89" hits="133" /><line number="92" hits="41" /><line number="93" hits="41" /><line number="94" hits="41" /><line number="95" hits="41" /><line number="96" hits="41" /><line number="99" hits="308" /><line number="100" hits="308" /><line number="101" hits="308" /><line number="102" hits="308" /><line number="103" hits="308" /><line number="106" hits="37" /><line number="107" hits="37" /><line number="108" hits="37" /><line number="109" hits="37" /><line number="110" hits="37" /><line number="111" hits="37" /><line number="114" hits="30" /><line number="115" hits="30" /><line number="116" hits="30" /><line number="117" hits="30" /><line number="118" hits="30" /><line number="119" hits="30" /><line number="122" hits="8" /><line number="123" hits="8" /><line number="124" hits="8" /><line number="125" hits="8" /><line number="126" hits="8" /><line number="129" hits="3" /><line number="130" hits="3" /><line number="131" hits="3" /><line number="132" hits="3" /><line number="133" hits="3" /><line number="136" hits="3" /><line number="137" hits="3" /><line number="138" hits="3" /><line number="139" hits="3" /><line number="140" hits="3" /><line number="143" hits="30" /><line number="144" hits="30" /><line number="145" hits="30" /><line number="146" hits="30" /><line number="147" hits="30" /><line number="148" hits="30" /><line number="151" hits="9" /><line number="152" hits="9" /><line number="153" hits="9" /><line number="154" hits="9" /><line number="155" hits="9" /><line number="156" hits="9" /><line number="159" hits="30" /><line number="160" hits="30" /><line number="161" hits="30" /><line number="162" hits="30" /><line number="163" hits="30" /><line number="164" hits="30" /><line number="165" hits="30" /><line number="168" hits="22" /><line number="169" hits="22" /><line number="170" hits="22" /><line number="171" hits="22" /><line number="172" hits="22" /><line number="175" hits="31" /><line number="176" hits="31" /><line number="177" hits="31" /><line number="178" hits="31" /><line number="179" hits="31" /><line number="182" hits="3" /><line number="183" hits="3" /><line number="184" hits="3" /><line number="185" hits="3" /><line number="186" hits="3" /><line number="189" hits="100" /><line number="190" hits="100" /><line number="191" hits="100" /><line number="192" hits="100" /><line number="193" hits="100" /><line number="194" hits="100" /><line number="195" hits="100" /><line number="198" hits="1" /></lines></class><class filename="probe/lumen-moon/scroll.mbt"><lines><line number="15" hits="3809" /><line number="21" hits="476" /><line number="23" hits="687" /><line number="24" hits="687" /><line number="26" hits="6488" /><line number="27" hits="687" /><line number="31" hits="231" /><line number="34" hits="245" /><line number="46" hits="212" /><line number="48" hits="914" /><line number="49" hits="33" /><line number="51" hits="286" /><line number="52" hits="146" /><line number="54" hits="56" /><line number="59" hits="33" /><line number="67" hits="23" /><line number="68" hits="25" /><line number="69" hits="23" /><line number="82" hits="212" /><line number="85" hits="23" /><line number="87" hits="23" /><line number="88" hits="1" /><line number="89" hits="22" /><line number="90" hits="6" /><line number="92" hits="16" /><line number="95" hits="20" /><line number="104" hits="41" /><line number="105" hits="23" /><line number="106" hits="20" /><line number="115" hits="1387" /><line number="118" hits="2895" /><line number="119" hits="2895" /><line number="121" hits="19136" /><line number="122" hits="2895" /><line number="126" hits="1387" /><line number="129" hits="1508" /><line number="130" hits="192" /><line number="141" hits="99" /><line number="178" hits="1387" /><line number="217" hits="328" /><line number="219" hits="1387" /><line number="223" hits="1387" /><line number="224" hits="41" /><line number="226" hits="20" /><line number="227" hits="210" /><line number="228" hits="190" /><line number="229" hits="190" /><line number="230" hits="99" /><line number="240" hits="1387" /><line number="241" hits="1387" /><line number="242" hits="192" /><line number="244" hits="1195" /><line number="248" hits="192" /><line number="250" hits="1836" /><line number="251" hits="192" /><line number="252" hits="159" /><line number="257" hits="33" /><line number="260" hits="1387" /></lines></class></classes></package></packages></coverage>
+\ No newline at end of file
+diff --git a/.csiv/issues.json b/.csiv/issues.json
+index 5c6b02f..e9ed0ff 100644
+--- a/.csiv/issues.json
++++ b/.csiv/issues.json
+@@ -1377,0 +1378,54 @@
++    },
++    {
++      "severity": "minor",
++      "stage": "M2-AB",
++      "summary": "lumen_check 调用面不回 nodes：E1d 的「拒完树里剩几个」在 JS 侧不可观测",
++      "target": "project",
++      "found_at": "2026-12-27T01:17:27Z",
++      "found_phase": "pre-release",
++      "detail": "# D81 `lumen_check` 调用面不回 nodes：`E1d` 的「拒完树里剩几个」在 JS 侧看不见\n\n## 事实\n\n`probe/lumen-moon/cmd/api/api.mbt:109-114`：\n\n```\npub fn lumen_check(source : String) -> String {\n  let r = @lib.check_file(split_lines(source))\n  \"{\\\"mounted\\\":\" + r.mounted.to_string() + \",\\\"rejected\\\":\" + ...\n```\n\n返回 `{mounted, rejected, deferred, diags}`，**没有 `nodes`**。而 `check_file` 的返回值有 `nodes`。\n\n## 后果\n\n写 `check_api.mjs` 第 36 段时按 MoonBit 用例（A180/A182 断言 `r.nodes.length()==2`）写了\n`g.nodes.length === 2`，直接 TypeError：\n\n```\nTypeError: Cannot read properties of undefined (reading 'length')\n    at tools/check_api.mjs:3397\n```\n\n只能改成判 `mounted===2`。两者在**本段**等价（被拒的行不扣 mounted 正是 D78 的病），\n但「拒完之后树里还剩哪些节点」这一面在调用面上不可观测——宿主若想知道「为什么少了一个盒子」，\n拿不到「谁被拒了」的树，只有 `rejected` 计数与 `diags`（含行号）。\n\n## 目前不算阻塞\n\n`diags` 带 `code` 与 `line`，宿主可以定位到行；缺的是「拒后的树」。真需要时再加 `nodes` 字段\n（属于调用面变更，要升版本），本段不擅自加。\n\n## 结论\n\n记 open / minor。加字段要走契约升版，不能在 M2-AB 里顺手做。\n"
++    },
++    {
++      "severity": "minor",
++      "stage": "M2-AB",
++      "summary": "mut_ab.py v1 把编译失败记成 SURVIVED（缺 Total tests 校验）",
++      "target": "skill",
++      "found_at": "2026-12-27T01:17:27Z",
++      "found_phase": "pre-release",
++      "detail": "# D82 `mut_ab.py` v1 把「编译失败」记成 SURVIVED\n\n## 事实\n\n`mut_ab.py` v1 的判定只看 `moon test` 输出里的 `FAILED` 行：\n\n```\nred = RE_FAIL.findall(p.stdout + p.stderr)\nverdict = \"CAUGHT\" if hit else (\"RED-OTHER\" if names else \"SURVIVED\")\n```\n\n编译不过时 `moon test` 根本没有 `Total tests:` 行，也没有 `FAILED` 行 → `names` 为空 →\n判 `SURVIVED`（= 判据太弱）。第一轮 13 条里有 3 条 SURVIVED，其中 AB-11 就是这类假阴性。\n\n## 修法（v2）\n\n先看有没有 `Total tests:` 行：\n\n```\ntotal = re.search(r\"Total tests: (\\d+), passed: (\\d+), failed: (\\d+)\", out)\nif total is None: verdict = \"BUILD-ERR\"\n```\n\nBUILD-ERR 不算 CAUGHT，并打印前 4 行编译错误。\n\n## 沉淀\n\n- 变异脚本必须把「没跑到断言」与「断言通过」分开——这是 SKILL 定律 12③「工具上限不是结论」的\n  同一个病：`skipped` / `checked: 0` 都要记「没看」，不是「通过」。\n- 本段复跑：`cd .csiv && python mut_ab.py` → 15/15 CAUGHT（无 BUILD-ERR、无 SURVIVED）。\n",
++      "status": "closed",
++      "resolution": "脚本已改：v2 先校验 Total tests: 行，缺失即判 BUILD-ERR（不算 CAUGHT）并打印前 4 行编译错误。回归：本段 15 条变异重跑 15/15 CAUGHT、0 SURVIVED、0 BUILD-ERR（.csiv/mut_ab_result.json）。规则：变异脚本必须把「没跑到断言」与「断言通过」分开——同 SKILL 定律 12③。检查器：.csiv/mut_ab.py v2。",
++      "closed_at": "2026-12-27T01:17:32Z"
++    },
++    {
++      "severity": "nit",
++      "stage": "M2-AB",
++      "summary": "E1d 第一版「不动点迭代」的连带分支不可达（变异 AB-9 暴露）",
++      "target": "project",
++      "found_at": "2026-12-27T01:17:27Z",
++      "found_phase": "pre-release",
++      "detail": "# D83 `E1d` 第一版写了「不动点迭代」，连带分支不可达\n\n## 事实\n\n`check.mbt` 的 `E1d` 第一版：\n\n```\nlet gone : Array[String] = []\nlet mut changed = true\nwhile changed {\n  changed = false\n  ...\n  if in_list(gone, nd.parent) {   // ← 连带分支\n    drop = true\n    why = \"父级已被拒，挂在上面的子节点无处可放\"\n  } else { match kind_of(kinds2, nd.parent) { ... } }\n```\n\n变异 AB-9「关掉 `gone` 连带」（`if false && in_list(gone, nd.parent)`）→ **A182 仍全绿**。\n\n## 原因\n\n所有节点的父都在**同一批** `keep` 里，所以 `A→B→C` 这种链在同一趟就同时命中 B 与 C\n（B 的父是 A=叶子、C 的父是 B=叶子）。「父刚被这一轮拒掉」这个状态永远不存在。\n\n## 修法\n\n改成单趟 `for nd in keep`，删 `gone` / `changed` / `while`。注释写明为什么一趟就够。\n\n复跑：`moon test` 301/301 绿；变异 AB-9 换成了「E1d 只对 Button 生效」（CAUGHT，红 A180/A182）。\n\n## 沉淀\n\n- 不可达分支 = 没有判据的实现。变异检验是唯一能暴露它的手段（用例只覆盖得到的行为）。\n- 判据：E87（宁可少写，不写钉不住的防御）。\n",
++      "status": "closed",
++      "resolution": "规则：E1d 改成单趟 for（删 gone/changed/while），注释写明「父都在同一批 keep 里，一趟就够」。回归：moon test 301/301 绿；变异 AB-9 换成「E1d 只对 Button 生效」后 CAUGHT（红 A180/A182）。检查器：A182 钉「Button→Text→Text 两行都拒」。",
++      "closed_at": "2026-12-27T01:17:32Z"
++    },
++    {
++      "severity": "nit",
++      "stage": "M2-AB",
++      "summary": "A178 初版挑错失败样本：hide:nope 是成功的空操作",
++      "target": "project",
++      "found_at": "2026-12-27T01:17:27Z",
++      "found_phase": "pre-release",
++      "detail": "# D84 A178 初版挑错了「失败样本」：`hide:nope` 其实会成功\n\n## 事实\n\nA178 要钉「`on_change` 失败不回滚切段」，初版写成：\n\n```\nlet ns = ab_screen(3, [(\"on_change\", \"\\\"hide:nope\\\"\")], [])\n```\n\n跑出来红：\n\n```\nA178 ... FAILED: \"hidden=nope;selected=t1\" != \"selected=t1\"\n```\n\n原因是 **`hide` 对不存在的 id 是空操作、返回成功**（M2-G 定的语义：隐藏一个还没来的节点不是错误，\n骨架先画、数据后到是常见写法）。所以它不是失败样本。\n\n## 修法\n\n改用 `show:nope`（`show` 要求目标存在，M2-F 定）→ 真失败 → 终态只有 `selected=t1`。\n\n复跑：`moon test` 绿；变异 AB-6（失败就回滚）→ 红 `S27f, A178`，判据有效。\n\n## 沉淀\n\n- 「失败样本」必须自己先证明会失败：写用例时先单跑一次该动作，看返回是失败还是「成功的空转」。\n- 判据：E87 的对偶——**判据选错输入**与**实现写错**在红灯里长得一样，只有把输入单独跑一遍才分得开。\n",
++      "status": "closed",
++      "resolution": "规则：A178 的失败样本改用 show:nope（show 要求目标存在）。回归：moon test 301 绿 + 变异 AB-6「on_change 失败就回滚本体」红 S27f/A178。检查器：A178 断言终态 state==selected=t1。",
++      "closed_at": "2026-12-27T01:17:32Z"
++    },
++    {
++      "severity": "minor",
++      "stage": "M2-AB",
++      "summary": "Tabs.on_change 在 11 屏真语料里 0 使用（面板显隐必须按段分支）",
++      "target": "project",
++      "found_at": "2026-12-27T01:17:27Z",
++      "found_phase": "pre-release",
++      "detail": "# D85 `Tabs.on_change` 在 11 屏真语料里 0 使用\n\n## 事实\n\nM2-AB 接好了 `Tabs.on_change`（切段之后执行、来源读父），用例 A176/A183/36c/36d 都绿。\n但跑 `lumen_corpus()` 的 11 屏，`on_change` 出现在 `Tabs` 上的次数是 **0**。\n\n## 原因\n\n`09_tabs` 需要的是「切到哪段就显示哪个面板」——这**按段不同**，而动作串是静态的、\n没有条件语义（`on_change` 无法读「现在选中谁」再分支）。所以面板显隐只能写在每段的 `on_tap` 上：\n\n```\nButton { id: \"tab_b\", parent_id: \"tabs\", ..., on_tap: \"show:panel_b;hide:panel_a;hide:panel_c\" }\n```\n\n`on_change` 真正合适的场景是「切段即做一件与哪段无关的事」（例如切段时把内容区滚回顶部），\n11 屏里没有这种需求。\n\n## 后果\n\n- 能力有了，但没有一条真语料在用它 —— 与 M2-AA 之前 `Tabs` 组件本身「11 屏 0 使用」同型的问题。\n- 不是缺陷，是**能力边界**：动作语言没有条件/变量，按段分支只能落在段上。\n\n## 结论\n\n记 open / minor。若将来要「切段时刷新内容区」，正确做法是让内容区订阅 `state.selected`\n（渲染层读 state），而不是给动作语言加条件——这属于 1.31+ 的规格，不在本段。\n\n## 证据\n\n`cd .csiv && node exp_mab.cjs` 第 6 组：`Tabs{on_change:\"hide:t2\"}` 在 1.29.0 下 `handled=false`；\n`grep -c on_change corpus.mbt` → 0 处出现在 Tabs 上。\n"
+diff --git a/.csiv/issues.jsonl b/.csiv/issues.jsonl
+index 982e2e1..606fd12 100644
+--- a/.csiv/issues.jsonl
++++ b/.csiv/issues.jsonl
+@@ -115,0 +116,5 @@
++{"severity": "minor", "stage": "M2-AB", "summary": "lumen_check 调用面不回 nodes：E1d 的「拒完树里剩几个」在 JS 侧不可观测", "target": "project", "found_at": "2026-12-27T01:17:27Z", "found_phase": "pre-release", "detail": "# D81 `lumen_check` 调用面不回 nodes：`E1d` 的「拒完树里剩几个」在 JS 侧看不见\n\n## 事实\n\n`probe/lumen-moon/cmd/api/api.mbt:109-114`：\n\n```\npub fn lumen_check(source : String) -> String {\n  let r = @lib.check_file(split_lines(source))\n  \"{\\\"mounted\\\":\" + r.mounted.to_string() + \",\\\"rejected\\\":\" + ...\n```\n\n返回 `{mounted, rejected, deferred, diags}`，**没有 `nodes`**。而 `check_file` 的返回值有 `nodes`。\n\n## 后果\n\n写 `check_api.mjs` 第 36 段时按 MoonBit 用例（A180/A182 断言 `r.nodes.length()==2`）写了\n`g.nodes.length === 2`，直接 TypeError：\n\n```\nTypeError: Cannot read properties of undefined (reading 'length')\n    at tools/check_api.mjs:3397\n```\n\n只能改成判 `mounted===2`。两者在**本段**等价（被拒的行不扣 mounted 正是 D78 的病），\n但「拒完之后树里还剩哪些节点」这一面在调用面上不可观测——宿主若想知道「为什么少了一个盒子」，\n拿不到「谁被拒了」的树，只有 `rejected` 计数与 `diags`（含行号）。\n\n## 目前不算阻塞\n\n`diags` 带 `code` 与 `line`，宿主可以定位到行；缺的是「拒后的树」。真需要时再加 `nodes` 字段\n（属于调用面变更，要升版本），本段不擅自加。\n\n## 结论\n\n记 open / minor。加字段要走契约升版，不能在 M2-AB 里顺手做。\n"}
++{"severity": "minor", "stage": "M2-AB", "summary": "mut_ab.py v1 把编译失败记成 SURVIVED（缺 Total tests 校验）", "target": "skill", "found_at": "2026-12-27T01:17:27Z", "found_phase": "pre-release", "detail": "# D82 `mut_ab.py` v1 把「编译失败」记成 SURVIVED\n\n## 事实\n\n`mut_ab.py` v1 的判定只看 `moon test` 输出里的 `FAILED` 行：\n\n```\nred = RE_FAIL.findall(p.stdout + p.stderr)\nverdict = \"CAUGHT\" if hit else (\"RED-OTHER\" if names else \"SURVIVED\")\n```\n\n编译不过时 `moon test` 根本没有 `Total tests:` 行，也没有 `FAILED` 行 → `names` 为空 →\n判 `SURVIVED`（= 判据太弱）。第一轮 13 条里有 3 条 SURVIVED，其中 AB-11 就是这类假阴性。\n\n## 修法（v2）\n\n先看有没有 `Total tests:` 行：\n\n```\ntotal = re.search(r\"Total tests: (\\d+), passed: (\\d+), failed: (\\d+)\", out)\nif total is None: verdict = \"BUILD-ERR\"\n```\n\nBUILD-ERR 不算 CAUGHT，并打印前 4 行编译错误。\n\n## 沉淀\n\n- 变异脚本必须把「没跑到断言」与「断言通过」分开——这是 SKILL 定律 12③「工具上限不是结论」的\n  同一个病：`skipped` / `checked: 0` 都要记「没看」，不是「通过」。\n- 本段复跑：`cd .csiv && python mut_ab.py` → 15/15 CAUGHT（无 BUILD-ERR、无 SURVIVED）。\n", "status": "closed", "resolution": "脚本已改：v2 先校验 Total tests: 行，缺失即判 BUILD-ERR（不算 CAUGHT）并打印前 4 行编译错误。回归：本段 15 条变异重跑 15/15 CAUGHT、0 SURVIVED、0 BUILD-ERR（.csiv/mut_ab_result.json）。规则：变异脚本必须把「没跑到断言」与「断言通过」分开——同 SKILL 定律 12③。检查器：.csiv/mut_ab.py v2。", "closed_at": "2026-12-27T01:17:32Z"}
++{"severity": "nit", "stage": "M2-AB", "summary": "E1d 第一版「不动点迭代」的连带分支不可达（变异 AB-9 暴露）", "target": "project", "found_at": "2026-12-27T01:17:27Z", "found_phase": "pre-release", "detail": "# D83 `E1d` 第一版写了「不动点迭代」，连带分支不可达\n\n## 事实\n\n`check.mbt` 的 `E1d` 第一版：\n\n```\nlet gone : Array[String] = []\nlet mut changed = true\nwhile changed {\n  changed = false\n  ...\n  if in_list(gone, nd.parent) {   // ← 连带分支\n    drop = true\n    why = \"父级已被拒，挂在上面的子节点无处可放\"\n  } else { match kind_of(kinds2, nd.parent) { ... } }\n```\n\n变异 AB-9「关掉 `gone` 连带」（`if false && in_list(gone, nd.parent)`）→ **A182 仍全绿**。\n\n## 原因\n\n所有节点的父都在**同一批** `keep` 里，所以 `A→B→C` 这种链在同一趟就同时命中 B 与 C\n（B 的父是 A=叶子、C 的父是 B=叶子）。「父刚被这一轮拒掉」这个状态永远不存在。\n\n## 修法\n\n改成单趟 `for nd in keep`，删 `gone` / `changed` / `while`。注释写明为什么一趟就够。\n\n复跑：`moon test` 301/301 绿；变异 AB-9 换成了「E1d 只对 Button 生效」（CAUGHT，红 A180/A182）。\n\n## 沉淀\n\n- 不可达分支 = 没有判据的实现。变异检验是唯一能暴露它的手段（用例只覆盖得到的行为）。\n- 判据：E87（宁可少写，不写钉不住的防御）。\n", "status": "closed", "resolution": "规则：E1d 改成单趟 for（删 gone/changed/while），注释写明「父都在同一批 keep 里，一趟就够」。回归：moon test 301/301 绿；变异 AB-9 换成「E1d 只对 Button 生效」后 CAUGHT（红 A180/A182）。检查器：A182 钉「Button→Text→Text 两行都拒」。", "closed_at": "2026-12-27T01:17:32Z"}
++{"severity": "nit", "stage": "M2-AB", "summary": "A178 初版挑错失败样本：hide:nope 是成功的空操作", "target": "project", "found_at": "2026-12-27T01:17:27Z", "found_phase": "pre-release", "detail": "# D84 A178 初版挑错了「失败样本」：`hide:nope` 其实会成功\n\n## 事实\n\nA178 要钉「`on_change` 失败不回滚切段」，初版写成：\n\n```\nlet ns = ab_screen(3, [(\"on_change\", \"\\\"hide:nope\\\"\")], [])\n```\n\n跑出来红：\n\n```\nA178 ... FAILED: \"hidden=nope;selected=t1\" != \"selected=t1\"\n```\n\n原因是 **`hide` 对不存在的 id 是空操作、返回成功**（M2-G 定的语义：隐藏一个还没来的节点不是错误，\n骨架先画、数据后到是常见写法）。所以它不是失败样本。\n\n## 修法\n\n改用 `show:nope`（`show` 要求目标存在，M2-F 定）→ 真失败 → 终态只有 `selected=t1`。\n\n复跑：`moon test` 绿；变异 AB-6（失败就回滚）→ 红 `S27f, A178`，判据有效。\n\n## 沉淀\n\n- 「失败样本」必须自己先证明会失败：写用例时先单跑一次该动作，看返回是失败还是「成功的空转」。\n- 判据：E87 的对偶——**判据选错输入**与**实现写错**在红灯里长得一样，只有把输入单独跑一遍才分得开。\n", "status": "closed", "resolution": "规则：A178 的失败样本改用 show:nope（show 要求目标存在）。回归：moon test 301 绿 + 变异 AB-6「on_change 失败就回滚本体」红 S27f/A178。检查器：A178 断言终态 state==selected=t1。", "closed_at": "2026-12-27T01:17:32Z"}
++{"severity": "minor", "stage": "M2-AB", "summary": "Tabs.on_change 在 11 屏真语料里 0 使用（面板显隐必须按段分支）", "target": "project", "found_at": "2026-12-27T01:17:27Z", "found_phase": "pre-release", "detail": "# D85 `Tabs.on_change` 在 11 屏真语料里 0 使用\n\n## 事实\n\nM2-AB 接好了 `Tabs.on_change`（切段之后执行、来源读父），用例 A176/A183/36c/36d 都绿。\n但跑 `lumen_corpus()` 的 11 屏，`on_change` 出现在 `Tabs` 上的次数是 **0**。\n\n## 原因\n\n`09_tabs` 需要的是「切到哪段就显示哪个面板」——这**按段不同**，而动作串是静态的、\n没有条件语义（`on_change` 无法读「现在选中谁」再分支）。所以面板显隐只能写在每段的 `on_tap` 上：\n\n```\nButton { id: \"tab_b\", parent_id: \"tabs\", ..., on_tap: \"show:panel_b;hide:panel_a;hide:panel_c\" }\n```\n\n`on_change` 真正合适的场景是「切段即做一件与哪段无关的事」（例如切段时把内容区滚回顶部），\n11 屏里没有这种需求。\n\n## 后果\n\n- 能力有了，但没有一条真语料在用它 —— 与 M2-AA 之前 `Tabs` 组件本身「11 屏 0 使用」同型的问题。\n- 不是缺陷，是**能力边界**：动作语言没有条件/变量，按段分支只能落在段上。\n\n## 结论\n\n记 open / minor。若将来要「切段时刷新内容区」，正确做法是让内容区订阅 `state.selected`\n（渲染层读 state），而不是给动作语言加条件——这属于 1.31+ 的规格，不在本段。\n\n## 证据\n\n`cd .csiv && node exp_mab.cjs` 第 6 组：`Tabs{on_change:\"hide:t2\"}` 在 1.29.0 下 `handled=false`；\n`grep -c on_change corpus.mbt` → 0 处出现在 Tabs 上。\n"}
+diff --git a/assets/render/canvas_live.png b/assets/render/canvas_live.png
+index 1f33781..d4801f4 100644
+Binary files a/assets/render/canvas_live.png and b/assets/render/canvas_live.png differ
+diff --git "a/docs/\350\247\204\346\240\274\345\215\241-M2-AB-tabs-onchange.md" "b/docs/\350\247\204\346\240\274\345\215\241-M2-AB-tabs-onchange.md"
+new file mode 100644
+index 0000000..407fc7f
+--- /dev/null
++++ "b/docs/\350\247\204\346\240\274\345\215\241-M2-AB-tabs-onchange.md"
+@@ -0,0 +1,164 @@
++# 规格卡 M2-AB：`Tabs` 的段点得动（本体育义 + `on_change`）与 `E1d`（非容器不许挂子）
++
++- 任务号：M2-AB
++- 契约：API 1.29.0 → **1.30.0**
++- 上游欠账：M2-AA §7 第 1 条（`on_change` 未接）、第 2 条（`E1d` 未落地）；M2-Z §13W.10
++
++---
++
++## 1. 起点审计（`.csiv/exp_mab.cjs`，1.29.0 实跑，先量不先猜）
++
++### 1.1 口径更正：M2-AA 那份实验的 `dispatch` 参数是错的
++
++`lumen_dispatch` 的签名是 **4 参**（`source, state, x, y`）。`exp_maa.cjs` 里写成了 5 参
++（多传一个 `id`），于是「点 `(280,30)` → `hit=false`」这格的参数整体右移，
++**那一格不可信**。本段用 4 参重测，结论见 1.2——**M2-AA 的「Tabs 是叶子、不下盒表」
++不受影响**（它由盒表直接证明），但「点不动」这格要按本段的实测重写。
++
++### 1.2 七组实测
++
++| 测什么 | 实测（1.29.0） |
++| :--- | :--- |
++| 真 `Tabs` + 3 段，点第 2 段中心 `(180,30)` | `hit=true id=t1 kind=Button handler="" action="" handled=false state=""` |
++| 点第 3 段 `(300,30)` | 同上（`id=t2`）——**点段什么也不发生** |
++| 点段底部 `(180,46)` | 照旧命中段（段高 36 覆盖到 y=48） |
++| 点父盒底部 4px `(180,50)` | `hit=true id=bar kind=Tabs handled=false`——父盒没有任何点击语义 |
++| 段上写 `on_tap: "select:t1"` 再点 | `handled=true handler=t1 action=select:t1 state="selected=t1"`——**能切，但每段都得手抄自己的 id** |
++| `Tabs { on_change: "hide:t2" }` + 段无 `on_tap`，点第 2 段 | `handled=false`、盒数仍 5——**`on_change` 完全不执行** |
++| 对照：`Checkbox { on_change: "disable:go" }` 点一下 | `handled=true state="checked=cb;disabled=go"`——M2-M 那一层是好的 |
++
++### 1.3 `E1d` 的影响面（同一脚本第 5、6 组）
++
++| 输入 | `check` | 盒表 | 子在哪 |
++| :--- | :--- | :--- | :--- |
++| `Button` 挂 `Text` | `rej=0`，**零诊断** | `Column:root, Button:b` | **不在** |
++| `Text` 挂 `Text` | `rej=0`，零诊断 | `Column:root, Text:p` | **不在** |
++| `ListTile` 挂 `Button` | `rej=0`，零诊断 | `Column:root, ListTile:li` | **不在** |
++| `Slider` 挂 `Text` | `rej=0`，零诊断 | `Column:root, Slider:s` | **不在** |
++| 两级 `Button→Text→Text` | `rej=0 deferred=0 mounted=4` | 2 盒 | 两个都不在 |
++
++**这就是 D78 的整族形态**：不是 `Tabs` 特殊，是**所有非容器**挂子都被静默吞掉。
++`mounted=4` 与盒表 2 盒同时成立，说明「挂上了」这个词在今天的实现里有两个意思。
++
++11 屏语料的父子对全部合法（`Column>Text/Image/TextField/Row/Button/ListTile/Divider`、
++`Row>Text/Button`、`Stack>Column/Dialog`、`ScrollView>Column`），**非容器作父 0 处**——
++所以 `E1d` 上线**不破现有语料**。
++
++---
++
++## 2. 决断
++
++### 2.1 段点击是**控件本体育义**，不是页面的事
++
++与 M2-L 对 `Checkbox` 的论证同构：`Checkbox` 点一下就是「把我翻过来」，这是它作为控件的定义；
++让宿主写 `on_tap: "togglecheck:cb"` 等于强迫他把自己的 id 抄一遍，**抄错就静默不生效**。
++
++`Tabs` 的段同理：点第 2 段就是「把第 2 段选上」。要求每段手抄 `on_tap: "select:<自己>"`
++有三个代价（实测都在）：抄错静默、每加一段要改两处、`E1d` 之后段只能是叶子，
++「段自己带动作」和「段是数据」两件事被搅在一起。
++
++**做法**：命中盒的**父是 `Tabs`** → 自动 `select:<段 id>`（同父互斥由已有的 `select_one` 保证）。
++不新增动词。
++
++### 2.2 `Tabs.on_change` 在切段之后执行
++
++签名已经存在（`on_change: KBind`），语义与 M2-M 一致：**看到变化之后的世界**。
++它挂在父 `Tabs` 上（段是数据，不是控件），所以「谁的 `on_change`」这条要单独说清：
++**开关读自己、段读父**。
++
++### 2.3 `E1d`：非容器挂子必须被拒，不许静默丢弃
++
++规则：`parent_id` 指向的节点**存在**、但它的 `kind` 不在容器集（7 个）→ 整行拒，码 `E1d`。
++父不存在仍走既有 `E2`（软失败，宿主可以稍后补齐）——两者语义不同，不许合并：
++
++- `E2`（软）：父还没来，这条子**可能**是合法程序的一部分 → `deferred`，不拒；
++- `E1d`（硬）：父来了，但它是叶子 → 这条子**永远**不可能被排出来 → 拒。
++
++**连带**：若子挂在一个被 `E1d` 拒掉的节点下，子也拒（父不存在于 `keep`），迭代到不动点。
++理由：只拒父不拒子，子会变成「父在但父不在树里」的孤儿，盒表与节点数的等式又被破坏一次。
++
++### 2.4 `D32`（`Button` 可挂子）的处置
++
++已拍板「不动」的意思是不专门为它改设计；但本段实测证明它今天的真相是
++**「挂了等于没挂」**（子不进盒表、零诊断）。这不是「可挂子」，是「静默忽略」。
++所以本段不动 `Button` 的绘制，只把这条**说清**：`Button` 不是容器 → 挂子 → `E1d`。
++`D32` 由 `E1d` 收口，状态从「已拍板不动」改为「已被 E1d 收口（1.30.0）」。
++
++---
++
++## 3. 契约变更（1.29.0 → 1.30.0）
++
++| 项 | 变化 |
++| :--- | :--- |
++| 错误码 | **新增 `E1d`**（非容器挂子），与 `E1a/E1b/E1c/E3` 同级 → 整行拒 |
++| `Tabs` 段点击 | 命中盒的父是 `Tabs` → 自动 `select:<段 id>`；`handled=true` |
++| `Tabs.on_change` | 段变化后执行（先于段的 `on_tap`） |
++| `dispatchShape` | 不变（`handler` 仍是段 id，`action` 仍是段自己的 `on_tap`） |
++| 盒字段 | **不变，31 个**（E86） |
++| `dispatchRules` | +2（段点击自选中、`E1d` 不是 dispatch 规则，故只 +2 → 49） |
++
++---
++
++## 4. 预置判据（实现前先红，八条）
++
++| 编号 | 判据 | 现在 |
++| :--- | :--- | :--- |
++| P1 | 点段（无 `on_tap`）→ `handled=true`、`state` 含 `selected=<段>`、`sel` 搬到该段 | 红：`handled=false`、`state=""` |
++| P2 | `Tabs.on_change` 在切段后执行，看到的是切段后的状态 | 红：完全不执行 |
++| P3 | 段的 `on_tap` 与切段**并存**：先切段、再跑 `on_tap`，`handler` 报段 id | 红：只有 `on_tap` |
++| P4 | `on_change` 失败**不回滚**切段（同 S27f 的翻转口径） | 红：无切段可回滚 |
++| P5 | `disabled` 的段点了不切（blocker 优先，state 一个字不动） | 绿（既有 blocker） |
++| P6 | `E1d`：`Button` 挂 `Text` → `rejected=1`、码 `E1d`、子不进 nodes、`mounted` 与盒表一致 | 红：`rej=0` 且静默丢弃 |
++| P7 | `E1d` 不误伤：7 个容器各挂一子全绿；父不存在仍走 `E2` 软失败 | 需构造 |
++| P8 | `E1d` 连带：`Button→Text→Text` 两条都拒（不动点） | 红：两条都静默丢 |
++
++---
++
++## 5. 顺序口径（写死，一处实现）
++
++`dispatch` 在命中之后的执行顺序：
++
++```
++blocker（en==false 吞掉）
++  → 控件本体育义（Checkbox/Switch 翻转；Tabs 段切段）
++  → on_change（开关读自己、段读父 Tabs；失败不回滚本体育义）
++  → find_handler / on_tap（页面业务动作）
++```
++
++理由（三条，都可回指到已有判据）：
++
++1. **禁用优先**：`enabled:false` 的段点了不许切（P5，同 A27）；
++2. **本体先于副作用**：`on_change` 的标签就是「change」，它必须看到变化之后的世界（P2、S27h）；
++3. **副作用先于业务**：`on_tap` 是页面自己的动作，它看到的是「副作用已经生效」的世界（M2-M 原话）。
++
++---
++
++## 6. 实现清单
++
++1. `probe/lumen-moon/check.mbt`：结构层加 `E1d` 判定（父存在 + 父非容器 → 拒；连带迭代到不动点）；
++   `E1d` 进 fatal 码表；`diags` 带行号（用 `id → 行号` 小表，复用 `tab_lines` 的做法，改名 `id_lines`）。
++2. `probe/lumen-moon/event.mbt`：`dispatch` 里加「段切段」一步；
++   `on_change` 的来源从「命中节点」改为「开关=命中节点、段=父节点」。
++3. `probe/lumen-moon/corpus.mbt`：`09_tabs` 删掉每段的 `on_tap`（改由本体育义切段）+ `Tabs { on_change }` 接上。
++4. `schema/lumen-schema.json`：`containers` 不变；`E1d` 写进契约 note 与 `api-contract.json`。
++5. `cmd/api/api.mbt`：`API_VERSION = "1.30.0"`。
++6. `tools/check_api.mjs`：第 36 段（36a–36k）。
++7. `tools/check_paint.py`：点段后指示条搬家（P77–P78）。
++8. `m2ab_wbtest.mbt`：A175–A182。
++
++---
++
++## 7. 本轮**不**做（写清楚，不留暗账）
++
++1. **`tabto:` 动词不做**：`select:<段 id>` 已能表达「设成哪一段」；再加一个按序号的入口
++   就是「同一能力的第二个入口」，正是 M2-I 收口过的那类问题。
++2. **键盘/无障碍**：全项目都没有。
++3. **窄段降级（D80）**：仍独立一段。
++4. **`Tabs` 在 `ScrollView` 里的裁剪样本**：仍缺。
++5. **`E1d` 的跨行语义不改 `E2`**：父不存在仍是软失败，不升级为拒——宿主可能先画骨架后补数据。
++
++---
++
++## 8. 撞红与偏差（收口时回填）
++
++（待回填）
+diff --git a/probe/lumen-moon/check.mbt b/probe/lumen-moon/check.mbt
+index a41ee51..0bce863 100644
+--- a/probe/lumen-moon/check.mbt
++++ b/probe/lumen-moon/check.mbt
+@@ -350,4 +350,4 @@ fn owner_of(owner : Array[(String, String)], parent : String) -> String {
+-/// M2-AA：结构层的跨字段约束要报行号，而 `Node` 里没有行号。
+-/// 用一个「id → 行号」小表把行号带到循环之后，比给 `Node` 加字段便宜得多
+-/// （加字段会动到所有构造点与两侧的 `Node` 字面量）。
+-fn tab_line_of(lines : Array[(String, Int)], id : String) -> Int {
++/// M2-AA / M2-AB：结构层的判定（`E3` 跨字段、`E1d` 挂载合法性）都要报行号，
++/// 而 `Node` 里没有行号。用一个「id → 行号」小表把行号带到循环之后，
++/// 比给 `Node` 加字段便宜得多（加字段会动到所有构造点与两侧的 `Node` 字面量）。
++fn line_of(lines : Array[(String, Int)], id : String) -> Int {
+@@ -368,2 +368,2 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
+-  // M2-AA：`Tabs` 的 id → 行号（结构层报错要用）
+-  let tab_lines : Array[(String, Int)] = []
++  // M2-AA / M2-AB：id → 行号（结构层报错要用；`E3` 与 `E1d` 都在这层判）
++  let id_lines : Array[(String, Int)] = []
+@@ -408,3 +408 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
+-          if nd.kind == "Tabs" {
+-            tab_lines.push((nd.id, ln))
+-          }
++          id_lines.push((nd.id, ln))
+@@ -462 +460 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
+-    let ln = tab_line_of(tab_lines, nd.id)
++    let ln = line_of(id_lines, nd.id)
+@@ -520 +518,59 @@ pub fn check_file(lines : Array[String]) -> CheckResult {
+-  { mounted: mounted - (rejected2 - rejected), rejected: rejected2, deferred, diags, nodes: keep }
++  // M2-AB：`E1d` —— 非容器不许挂子。
++  //
++  // 为什么必须在这层（结构层）：判的不是「这一行自己合法不合法」，而是
++  // 「这一行的父是谁、父能不能装子」。父行可能排在子行后面（合法写法），
++  // 逐行阶段看得见的只有前面几行。
++  //
++  // 为什么不能继续靠「静默丢弃」（1.29.0 以前的真相）：`mounted` 照算、盒表少一个，
++  // 每一步都在报成功。D78 是 `Tabs` 的个例，这一条是**整族**：`Button`/`Text`/
++  // `ListTile`/`Slider` 挂子全都静默消失（M2-AB 起点实验第 5 组）。
++  //
++  // 为什么「父不存在」不走这条：那是 `E2` 软失败——父可能还没来（骨架先画、数据后到），
++  // 这条子**可能**是合法程序的一部分，不能拒。两者语义不同，不许合并。
++  //
++  //
++  // 为什么一趟就够（不是「迭代到不动点」）：判据只看「父的 kind」，而父都在同一批 `keep`
++  // 里，所以 `A→B→C` 这种链在**同一趟**里会同时命中 B 与 C（B 的父是 A=叶子，C 的父是
++  // B=叶子）。第一版写成了不动点迭代（`gone` + `while changed`），变异 AB-9 关掉连带后
++  // A182 仍然全绿——连带分支不可达。不可达的分支等于没有判据，删掉（E87：宁可少写，
++  // 不要写一条钉不住的防御）。
++  let containers = ["Column", "Row", "Stack", "ScrollView", "Dialog", "Card", "Tabs"]
++  let kinds2 : Array[(String, String)] = []
++  for nd in keep {
++    kinds2.push((nd.id, nd.kind))
++  }
++  let cur : Array[Node] = []
++  let mut rejected3 = rejected2
++  for nd in keep {
++    let mut drop = false
++    let mut why = ""
++    if nd.parent != "" {
++      match kind_of(kinds2, nd.parent) {
++        Some(pk) =>
++          if !containers.contains(pk) {
++            drop = true
++            why = "父级 `\{pk}` 不是容器，不能挂子节点（容器只有 Column/Row/Stack/ScrollView/Dialog/Card/Tabs）"
++          }
++        None => ()
++      }
++    }
++    if drop {
++      diags.push({ code: "E1d", line: line_of(id_lines, nd.id), msg: why })
++      rejected3 = rejected3 + 1
++    } else {
++      cur.push(nd)
++    }
++  }
++  { mounted: mounted - (rejected3 - rejected), rejected: rejected3, deferred, diags, nodes: cur }
++}
++
++///|
++/// id → kind 小表查值（结构层用）。查不到给 `None`——
++/// 「父还没来」与「父是叶子」是两件事，调用方必须能分开（前者走 `E2`，后者走 `E1d`）。
++fn kind_of(m : Array[(String, String)], id : String) -> String? {
++  for p in m {
++    if p.0 == id {
++      return Some(p.1)
++    }
++  }
++  None
+diff --git a/probe/lumen-moon/cmd/api/api.mbt b/probe/lumen-moon/cmd/api/api.mbt
+index 76e8a50..40da538 100644
+--- a/probe/lumen-moon/cmd/api/api.mbt
++++ b/probe/lumen-moon/cmd/api/api.mbt
+@@ -27 +27 @@
+-const API_VERSION : String = "1.29.0"
++const API_VERSION : String = "1.30.0"
+diff --git a/probe/lumen-moon/corpus.mbt b/probe/lumen-moon/corpus.mbt
+index 5f30423..1fed2f4 100644
+--- a/probe/lumen-moon/corpus.mbt
++++ b/probe/lumen-moon/corpus.mbt
+@@ -91 +91,4 @@ pub fn corpus() -> Array[(String, Array[String])] {
+-    // 动作串不变（`select:` 仍是同父互斥，正好等于「切标签」的语义）。
++    // M2-AB：段上的 `select:` 全部删掉——切段是 `Tabs` 的**控件本体育义**（点段即选中），
++    // 页面再抄一遍自己的 id 只是多一个抄错的机会（A175/A177）。
++    // 段上留下的 `show/hide` 是**面板显隐**：它必须按段不同，而动作串是静态的、
++    // 也没有条件语义，所以只能写在段上。这是本段留下的边界（规格卡 §7）。
+@@ -95,3 +98,3 @@ pub fn corpus() -> Array[(String, Array[String])] {
+-      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }",
+-      "Button { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", variant: Ghost, on_tap: \"select:tab_b;show:panel_b;hide:panel_a;hide:panel_c\" }",
+-      "Button { id: \"tab_c\", parent_id: \"tabs\", label: \"已取消\", variant: Ghost, on_tap: \"select:tab_c;show:panel_c;hide:panel_a;hide:panel_b\" }",
++      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, on_tap: \"show:panel_a;hide:panel_b;hide:panel_c\" }",
++      "Button { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", variant: Ghost, on_tap: \"show:panel_b;hide:panel_a;hide:panel_c\" }",
++      "Button { id: \"tab_c\", parent_id: \"tabs\", label: \"已取消\", variant: Ghost, on_tap: \"show:panel_c;hide:panel_a;hide:panel_b\" }",
+diff --git a/probe/lumen-moon/event.mbt b/probe/lumen-moon/event.mbt
+index 8d3c81f..9b1d61d 100644
+--- a/probe/lumen-moon/event.mbt
++++ b/probe/lumen-moon/event.mbt
+@@ -939 +939 @@ pub fn dispatch(
+-      // M2-M：`on_change` —— 开关翻转之后，跑它自己声明的那条动作。
++      // M2-AB：段点击 = `Tabs` 的**控件本体育义**，与 Checkbox/Switch 的翻转同构。
+@@ -941 +941,41 @@ pub fn dispatch(
+-      // 为什么在 toggle 之后：标签就是「change」，它该看到**变化之后**的状态
++      // 为什么不让页面写 `on_tap: "select:<自己的id>"`：那等于强迫宿主把段的 id 抄一遍，
++      // 抄错就静默不生效（M2-L 对 Checkbox 的原话，A175 的起点实测就是这句的实证：
++      // 段上不写 on_tap 时 `hit=true kind=Button handled=false`——点了个哑块）。
++      // 而且每加一段要改两处（一条子行 + 一处动作串），段是数据这件事被搅成「段自带动作」。
++      //
++      // 为什么不新增 `tabto:` 动词：`select:<段 id>` 已经能表达「把哪一段选上」，
++      // 再加一个按序号的入口就是「同一能力的第二个入口」——M2-I 收口过的那类问题
++      // （同父互斥在 `select_one` 里只有一处实现，第二个入口必然分叉）。
++      //
++      // 判据是「父是不是 Tabs」，不是「段是不是 Button」：段长什么样归 Tabs 管，
++      // 将来段要换成图标按钮/文字块，这一条不用再改（E98：段是节点，不是一种组件）。
++      let mut st_after_own = st_after_toggle
++      let mut tabbed = false
++      let mut tab_owner = ""
++      // 这里没有 `if !toggled && h.parent != ""` 守卫，两条都经不起用例（变异 AB-14）：
++      // - `!toggled`：不可达。blocked 早已 `return`，而 `toggled` 只对 Checkbox/Switch 成立；
++      //   真要让 Tabs 下的 Checkbox 只翻不切，那是另一种语义，当前没有样本要求（A184 钉的是两义并存）。
++      // - `h.parent != ""`：被 `kind_of` 的 `None` 兜住——顶层节点 `parent` 是空串，查不到 kind。
++      // 不可达的分支一律删（E87：不可达的防御等于没有判据）。
++      let mut pk = ""
++      for n in nodes {
++        if n.id == h.parent {
++          pk = n.kind
++        }
++      }
++      if pk == "Tabs" {
++        let (tok, tns) = apply_step(nodes, "select:" + h.id, st_after_toggle)
++        if tok {
++          st_after_own = tns
++          tabbed = true
++          tab_owner = h.parent
++        }
++      }
++      // M2-M / M2-AB：`on_change` —— 本体育义落地之后，跑**声明它的那个节点**的动作。
++      //
++      // 谁是「它」：开关读**自己**（`Checkbox`/`Switch` 是控件，声明写在它身上），
++      // 段读**父**（段是数据，声明写在 `Tabs` 上，段自己不带声明）。
++      // 这条区分要写死：让段也去读自己的 on_change，等于承认「段是一种控件」，
++      // 与 E98「段是节点」冲突。
++      //
++      // 为什么在本体育义之后：标签就是「change」，它该看到**变化之后**的状态
+@@ -946 +986 @@ pub fn dispatch(
+-      // 失败不回滚翻转（S27f）：翻转是控件语义，on_change 是附加副作用——
++      // 失败不回滚本体育义（S27f / A178）：翻转与切段是控件语义，on_change 是附加副作用——
+@@ -948,2 +988,9 @@ pub fn dispatch(
+-      let mut st_after_change = st_after_toggle
+-      if toggled {
++      let change_id = if toggled {
++        h.id
++      } else if tabbed {
++        tab_owner
++      } else {
++        ""
++      }
++      let mut st_after_change = st_after_own
++      if change_id != "" {
+@@ -952 +999 @@ pub fn dispatch(
+-          if n.id == h.id {
++          if n.id == change_id {
+@@ -957 +1004 @@ pub fn dispatch(
+-          let (cok, craw) = apply_action(nodes, ocv, st_after_toggle)
++          let (cok, craw) = apply_action(nodes, ocv, st_after_own)
+@@ -988,2 +1035,3 @@ pub fn dispatch(
+-        // 没有 on_tap：翻转本身已经算「处理了」（toggled），否则才是真的什么也没做
+-        (toggled, st_after_change)
++        // 没有 on_tap：本体育义（翻转 / 切段）本身已经算「处理了」，
++        // 两者都没有才是真的什么也没做
++        (toggled || tabbed, st_after_change)
+@@ -994 +1042 @@ pub fn dispatch(
+-        (aok || toggled, araw)
++        (aok || toggled || tabbed, araw)
+diff --git a/probe/lumen-moon/m2ab_wbtest.mbt b/probe/lumen-moon/m2ab_wbtest.mbt
+new file mode 100644
+index 0000000..2ff7993
+--- /dev/null
++++ b/probe/lumen-moon/m2ab_wbtest.mbt
+@@ -0,0 +1,254 @@
++///|
++/// M2-AB 白盒用例（lib）：`Tabs` 的段点得动（本体育义 + `on_change`）、`E1d`（非容器不许挂子）。
++/// 规格卡 docs/规格卡-M2-AB-tabs-onchange.md §4（P1–P8）、§5（顺序口径）。
++///
++/// 这一组要钉的两件事都不是「多画一笔」：
++/// 1) 点段是**控件的定义**，不许要求页面把 id 手抄一遍（抄错静默不生效）；
++/// 2) 非容器挂子必须被**拒**，不许用「静默丢弃」实现结构不合法。
++
++///|
++/// 一条 Tabs 屏：Column(pad 12, w 360) 里一条 Tabs，Tabs 下挂 n 个 Ghost Button。
++/// `tabsExtra` 给 Tabs 的字段（如 on_change），`kidExtra` 给每个段的字段（如 on_tap）。
++fn ab_screen(
++  n : Int,
++  tabsExtra : Array[(String, String)],
++  kidExtra : Array[(String, String)],
++) -> Array[Node] {
++  let tf : Array[(String, String)] = []
++  for p in tabsExtra {
++    tf.push(p)
++  }
++  let ns : Array[Node] = [
++    mk("Column", "root", "", [("width", "360"), ("padding", "12")]),
++    mk("Tabs", "bar", "root", tf),
++  ]
++  let labels = ["\"全部\"", "\"已支付\"", "\"已取消\""]
++  let mut i = 0
++  while i < n && i < 3 {
++    let kf : Array[(String, String)] = [("label", labels[i]), ("variant", "Ghost")]
++    for p in kidExtra {
++      kf.push(p)
++    }
++    ns.push(mk("Button", "t\{i}", "bar", kf))
++    i = i + 1
++  }
++  ns
++}
++
++///| 按给定 state 出盒表（与 render/dispatch 同一条链）
++fn ab_boxes(nodes : Array[Node], state : String) -> Array[Box] {
++  let st = if state == "" { init_state(nodes) } else { parse_state(state) }
++  let vis = with_drag(with_values(filter_hidden(nodes, st.hidden), st.value), st.drag)
++  let base = layout_screen(vis)
++  mark_view(
++    apply_scroll(base, clamp_scroll(base, st.scroll)),
++    st.selected,
++    st.checked,
++    st.disabled,
++  )
++}
++
++///| 点某个盒（坐标取当前 state 的盒表里盒内 8,16 处）
++fn ab_tap(nodes : Array[Node], state : String, id : String) -> Dispatch {
++  let boxes = ab_boxes(nodes, state)
++  let mut hit : Box? = None
++  for b in boxes {
++    if b.id == id {
++      hit = Some(b)
++    }
++  }
++  match hit {
++    Some(b) => dispatch(nodes, state, b.x + 8, b.y + 16)
++    None => {
++      abort("ab_tap 找不到盒 " + id)
++      dispatch(nodes, state, 0, 0)
++    }
++  }
++}
++
++///| 盒表里所有 sel=true 的 id（顺序按盒表）
++fn ab_sels(boxes : Array[Box]) -> Array[String] {
++  let out : Array[String] = []
++  for b in boxes {
++    if b.sel {
++      out.push(b.id)
++    }
++  }
++  out
++}
++
++///|
++/// A175（P1）：点第 2 段（段上没有 `on_tap`）→ `handled=true`、`state` 是 `selected=t1`、
++/// `sel` 从第 1 段搬到第 2 段。
++/// 起点实测（1.29.0）：`hit=true kind=Button handler="" handled=false state=""`——点了个哑块。
++test "A175 点段自动选中（本体育义）" {
++  let ns = ab_screen(3, [], [])
++  let r = ab_tap(ns, "", "t1")
++  assert_true(r.hit)
++  assert_true(r.handled)
++  assert_eq(r.id, "t1")
++  assert_eq(r.state, "selected=t1")
++  let sels = ab_sels(r.boxes)
++  assert_eq(sels.length(), 1)
++  assert_eq(sels[0], "t1")
++}
++
++///|
++/// A176（P2）：`Tabs { on_change: "hide:t2" }`——切段之后跑父的 `on_change`，
++/// 而它看到的是**切段之后**的状态（所以 `selected=t1` 与 `hidden=t2` 同时在）。
++/// 起点实测：`on_change` 完全不执行（盒数仍 5）。
++test "A176 Tabs 的 on_change 在切段后执行" {
++  let ns = ab_screen(3, [("on_change", "\"hide:t2\"")], [])
++  let r = ab_tap(ns, "", "t1")
++  assert_true(r.handled)
++  assert_eq(r.state, "hidden=t2;selected=t1")
++  // t2 被藏 → 盒表少一盒（5 → 4）
++  assert_eq(r.boxes.length(), 4)
++  let sels = ab_sels(r.boxes)
++  assert_eq(sels[0], "t1")
++}
++
++///|
++/// A177（P3）：段的 `on_tap` 与切段**并存**——先切段、再跑 `on_tap`。
++/// `handler` 报段 id（谁接住了这一下），`action` 是段自己的动作。
++test "A177 段的 on_tap 与切段并存" {
++  let ns = ab_screen(3, [], [("on_tap", "\"hide:t0\"")])
++  let r = ab_tap(ns, "", "t2")
++  assert_true(r.handled)
++  assert_eq(r.handler, "t2")
++  assert_eq(r.action, "hide:t0")
++  assert_eq(r.state, "hidden=t0;selected=t2")
++}
++
++///|
++/// A178（P4）：`on_change` 走不通**不回滚**切段（同 S27f 的翻转口径）——
++/// 宿主写错一个 id，不该让用户点了没反应。
++test "A178 on_change 失败不回滚切段" {
++  let ns = ab_screen(3, [("on_change", "\"show:nope\"")], [])
++  let r = ab_tap(ns, "", "t1")
++  assert_true(r.handled)
++  assert_eq(r.state, "selected=t1")
++}
++
++///|
++/// A179（P5）：`disabled` 的段点了不切——blocker 优先，`state` 一个字不动。
++test "A179 禁用的段点了不切" {
++  let ns = ab_screen(3, [], [])
++  let r = ab_tap(ns, "disabled=t1", "t1")
++  assert_true(r.hit)
++  assert_true(r.blocked)
++  assert_false(r.handled)
++  assert_eq(r.state, "disabled=t1")
++  // 首帧的 sel 仍在第 1 段
++  assert_eq(ab_sels(r.boxes)[0], "t0")
++}
++
++///|
++/// A180（P6）：`E1d`——`Button` 挂 `Text`，父存在但父不是容器 → 整行拒。
++/// 起点实测（1.29.0）：`rej=0`、**零诊断**、子不进盒表、`mounted` 照算——「挂了等于没挂」。
++test "A180 E1d 非容器挂子被拒" {
++  let r = check_file([
++    "Column { id: \"root\", width: 360 }",
++    "Button { id: \"b\", parent_id: \"root\", label: \"按钮\" }",
++    "Text { id: \"x\", parent_id: \"b\", text: \"子\" }",
++  ])
++  assert_eq(r.rejected, 1)
++  assert_eq(r.diags.length(), 1)
++  assert_eq(r.diags[0].code, "E1d")
++  assert_eq(r.diags[0].line, 3)
++  // root + b 两个节点，x 被拒
++  assert_eq(r.nodes.length(), 2)
++  // mounted 与盒表一致（不再有「mounted 4 而盒 2 个」）
++  assert_eq(r.mounted, 2)
++}
++
++///|
++/// A181（P7，防过度）：7 个容器各挂一子 → 一条都不许拒；父不存在仍走 `E2` 软失败。
++test "A181 E1d 不误伤容器，也不接管 E2" {
++  let ok = check_file([
++    "Column { id: \"c\", width: 360 }",
++    "Row { id: \"r\", parent_id: \"c\" }",
++    "Text { id: \"t1\", parent_id: \"r\", text: \"甲\" }",
++    "Stack { id: \"s\", parent_id: \"c\" }",
++    "Text { id: \"t2\", parent_id: \"s\", text: \"乙\" }",
++    "ScrollView { id: \"sc\", parent_id: \"c\" }",
++    "Column { id: \"c2\", parent_id: \"sc\" }",
++    "Dialog { id: \"d\", parent_id: \"s\" }",
++    "Text { id: \"t3\", parent_id: \"d\", text: \"丙\" }",
++    "Card { id: \"cd\", parent_id: \"c\" }",
++    "Text { id: \"t4\", parent_id: \"cd\", text: \"丁\" }",
++    "Tabs { id: \"tb\", parent_id: \"c\" }",
++    "Button { id: \"tb0\", parent_id: \"tb\", label: \"段\" }",
++  ])
++  assert_eq(ok.rejected, 0)
++  assert_eq(ok.diags.length(), 0)
++  // 父还没来：E2 软失败，不是 E1d
++  let missing = check_file([
++    "Column { id: \"root\", width: 360 }",
++    "Text { id: \"x\", parent_id: \"nope\", text: \"子\" }",
++  ])
++  assert_eq(missing.rejected, 0)
++  assert_eq(missing.deferred, 1)
++  assert_eq(missing.diags[0].code, "E2")
++}
++
++///|
++/// A182（P8）：`E1d` 的连带——`Button→Text→Text` 三个节点里后两个都拒。
++/// 只拒父不拒子，子会变成「父在、但父不在树里」的孤儿，盒数与节点数的等式又破一次。
++test "A182 E1d 连带子节点" {
++  let r = check_file([
++    "Column { id: \"root\", width: 360 }",
++    "Button { id: \"b\", parent_id: \"root\", label: \"按钮\" }",
++    "Text { id: \"x\", parent_id: \"b\", text: \"子\" }",
++    "Text { id: \"y\", parent_id: \"x\", text: \"孙\" }",
++  ])
++  assert_eq(r.rejected, 2)
++  assert_eq(r.nodes.length(), 2)
++  let codes : Array[String] = []
++  for d in r.diags {
++    codes.push(d.code)
++  }
++  assert_eq(codes.length(), 2)
++  assert_eq(codes[0], "E1d")
++  assert_eq(codes[1], "E1d")
++}
++
++///|
++/// A183（P2 的顺序面）：`on_change` 必须看到**切段之后**的世界。
++///
++/// A176 钉不住顺序：`hide:t2` 与 `select:t1` 互不相干，谁先谁后终态一样。
++/// 能分辨的是「on_change 改选中」：`Tabs { on_change: "select:t2" }` 点第 2 段，
++/// 若 on_change 在切段之后 → 终态 `selected=t2`（它覆盖了本体的选择）；
++/// 若在切段之前 → 本体随后又把选中拉回 t1，终态 `selected=t1`。
++test "A183 on_change 看到切段之后的世界（顺序可分辨）" {
++  let ns = ab_screen(3, [("on_change", "\"select:t2\"")], [])
++  let r = ab_tap(ns, "", "t1")
++  assert_true(r.handled)
++  assert_eq(r.state, "selected=t2")
++  assert_eq(ab_sels(r.boxes)[0], "t2")
++}
++///|
++/// A184（P1 的边界）：`Tabs` 下挂的若不是 `Button`（这里是 `Checkbox`），
++/// 两条本体语义是否都成立？
++///
++/// 判据是「父是不是 Tabs」，不是「自己是不是 Button」（E98：段是节点不是一种组件），
++/// 所以两义都该成立：先翻自己（`checked=cb1`）、再切段（`selected=cb1`）。
++/// 这条不是「我们顺手让它也能过」——变异 AB-14 曾把这个判断写成本体互斥且**无任何用例**
++/// 能看出差别，等于实现里躺着一个没人定的语义。这一条就是把它定下来：
++/// **本体语义按来源各自成立，不互斥**（一个节点既可以是开关，也可以是父容器的段）。
++test "A184 Tabs 下的开关：翻转与切段两义并存" {
++  let ns : Array[Node] = [
++    mk("Column", "root", "", [("width", "360"), ("padding", "12")]),
++    mk("Tabs", "bar", "root", []),
++    mk("Button", "t0", "bar", [("label", "\"甲\""), ("variant", "Ghost")]),
++    mk("Checkbox", "cb1", "bar", [("label", "\"乙\"")]),
++  ]
++  let r = ab_tap(ns, "", "cb1")
++  assert_true(r.handled)
++  // 翻自己
++  assert_true(r.state.contains("checked=cb1"))
++  // 切段（父是 Tabs）
++  assert_true(r.state.contains("selected=cb1"))
++  // 同父互斥仍然只留一个 sel
++  assert_eq(ab_sels(r.boxes).length(), 1)
++}
+diff --git a/schema/api-contract.json b/schema/api-contract.json
+index 0605cf3..94af930 100644
+--- a/schema/api-contract.json
++++ b/schema/api-contract.json
+@@ -2,2 +2,2 @@
+-  "apiVersion": "1.29.0",
+-  "note": "1.29.0（M2-AA）：`Tabs` 由叶子变**容器**——段是真子节点。子盒自带 `label` 与 `sel`，所以**一个盒字段都没加**（E86：不补字段也做得到）。但这条对宿主不是纯加法，所以必须升版：(1) 同样写 `Tabs`，以前子节点被**静默丢弃**、盒表里只有父盒，现在子节点会挂上并占据等分段位（盒序、点击树、盒数都会变）；(2) `Tabs.count` 语义收窄——有子时写了必须等于子数，否则 `E3`（以前任意值都收）；(3) `Tabs.active` 收窄为**初值**——布局核据此派生第 active 段的 `sel`，`state.selected` 仍可覆盖（同父被 state 触碰后完全听 state）；(4) `E3` 的两条规则合并到结构层并把「有 active 无 count」那条撤掉（缺陷 D77：它拿跨行事实做单行判定，违反 P8「合法程序的每一行都要能单行通过」）。1.18.0–1.28.0（M2-P…M2-Z，11 个版本）：逐版的字段数/规则数与一句话语义见 `设计概要.md` §14.4「契约演化全表」。此处**不复述**——说明写两份就会漂成两份，而契约演化的事实源只有 `git show <hash>:schema/api-contract.json` 本身。另：`E96`–`E97`（M2-Z 立）与 `E98`–`E99`（M2-AA 立）的纪律条文在 `docs/准出判据.md`。\n\n1.17.0（M2-O）：盒里的 `tone` 从「只有 Button 有」扩到 `ProgressBar` / `Badge` 的 `tone4`。此前 `Badge`/`ProgressBar` 的 `tone` 字段闸门严格校验（`tone: Danger2` 整行拒）、五种写法盒表却**逐字节相同**、两侧颜色写死（Badge #ef4444、ProgressBar 主色）。口径：产物 `tone` 是**颜色角色**不是声明枚举（守 ADR-008），角色集 = variant4 ∪ tone4 = primary/secondary/ghost/neutral/warning/danger；Button 读 `variant`，ProgressBar/Badge 读 `tone`，其余组件空串。越域由闸门挡（`Button { tone: … }` → `E1a: Button 无字段 tone`），因此不写越域校验、不做大小写归一化。缺省必须与改动前像素一致：ProgressBar 缺省 primary、Badge 缺省 danger（= #ef4444），两个缺省同时写进 lumen-schema 的 `default`，由门禁断言「盒表缺省 == schema default」，否则 default 只是文档不是契约。`ProgressBar` 的**槽恒灰**（灰 = 未填充，不是「中性」），只有填充段吃 tone。`tone` 不进状态串、不影响布局。",
++  "apiVersion": "1.30.0",
++  "note": "1.30.0（M2-AB）：`Tabs` 的**段点得动**了，并且结构不合法开始**被拒**。三处收窄/新增，都不写页面也能感受到：(1) 点段 = 选中它——以前段上不写 `on_tap` 就是哑块（`hit=true kind=Button handled=false`，1.29.0 实测），现在由父的 kind 决定；页面里那些 `on_tap: \"select:<自己的id>\"` 可以删（留着也没害，只是重复）。(2) `Tabs.on_change` 从「接受但不执行」变成真正执行，且在切段之后。(3) **新错误码 `E1d`**：`parent_id` 指向的节点存在、但 kind 不在容器集（Column/Row/Stack/ScrollView/Dialog/Card/Tabs）→ 整行拒。这条会拒掉 1.29.0 里「能过但静默失效」的写法（`Button`/`Text`/`ListTile`/`Slider` 挂子）——那是本版唯一会让人**升级后编译报错**的地方，也是缺陷 D32「`Button` 可挂子」的收口。父**不存在**仍走 `E2` 软失败（`E2` 软、`E1d` 硬，语义不同不许合并）。盒字段仍 31（E86），`dispatchRules` 47 → 49。 1.29.0（M2-AA）：`Tabs` 由叶子变**容器**——段是真子节点。子盒自带 `label` 与 `sel`，所以**一个盒字段都没加**（E86：不补字段也做得到）。但这条对宿主不是纯加法，所以必须升版：(1) 同样写 `Tabs`，以前子节点被**静默丢弃**、盒表里只有父盒，现在子节点会挂上并占据等分段位（盒序、点击树、盒数都会变）；(2) `Tabs.count` 语义收窄——有子时写了必须等于子数，否则 `E3`（以前任意值都收）；(3) `Tabs.active` 收窄为**初值**——布局核据此派生第 active 段的 `sel`，`state.selected` 仍可覆盖（同父被 state 触碰后完全听 state）；(4) `E3` 的两条规则合并到结构层并把「有 active 无 count」那条撤掉（缺陷 D77：它拿跨行事实做单行判定，违反 P8「合法程序的每一行都要能单行通过」）。1.18.0–1.28.0（M2-P…M2-Z，11 个版本）：逐版的字段数/规则数与一句话语义见 `设计概要.md` §14.4「契约演化全表」。此处**不复述**——说明写两份就会漂成两份，而契约演化的事实源只有 `git show <hash>:schema/api-contract.json` 本身。另：`E96`–`E97`（M2-Z 立）与 `E98`–`E99`（M2-AA 立）的纪律条文在 `docs/准出判据.md`。\n\n1.17.0（M2-O）：盒里的 `tone` 从「只有 Button 有」扩到 `ProgressBar` / `Badge` 的 `tone4`。此前 `Badge`/`ProgressBar` 的 `tone` 字段闸门严格校验（`tone: Danger2` 整行拒）、五种写法盒表却**逐字节相同**、两侧颜色写死（Badge #ef4444、ProgressBar 主色）。口径：产物 `tone` 是**颜色角色**不是声明枚举（守 ADR-008），角色集 = variant4 ∪ tone4 = primary/secondary/ghost/neutral/warning/danger；Button 读 `variant`，ProgressBar/Badge 读 `tone`，其余组件空串。越域由闸门挡（`Button { tone: … }` → `E1a: Button 无字段 tone`），因此不写越域校验、不做大小写归一化。缺省必须与改动前像素一致：ProgressBar 缺省 primary、Badge 缺省 danger（= #ef4444），两个缺省同时写进 lumen-schema 的 `default`，由门禁断言「盒表缺省 == schema default」，否则 default 只是文档不是契约。`ProgressBar` 的**槽恒灰**（灰 = 未填充，不是「中性」），只有填充段吃 tone。`tone` 不进状态串、不影响布局。",
+@@ -94 +94,3 @@
+-    "`Tabs.count` / `Tabs.active` 的契约（1.28.0）：`count`（`1..32`）是**第 30 个盒字段** `tabs`、`active`（`0..31`）是**第 31 个** `tab`。`active` 的上界是 **31 而不是 32**：`active` 的合法值必须满足 `active < count`，而 `count <= 32`，所以 `32` 在任何 `count` 下都不合法——一个永远取不到的值不该占着 `E1b` 的合法域（域边界应由「能被某种合法组合取到」定义，不是「跟相邻字段的上界对齐」）。两者缺省都是 `-1`——`count` 的最小合法值是 `1`、`active: 0` 是合法值（第一格），所以 `0` 不能当哨兵（E89）；`-1` 只表示「这件事没说」。**缺省在布局核解析**：`count` 没写 → `tabs = tab = -1`（整条只有基线，与 1.27.0 逐像素一致）；`count` 写了、`active` 没写 → `tab = 0`（有槽位总得有一格亮）。绘制层**不做这个兜底**——两侧各判一遍「缺省算几」就是给同一个概念两个答案（同 E87 的理由）。只有 `Tabs` 有值，其余 kind 恒 `-1`，且两者恒同时为 `-1` 或同时为有效值（`check_api` 28f 判成对）。**不改几何**（E86）：`count: 32` 与不写的盒是同一个 `336×40`。绘制口径：基线（`MUTED`，2*S）恒画；`tabs >= 1` 时画 `count-1` 条竖向分隔（`MUTED`，宽 `S`，`y+8*S` 到 `y+h-4*S`，**格宽 < 4*S 时抽掉**——1px 线挤在 2–3px 格里只会糊成一条灰带），并在 `tab` 那格底部画主色指示条（宽 = 格宽、高 `2*S`，盖在基线上）。三条限制：① 指示条**不参与命中**（命中矩形仍是整个 `Tabs` 盒）；② **不做**文字标签——`Tabs` 是叶子、没有 `labels` 字段，槽位里画什么是下一段（M2-AA）的事，本段不假装已经解决；③ `tab` 在绘制层**不钳位**，越界的合法性完全由 `E3` 负责。"
++    "`Tabs.count` / `Tabs.active` 的契约（1.28.0）：`count`（`1..32`）是**第 30 个盒字段** `tabs`、`active`（`0..31`）是**第 31 个** `tab`。`active` 的上界是 **31 而不是 32**：`active` 的合法值必须满足 `active < count`，而 `count <= 32`，所以 `32` 在任何 `count` 下都不合法——一个永远取不到的值不该占着 `E1b` 的合法域（域边界应由「能被某种合法组合取到」定义，不是「跟相邻字段的上界对齐」）。两者缺省都是 `-1`——`count` 的最小合法值是 `1`、`active: 0` 是合法值（第一格），所以 `0` 不能当哨兵（E89）；`-1` 只表示「这件事没说」。**缺省在布局核解析**：`count` 没写 → `tabs = tab = -1`（整条只有基线，与 1.27.0 逐像素一致）；`count` 写了、`active` 没写 → `tab = 0`（有槽位总得有一格亮）。绘制层**不做这个兜底**——两侧各判一遍「缺省算几」就是给同一个概念两个答案（同 E87 的理由）。只有 `Tabs` 有值，其余 kind 恒 `-1`，且两者恒同时为 `-1` 或同时为有效值（`check_api` 28f 判成对）。**不改几何**（E86）：`count: 32` 与不写的盒是同一个 `336×40`。绘制口径：基线（`MUTED`，2*S）恒画；`tabs >= 1` 时画 `count-1` 条竖向分隔（`MUTED`，宽 `S`，`y+8*S` 到 `y+h-4*S`，**格宽 < 4*S 时抽掉**——1px 线挤在 2–3px 格里只会糊成一条灰带），并在 `tab` 那格底部画主色指示条（宽 = 格宽、高 `2*S`，盖在基线上）。三条限制：① 指示条**不参与命中**（命中矩形仍是整个 `Tabs` 盒）；② **不做**文字标签——`Tabs` 是叶子、没有 `labels` 字段，槽位里画什么是下一段（M2-AA）的事，本段不假装已经解决；③ `tab` 在绘制层**不钳位**，越界的合法性完全由 `E3` 负责。",
++    "段点击走控件本体育义：命中盒的直接父是 `Tabs` → 自动 `select:<段 id>`（同父互斥由既有 `select_one` 保证），`handled=true`。页面**不许**在段上再写 `on_tap: \"select:<自己的id>\"`——那等于让宿主抄一遍自己的 id，抄错静默不生效；也不新增 `tabto:` 动词（`select:` 已经能表达，第二个入口必然分叉）",
++    "`Tabs.on_change` 接线：切段之后执行，且看到**变化之后**的状态；来源规则「开关读自己、段读父」——`Checkbox`/`Switch` 读自己的 `on_change`，`Tabs` 的段读父的 `on_change`（段是数据，不带声明）。顺序写死一处：blocker → 控件本体育义 → `on_change` → `find_handler`/`on_tap`；`on_change` 失败**不回滚**本体"
+diff --git a/tools/check_api.mjs b/tools/check_api.mjs
+index c53311e..a7d1856 100644
+--- a/tools/check_api.mjs
++++ b/tools/check_api.mjs
+@@ -3319,0 +3320,130 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
++// ===== 36) M2-AB：`Tabs` 的段点得动 + `E1d` 非容器不许挂子（API 1.30.0）=====
++//
++// 第 35 段判的是「段是不是真盒」（几何）；这一段判**行为**：点下去发生什么、不合法结构会不会被拒。
++// 两组判据互不替代——盒对齐了但点不动，正是 1.29.0 的真相（起点实测 handled=false）。
++//
++// 36a–36f 一律走 `lumen_dispatch`（公开调用面），不读源码：
++// 这一段的改动全在事件链上，「写了 if」和「真的生效」差着一整套 state 编码。
++{
++  // 段上**不写** on_tap：1.30.0 之前这是哑块，现在由父的 kind 决定
++  const seg2 = (n, tabsExtra) => {
++    let s = 'Column { id: "root", padding: 12, width: 360 }\nTabs { id: "bar", parent_id: "root"' + (tabsExtra || '') + ' }\n';
++    for (let i = 0; i < n; i++) s += `Button { id: "s${i}", parent_id: "bar", label: "T${i}", variant: Ghost }\n`;
++    return s;
++  };
++  const R2 = (s) => JSON.parse(lumen_render(s));
++  const D2 = (s, st, x, y) => JSON.parse(lumen_dispatch(s, st, x, y));
++  const kidOf = (o, id) => o.boxes.find((b) => b.id === id);
++  const segSels = (o) => o.boxes.filter((b) => b.parent === 'bar' && b.sel).map((b) => b.id).join(',');
++
++  const s3 = seg2(3);
++  const k1 = kidOf(R2(s3), 's1');
++
++  // 36a 点段 = 选中它（本体育义）：`handled` 为真、state 里带上选中、盒上只亮一个
++  const d1 = D2(s3, '{}', k1.x + 4, k1.y + 4);
++  (d1.handled === true && d1.id === 's1' && d1.state.includes('selected=s1') && segSels(d1) === 's1')
++    ? ok(`36a 点段自动选中（handled=true、state=${d1.state}、只亮 ${segSels(d1)}）`)
++    : bad(`36a 点段没反应：handled=${d1.handled} state=${d1.state} sel=${segSels(d1)}`);
++
++  // 36b 段上写 `on_tap: select:<自己>` 的旧写法**照旧能用**（向后兼容，不是必须）
++  const s3old = s3.replace('variant: Ghost', 'variant: Ghost, on_tap: "select:s1"', 1).replace('id: "s1"', 'id: "s1"');
++  const s3old2 = 'Column { id: "root", padding: 12, width: 360 }\nTabs { id: "bar", parent_id: "root" }\n' +
++    ['s0', 's1', 's2'].map((id) => `Button { id: "${id}", parent_id: "bar", label: "T", variant: Ghost, on_tap: "select:${id}" }\n`).join('');
++  const dOld = D2(s3old2, '{}', kidOf(R2(s3old2), 's1').x + 4, kidOf(R2(s3old2), 's1').y + 4);
++  (dOld.handled === true && segSels(dOld) === 's1')
++    ? ok('36b 段上的旧写法（on_tap: select:自己）照旧生效——兼容而不是替换')
++    : bad(`36b 旧写法失效：${dOld.state} / ${segSels(dOld)}`);
++
++  // 36c `Tabs.on_change` 接线：切段之后执行（hide 掉一段 → 盒表少一盒）
++  const sChange = seg2(3, ', on_change: "hide:s2"');
++  const dCh = D2(sChange, '{}', kidOf(R2(sChange), 's1').x + 4, kidOf(R2(sChange), 's1').y + 4);
++  (dCh.handled === true && dCh.state.includes('hidden=s2') && dCh.state.includes('selected=s1') &&
++   dCh.boxes.filter((b) => b.parent === 'bar').length === 2)
++    ? ok(`36c Tabs.on_change 在切段后执行（${dCh.state}，段盒 3→2）`)
++    : bad(`36c on_change 没执行：${dCh.state} 段盒=${dCh.boxes.filter((b) => b.parent === 'bar').length}`);
++
++  // 36d 顺序：on_change 看到的是**切段之后**的世界（它改选中会赢过本体）
++  const sOrder = seg2(3, ', on_change: "select:s2"');
++  const dOrd = D2(sOrder, '{}', kidOf(R2(sOrder), 's1').x + 4, kidOf(R2(sOrder), 's1').y + 4);
++  (segSels(dOrd) === 's2')
++    ? ok('36d on_change 看到切段后的世界（select:s2 覆盖本体的 s1）')
++    : bad(`36d 顺序反了：终态亮 ${segSels(dOrd)}（应 s2）`);
++
++  // 36e on_change 失败不回滚本体（宿主写错 id 不该让用户点了没反应）
++  const sFail = seg2(3, ', on_change: "show:nope"');
++  const dFail = D2(sFail, '{}', kidOf(R2(sFail), 's1').x + 4, kidOf(R2(sFail), 's1').y + 4);
++  (dFail.handled === true && dFail.state === 'selected=s1')
++    ? ok(`36e on_change 失败不回滚切段（state=${dFail.state}）`)
++    : bad(`36e 失败路径不对：${dFail.state}`);
++
++  // 36f 禁用的段点不动（blocker 优先于本体）
++  const dDis = D2(s3, 'disabled=s1', k1.x + 4, k1.y + 4);
++  (dDis.blocked === true && dDis.handled === false && dDis.state === 'disabled=s1' && segSels(dDis) === 's0')
++    ? ok('36f disabled 的段点不动（blocked=true、state 不动、亮着的仍是 s0）')
++    : bad(`36f 禁用段还能切：blocked=${dDis.blocked} state=${dDis.state} sel=${segSels(dDis)}`);
++}
++
++// 36g–36j：`E1d`（非容器不许挂子）——闸门的判据，走 `lumen_check`。
++{
++  const C2 = (lines) => JSON.parse(lumen_check(lines.join('\n')));
++  const codes = (o) => o.diags.map((d) => d.code);
++
++  // 36g 起点缺陷（D32/D78 的整族）：`Button` 挂 `Text` 必须**被拒**，不是静默丢弃
++  const g = C2([
++    'Column { id: "root", width: 360 }',
++    'Button { id: "b", parent_id: "root", label: "B" }',
++    'Text { id: "x", parent_id: "b", text: "子" }',
++  ]);
++  // 注意：`lumen_check` 的 JSON 只有 mounted/rejected/deferred/diags，**没有 nodes**——
++  // 「拒完之后树里还剩几个」这一面只有 MoonBit 侧的 A180/A182 看得到（`check_file` 的返回值）。
++  // 调用面用 `mounted` 判同一件事：被拒的行不许再算进 mounted（D78 的老毛病正是「拒了照算」）。
++  (g.rejected === 1 && codes(g)[0] === 'E1d' && g.diags[0].line === 3 && g.mounted === 2)
++    ? ok(`36g Button 挂 Text → E1d（line 3、mounted 2，被拒的行不算挂上）`)
++    : bad(`36g 没拒：rej=${g.rejected} codes=${JSON.stringify(codes(g))} mounted=${g.mounted}`);
++
++  // 36h 7 个容器各挂一子全绿 + 父不存在仍走 E2 软失败（E1d 不许抢 E2 的活）
++  const hOk = C2([
++    'Column { id: "c", width: 360 }',
++    'Row { id: "r", parent_id: "c" }',
++    'Text { id: "t1", parent_id: "r", text: "甲" }',
++    'Stack { id: "s", parent_id: "c" }',
++    'Text { id: "t2", parent_id: "s", text: "乙" }',
++    'ScrollView { id: "sc", parent_id: "c" }',
++    'Column { id: "c2", parent_id: "sc" }',
++    'Dialog { id: "d", parent_id: "s" }',
++    'Text { id: "t3", parent_id: "d", text: "丙" }',
++    'Card { id: "cd", parent_id: "c" }',
++    'Text { id: "t4", parent_id: "cd", text: "丁" }',
++    'Tabs { id: "tb", parent_id: "c" }',
++    'Button { id: "tb0", parent_id: "tb", label: "段" }',
++  ]);
++  const hMiss = C2(['Column { id: "root", width: 360 }', 'Text { id: "x", parent_id: "nope", text: "子" }']);
++  (hOk.rejected === 0 && hOk.diags.length === 0 && hMiss.rejected === 0 && hMiss.deferred === 1 && codes(hMiss)[0] === 'E2')
++    ? ok('36h 7 容器挂子全过；父不存在仍是 E2 软失败（E2 软、E1d 硬）')
++    : bad(`36h 覆盖面/分工不对：ok=${JSON.stringify(codes(hOk))} miss=${JSON.stringify(codes(hMiss))} rej=${hMiss.rejected} def=${hMiss.deferred}`);
++
++  // 36i 连带：`Button→Text→Text` 三节点里后两个都拒（只拒父会让子成孤儿）
++  const i3 = C2([
++    'Column { id: "root", width: 360 }',
++    'Button { id: "b", parent_id: "root", label: "B" }',
++    'Text { id: "x", parent_id: "b", text: "子" }',
++    'Text { id: "y", parent_id: "x", text: "孙" }',
++  ]);
++  (i3.rejected === 2 && i3.mounted === 2 && codes(i3).join(',') === 'E1d,E1d')
++    ? ok('36i E1d 连带（Button→Text→Text 拒 2 个，mounted 仍 2）')
++    : bad(`36i 连带不对：rej=${i3.rejected} mounted=${i3.mounted} codes=${JSON.stringify(codes(i3))}`);
++}
++
++// 36j 真实语料 09_tabs：点第 2 段 → 段选中 + 面板换页（本体育义与页面 on_tap 并存）
++//     这条是全段唯一的「真语料」判据：单元用例都是三行小屏，语料才是「11 屏里那一个」。
++{
++  const tabsSrc = corpus.find((c) => c.name === '09_tabs').source;
++  const r0 = JSON.parse(lumen_render(tabsSrc));
++  const tb = r0.boxes.find((b) => b.id === 'tab_b');
++  const d = JSON.parse(lumen_dispatch(tabsSrc, '{}', tb.x + 4, tb.y + 6));
++  const ids = d.boxes.map((b) => b.id);
++  (d.handled === true && d.state.includes('selected=tab_b') && ids.includes('pa_b') && !ids.includes('pa_a') && !ids.includes('pa_c'))
++    ? ok(`36j 09_tabs 点第 2 段 → ${d.state}，面板 a→b`)
++    : bad(`36j 语料点段不对：handled=${d.handled} state=${d.state} 面板=${ids.filter((x) => x.startsWith('pa_'))}`);
++}
++

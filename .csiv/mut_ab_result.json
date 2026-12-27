@@ -1,0 +1,329 @@
+[
+  {
+    "id": "AB-1",
+    "verdict": "CAUGHT",
+    "desc": "段点击不看父的 kind（=不实现本体育义）",
+    "mustRed": "A175",
+    "red": [
+      "A175 点段自动选中（本体育义）",
+      "A176 Tabs 的 on_change 在切段后执行",
+      "A177 段的 on_tap 与切段并存",
+      "A178 on_change 失败不回滚切段",
+      "A183 on_change 看到切段之后的世界（顺序可分辨）",
+      "A184 Tabs 下的开关：翻转与切段两义并存"
+    ],
+    "total": [
+      "301",
+      "295",
+      "6"
+    ]
+  },
+  {
+    "id": "AB-2",
+    "verdict": "CAUGHT",
+    "desc": "切段目标写成父 id",
+    "mustRed": "A175",
+    "red": [
+      "A175 点段自动选中（本体育义）",
+      "A176 Tabs 的 on_change 在切段后执行",
+      "A177 段的 on_tap 与切段并存",
+      "A178 on_change 失败不回滚切段",
+      "A183 on_change 看到切段之后的世界（顺序可分辨）",
+      "A184 Tabs 下的开关：翻转与切段两义并存"
+    ],
+    "total": [
+      "301",
+      "295",
+      "6"
+    ]
+  },
+  {
+    "id": "AB-3",
+    "verdict": "CAUGHT",
+    "desc": "段也读自己的 on_change（应读父）",
+    "mustRed": "A176",
+    "red": [
+      "A176 Tabs 的 on_change 在切段后执行",
+      "A183 on_change 看到切段之后的世界（顺序可分辨）"
+    ],
+    "total": [
+      "301",
+      "299",
+      "2"
+    ]
+  },
+  {
+    "id": "AB-4",
+    "verdict": "CAUGHT",
+    "desc": "开关改读父（应读自己）",
+    "mustRed": "S27",
+    "red": [
+      "S27e on_change 真执行"
+    ],
+    "total": [
+      "301",
+      "299",
+      "2"
+    ]
+  },
+  {
+    "id": "AB-5",
+    "verdict": "CAUGHT",
+    "desc": "on_change 看到点击前的世界且结果被本体覆盖（反序语义的等价刻画）",
+    "mustRed": "A183",
+    "red": [
+      "S27e on_change 真执行",
+      "A176 Tabs 的 on_change 在切段后执行",
+      "A183 on_change 看到切段之后的世界（顺序可分辨）"
+    ],
+    "total": [
+      "301",
+      "297",
+      "4"
+    ]
+  },
+  {
+    "id": "AB-6",
+    "verdict": "CAUGHT",
+    "desc": "on_change 失败就回滚本体",
+    "mustRed": "A178",
+    "red": [
+      "S27f on_change 失败不回滚翻转",
+      "A178 on_change 失败不回滚切段"
+    ],
+    "total": [
+      "301",
+      "299",
+      "2"
+    ]
+  },
+  {
+    "id": "AB-7",
+    "verdict": "CAUGHT",
+    "desc": "容器白名单漏掉 Tabs",
+    "mustRed": "A181",
+    "red": [
+      "A112 语料不误伤",
+      "A181 E1d 不误伤容器，也不接管 E2",
+      "A172 count 与子数一致不拒"
+    ],
+    "total": [
+      "301",
+      "298",
+      "3"
+    ]
+  },
+  {
+    "id": "AB-8",
+    "verdict": "CAUGHT",
+    "desc": "容器白名单漏掉 Card",
+    "mustRed": "A181",
+    "red": [
+      "S24c 禁用子不触发父的 on_tap",
+      "S14 show：不存在算失败，被祖先挡住要连带显示",
+      "S15 show 连带祖先但不越界",
+      "A181 E1d 不误伤容器，也不接管 E2"
+    ],
+    "total": [
+      "301",
+      "291",
+      "10"
+    ]
+  },
+  {
+    "id": "AB-9",
+    "verdict": "CAUGHT",
+    "desc": "E1d 只对 Button 生效（收窄覆盖面：Text 挂子漏网）",
+    "mustRed": "A180",
+    "red": [
+      "A180 E1d 非容器挂子被拒",
+      "A182 E1d 连带子节点"
+    ],
+    "total": [
+      "301",
+      "299",
+      "2"
+    ]
+  },
+  {
+    "id": "AB-10",
+    "verdict": "CAUGHT",
+    "desc": "E1d 抢走 E2 的「父不存在」",
+    "mustRed": "A181",
+    "red": [
+      "A181 E1d 不误伤容器，也不接管 E2",
+      "A168 count 与子数不一致 → E3",
+      "A174 有子时 active 越界拒"
+    ],
+    "total": [
+      "301",
+      "297",
+      "4"
+    ]
+  },
+  {
+    "id": "AB-11",
+    "verdict": "CAUGHT",
+    "desc": "E1d 只报诊断不真拒",
+    "mustRed": "A180",
+    "red": [
+      "A180 E1d 非容器挂子被拒",
+      "A182 E1d 连带子节点"
+    ],
+    "total": [
+      "301",
+      "299",
+      "2"
+    ]
+  },
+  {
+    "id": "AB-12",
+    "verdict": "CAUGHT",
+    "desc": "把 Button 也算容器（D32 的老口径）",
+    "mustRed": "A180",
+    "red": [
+      "A180 E1d 非容器挂子被拒",
+      "A182 E1d 连带子节点"
+    ],
+    "total": [
+      "301",
+      "299",
+      "2"
+    ]
+  },
+  {
+    "id": "AB-13",
+    "verdict": "CAUGHT",
+    "desc": "容器集合为空（E1d 变成「谁都挂不了子」）",
+    "mustRed": "A180",
+    "red": [
+      "A159 active 无 count 不拒（1.29.0 撤销，D77）",
+      "A161 合法组合不拒",
+      "A136 05_dialog 被遮住的行不再抢点击",
+      "A138 无覆盖层屏的命中逐点不变",
+      "A114 mask true 进盒",
+      "A115 缺省与 false 都不遮罩",
+      "A116 mask 不改几何",
+      "A119 语料 confirm 带遮罩",
+      "A106 primary 出色",
+      "A107 色板完整",
+      "A110 盒里无声明名",
+      "A112 语料不误伤",
+      "A98 Row 主轴右对齐必须动 x",
+      "A99 Column 主轴居中必须动 y",
+      "A100 Row 主轴三档落点",
+      "A101 CenterLeft 主轴不动",
+      "A102 主轴不污染交叉轴",
+      "A103 溢出时偏移为 0",
+      "A104 九宫格词表全覆盖",
+      "A105 主轴偏移在内容区内算",
+      "A86 fit 必须进盒",
+      "A87 radius 必须进盒",
+      "A88 没写就是哨兵值",
+      "A89 radius 0 不是哨兵",
+      "A90 fit 规范化成小写",
+      "A91 fit/radius 不改几何",
+      "A92 盒 JSON 键序 src→fit→radius",
+      "A94 盒里没有声明名",
+      "A95 cover 与 fill 盒里可区分",
+      "A96 radius 上界原样进盒",
+      "A97 fit 与 radius 同时进盒",
+      "A68 color 必须进盒",
+      "A69 weight 必须进盒",
+      "A70 没写就是哨兵值",
+      "A71 weight 原样进盒",
+      "A72 Named 解析成十六进制",
+      "A74 Rgb 解析",
+      "A75 Rgba 取前三通道",
+      "A76 引号色值",
+      "A77 颜色与字重不改几何",
+      "A78 盒 JSON 键序 size→wt→ink",
+      "A79 非 Text 恒哨兵",
+      "A80 空串 color 回落",
+      "A82 三位色值不展开",
+      "A83 Rgb 通道不足回落",
+      "A84 Rgb 非整数回落",
+      "A85 越界通道钳位",
+      "A59 ListTile 高度 48/64",
+      "A61 空副行等于没有副行",
+      "A62 尾随不改几何",
+      "A64 副行不撑宽",
+      "A66 长副行高度固定",
+      "A60 sub/tr 原样进盒",
+      "A63 盒 JSON 键序",
+      "A67 sub/tr 只对 ListTile 有值",
+      "A51 drag 比例直通（step=1 缺省）",
+      "A52 drag step 吸附",
+      "A53 drag min/max 反解",
+      "A54 drag 覆盖 value 段",
+      "A55 drag 非 Slider 无效且保留",
+      "A58 drag 吸附越界钳上界",
+      "S27c disable/enable 动词",
+      "S27d en 由 state 覆盖声明",
+      "S27e on_change 真执行",
+      "S27f on_change 失败不回滚翻转",
+      "S27g blocker 在 toggle 之前",
+      "S27h on_change 看到新状态",
+      "S26c 三个开关动词",
+      "S26f on 由 state 覆盖声明",
+      "S26h 点击自动翻转",
+      "S25 on 三态：Checkbox 读 checked、Switch 读 on、其余恒 false",
+      "S25b 滚动复制保住 on",
+      "S25c 控制变量：只改 checked 时两盒差异只在 on",
+      "S25d 两个 checked 同时成立，不与 selected 分组冲突",
+      "S23 en 三态与服务端默认值",
+      "S23b 滚动复制保住 en",
+      "S24 en:false 吞掉点击且不冒泡",
+      "S24b en:true 与不写照旧执行",
+      "S24c 禁用子不触发父的 on_tap",
+      "S20 同父两个 selected:true 后出现的被拒",
+      "S21 不同父不冲突且 selected:false 不占组",
+      "S22 顶层 selected:true 不判冲突",
+      "S16 visible:false 折成初态 hidden 且只留最上层",
+      "S14 show：不存在算失败，被祖先挡住要连带显示",
+      "S15 show 连带祖先但不越界",
+      "S12 首屏 pwd 是 secure 且空值不掩码",
+      "S13 掩码按码点且先截断",
+      "S10 首屏两个框是 TextField 而不是 ListTile",
+      "S11 首屏回显空值：text_from 给空串",
+      "A180 E1d 非容器挂子被拒",
+      "A181 E1d 不误伤容器，也不接管 E2",
+      "A182 E1d 连带子节点",
+      "A172 count 与子数一致不拒"
+    ],
+    "total": [
+      "301",
+      "128",
+      "173"
+    ]
+  },
+  {
+    "id": "AB-14",
+    "verdict": "CAUGHT",
+    "desc": "E1d 的诊断借用 E1b 的码（错误码不许串用）",
+    "mustRed": "A180",
+    "red": [
+      "A180 E1d 非容器挂子被拒",
+      "A182 E1d 连带子节点"
+    ],
+    "total": [
+      "301",
+      "299",
+      "2"
+    ]
+  },
+  {
+    "id": "AB-15",
+    "verdict": "CAUGHT",
+    "desc": "段只认 Button（把「段是节点」收窄成「段是组件」）",
+    "mustRed": "A184",
+    "red": [
+      "A184 Tabs 下的开关：翻转与切段两义并存"
+    ],
+    "total": [
+      "301",
+      "300",
+      "1"
+    ]
+  }
+]

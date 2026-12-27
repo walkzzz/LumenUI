@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-AB Tabs 段点得动 + E1d 验收</title>
+<style>
+  body { font: 13px/1.6 "Microsoft YaHei", system-ui, sans-serif; margin: 16px; color: #0f172a; background: #f8fafc; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  p.sub { color: #475569; margin: 0 0 10px; max-width: 1240px; }
+  #grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block; }
+  #stats { margin-top: 8px; color: #334155; font-size: 12px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; margin: 8px 0 0; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
+  code { background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>M2-AB · <code>Tabs</code> 的段<b>点得动</b>了 + <code>E1d</code> 非容器不许挂子</h1>
+<p class="sub">八格。①② 是同一件事的「点前 / 点后」：段上<b>一个字都不写</b>（没有 <code>on_tap</code>），点下去照样选中——
+判据是「命中盒的父是 <code>Tabs</code>」，不是「段上写了动作」（1.29.0 的段是哑块：<code>hit=true handled=false</code>）。
+③④ 是 <code>Tabs.on_change</code> 接线：③ 证明它真跑（藏掉一段，段盒 3→2），④ 证明它看到的是<b>切段之后</b>的世界
+（<code>on_change: select:s2</code> 覆盖本体的 s1——若顺序反了，本体随后会把选中拉回 s1）。
+⑤⑥ 是真语料 <code>09_tabs</code>：段上的 <code>select:</code> 已删（本体育义接管），留下的 <code>show/hide</code> 是面板显隐。
+⑦ 是 <code>E1d</code>：<code>Button</code> 挂 <code>Text</code> 现在<b>被拒且报行号</b>（以前是「挂了等于没挂」：<code>mounted</code> 照算、盒表少一个、零诊断）。
+⑧ 是边界：<code>Tabs</code> 下挂 <code>Checkbox</code> —— 翻转与切段<b>两义并存</b>（一个节点既可以是开关，也可以是父容器的段）。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  // 1.30.0 的写法：段上**不写** on_tap。
+  const segScreen = (label, segs, extra, inner) => {
+    const w = (inner || 300) + 40;
+    const out = [
+      'Column { id: "root", padding: 20, spacing: 6, width: ' + w + ' }',
+      'Text { id: "t", parent_id: "root", text: "' + label + '", size: 12, color: Named("on_surface_variant") }',
+      'Tabs { id: "bar", parent_id: "root"' + (extra || '') + ' }',
+    ];
+    segs.forEach((s, i) => out.push(
+      'Button { id: "s' + i + '", parent_id: "bar", label: "' + s + '", variant: Ghost }'));
+    return out.join('\n');
+  };
+
+  const three = ['全部', '已支付', '已取消'];
+  const corpus = JSON.parse(window.lumen_corpus());
+  const tabs09 = corpus.find((c) => c.name === '09_tabs').source;
+
+  const mid = (boxes, id) => {
+    const b = boxes.find((x) => x.id === id);
+    return [Math.floor(b.x + b.w / 2), Math.floor(b.y + b.h / 2)];
+  };
+  const R = (s) => JSON.parse(window.lumen_render(s));
+  const D = (s, st, id) => {
+    const [x, y] = mid(R(s).boxes, id);
+    return JSON.parse(window.lumen_dispatch(s, st, x, y));
+  };
+
+  const A = segScreen('点前：第一段亮（段上一个字都不写）', three);
+  // ② 必须换一份文案：屏幕上那句字是**屏幕内容的一部分**，复用 A 会让图里写着「点前」而标题写着「点后」
+  const B0 = segScreen('点后：选中搬到 s1（state=selected=s1）', three);
+  const B = D(B0, '{}', 's1');
+  const C0 = segScreen('on_change: hide:s2 → 点第 2 段后段盒 3→2', three, ', on_change: "hide:s2"');
+  const C = D(C0, '{}', 's1');
+  const E0 = segScreen('on_change: select:s2 → 点第 2 段后亮 s2（顺序可分辨）', three, ', on_change: "select:s2"');
+  const E = D(E0, '{}', 's1');
+  const F = D(tabs09, '{}', 'tab_b');
+
+  // ⑦ E1d：Button 挂 Text 被拒（渲染回包只剩 2 盒，诊断在页脚）
+  const bad = [
+    'Column { id: "root", padding: 20, spacing: 6, width: 340 }',
+    'Text { id: "t", parent_id: "root", text: "E1d：Button 挂 Text → 整行拒（line 3）", size: 12, color: Named("on_surface_variant") }',
+    'Button { id: "b", parent_id: "root", label: "按钮（叶子）" }',
+    'Text { id: "x", parent_id: "b", text: "这个子节点现在过不去了" }',
+  ].join('\n');
+  const badR = JSON.parse(window.lumen_check(bad));
+  const badR2 = R(bad);
+
+  // ⑧ A184 边界：Tabs 下挂 Checkbox
+  const mix = [
+    'Column { id: "root", padding: 20, spacing: 6, width: 340 }',
+    'Text { id: "t", parent_id: "root", text: "Tabs 下挂 Checkbox：翻转 + 切段两义并存", size: 12, color: Named("on_surface_variant") }',
+    'Tabs { id: "bar", parent_id: "root" }',
+    'Button { id: "s0", parent_id: "bar", label: "甲", variant: Ghost }',
+    'Checkbox { id: "cb1", parent_id: "bar", label: "乙" }',
+  ].join('\n');
+  const mixD = (() => {
+    const boxes = R(mix).boxes;
+    const b = boxes.find((x) => x.id === 'cb1');
+    return JSON.parse(window.lumen_dispatch(mix, '{}', Math.floor(b.x + b.w / 2), Math.floor(b.y + b.h / 2)));
+  })();
+
+  const screens = [
+    { screen: '① 3 段 · 点前（段无 on_tap）', boxes: R(A).boxes },
+    { screen: '② 点第 2 段后（亮 s1）', boxes: B.boxes },
+    { screen: '③ on_change: hide:s2 · 点后（段 3→2）', boxes: C.boxes },
+    { screen: '④ on_change: select:s2 · 点后（亮 s2）', boxes: E.boxes },
+    { screen: '⑤ 真语料 09_tabs · 点前', boxes: R(tabs09).boxes },
+    { screen: '⑥ 09_tabs · 点第 2 段后（面板 a→b）', boxes: F.boxes },
+    { screen: '⑦ E1d：Button 挂 Text → 拒（盒 3：root/t/b，被拒的 x 不在）', boxes: badR2.boxes },
+    { screen: '⑧ Tabs 下挂 Checkbox（翻转 + 切段）', boxes: mixD.boxes },
+  ];
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  const sels = (bs) => bs.filter((b) => b.parent === 'bar' && b.sel).map((b) => b.id).join(',') || '（无）';
+  const segN = (bs) => bs.filter((b) => b.parent === 'bar').length;
+  const lines = [];
+  lines.push('API ' + window.lumen_version() + ' · 屏数 ' + screens.length
+    + ' · 用例 301 · check_api 248 项 / 36 段 · 变异 15/15 CAUGHT');
+  lines.push('①② 点前亮 ' + sels(R(A).boxes) + '（state 空）；点 s1 → handled=' + B.handled
+    + ' state=' + B.state + ' 亮 ' + sels(B.boxes) + '（段上零动作）');
+  lines.push('③ on_change 真跑：state=' + C.state + ' 段盒 ' + segN(C.boxes) + '（点了第 2 段、s2 被藏掉）');
+  lines.push('④ 顺序：终态亮 ' + sels(E.boxes) + '（on_change 看到切段后的世界；顺序反了会亮 s1）');
+  lines.push('⑤⑥ 09_tabs：' + F.state + '，面板 = '
+    + F.boxes.filter((b) => /^pa_/.test(b.id)).map((b) => b.id).join(',') + '（点前 pa_a）');
+  lines.push('⑦ E1d：rejected=' + badR.rejected + ' 码=[' + badR.diags.map((d) => d.code).join(',')
+    + '] 行=' + badR.diags.map((d) => d.line).join(',') + ' mounted=' + badR.mounted
+    + ' 盒=' + badR2.boxes.length + '（1.29.0 是 rejected=0、零诊断）');
+  lines.push('⑧ A184：state=' + mixD.state + ' 段盒 ' + segN(mixD.boxes) + ' 亮 ' + sels(mixD.boxes)
+    + ' —— 「父是 Tabs」与「自己是开关」两条本体语义各自成立、不互斥');
+  lines.push('');
+  lines.push('盒字段仍 31（E86 没有为这两条新能力加字段）；dispatchShape 不变（handler 仍是段 id）。');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

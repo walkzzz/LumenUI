@@ -1,23 +1,23 @@
 {
-  "task_id": "M2AA",
+  "task_id": "M2AB",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-26T16:06:23Z",
+  "finished_at": "2026-12-27T01:19:43Z",
   "counts": {
     "blocker": 0,
-    "major": 4,
-    "minor": 4,
+    "major": 3,
+    "minor": 6,
     "nit": 0
   },
-  "total": 8,
-  "closed": 107,
+  "total": 9,
+  "closed": 111,
   "closed_counts": {
     "blocker": 0,
-    "major": 53,
-    "minor": 54,
-    "nit": 0
+    "major": 54,
+    "minor": 55,
+    "nit": 2
   },
-  "total_all": 115,
+  "total_all": 120,
   "blocking": true,
   "issues": [
     {
@@ -687,7 +687,10 @@
       "target": "schema/lumen-schema.json",
       "found_at": "2026-12-26T07:15:00Z",
       "found_phase": "pre-release",
-      "detail": "Text 写 enabled → rejected=1 diags=[\"E1a:Text 无字段 `enabled`\"]\nenabled: \"no\" → rejected=1 diags=[\"E1b\"]\n往 Button 里挂子 → rejected=0 diags=[]\n"
+      "detail": "Text 写 enabled → rejected=1 diags=[\"E1a:Text 无字段 `enabled`\"]\nenabled: \"no\" → rejected=1 diags=[\"E1b\"]\n往 Button 里挂子 → rejected=0 diags=[]\n",
+      "status": "closed",
+      "resolution": "已收口（1.30.0，M2-AB）：非容器挂子从「rejected=0 无诊断」改为 **E1d 整行拒 + 报行号**（容器白名单写死在 check.mbt 的 containers 数组 = Column/Row/Stack/ScrollView/Dialog/Card/Tabs）。实测真相修正：这条原本记为「Button 可挂子」，1.30.0 起点实验证明是「挂了等于没挂」（mounted 照算、盒表少一个、零诊断），所以不是「可挂」而是「静默失效」。回归与检查器：moon 侧 A180（Button 挂 Text → rejected=1 / code=E1d / line=3 / nodes=2 / mounted=2）、A181（7 容器各挂一子零拒 + 父不存在仍 E2 软失败）、A182（Button→Text→Text 两行都拒）；JS 调用面 36g/36h/36i；变异 AB-12（把 Button 也加进容器集）→ 红 A180/A182，AB-9（E1d 只对 Button 生效）→ 红 A180/A182。门禁：check_api 第 36 段 + gate.py 八道全绿。",
+      "closed_at": "2026-12-27T01:19:35Z"
     },
     {
       "severity": "minor",
@@ -1375,6 +1378,60 @@
       "found_at": "2026-12-26T16:04:12Z",
       "found_phase": "pre-release",
       "detail": "「M2-AA」窄段没有降级策略：段宽 < ~24px 时 Ghost 描边与 label 都会糊在一起。\n\n现象：验收图第 ⑧ 格（96 宽 32 段，每段 3px）。分隔线按设计抽稀到 0 条，但画面上仍是一片密集竖线——那**不是分隔线**，是 32 个 3px 宽的段盒各自的 Ghost 描边糊在一起。第 ⑦ 格（8 段、每段 12px）还能看出 8 个独立小格，⑧ 就完全糊了。带 label 时更糟：文字直接溢出段外（⑦ 第一版用「一二三四…」当 label 时，字竖着叠成一列）。\n\n根因：段现在是**真盒**，就继承了 Button 的全部画法（描边、`label` 不截断）。而 Tabs 段位是等分算出来的，宽度不受控——`count: 32` 在 96 宽容器里是合法声明（`E1b` 域上界 32），但它画出来不可读。\n\n为什么本轮不修：降级策略要定三件事——(1) 阈值取多少（24px？按字数？）；(2) 降级成什么（不画描边 / 只画指示条 / 文字省略号）；(3) 两个后端各降一版，还得判它们降得一样（E87）。三件事都需要样本与判据，塞进「Tabs 变容器」这一轮会把一段干净的结构改动变成视觉重构，而且会动到 Button 的通用画法（影响所有 Ghost 按钮）。\n\n欠账：记入规格卡 §7「本轮不做」，M2-AB 之后单开一段做「窄段降级」，届时必须同时给出 (1)(2)(3) 与对应像素判据。\n"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-AB",
+      "summary": "lumen_check 调用面不回 nodes：E1d 的「拒完树里剩几个」在 JS 侧不可观测",
+      "target": "project",
+      "found_at": "2026-12-27T01:17:27Z",
+      "found_phase": "pre-release",
+      "detail": "# D81 `lumen_check` 调用面不回 nodes：`E1d` 的「拒完树里剩几个」在 JS 侧看不见\n\n## 事实\n\n`probe/lumen-moon/cmd/api/api.mbt:109-114`：\n\n```\npub fn lumen_check(source : String) -> String {\n  let r = @lib.check_file(split_lines(source))\n  \"{\\\"mounted\\\":\" + r.mounted.to_string() + \",\\\"rejected\\\":\" + ...\n```\n\n返回 `{mounted, rejected, deferred, diags}`，**没有 `nodes`**。而 `check_file` 的返回值有 `nodes`。\n\n## 后果\n\n写 `check_api.mjs` 第 36 段时按 MoonBit 用例（A180/A182 断言 `r.nodes.length()==2`）写了\n`g.nodes.length === 2`，直接 TypeError：\n\n```\nTypeError: Cannot read properties of undefined (reading 'length')\n    at tools/check_api.mjs:3397\n```\n\n只能改成判 `mounted===2`。两者在**本段**等价（被拒的行不扣 mounted 正是 D78 的病），\n但「拒完之后树里还剩哪些节点」这一面在调用面上不可观测——宿主若想知道「为什么少了一个盒子」，\n拿不到「谁被拒了」的树，只有 `rejected` 计数与 `diags`（含行号）。\n\n## 目前不算阻塞\n\n`diags` 带 `code` 与 `line`，宿主可以定位到行；缺的是「拒后的树」。真需要时再加 `nodes` 字段\n（属于调用面变更，要升版本），本段不擅自加。\n\n## 结论\n\n记 open / minor。加字段要走契约升版，不能在 M2-AB 里顺手做。\n"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-AB",
+      "summary": "mut_ab.py v1 把编译失败记成 SURVIVED（缺 Total tests 校验）",
+      "target": "skill",
+      "found_at": "2026-12-27T01:17:27Z",
+      "found_phase": "pre-release",
+      "detail": "# D82 `mut_ab.py` v1 把「编译失败」记成 SURVIVED\n\n## 事实\n\n`mut_ab.py` v1 的判定只看 `moon test` 输出里的 `FAILED` 行：\n\n```\nred = RE_FAIL.findall(p.stdout + p.stderr)\nverdict = \"CAUGHT\" if hit else (\"RED-OTHER\" if names else \"SURVIVED\")\n```\n\n编译不过时 `moon test` 根本没有 `Total tests:` 行，也没有 `FAILED` 行 → `names` 为空 →\n判 `SURVIVED`（= 判据太弱）。第一轮 13 条里有 3 条 SURVIVED，其中 AB-11 就是这类假阴性。\n\n## 修法（v2）\n\n先看有没有 `Total tests:` 行：\n\n```\ntotal = re.search(r\"Total tests: (\\d+), passed: (\\d+), failed: (\\d+)\", out)\nif total is None: verdict = \"BUILD-ERR\"\n```\n\nBUILD-ERR 不算 CAUGHT，并打印前 4 行编译错误。\n\n## 沉淀\n\n- 变异脚本必须把「没跑到断言」与「断言通过」分开——这是 SKILL 定律 12③「工具上限不是结论」的\n  同一个病：`skipped` / `checked: 0` 都要记「没看」，不是「通过」。\n- 本段复跑：`cd .csiv && python mut_ab.py` → 15/15 CAUGHT（无 BUILD-ERR、无 SURVIVED）。\n",
+      "status": "closed",
+      "resolution": "脚本已改：v2 先校验 Total tests: 行，缺失即判 BUILD-ERR（不算 CAUGHT）并打印前 4 行编译错误。回归：本段 15 条变异重跑 15/15 CAUGHT、0 SURVIVED、0 BUILD-ERR（.csiv/mut_ab_result.json）。规则：变异脚本必须把「没跑到断言」与「断言通过」分开——同 SKILL 定律 12③。检查器：.csiv/mut_ab.py v2。",
+      "closed_at": "2026-12-27T01:17:32Z"
+    },
+    {
+      "severity": "nit",
+      "stage": "M2-AB",
+      "summary": "E1d 第一版「不动点迭代」的连带分支不可达（变异 AB-9 暴露）",
+      "target": "project",
+      "found_at": "2026-12-27T01:17:27Z",
+      "found_phase": "pre-release",
+      "detail": "# D83 `E1d` 第一版写了「不动点迭代」，连带分支不可达\n\n## 事实\n\n`check.mbt` 的 `E1d` 第一版：\n\n```\nlet gone : Array[String] = []\nlet mut changed = true\nwhile changed {\n  changed = false\n  ...\n  if in_list(gone, nd.parent) {   // ← 连带分支\n    drop = true\n    why = \"父级已被拒，挂在上面的子节点无处可放\"\n  } else { match kind_of(kinds2, nd.parent) { ... } }\n```\n\n变异 AB-9「关掉 `gone` 连带」（`if false && in_list(gone, nd.parent)`）→ **A182 仍全绿**。\n\n## 原因\n\n所有节点的父都在**同一批** `keep` 里，所以 `A→B→C` 这种链在同一趟就同时命中 B 与 C\n（B 的父是 A=叶子、C 的父是 B=叶子）。「父刚被这一轮拒掉」这个状态永远不存在。\n\n## 修法\n\n改成单趟 `for nd in keep`，删 `gone` / `changed` / `while`。注释写明为什么一趟就够。\n\n复跑：`moon test` 301/301 绿；变异 AB-9 换成了「E1d 只对 Button 生效」（CAUGHT，红 A180/A182）。\n\n## 沉淀\n\n- 不可达分支 = 没有判据的实现。变异检验是唯一能暴露它的手段（用例只覆盖得到的行为）。\n- 判据：E87（宁可少写，不写钉不住的防御）。\n",
+      "status": "closed",
+      "resolution": "规则：E1d 改成单趟 for（删 gone/changed/while），注释写明「父都在同一批 keep 里，一趟就够」。回归：moon test 301/301 绿；变异 AB-9 换成「E1d 只对 Button 生效」后 CAUGHT（红 A180/A182）。检查器：A182 钉「Button→Text→Text 两行都拒」。",
+      "closed_at": "2026-12-27T01:17:32Z"
+    },
+    {
+      "severity": "nit",
+      "stage": "M2-AB",
+      "summary": "A178 初版挑错失败样本：hide:nope 是成功的空操作",
+      "target": "project",
+      "found_at": "2026-12-27T01:17:27Z",
+      "found_phase": "pre-release",
+      "detail": "# D84 A178 初版挑错了「失败样本」：`hide:nope` 其实会成功\n\n## 事实\n\nA178 要钉「`on_change` 失败不回滚切段」，初版写成：\n\n```\nlet ns = ab_screen(3, [(\"on_change\", \"\\\"hide:nope\\\"\")], [])\n```\n\n跑出来红：\n\n```\nA178 ... FAILED: \"hidden=nope;selected=t1\" != \"selected=t1\"\n```\n\n原因是 **`hide` 对不存在的 id 是空操作、返回成功**（M2-G 定的语义：隐藏一个还没来的节点不是错误，\n骨架先画、数据后到是常见写法）。所以它不是失败样本。\n\n## 修法\n\n改用 `show:nope`（`show` 要求目标存在，M2-F 定）→ 真失败 → 终态只有 `selected=t1`。\n\n复跑：`moon test` 绿；变异 AB-6（失败就回滚）→ 红 `S27f, A178`，判据有效。\n\n## 沉淀\n\n- 「失败样本」必须自己先证明会失败：写用例时先单跑一次该动作，看返回是失败还是「成功的空转」。\n- 判据：E87 的对偶——**判据选错输入**与**实现写错**在红灯里长得一样，只有把输入单独跑一遍才分得开。\n",
+      "status": "closed",
+      "resolution": "规则：A178 的失败样本改用 show:nope（show 要求目标存在）。回归：moon test 301 绿 + 变异 AB-6「on_change 失败就回滚本体」红 S27f/A178。检查器：A178 断言终态 state==selected=t1。",
+      "closed_at": "2026-12-27T01:17:32Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "M2-AB",
+      "summary": "Tabs.on_change 在 11 屏真语料里 0 使用（面板显隐必须按段分支）",
+      "target": "project",
+      "found_at": "2026-12-27T01:17:27Z",
+      "found_phase": "pre-release",
+      "detail": "# D85 `Tabs.on_change` 在 11 屏真语料里 0 使用\n\n## 事实\n\nM2-AB 接好了 `Tabs.on_change`（切段之后执行、来源读父），用例 A176/A183/36c/36d 都绿。\n但跑 `lumen_corpus()` 的 11 屏，`on_change` 出现在 `Tabs` 上的次数是 **0**。\n\n## 原因\n\n`09_tabs` 需要的是「切到哪段就显示哪个面板」——这**按段不同**，而动作串是静态的、\n没有条件语义（`on_change` 无法读「现在选中谁」再分支）。所以面板显隐只能写在每段的 `on_tap` 上：\n\n```\nButton { id: \"tab_b\", parent_id: \"tabs\", ..., on_tap: \"show:panel_b;hide:panel_a;hide:panel_c\" }\n```\n\n`on_change` 真正合适的场景是「切段即做一件与哪段无关的事」（例如切段时把内容区滚回顶部），\n11 屏里没有这种需求。\n\n## 后果\n\n- 能力有了，但没有一条真语料在用它 —— 与 M2-AA 之前 `Tabs` 组件本身「11 屏 0 使用」同型的问题。\n- 不是缺陷，是**能力边界**：动作语言没有条件/变量，按段分支只能落在段上。\n\n## 结论\n\n记 open / minor。若将来要「切段时刷新内容区」，正确做法是让内容区订阅 `state.selected`\n（渲染层读 state），而不是给动作语言加条件——这属于 1.31+ 的规格，不在本段。\n\n## 证据\n\n`cd .csiv && node exp_mab.cjs` 第 6 组：`Tabs{on_change:\"hide:t2\"}` 在 1.29.0 下 `handled=false`；\n`grep -c on_change corpus.mbt` → 0 处出现在 Tabs 上。\n"
     }
   ]
 }

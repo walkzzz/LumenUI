@@ -88,13 +88,16 @@ pub fn corpus() -> Array[(String, Array[String])] {
     // M2-AA：这里原来是 `Row` + 三个 `Ghost Button` **手搭**的标签栏——
     // `Tabs` 组件从 M0 起就没被任何真实界面用过（11 屏 0 个），所以它「有没有段」
     // 一直没人知道。现在段是真子节点：`Tabs` 是容器，三个 `Button` 各占一段。
-    // 动作串不变（`select:` 仍是同父互斥，正好等于「切标签」的语义）。
+    // M2-AB：段上的 `select:` 全部删掉——切段是 `Tabs` 的**控件本体育义**（点段即选中），
+    // 页面再抄一遍自己的 id 只是多一个抄错的机会（A175/A177）。
+    // 段上留下的 `show/hide` 是**面板显隐**：它必须按段不同，而动作串是静态的、
+    // 也没有条件语义，所以只能写在段上。这是本段留下的边界（规格卡 §7）。
     ("09_tabs", [
       "Column { id: \"root\", spacing: 0, padding: 12 }",
       "Tabs { id: \"tabs\", parent_id: \"root\", active: 0 }",
-      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, on_tap: \"select:tab_a;show:panel_a;hide:panel_b;hide:panel_c\" }",
-      "Button { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", variant: Ghost, on_tap: \"select:tab_b;show:panel_b;hide:panel_a;hide:panel_c\" }",
-      "Button { id: \"tab_c\", parent_id: \"tabs\", label: \"已取消\", variant: Ghost, on_tap: \"select:tab_c;show:panel_c;hide:panel_a;hide:panel_b\" }",
+      "Button { id: \"tab_a\", parent_id: \"tabs\", label: \"全部\", variant: Ghost, on_tap: \"show:panel_a;hide:panel_b;hide:panel_c\" }",
+      "Button { id: \"tab_b\", parent_id: \"tabs\", label: \"已支付\", variant: Ghost, on_tap: \"show:panel_b;hide:panel_a;hide:panel_c\" }",
+      "Button { id: \"tab_c\", parent_id: \"tabs\", label: \"已取消\", variant: Ghost, on_tap: \"show:panel_c;hide:panel_a;hide:panel_b\" }",
       "Column { id: \"panel_a\", parent_id: \"root\", spacing: 0 }",
       "Text { id: \"pa_a\", parent_id: \"panel_a\", text: \"全部订单 12 笔\", size: 14 }",
       "ListTile { id: \"a1\", parent_id: \"panel_a\", title: \"订单 #20261225\", subtitle: \"¥ 189\", trailing: \">\" }",

@@ -24,7 +24,7 @@
 ///   2. `Tabs.count` 语义收窄：有子时写了必须等于子数，否则 `E3`（以前任意值都收）；
 ///   3. `Tabs.active` 收窄为**初值**：现在它会被布局核派生成第 active 段的 `sel`，
 ///      而 `state.selected` 仍可覆盖（同父被 state 触碰后完全听 state）。
-const API_VERSION : String = "1.29.0"
+const API_VERSION : String = "1.30.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

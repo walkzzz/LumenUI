@@ -11,6 +11,8 @@
 """
 import io
 import json
+import math
+import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -65,20 +67,29 @@ def tabs_fit(w, text_w):
 
 
 def tabs_text_w(s, px=14):
-    """文字的**声明宽度**（逻辑像素）——按字宽表估，不用各端的字体度量。
+    """文字的**声明宽度**（逻辑像素）——按逐字符字宽表估，不用各端的字体度量。
 
     为什么不用 `textlength` / `measureText`（D88 的教训）：两侧的字体栈不同
     （Pillow 是 `msyh.ttc`，浏览器是 `Microsoft YaHei` + 系统回退），
     同一个「段1」一侧量 28、另一侧量 22 —— **判定表一样、输入不一样**，
     于是同一个 32px 段在一侧画字、另一侧不画。P82 只比对判定函数，抓不到这种分叉。
-    改成「全角 = 字号、半角 = 0.55 字号（四舍五入）」之后，`text_w` 与字体无关，
-    两侧**恒等且可复算**。代价是英文略保守（14px 英文实际约 7px，估 8px）——
-    保守的方向是对的：宁可少画一个字，不要溢出半行。
+
+    M2-AH 把「半角 0.55 / 全角 1.0」两档换成 `char_adv.json` 里的**逐字符表**：
+    实测同一字号 `i` 是 0.286em、`m` 是 0.955em、`W` 是 1.018em，一个系数同时覆盖三者不可能——
+    按 0.55 算「500ml」的 `ml` 低估 30%（判装得下而溢出），按 0.94 算 `l` 高估 3.4 倍（装得下却不画）。
+    k(c) 取两端 advance 的较大者，所以 `tabs_text_w >= 任一端 advance` 恒成立（P100/P101 钉住）。
+    向上取整：宁可多留 1px，也不让「正好装下」判成溢出。
     """
-    n = 0
+    doc = _adv_table()
+    k = doc["k"]
+    fb = doc.get("_fallback") or {}
+    n = 0.0
     for ch in (s or ""):
-        n += px if ord(ch) >= 0x2E80 else int(px * 0.55 + 0.5)
-    return n
+        kk = k.get(ch)
+        if kk is None:
+            kk = fb.get("cjk", 1.0) if ord(ch) >= 0x2E80 else fb.get("other", 0.62)
+        n += kk * px
+    return int(math.ceil(n - 1e-9))
 
 # M2-O：`tone4` 的四个颜色角色。只有 ProgressBar / Badge 用这张表（由用户的 `tone:` 驱动）；
 # Button 走 variant 分支（danger 是更深的 DANGER）。危险色取 #ef4444 = Badge 的现状色，
@@ -94,6 +105,22 @@ TONE = {
 
 def font(px):
     return ImageFont.truetype(FONT, max(8, int(px)))
+
+
+_ADV_CACHE = {}
+
+
+def _adv_table():
+    """`tools/char_adv.json`——两侧共用的唯一一份字宽事实（规则 13①）。
+
+    canvas 侧在 `lumen_canvas.js` 里内联了同一张表；P100 逐项比对两份，
+    漂移会在门禁里点名，而不是等到某个串「装得下却不画」才发现。
+    """
+    if "doc" not in _ADV_CACHE:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "char_adv.json")
+        with io.open(p, encoding="utf-8") as f:
+            _ADV_CACHE["doc"] = json.load(f)
+    return _ADV_CACHE["doc"]
 
 
 def rgb_of(hexstr, dflt):

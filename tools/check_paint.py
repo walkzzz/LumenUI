@@ -1202,6 +1202,69 @@ def main():
         and all(p.get("row2") is not None and p["row2"] < 0.003 and (p.get("row1") or 0) >= 0.02
                 for p in nosub)
 
+    # ===== M2-AH：字宽表从「判定输入」升级到「像素事实」（P98–P101）=====
+    # M2-AC 修的是「两侧喂同一个 textW」（P82：判定 15/15 + 字宽 8/8），
+    # 但那只证明**两侧算出来的数相等**，不证明这个数**够用**。
+    # 声明宽度只有在 `>= 任一端实际 advance` 时，`textW <= w - 8` 才真的保证不溢出——
+    # 否则判定说「装得下」，画出来却多出几个像素（D88 的第二层：判定一致了，量还是不够）。
+    #
+    # 实测（`.csiv/exp_textw2.py`，34 个带 label 的 Text/Button 盒）：
+    #   旧两档系数（全角 1.0 / 半角 0.55）：2 条声明不够宽 ——
+    #     `手冲咖啡壶 500ml` tw=166 而 canvas advance=168.52；`¥ 189` tw=60 / advC=60.82。
+    #   逐字符表（`tools/char_adv.json`，k 取两端 advance 的较大者）后 34/34 成立，
+    #     且墨迹（inkW）从未超过声明（max inkW-tw = 0.00）。
+    ADVDOC = {}
+    _advp = ROOT / "tools" / "char_adv.json"
+    if _advp.exists():
+        try:
+            ADVDOC = json.loads(_advp.read_text(encoding="utf-8"))
+        except Exception:
+            ADVDOC = {}
+    labelled = [p for t in ks for p in ALL_K[t]
+                if p["kind"] in ("Text", "Button") and p.get("label") and p.get("inkW")]
+    tw_fn = tw_py
+    if tw_fn is None or not ADVDOC.get("k"):
+        p98 = p99 = p101 = False
+        ah_note = "缺 Pillow tabs_text_w" if tw_fn is None else "缺 tools/char_adv.json"
+    else:
+        tri = [(p, tw_fn(p["label"], p.get("size") or 14)) for p in labelled]
+        # P98 墨迹不超声明（声明是上界；超了说明判定会放行溢出）
+        over = [(p["id"], round(p["inkW"] - tw, 2)) for p, tw in tri if p["inkW"] > tw + 2.0]
+        p98 = len(tri) == 34 and not over
+        # P99 声明不虚高（虚高会让「明明装得下」判成不画）
+        low = [(p["id"], round(p["inkW"] / tw, 3)) for p, tw in tri if tw and p["inkW"] < tw * 0.70]
+        p99 = len(tri) == 34 and not low
+        # P101 声明 >= 两端 advance（这才是「不溢出」的不变量本身）
+        badc = [(p["id"], tw, p.get("adv")) for p, tw in tri if p.get("adv") and tw < p["adv"]]
+        badp = []
+        for p, tw in tri:
+            try:
+                ap = float(_mod.font(p.get("size") or 14).getlength(p["label"]))
+            except Exception:
+                ap = None
+            if ap is not None and tw < ap:
+                badp.append((p["id"], tw, round(ap, 2)))
+        p101 = len(tri) == 34 and not badc and not badp
+        ah_note = (f"样本 {len(tri)}；墨迹超声明 {len(over)} 条；"
+                   f"声明虚高(<0.70) {len(low)} 条；声明<advC {len(badc)} / <advP {len(badp)} 条")
+
+    # P100 两侧字宽表逐项同源（这是 P82 的延伸：同表才谈得上同数）
+    js_tab = None
+    try:
+        _jsrc = (ROOT / "assets" / "render" / "lumen_canvas.js").read_text(encoding="utf-8")
+        import re as _re
+        # 表里含 `{` 与 `}` 两个**键**（可打印 ASCII 都有），所以不能用 `[^}]*` 圈——
+        # 会在 `"{"` 处提前截断，抽出 0 项（本段第一次就踩了：报「canvas 内联 0 项」）。
+        # 表是单行字面量，贪婪到行内最后一个 `}` 再要求 `;` 结尾。
+        _m = _re.search(r"const CHAR_ADV = (\{.*\});", _jsrc)
+        js_tab = json.loads(_m.group(1)) if _m else None
+    except Exception:
+        js_tab = None
+    py_tab = ADVDOC.get("k") or {}
+    p100 = bool(py_tab) and js_tab == py_tab and len(py_tab) == 95
+    diff100 = [k for k in set(list(py_tab) + list(js_tab or {}))
+               if (py_tab.get(k) != (js_tab or {}).get(k))][:6]
+
     cpx_why = "" if CPX.get("ok") else str(CPX.get("why") or "未知")[:90]
     ck_why = "" if CK.get("ok") else str(CK.get("why") or "未知")[:90]
 
@@ -1223,6 +1286,15 @@ def main():
         (f"M2-AG ListTile 单行（无 sub {len(nosub)} 盒 row2 "
          f"{[p.get('row2') for p in nosub]} <0.003、row1 ≥0.02）", p97),
     ]
+    checks += [
+        (f"M2-AH 墨迹不超声明（inkW ≤ tw+2：{ah_note}）", p98),
+        ("M2-AH 声明不虚高（inkW ≥ tw×0.70："
+         f"最小比值 {round(min([p['inkW'] / tw_fn(p['label'], p.get('size') or 14) for p, tw in tri]), 3) if tw_fn and labelled else '—'}）"
+         if tw_fn and labelled else "M2-AH 声明不虚高（读数占位为空）", p99),
+        (f"M2-AC 字宽表逐项同源（tools/char_adv.json {len(py_tab)} 项 vs canvas 内联 {len(js_tab or {})} 项；"
+         f"差异 {diff100 if diff100 else '无'}）", p100),
+        (f"M2-AH 声明 ≥ 两端 advance（34 个 label：tw ≥ canvas measureText 且 ≥ Pillow textlength）", p101),
+    ]
     # M2-AE：判据名固定成「读数占位为空」的形态，原因只在 [SKIP] 行出现一次。
     # （M2-AD 时把 `or cpx_why` 塞进名字里，红行是点名的；但 skip 时同一句话会出现两遍。）
     checks += [
@@ -1243,7 +1315,7 @@ def main():
     # 现在两个不可测源：canvas 像素采集（M2-AD 的 8 档 Tabs）与 canvas 逐 kind 采集（M2-AG）。
     def is_skipped(n):
         return (bool(cpx_why) and n.startswith("M2-AD ")) or \
-               (bool(ck_why) and n.startswith("M2-AG "))
+               (bool(ck_why) and (n.startswith("M2-AG ") or n.startswith("M2-AH ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:

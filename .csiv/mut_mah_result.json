@@ -1,0 +1,48 @@
+[
+ {
+  "id": "MAH-1",
+  "what": "字宽表全部 k ×0.8（声明变小）",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AC 判定表跨端一致（判定 15/15 · 字宽 4/8）",
+   "[FAIL] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 34；墨迹超声明 5 条；声明虚高(<0.70) 0 条；声明<advC 6 / <advP 6 条）",
+   "[FAIL] M2-AC 字宽表逐项同源（tools/char_adv.json 95 项 vs canvas 内联 95 项；差异 ['~', 'r', ')', ',', 'z', '9']）",
+   "[FAIL] M2-AH 声明 ≥ 两端 advance（34 个 label：tw ≥ canvas measureText 且 ≥ Pillow textlength）"
+  ],
+  "total": "TOTAL 101 项，红 4，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ },
+ {
+  "id": "MAH-2",
+  "what": "字宽表全部 k ×1.5（声明变大）",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AC 判定表跨端一致（判定 15/15 · 字宽 4/8）",
+   "[FAIL] M2-AH 声明不虚高（inkW ≥ tw×0.70：最小比值 0.68）",
+   "[FAIL] M2-AC 字宽表逐项同源（tools/char_adv.json 95 项 vs canvas 内联 95 项；差异 ['7', 'b', 'C', ',', 'c', 'E']）",
+   "[FAIL] M2-AD 跨端逐档同构（8 档 × {字, 标}：w360n3✓ w360n8✓ w360n16✓ w360n32✓ w96n3: 字 P[False, False]/C[True, True] 标 P[True, True]/C[True, True]）"
+  ],
+  "total": "TOTAL 101 项，红 4，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ },
+ {
+  "id": "MAH-3",
+  "what": "canvas 内联表 m:0.955→0.5（只改一侧）",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AC 字宽表逐项同源（tools/char_adv.json 95 项 vs canvas 内联 95 项；差异 ['m']）"
+  ],
+  "total": "TOTAL 101 项，红 1，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ },
+ {
+  "id": "MAH-4",
+  "what": "spanOf 恒返盒宽（观测工具坏）",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 34；墨迹超声明 30 条；声明虚高(<0.70) 0 条；声明<advC 0 / <advP 0 条）"
+  ],
+  "total": "TOTAL 101 项，红 1，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ }
+]

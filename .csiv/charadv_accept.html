@@ -1,0 +1,93 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1500px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+</style></head><body>
+<h1>M2-AH 验收：字宽从「判定输入」升级到「像素事实」</h1>
+<p class="sub">API 1.31.0（<b>不升版</b>，零 MoonBit 变更）· 盒字段 31 · 规则 49
+· <code>tools/char_adv.json</code> 逐字符表 95 项 + fallback
+· <code>check_paint</code> 97 → <b>101</b> 项 · <code>check_skip</code> 不可测基线 14 → <b>17</b>
+· 顺带关闭 M2-AC 的 major（字宽分叉，已修未关）</p>
+<section><div class="lab">① check_paint：P98–P101 四条全 PASS（97 → 101 项，红 0，skip 0）</div><div class="cmd">python tools\check_paint.py  →  rc=0</div><pre>[PASS] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 34；墨迹超声明 0 条；声明虚高(&lt;0.70) 0 条；声明&lt;advC 0 / &lt;advP 0 条）
+[PASS] M2-AH 声明不虚高（inkW ≥ tw×0.70：最小比值 0.769）
+[PASS] M2-AC 字宽表逐项同源（tools/char_adv.json 95 项 vs canvas 内联 95 项；差异 无）
+[PASS] M2-AH 声明 ≥ 两端 advance（34 个 label：tw ≥ canvas measureText 且 ≥ Pillow textlength）
+TOTAL 101 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">② 判决依据：旧两档系数 vs 逐字符表（tools/canvas_kind.py 真读数 + tabs_text_w）</div><div class="cmd">python .csiv\exp_textw2.py  →  ok=True</div><pre>34 个带 label 的 Text/Button（cov ≥ 0.9）；旧=全角1.0/半角0.55，新=逐字符表
+
+▸ 新旧不一致的 6 条（全部是含 ASCII 的 label）
+screen        id          label    old   new   Δ     advC     C 判（new≥advC）
+03_detail     name        手冲咖啡壶 50 166   169   +3    168.52   ok
+03_detail     price       ¥ 189    60    62    +2    60.82    ok
+08_profile    s2          粉丝 340   60    59    -1    56.77    ok
+08_profile    s1          关注 12    52    50    -2    48.56    ok
+09_tabs       pa_a        全部订单 12  102   97    -5    94.71    ok
+08_profile    s3          获赞 1.2k  68    62    -6    59.55    ok
+
+▸ 余量最紧的 6 条（new−advC 升序；旧系数下这 6 条有 2 条为负）
+screen        id          label    old   new   Δ     advC     C 判（new≥advC）
+06_empty      s           看到喜欢的商品点 234   234   +0    234.00   ok
+03_detail     desc        硼硅玻璃壶身，耐 238   238   +0    238.00   ok
+11_form       hint        手机号仅用于登录 168   168   +0    168.00   ok
+01_login      hint        未注册手机号将自 156   156   +0    156.00   ok
+07_error      s           网络异常，请稍后 130   130   +0    130.00   ok
+06_empty      t           还没有收藏    80    80    +0    80.00    ok
+
+旧系数 C 违规 2 条 / 新表 C 违规 0 条（全样本 34）
+  旧不足 03_detail     name        tw_old=166 &lt; advC=168.52  →  新表 tw=169 ✓
+  旧不足 03_detail     price       tw_old=60 &lt; advC=60.82  →  新表 tw=62 ✓
+
+同一字号下一个系数装不下三组字：i/l=0.286em、m=0.955em、W=1.018em、@=1.063em
+按 0.55 算 m 低估 30%（判装得下、画出来溢出）；按 0.94 算 l 高估 3.4 倍（装得下不画）。</pre></section>
+<section><div class="lab">③ 变异 mut_mah：4/4 CAUGHT（MAH-3 点名 &#x27;m&#x27;，MAH-4 打观测工具本身）</div><div class="cmd">python .csiv\mut_mah.py</div><pre>4/4 CAUGHT
+
+MAH-1   CAUGHT    字宽表全部 k ×0.8（声明变小）
+        [FAIL] M2-AC 判定表跨端一致（判定 15/15 · 字宽 4/8）
+        [FAIL] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 34；墨迹超声明 5 条；声明虚高(&lt;0.70) 0 条；声明&lt;advC 6 / &lt;advP 6 条）
+        [FAIL] M2-AC 字宽表逐项同源（tools/char_adv.json 95 项 vs canvas 内联 95 项；差异 [&#x27;~&#x27;, &#x27;r&#x27;, &#x27;)&#x27;, &#x27;,&#x27;, &#x27;z&#x27;, &#x27;9&#x27;]）
+        [FAIL] M2-AH 声明 ≥ 两端 advance（34 个 label：tw ≥ canvas measureText 且 ≥ Pillow textlength）
+
+MAH-2   CAUGHT    字宽表全部 k ×1.5（声明变大）
+        [FAIL] M2-AC 判定表跨端一致（判定 15/15 · 字宽 4/8）
+        [FAIL] M2-AH 声明不虚高（inkW ≥ tw×0.70：最小比值 0.68）
+        [FAIL] M2-AC 字宽表逐项同源（tools/char_adv.json 95 项 vs canvas 内联 95 项；差异 [&#x27;7&#x27;, &#x27;b&#x27;, &#x27;C&#x27;, &#x27;,&#x27;, &#x27;c&#x27;, &#x27;E&#x27;]）
+        [FAIL] M2-AD 跨端逐档同构（8 档 × {字, 标}：w360n3✓ w360n8✓ w360n16✓ w360n32✓ w96n3: 字 P[False, False]/C[True, True] 标 P[True, True]/C[True, True]）
+
+MAH-3   CAUGHT    canvas 内联表 m:0.955→0.5（只改一侧）
+        [FAIL] M2-AC 字宽表逐项同源（tools/char_adv.json 95 项 vs canvas 内联 95 项；差异 [&#x27;m&#x27;]）
+
+MAH-4   CAUGHT    spanOf 恒返盒宽（观测工具坏）
+        [FAIL] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 34；墨迹超声明 30 条；声明虚高(&lt;0.70) 0 条；声明&lt;advC 0 / &lt;advP 0 条）
+</pre></section>
+<section><div class="lab">④ gate 十道全绿 + skip 协议：项数 101、不可测基线 17</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 301 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（11 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 101 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=111 post=0 unphased=19
+TOTAL 10 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+M2-AC 只钉住「两侧算出来的 <code>tw</code> 相等」（P82），没钉「这个数够宽」。
+<code>tabsFit</code> 的语义 <code>textW ≤ w − 8</code> 要保证不溢出，前提是
+<code>textW ≥ 实际 advance</code>——前提不成立时，判定说装得下、画出来多几个像素，而所有判据全绿。
+本段把 <code>k(c)</code> 取两端 <code>max(advC, advP)/size</code> 的实测上界（向上 0.001），
+<code>tw = ceil(Σ k·px − 1e-9)</code>，并用四条判据把「声明」夹在墨迹与 advance 之间：
+P98 不许超声明（墨迹 ≤ tw+2）、P99 不许虚高（墨迹 ≥ 0.70·tw）、
+P100 两侧同源（95/95）、P101 覆盖两端（tw ≥ advC 且 ≥ advP）。
+</footer>
+</body></html>

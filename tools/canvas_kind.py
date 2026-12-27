@@ -24,6 +24,7 @@ import random
 import shutil
 import subprocess
 import sys
+from html import unescape as html_unescape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import canvas_px  # noqa: E402  只借它的 _chrome()（LUMEN_CHROME 注入口径必须与 P84–P89 一致）
@@ -33,7 +34,11 @@ PROBE = os.path.join(ROOT, ".csiv", "_kind_probe.html")
 
 # 要采的 kind。Column/Row/Stack/Text 没有「可判的图形量」（它们的差异由盒表与文字判据承担），
 # TextField 的掩码点/值由 Pillow 侧 13a–13c 与 check_api 承担，都不在本批。
-KINDS = ["Image", "ListTile", "Divider", "Dialog", "ScrollView"]
+# 要采的 kind。Column/Row/Stack 没有「可判的图形量」（它们的差异由盒表与文字判据承担）。
+# M2-AH 加入 Text / Button：这两个 kind 的判据是「墨迹横向跨度 vs 声明宽度」，
+# 与 P90–P97 的「面积占比」不是一类量，但采样区（盒 ∩ clip 链 ∩ 画布）与 `cov` 前置完全一样，
+# 所以复用同一趟采集，而不是再起一次 chrome。
+KINDS = ["Image", "ListTile", "Divider", "Dialog", "ScrollView", "Text", "Button"]
 
 JS = r"""
 function clipRectOf(b, byId) {
@@ -96,15 +101,68 @@ function kindStats(cv, boxes) {
     return n ? [Math.round(r / n), Math.round(g / n), Math.round(b2 / n)] : null;
   };
 
+  // M2-AH：墨迹的**横向跨度**（逻辑像素）。为什么单拎出来：`ink` 是面积占比，
+  // 「字画得比声明宽度宽」和「字画得比声明宽度窄」在面积上可能给出同一个数，
+  // 而字宽表的契约恰恰是**横向**的（判定「装得下」只看 x）。所以要量列跨度。
+  // 底色取盒有效区内的众数色（不假设白底：Button 是白字蓝底，Modal 是遮罩换底）。
+  // **只看纵向中间带**（h 的 20%–80%）：圆角的污染只在上下两端，
+  // 按 `b.radius` 内缩是错的——Button 的圆角是绘制代码写死的 8，盒字段 radius 可能为 -1，
+  // 于是内缩退化成 2、四角白底把跨度撑到盒宽（M2-AH 前两跑：13 个 Button 全报 inkW≈w）。
+  // 中间带没有圆角，也不需要知道绘制端的半径，观测器不必抄一份绘制细节。
+  // `ins` 只为**描边型**盒准备：Button 的 outline/secondary 变体是白底 + 1~2px 边框，
+  // 边框贴着盒边，中间带也躲不开，横向不内缩就会量到「白底+边框」的整条盒宽。
+  // 这是 kind 的属性（Button 可能带边框），不是绘制细节——所以按 kind 传值，不从盒字段猜。
+  const spanOf = (b, ins) => {
+    const r = rectOf(b);
+    ins = ins || 0;
+    const hh = r.y1 - r.y0;
+    const px0 = Math.max(0, Math.round((r.x0 + ins) * sc));
+    const px1 = Math.min(W, Math.round((r.x1 - ins) * sc));
+    const py0 = Math.max(0, Math.round((r.y0 + hh * 0.2) * sc));
+    const py1 = Math.min(H, Math.round((r.y0 + hh * 0.8) * sc));
+    if (px1 <= px0 || py1 <= py0) return null;
+    const hist = {};
+    for (let y = py0; y < py1; y++) for (let x = px0; x < px1; x++) {
+      const p = at(x, y); const k = p[0] + ',' + p[1] + ',' + p[2];
+      hist[k] = (hist[k] || 0) + 1;
+    }
+    let bk = null, bn = -1;
+    for (const k in hist) if (hist[k] > bn) { bn = hist[k]; bk = k; }
+    const base = bk.split(',').map(Number);
+    let x0 = 1e9, x1 = -1;
+    for (let y = py0; y < py1; y++) for (let x = px0; x < px1; x++) {
+      const p = at(x, y);
+      if (Math.abs(p[0] - base[0]) + Math.abs(p[1] - base[1]) + Math.abs(p[2] - base[2]) > 60) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+      }
+    }
+    return x1 >= x0 ? +(((x1 - x0 + 1) / sc)).toFixed(2) : null;
+  };
+
   const per = [];
   boxes.forEach((b) => {
     if (KINDS.indexOf(b.kind) < 0) return;
     const r = rectOf(b);
+    // M2-AH：浏览器侧的 advance 宽度（逻辑像素）。字宽表的契约是「声明 >= 任一端 advance」，
+    // 只有把它量出来，「声明是保守的」才是读数而不是断言。
+    // 注意用 `sc`（本文件算出的 设备像素/逻辑像素），不是绘制层的私有常量 `S`——
+    // 观测器里没有 `S`（M2-AH 第一次跑就抛 ReferenceError: S is not defined）。
+    const advOf = (bb) => {
+      const lab = bb.label || '';
+      if (!lab) return null;
+      const bold = bb.wt && bb.wt >= 600 ? 'bold ' : '';
+      ctx.font = bold + ((bb.size || 14) * sc) + 'px ' + window.LumenCanvas.FONT;
+      return +(ctx.measureText(lab).width / sc).toFixed(2);
+    };
     const o = {
       id: b.id, kind: b.kind, w: b.w, h: b.h, vis: !!b.vis, clip: b.clip || '',
       radius: b.radius, fit: b.fit, sub: b.sub, tr: b.tr, sec: !!b.sec,
+      label: b.label || '', size: b.size || 14,
       cov: cover(b),
       ink: inkIn(b, r.x0, r.y0, r.x1, r.y1).r,
+      inkW: spanOf(b, b.kind === 'Button' ? 3 : 0),
+      adv: advOf(b),
     };
     if (b.kind === 'Image') {
       const k = 5;                                  // 角格 5 逻辑像素见方
@@ -164,12 +222,16 @@ const KINDS = %s;
 """
 
 
-def _build_html():
-    return HTML % (json.dumps(KINDS, ensure_ascii=False), JS)
+def _build_html(kinds=None):
+    return HTML % (json.dumps(kinds or KINDS, ensure_ascii=False), JS)
 
 
-def collect(timeout_ms=30000):
-    """返回 {ok, screens:{name:{W,H,sc,screenInk,screenAvg,per:[…]}}, why, unmeasurable}。"""
+def collect(timeout_ms=30000, kinds=None):
+    """返回 {ok, screens:{name:{W,H,sc,screenInk,screenAvg,per:[…]}}, why, unmeasurable}。
+
+    `kinds` 允许调用方换采样面（M2-AH 要看 Text/Button）；缺省仍是 `KINDS`，
+    所以 P90–P97 的样本集不受影响。
+    """
     chrome = canvas_px._chrome()
     if not chrome:
         env = (os.environ.get("LUMEN_CHROME") or "").strip()
@@ -180,7 +242,7 @@ def collect(timeout_ms=30000):
     try:
         os.makedirs(os.path.dirname(PROBE), exist_ok=True)
         with open(PROBE, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_build_html())
+            f.write(_build_html(kinds))
     except Exception as e:
         return {"ok": False, "why": "探针页写不出来：" + repr(e), "screens": {}}
 
@@ -208,18 +270,25 @@ def collect(timeout_ms=30000):
     if body in ("PENDING", ""):
         return {"ok": False, "why": "探针页没跑完（#px 仍是 PENDING）", "screens": {}}
     try:
-        obj = json.loads(body)
+        # `--dump-dom` 输出的是 HTML 序列化结果：`&` `<` `>` 会被写成 `&amp;` `&lt;` `&gt;`。
+        # 不还原就会把 `A&amp;B` 当成 label（M2-AH 的 adv 表第一跑少了 & < > 三项）。
+        obj = json.loads(html_unescape(body))
     except Exception as e:
         return {"ok": False, "why": "统计 JSON 解析失败：" + repr(e), "screens": {}}
     obj.setdefault("screens", {})
     if len(obj["screens"]) < 11:
-        return {"ok": False, "why": "缺屏：只拿到 %d/11" % len(obj["screens"]),
+        why = obj.get("why") or ""
+        return {"ok": False, "why": "缺屏：只拿到 %d/11%s" % (len(obj["screens"]),
+                                                          ("；" + why) if why else ""),
                 "screens": obj["screens"]}
     return obj
 
 
 if __name__ == "__main__":
-    res = collect()
+    ks = None
+    if len(sys.argv) > 1 and sys.argv[1] == "--kinds":
+        ks = [k.strip() for k in sys.argv[2].split(",") if k.strip()]
+    res = collect(kinds=ks)
     if not res.get("ok"):
         print("FAIL", res.get("why"))
         sys.exit(3)
@@ -227,8 +296,8 @@ if __name__ == "__main__":
         print("== %s  %dx%d  sc=%s  整屏ink=%s 整屏avg=%s"
               % (tag, s["W"], s["H"], s["sc"], s["screenInk"], s["screenAvg"]))
         for p in s["per"]:
-            print("   %-10s %-10s cov=%-5s ink=%-5s %s"
-                  % (p["id"], p["kind"], p["cov"], p["ink"],
+            print("   %-10s %-10s cov=%-5s ink=%-5s inkW=%-6s %s"
+                  % (p["id"], p["kind"], p["cov"], p["ink"], p.get("inkW"),
                      {k: v for k, v in p.items()
                       if k in ("radius", "fit", "tl", "tr", "bl", "br", "center",
                                "row1", "row2", "trArea", "innerAvg", "outerAvg", "tr", "sub")}))

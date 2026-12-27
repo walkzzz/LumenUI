@@ -151,6 +151,23 @@ pub struct Box {
   /// 再算一遍比例，而两侧各算一次就必然漂（E72 的教训）。
   /// 非 `Chart` 恒 `0`（与 `role` 空串同时出现）。
   val : Int
+  /// M2-AR：`ScrollView.scrollbar` 的**样式**，规范化小写 `auto` / `thin` / `rounded`；
+  /// **空串 = 不画**（E89：空串不在域内，可当哨兵）。非 `ScrollView` 恒空串。
+  ///
+  /// 为什么样式与几何要分开两个字段：`scrollbar: Thin` 只改「画多宽」，不改「条在哪、多长」。
+  /// 合并成一个串（`"thin:0,63"`）就要在每个读它的地方解析一次，而解析器两侧各写一份必然漂。
+  ///
+  /// 为什么 `Hidden` 折成空串、`Auto`/`Thin`/`Rounded` 都还要再过一遍「内容是否超出」：
+  /// 没有可滚的东西却画条是谎话。`Always` 这个值 schema 里没有，本段不做未声明的承诺。
+  bar : String
+  /// M2-AR：thumb 顶，**相对视口顶**（`0..h-barH`）的像素。非 `ScrollView` 恒 `0`。
+  /// 为什么不写绝对坐标：视口自己也会被外层滚动平移（M2-AQ 的复合偏移），
+  /// 绝对坐标会让同一个偏移在两个坐标系里给出两个答案，而「条贴着视口走」才是唯一事实。
+  barY : Int
+  /// M2-AR：thumb 高，像素。**`0` = 不画**（与 `bar` 空串同时出现）。
+  /// 语义：视口高占内容高的比例（`h²/content`），钳到 `[24, h]`——`24` 是可读下限，
+  /// 不是审美：再短的条既读不出「还剩多少」，也在 2x 下不到 50 像素高。
+  barH : Int
 }
 
 ///|
@@ -201,6 +218,33 @@ fn loading_of(node : Node) -> Bool {
     return str_field(node.fields, "loading") == "true"
   }
   false
+}
+
+///|
+/// M2-AR：`ScrollView.scrollbar` → `bar`（样式）。只有 `ScrollView` 有这个字段。
+///
+/// 口径（起点实测：`Auto`/`Hidden`/`Thin`/`Rounded`/不写 五种声明**盒表逐字节相同**，
+/// 见规格卡 §1 实测二——它是 D95 那类「闸门放行、链路不搬」的又一例）：
+/// 1. `Hidden` → 空串（不画）；不写 → `auto`（浏览器语义：要滚就画）；
+/// 2. `Thin`/`Rounded` **只表达样式**，可见性仍由「内容是否超出」决定——见 `apply_scroll`；
+/// 3. 非 `ScrollView` 恒空串：其余组件没有滚动这回事，假装有会让「谁在滚」不可判。
+///
+/// 闸门（KEnum `scrollbar4`）保证 raw 只可能是这四个值或空，所以这里不做校验、不做大小写归一
+/// （同 `tone_of` 的理由：`ScrollBar: AUTO` 那种写法在闸门就被拒了，写归一化只是永不执行的空话）。
+fn bar_of(node : Node) -> String {
+  if node.kind != "ScrollView" {
+    return ""
+  }
+  let raw = str_field(node.fields, "scrollbar")
+  if raw == "Hidden" {
+    ""
+  } else if raw == "Thin" {
+    "thin"
+  } else if raw == "Rounded" {
+    "rounded"
+  } else {
+    "auto"
+  }
 }
 
 ///|
@@ -1065,6 +1109,11 @@ fn emit(
     ld: loading_of(node),
     role: "",
     val: 0,
+    // M2-AR：样式在布局核定（读声明），几何（`barY`/`barH`）留给 `apply_scroll`——
+    // 因为它们依赖「内容高」与「偏移」，而这两件事在布局核里都不存在（滚动是视图变换）。
+    bar: bar_of(node),
+    barY: 0,
+    barH: 0,
     on: on_of(node),
     prog: prog_of(node),
     frac: frac_of(node),
@@ -1296,6 +1345,9 @@ fn emit(
           elev: -1,
           tabs: -1,
           tab: -1,
+          bar: "",
+          barY: 0,
+          barH: 0,
         })
       }
     }
@@ -1438,6 +1490,15 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       esc(b.role) +
       "\",\"val\":" +
       b.val.to_string() +
+      // M2-AR：第 35/36/37 字段（`bar` / `barY` / `barH`）。同样追加在末尾：
+      // 字段顺序是契约（`check_api` 逐字段位置断言、`layouts/*.json` 逐字节快照），
+      // 插在中间等于改写 12 屏全部盒表，而收益是零。
+      ",\"bar\":\"" +
+      esc(b.bar) +
+      "\",\"barY\":" +
+      b.barY.to_string() +
+      ",\"barH\":" +
+      b.barH.to_string() +
       "}"
   }
   s + "]"
@@ -1617,6 +1678,9 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       elev: b.elev,
       tabs: b.tabs,
       tab: b.tab,
+      bar: b.bar,
+      barY: b.barY,
+      barH: b.barH,
     })
   }
   out
@@ -1674,6 +1738,9 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       elev: b.elev,
       tabs: b.tabs,
       tab: b.tab,
+      bar: b.bar,
+      barY: b.barY,
+      barH: b.barH,
     })
   }
   out
@@ -1754,6 +1821,9 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       elev: b.elev,
       tabs: b.tabs,
       tab: b.tab,
+      bar: b.bar,
+      barY: b.barY,
+      barH: b.barH,
     })
   }
   out

@@ -31,7 +31,16 @@
         // 节点描边 #94a3b8 与边线 #cbd5e1 差 48（边能穿过节点区而不与边框混淆）。
         CODE_BG = '#f3f4f6',
         CODE_INK = '#334155',
-        NODE_LINE = '#94a3b8';
+        NODE_LINE = '#94a3b8',
+        // M2-AR：滚动条。与 `paint_layout.py` 的同名常量逐值相同（P128c/P129 两侧各判一次，E116）。
+        // 为什么条宽/边距是常量而不是盒字段：它们不随任何数据变化。恒值字段永远不可能被
+        // 「两侧不一致」这个事实钉住——能钉住它的是像素判据（读条的左缘 x）。
+        BAR_INK = '#94a3b8',   // 与底色 (248,250,252) 差 ≈ 100，远大于 NEAR_TOL=26，可精确判
+        BAR_PAD = 4,           // 距视口右内边 4：不贴边，与 Card 描边（#cbd5e1）留呼吸位
+        // 三档宽度：要能靠像素彼此分开（3/4/6）。`rounded` **不做圆角**——
+        // 圆角的栅格化在 canvas（抗锯齿）与 Pillow（无抗锯齿）上必然分叉，
+        // 判据读不到稳定值（规格卡 §2 D5 与本条互为解释）。
+        BAR_W = { auto: 4, thin: 3, rounded: 6 };
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   function rr(ctx, x, y, w, h, r, fill, stroke) {
@@ -543,6 +552,39 @@
     }
   }
 
+  // M2-AR：滚动条是**视口的装饰**，不是布局节点：没有子、不参与 sizeof、不进 clip 链。
+  // 与 `overlayTabs` 同一个位置（全部盒之后），因为它要压在内容之上。
+  //
+  // 几何全部读盒（E87）：`barY` 是相对视口顶的量、`barH` 是长度，两者都由库侧的
+  // `bar_geometry` 算好。这里只做两件事：把相对的 `barY` 加上视口 y，把宽度与边距
+  // 摊成常量——不再算一次比例（两侧各算一次比例必然漂，E72）。
+  //
+  // 三种「不画」：`bar` 空串（Hidden / 内容不超 / 非 ScrollView）、`barH <= 0`（两者恒同时
+  // 出现，但两处都判——只判一处的话，`barH` 被写成负数这种脏盒会画出倒条）、
+  // `vis === false`（整个视口被外层滚了出去：它的条不该留在屏外那块坐标上）。
+  function overlayBars(ctx, boxes) {
+    for (const b of boxes) {
+      if (b.kind !== 'ScrollView' || b.vis === false) continue;
+      if (!b.bar || !(b.barH > 0)) continue;
+      const bw = BAR_W[b.bar] || BAR_W.auto;
+      const x = b.x + b.w - BAR_PAD - bw;
+      const y = b.y + (b.barY | 0);
+      // 被滚动祖先裁着的视口也要裁这一层：条本身在视口内，但**外围视口**可能是另一层
+      // （嵌套滚动的内层条贴着内层视口底时，外层把内层推出屏就只剩半条）——
+      // 与 `overlayTabs` 同一口径；不裁就是「有裁剪声明却不裁」，本项目栽过的那一类。
+      const r = b.clip ? clipRectOf(b) : null;
+      if (r) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(r[0], r[1], r[2], r[3]);
+        ctx.clip();
+      }
+      ctx.fillStyle = BAR_INK;
+      ctx.fillRect(x * S, y * S, bw * S, b.barH * S);
+      if (r) ctx.restore();
+    }
+  }
+
   // 裁剪要拿祖先的矩形，而 drawBox 只有一个盒——用 findClip 在盒表上查。
   // 盒表是数组且父在前（布局核按 depth 先序发），所以「按需查」比预先建索引便宜。
   let CLIP_INDEX = null;
@@ -615,6 +657,7 @@
     CLIP_INDEX = new Map(boxes.map(b => [b.id, b]));
     boxes.forEach(b => drawBox(ctx, b));
     overlayTabs(ctx, boxes);
+    overlayBars(ctx, boxes);
     CLIP_INDEX = null;
   }
 
@@ -642,6 +685,7 @@
       // 已知代价：对话框里的 Tabs 指示条不会被遮罩的 alpha 蒙灰（1px 级、无样本）。
       // 这一条写进了规格卡 §7「本轮不做」——不为没有样本的分支造第二种画法。
       overlayTabs(ctx, boxes);
+      overlayBars(ctx, boxes);
     }
     CLIP_INDEX = null;
     const vis = boxes.filter(b => b.vis === false).length;
@@ -681,6 +725,7 @@
         CLIP_INDEX = new Map(d.boxes.map(b => [b.id, b]));
         d.boxes.forEach(b => drawBox(ctx, b));
         overlayTabs(ctx, d.boxes);
+        overlayBars(ctx, d.boxes);
       });
       CLIP_INDEX = null;
     };
@@ -701,7 +746,7 @@
   // 门禁逐组比对（P82）。
   // M2-AH：`FONT` 也导出——判据要拿**同一个字体串**去量 advance（`measureText`），
   // 不导出就只能观测器里再抄一份，抄一份就多一份会漂的事实（规则 13①）。
-  window.LumenCanvas = { mount, drawBox, paintAll, overlayTabs, bench, maskSplit, tabsFit, tabsTextW, FONT };
+  window.LumenCanvas = { mount, drawBox, paintAll, overlayTabs, overlayBars, bench, maskSplit, tabsFit, tabsTextW, FONT };
 })();
 
 

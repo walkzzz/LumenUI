@@ -46,7 +46,7 @@
 ///   3. 新错误码 `E4`（8 → 9）：spec 不合法就**整份拒**（`boxes: []`），不画半张图——
 ///      半张图的柱高比例仍然成立，像素判据会全绿（规格卡 §D3 的反面）。
 /// `dispatchRules` 仍 49：图表的盒不进 dispatch 链（没有 handler、没有 `on_tap`）。
-const API_VERSION : String = "1.34.0"
+const API_VERSION : String = "1.35.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

@@ -1,0 +1,86 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AR 验收：<code>scrollbar:</code> 从死声明到 37 字段，两条后端判据各判一次</h1>
+<p class="sub">契约 <b>1.34.0 → 1.35.0</b> · 盒 <b>34 → 37</b> 字段（<code>bar,barY,barH</code>）· 导出 <b>11</b> ·
+错误码 <b>10</b> · 语料 <b>12</b> 屏·
+本段做：<code>Box</code> 加三字段 + <code>scroll.mbt</code> 的 <code>bar_geometry</code>（整数 half-up）+
+<code>lumen_canvas.js</code> 的 <code>overlayBars</code> + <code>paint_layout.py</code> 的 <code>paint_bar_overlay</code> +
+四层判据（<code>check_api</code> <b>297</b> / <code>moon test</code> <b>346</b> / <code>check_paint</code> <b>136</b> / skip <b>47</b>）·
+变异 <b>6/6</b> · E117</p>
+<section><div class="lab">① 盒层 §43 a–h：缺省即 auto / 偏移推条 / 钳位对条生效 / 两条不画路 / 样式只换样式 / 单调且 .5 点 / 其余盒全默认</div><div class="cmd">node tools\check_api.mjs  →  rc=0（297 项）</div><pre>$ node tools/check_api.mjs   →  rc=0
+
+PASS 43a 缺省即 auto：10_feed 的 feed bar=&quot;auto&quot; barY=0 barH=168（h 220 / max 68 → 168）
+PASS 43b 偏移推条：scroll=feed:68 → barY=52（68×(220−168)/68）、barH 恒 168
+PASS 43c 钳位对条生效：999 → scroll=feed:68，barY/barH 与 68 逐值相同
+PASS 43d 内容不超即不画：1 行 Text（视口 120）→ bar=&quot;&quot; barY=0 barH=0
+PASS 43e Hidden 即不画：内容超出（12 行）但 bar=&quot;&quot; barY=0 barH=0
+PASS 43f 样式三态只换样式：thin/rounded/auto 的 barY/barH 逐值相同（0/63）；不写 = auto
+PASS 43g 单调且落在视口内：off 0/27/54/999 → barY 0/14/29/57（公式逐值相符、barY+barH ≤ 120）
+PASS 43h 非 ScrollView 恒默认：10_feed 其余 9 盒的 bar=&quot;&quot; barY=0 barH=0
+RESULT OK</pre></section>
+<section><div class="lab">② 库层 S14–S18（几何唯一真源在 scroll.mbt）+ 像素层 P128a–d 与 P129（canvas 与 Pillow 各判一次）</div><div class="cmd">moon test  →  rc=0     python tools\check_paint.py  →  rc=0（136 项）</div><pre>$ cd probe/lumen-moon; moon test   →  rc=0
+
+Total tests: 346, passed: 346, failed: 0.
+
+$ python tools/check_paint.py   →  rc=0
+
+[PASS] M2-AR 条随偏移移动（canvas：BAR0 顶 12、BARMAX 顶 69，差 57 ≥40；期望 12 / 69）
+[PASS] M2-AR 不超与 Hidden 不画（BARSHORT cov 0、BARHID cov 0 ≤0.001）
+[PASS] M2-AR 条宽与右边距（BAR0 左缘 340 / 右缘 344，期望 340 / 344：距右 4、宽 4）
+[PASS] M2-AR Thin 更窄（左 341 右 344 → 宽 3，期望 3）
+[PASS] M2-AR Pillow 同盒表同判（顶 12.0 / 69.0；左 340.0 / 右 344.0）
+TOTAL 136 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异 mut_bar：六例——BAR-3 只红 canvas 三项（P129 仍绿）、BAR-4 **只**红 P129、BAR-6 等价必须全绿；末尾 restore-check 双绿</div><div class="cmd">python .csiv\mut_bar.py  →  每例备份/改/（库侧 rebuild+sync）/跑两层判据/还原</div><pre>SUMMARY cases=6 ok=6
+
+BAR-1  OK   api=2 red=43a,43b,43g    paint=3 red=2
+       thumbH 不再按比例：10_feed 的 168 变 24、小节样本的 63 变 24
+BAR-2  OK   api=2 red=43e            paint=3 red=1
+       Hidden 不再被认：声明层认、绘制层画
+BAR-5  OK   api=2 red=43b,43g        paint=3 red=2
+       barY 分母从 max 变 span：off 满格时条冲到视口底外
+BAR-6  OK   api=0 red=-              paint=0 red=0
+       下界在 vh&lt;24 时退化成 vh（本样本 vh=120，逐值等价）
+BAR-3  OK   api=0 red=-              paint=3 red=3
+       canvas 不画：canvas 三项红、Pillow 仍绿（各判一次）
+BAR-4  OK   api=0 red=-              paint=3 red=1
+       Pillow 不画：唯 P129 红，canvas 四项仍绿</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 / 37 字段；moon test 346、check_api 297、check_paint 136、skip 基线 47）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 136 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=141 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：<code>scrollbar: Auto</code> 在 schema 里、闸门逐字对应、语料里写着，但盒表 34 字段里没有条、两个后端也不画——
+<code>Auto</code>/<code>Hidden</code>/<code>Thin</code>/<code>Rounded</code>/不写 五种写法盒表<b>逐字节相同</b>。
+所以本段先证「声明有没有被消费」，再接链路，最后才谈像素（E117）。
+<br>三条口径：<strong>恒值不进盒</strong>——宽 4/3/6、右边距 4、色 <code>#94a3b8</code> 都是契约常量，
+进盒就永远不能被「两侧不一致」钉住，能钉住它的是像素判据读左缘；<strong>像素判据按「专属色」判</strong>——
+<code>10_feed</code> 的 ListTile 分隔线 <code>(229,231,235)</code> 就在同一条竖带里，按墨读到顶 <b>78</b>、
+按条色读到顶 <b>128</b>，差 <b>50 像素</b>；<strong>钳位只有一个真源</strong>——<code>apply_scroll</code> 是纯函数不钳位
+（999 → <code>barY</code> 527），钳位在 <code>parse_state</code>，所以 S16 的一半是反向证据。
+圆角不做：canvas 有抗锯齿、Pillow 没有，同样的圆角两侧必然分叉，判据读不到稳定值。
+一句话：<strong>一条声明进了 schema 不等于链路收了它</strong>。
+</footer>
+</body></html>

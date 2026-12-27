@@ -36,6 +36,10 @@ const shapeOk = (x) => {
     return k.length === ctrFields.length && k.every((e, i) => e === ctrFields[i]);
   });
 };
+// E86 的**账本**：盒字段数只在这里写一次。加一个字段 = 改这一个数 + 改契约，
+// 不再散落到 33a/35i/39j/40d 四处（漏一处就是「门禁红但代码对」，E91 录入的那类反例）。
+// 34 → 37（M2-AR：`bar` / `barY` / `barH`，滚动条）。
+const BOX_FIELD_COUNT = 37;
 // 字段相对顺序（只问「A 在 B 前面」，不问具体下标）
 const fieldBefore = (a, b) => ctrFields.indexOf(a) >= 0 && ctrFields.indexOf(a) < ctrFields.indexOf(b);
 const lastField = () => ctrFields[ctrFields.length - 1];
@@ -2852,9 +2856,12 @@ const yRej = (src) => JSON.parse(lumen_check(src)).diags;
 //     不钉「一共多少个」以外的绝对值——`ctrFields.length` 与契约同源，不是硬写的数。
 fieldBefore('mask', 'elev') && fieldBefore('elev', 'tabs') && fieldBefore('tabs', 'tab') &&
   fieldBefore('tab', 'ld') && fieldBefore('ld', 'role') && fieldBefore('role', 'val') &&
-  fieldBefore('mask', 'tabs') && lastField() === 'val' &&
-  ctrFields.length === 34
-  ? ok(`33a elev/tabs/tab/ld/role/val 顺序正确（共 ${ctrFields.length} 字段，elev 第 29、tabs 第 30、tab 第 31、ld 第 32、role 第 33、val 第 34）`)
+  fieldBefore('mask', 'tabs') && lastField() === 'barH' &&
+  // M2-AR：链尾再伸三格（`bar`/`barY`/`barH`，第 35/36/37）。仍只钉**相对顺序**与**当前末尾**，
+  // 数量取自账本常量（与契约同源），不在这里另写一个数。
+  fieldBefore('val', 'bar') && fieldBefore('bar', 'barY') && fieldBefore('barY', 'barH') &&
+  ctrFields.length === BOX_FIELD_COUNT
+  ? ok(`33a elev/tabs/tab/ld/role/val/bar/barY/barH 顺序正确（共 ${ctrFields.length} 字段，末尾三格是 M2-AR 的滚动条）`)
   : bad(`33a 字段位置不对：last=${lastField()} n=${ctrFields.length}`);
 
 // 33b `elev` 三态可分：`-1` = 没写、`0` = 显式贴平、`12` = 浮起
@@ -3267,8 +3274,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   //     字段数 32 → 34。**每一次加字段都要在这里显式承认一次**——这是 E86 的账本，
   //     不是随口报数：字段数悄悄变了而这条没红，E86 就退化成一句口号。
   const keys = Object.keys(bar3);
-  (keys.length === 34 && keys[keys.length - 2] === 'role' && keys[keys.length - 1] === 'val')
-    ? ok('35i Tabs 容器化不吃新字段（Box 34 字段，末两位 role/val 是 M2-AL 的，E86）')
+  // M2-AR：34 → 37（`bar`/`barY`/`barH`）。数取自账本常量，末位换成 `barH`。
+  (keys.length === BOX_FIELD_COUNT && keys[keys.length - 2] === 'barY' && keys[keys.length - 1] === 'barH')
+    ? ok(`35i Box ${keys.length} 字段（末三位 bar/barY/barH 是 M2-AR 的，E86 账本）`)
     : bad(`35i 字段数变了：${keys.length} → ${keys.join(',')}`);
 
   // 35j 段的位置只认子盒：`Box.tabs` 是段数（子数优先），`Box.tab` 是 active 解析值
@@ -3676,8 +3684,8 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
 
   // 39j 盒字段 34 个，末两位 role/val（E86 的账本，与 35i 同一个口径）
   const ck = Object.keys(o.boxes[0]);
-  (ck.length === 34 && ck[ck.length - 2] === 'role' && ck[ck.length - 1] === 'val')
-    ? ok('39j 图表盒仍有 34 字段（末两位 role/val）')
+  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 2] === 'barY' && ck[ck.length - 1] === 'barH')
+    ? ok(`39j 图表盒仍有 ${ck.length} 字段（末三位 bar/barY/barH）`)
     : bad(`39j 字段数变了：${ck.length} → ${ck.join(',')}`);
 
   // 39k 纯加法：12 屏真语料的 role 全空、val 全 0（否则旧宿主的盒表被污染）
@@ -3741,7 +3749,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
   (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
     && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
-    && ctr.apiVersion === '1.34.0')
+    && ctr.apiVersion === '1.35.0')
     ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
     : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
 
@@ -3762,9 +3770,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
 
   // 40d 盒仍是 34 字段、末两位 role/val（这是「纯加法」的账本：M2-AN 一个字段都没加）
   const ck = Object.keys(md.boxes[0]);
-  (ck.length === 34 && ck[ck.length - 2] === 'role' && ck[ck.length - 1] === 'val'
-    && md.boxes.every((b) => b.val === 0))
-    ? ok('40d 富文本盒仍 34 字段（末两位 role/val；M2-AN 未加字段，val 恒 0）')
+  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 2] === 'barY' && ck[ck.length - 1] === 'barH'
+    && md.boxes.every((b) => b.val === 0 && b.bar === '' && b.barH === 0))
+    ? ok(`40d 富文本盒 ${ck.length} 字段（末三位 bar/barY/barH；M2-AR 的滚动条在 Rich 上恒空，val 恒 0）`)
     : bad(`40d 字段数变了：${ck.length} → ${ck.join(',')}`);
 
   // 40e 块结构：11 行源 → 15 盒，role 计数逐项相等。
@@ -3987,6 +3995,109 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   (JSON.stringify(zero.boxes) === JSON.stringify(off.boxes) && zero.state === '')
     ? ok('42e 回顶（scroll=outer:0,inner:0）与空状态逐盒相同，state 回显空')
     : bad(`42e 双层 0 与空状态不等价：state=${JSON.stringify(zero.state)} same=${JSON.stringify(zero.boxes) === JSON.stringify(off.boxes)}`);
+}
+
+// 第 43 段 M2-AR：`ScrollView.scrollbar` 的落地（盒字段 34 → 37：`bar` / `barY` / `barH`）。
+//
+// 起点实测（`.csiv/_probe_bar.mjs`，规格卡 §1 实测二）：`Auto`/`Hidden`/`Thin`/`Rounded`/不写
+// 五种声明在 1.34.0 里的盒表**逐字节相同**——`scrollbar:` 是一条从来没人搬的死声明
+// （闸门 `KEnum scrollbar4` 一直放行，schema 有它，渲染链一环没读）。
+// 本段把「样式由布局核定、几何由 apply_scroll 定」钉在调用面上；
+// 像素面由 P128a–c（canvas）与 P129（Pillow）各判一次（E116）。
+//
+// 公式的唯一真源是 `scroll.mbt` 的 `bar_geometry`：
+//   barH = clamp(half_up(h*h, h+max), 24, h)    barY = half_up(off*(h-barH), max)
+// 判据**自己算一遍**再比——不算就只能抄实现，抄实现等于没判（E55）。
+{
+  const BAR = [
+    'Column { id: "root", spacing: 0, padding: 12 }',
+    'ScrollView { id: "bar", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Auto }',
+  ].concat(Array.from({ length: 12 }, (_, i) =>
+    `Text { id: "b${i + 1}", parent_id: "bar", text: "行 ${i + 1}", size: 14 }`)).join('\n');
+  // 不超的对照：只有 1 行（行高 19 → 内容 19 < 视口 120）
+  const SHORT = [
+    'Column { id: "root", spacing: 0, padding: 12 }',
+    'ScrollView { id: "bar", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Auto }',
+    'Text { id: "s1", parent_id: "bar", text: "一行", size: 14 }',
+  ].join('\n');
+  const HID = BAR.replace('scrollbar: Auto', 'scrollbar: Hidden');
+  const THIN = BAR.replace('scrollbar: Auto', 'scrollbar: Thin');
+  const RND = BAR.replace('scrollbar: Auto', 'scrollbar: Rounded');
+  const NOSB = BAR.replace(', scrollbar: Auto', '');
+  // state 缺省给空串：`lumen_dispatch` 的 parse_state 不认 `undefined`（会崩在 split 上）
+  const D = (src, st) => JSON.parse(lumen_dispatch(src, st || '', -9, -9));
+  const at = (r, id) => r.boxes.find((b) => b.id === id);
+  // 判据侧的 half-up：§ 全部用整数算术，不用 Math.round（E79：它在 .5 处与 Python 的银行家舍入分叉）
+  const halfUp = (a, b) => (b <= 0 ? 0 : Math.floor((a + Math.floor(b / 2)) / b));
+  const expect = (vh, max, off) => {
+    const content = vh + max;
+    let th = halfUp(vh * vh, content);
+    if (th < 24) th = 24;
+    if (th > vh) th = vh;
+    const span = vh - th;
+    return { barH: th, barY: span <= 0 ? 0 : halfUp(off * span, max) };
+  };
+
+  // 真语料 10_feed：视口 h=220、内容 6×48=288、max=68 → barH=168、off=0 → barY=0、off=68 → 52
+  const feedSrc = JSON.parse(lumen_corpus()).find((s) => s.name === '10_feed').source;
+  const f0 = at(D(feedSrc), 'feed');
+  const f68 = at(D(feedSrc, 'scroll=feed:68'), 'feed');
+  const f999 = at(D(feedSrc, 'scroll=feed:999'), 'feed');
+  const expFeed0 = expect(220, 68, 0);
+  const expFeed68 = expect(220, 68, 68);
+
+  // 43a 缺省 = Auto（浏览器语义）；内容超出 → 有样式、barY=0、barH 按比例
+  (f0.bar === 'auto' && f0.barY === expFeed0.barY && f0.barH === expFeed0.barH && f0.barH === 168)
+    ? ok(`43a 缺省即 auto：10_feed 的 feed bar="${f0.bar}" barY=${f0.barY} barH=${f0.barH}（h 220 / max 68 → 168）`)
+    : bad(`43a 缺省不对：bar="${f0.bar}" barY=${f0.barY}/${expFeed0.barY} barH=${f0.barH}/${expFeed0.barH}`);
+
+  // 43b 偏移把条推下去：68 → barY = 68*(220−168)/68 = 52；barH 不变
+  (f68.barY === expFeed68.barY && f68.barY === 52 && f68.barH === f0.barH)
+    ? ok(`43b 偏移推条：scroll=feed:68 → barY=${f68.barY}（68×(220−168)/68）、barH 恒 ${f68.barH}`)
+    : bad(`43b 偏移不对：barY=${f68.barY}/${expFeed68.barY} barH=${f68.barH}/${f0.barH}`);
+
+  // 43c 钳位对条同样生效：999 → 与 68 逐值相同（不只管盒子）
+  (f999.barY === f68.barY && f999.barH === f68.barH && D(feedSrc, 'scroll=feed:999').state === 'scroll=feed:68')
+    ? ok(`43c 钳位对条生效：999 → ${D(feedSrc, 'scroll=feed:999').state}，barY/barH 与 68 逐值相同`)
+    : bad(`43c 钳位不对：999 barY=${f999.barY} vs 68 ${f68.barY}`);
+
+  // 43d 内容不超 → 不画（三个字段同时归零）；这是「没有可滚的东西却画条」的反例
+  const sh = at(D(SHORT), 'bar');
+  (sh.bar === '' && sh.barY === 0 && sh.barH === 0)
+    ? ok(`43d 内容不超即不画：1 行 Text（视口 120）→ bar="" barY=0 barH=0`)
+    : bad(`43d 不超仍画：bar="${sh.bar}" barY=${sh.barY} barH=${sh.barH}`);
+
+  // 43e Hidden 只是「不画」：样式归零，几何同归零（不是「画了但透明」）
+  const hd = at(D(HID), 'bar');
+  (hd.bar === '' && hd.barY === 0 && hd.barH === 0)
+    ? ok('43e Hidden 即不画：内容超出（12 行）但 bar="" barY=0 barH=0')
+    : bad(`43e Hidden 未生效：bar="${hd.bar}" barY=${hd.barY} barH=${hd.barH}`);
+
+  // 43f 三态样式：Thin/Rounded 只换样式、几何与 Auto 逐值相同；不写 = Auto
+  const th = at(D(THIN), 'bar'), rd = at(D(RND), 'bar'), ns = at(D(NOSB), 'bar');
+  const base = at(D(BAR), 'bar');
+  (th.bar === 'thin' && rd.bar === 'rounded' && ns.bar === 'auto'
+    && th.barY === base.barY && th.barH === base.barH
+    && rd.barY === base.barY && rd.barH === base.barH)
+    ? ok(`43f 样式三态只换样式：thin/rounded/auto 的 barY/barH 逐值相同（${base.barY}/${base.barH}）；不写 = auto`)
+    : bad(`43f 样式不对：thin=${th.bar}/${th.barH} rounded=${rd.bar}/${rd.barH} unset=${ns.bar}`);
+
+  // 43g 单调 + 落在区间内：三档偏移的 barY 非降、且 ∈ [0, h−barH]
+  const offs = [0, 27, 54, 999];
+  const ys = offs.map((o) => at(D(BAR, `scroll=bar:${o}`), 'bar'));
+  const mono = ys.every((b, i) => i === 0 || b.barY >= ys[i - 1].barY);
+  const inbox = ys.every((b) => b.barY >= 0 && b.barY + b.barH <= 120);
+  const exact = ys.every((b, i) => b.barY === expect(120, 108, Math.min(offs[i], 108)).barY);
+  (mono && inbox && exact)
+    ? ok(`43g 单调且落在视口内：off ${offs.join('/')} → barY ${ys.map((b) => b.barY).join('/')}（公式逐值相符、barY+barH ≤ 120）`)
+    : bad(`43g 单调/区间不对：${ys.map((b) => b.barY).join('/')} mono=${mono} inbox=${inbox} exact=${exact}`);
+
+  // 43h 非 ScrollView 恒默认（纯加法：34 → 37 不改任何旧盒）
+  const badBoxes = D(feedSrc).boxes.filter((b) => b.kind !== 'ScrollView'
+    && (b.bar !== '' || b.barY !== 0 || b.barH !== 0));
+  badBoxes.length === 0
+    ? ok('43h 非 ScrollView 恒默认：10_feed 其余 9 盒的 bar="" barY=0 barH=0')
+    : bad(`43h 有 ${badBoxes.length} 个非 ScrollView 盒带了滚动条：${JSON.stringify(badBoxes.slice(0, 2))}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

@@ -56,6 +56,13 @@ TAB_PAD = 8        # 两侧各 4px 呼吸位：text_w <= w - TAB_PAD 才画字
 TAB_EDGE_MIN = 8   # 比这更窄时圆角描边左右压在一起（整格染主色）→ 不画描边
 TAB_SEL_MIN = 12   # 比这更窄时 3px 选中环吃满整格 → 不画环（选中仍由父盒指示条表达）
 
+# M2-AR：滚动条。必须与 lumen_canvas.js 的 BAR_INK/BAR_PAD/BAR_W 逐值相同
+# （check_paint 的 P128c/P129 两侧各判一次，E116）。几何全在盒上（`barY`/`barH`），
+# 这里只把宽度与边距摊成常量——两侧各算一次比例必然漂（E72）。
+BAR_INK = (148, 163, 184)
+BAR_PAD = 4
+BAR_W = {"auto": 4, "thin": 3, "rounded": 6}
+
 
 def tabs_fit(w, text_w):
     """段装得下字吗（逻辑像素）。**不截断、不缩放、不加省略号**——只有两种形态：画 / 不画。
@@ -595,6 +602,40 @@ def paint_box(img, boxes, b, W, H, parent=None):
     return img
 
 
+def paint_bar_overlay(img, boxes, b, W, H):
+    """M2-AR：`ScrollView` 的滚动条——**视口的装饰**，在所有盒之后画。
+
+    与 canvas 侧 `overlayBars` 同一条规则、同一组常量、同一处裁剪：
+    直角矩形（不做圆角：canvas 的抗锯齿与 Pillow 的无抗锯齿在圆角上必然分叉，
+    判据读不到稳定值）、宽按 `bar` 三档、距视口右内边 4。
+
+    `barY` 是**相对视口顶**的量（库侧 `bar_geometry` 算好），这里加上盒的 y。
+    `bar` 空串 / `barH <= 0` 都是「不画」——两者恒同时出现，但都判：
+    只判一处的话，`barH` 被写成负数这种脏盒会画出倒条。
+    """
+    bar = b.get("bar") or ""
+    bh = b.get("barH") or 0
+    if not bar or bh <= 0:
+        return img
+    bw = BAR_W.get(bar, BAR_W["auto"])
+    x = b["x"] + b["w"] - BAR_PAD - bw
+    y = b["y"] + (b.get("barY") or 0)
+    cr = clip_rect(boxes, b)
+    if cr is None:
+        ImageDraw.Draw(img).rectangle([x * SCALE, y * SCALE,
+                                       (x + bw) * SCALE - 1, (y + bh) * SCALE - 1], fill=BAR_INK)
+        return img
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(layer).rectangle([x * SCALE, y * SCALE,
+                                     (x + bw) * SCALE - 1, (y + bh) * SCALE - 1], fill=BAR_INK)
+    x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
+    if x1 <= x0 or y1 <= y0:
+        return img
+    part = layer.crop((x0, y0, x1, y1))
+    img.paste(part, (x0, y0), part)
+    return img
+
+
 def render(doc):
     boxes = doc["boxes"]
     W = max((b["x"] + b["w"] for b in boxes), default=0)
@@ -634,6 +675,12 @@ def render(doc):
         if b.get("kind") != "Tabs" or b.get("vis") is False:
             continue
         img = paint_tabs_overlay(img, boxes, b, W, H)
+    # M2-AR：滚动条同样「每屏一次、全量、自行裁 vis」，且排在 Tabs 之后（它压内容，也压指示条
+    # 那一层的语义位置——两者从不重叠，排序只为把「谁最后」钉成一条规则）。
+    for b in boxes:
+        if b.get("kind") != "ScrollView" or b.get("vis") is False:
+            continue
+        img = paint_bar_overlay(img, boxes, b, W, H)
     if hidden:
         print(f"    （{hidden} 个盒 vis=false，未绘制）")
     return img

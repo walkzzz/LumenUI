@@ -1228,6 +1228,31 @@ def main():
         # 恒 0 的判据就是假判据（E115 通则 3），所以撤掉，记为可信基 LIM-3（规格卡 §6）。
         # 内层那一刀仍被 P126b 咬住：0..12 同时在内外两层视口之外，少任一层都会出现墨。
     ]
+    # M2-AR：滚动条四个样本（同一列 12 行 Text，视口 h=120、内容 228、max=108 → thumbH=63）。
+    # 为什么用 Text 而不是 ListTile：ListTile 铺白底 + 尾随 `>`，右侧带不干净；Text 只有左侧字，
+    # 右侧 12px 是页底色，条色判据不会被别的东西串味。
+    # 为什么走 `nest_spec` 通道：它要的语义恰好是「内联源 + 状态串 + 一套额外读数」，
+    # 新造一条通道就是新代码、新回归面，而这条通道已经跑过两段（M2-AP/M2-AQ）。
+    BAR_SRC = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "bar", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Auto }',
+    ] + ['Text { id: "b%d", parent_id: "bar", text: "行 %d", size: 14 }' % (i, i) for i in range(1, 13)])
+    BAR_SHORT = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "bar", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Auto }',
+        'Text { id: "s1", parent_id: "bar", text: "一行", size: 14 }',
+    ])
+    BAR_HID = BAR_SRC.replace("scrollbar: Auto", "scrollbar: Hidden")
+    BAR_THIN = BAR_SRC.replace("scrollbar: Auto", "scrollbar: Thin")
+    BAR_SPECS = [
+        {"tag": "BAR0", "source": BAR_SRC, "state": ""},
+        {"tag": "BARMAX", "source": BAR_SRC, "state": "scroll=bar:999"},
+        {"tag": "BARSHORT", "source": BAR_SHORT, "state": ""},
+        {"tag": "BARHID", "source": BAR_HID, "state": ""},
+        {"tag": "BARTHIN", "source": BAR_THIN, "state": ""},
+    ]
+    NEST_SPECS = NEST_SPECS + BAR_SPECS
+
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
     if not _ckp.exists():
@@ -2009,10 +2034,12 @@ def main():
 
     # P125b 位移：f3（108→40，完全在视口内）两态墨占比同量级；
     # f6（252→184，从视口外滚进来）在无偏移态无墨、滚动态有墨。
-    ap_b_off = (ap_off.get("f3") or {}).get("ink") or 0
-    ap_b_on = (ap_on.get("f3") or {}).get("ink") or 0
+    # M2-AR：读 `inkR`（右内缩 8px）而不是 `ink`——最右 8px 是滚动条的地盘。
+    # 不换的话 f6 的「由 0→0.048」里含了条本身：内容没画出来时这条也会绿（判据被削弱）。
+    ap_b_off = (ap_off.get("f3") or {}).get("inkR") or 0
+    ap_b_on = (ap_on.get("f3") or {}).get("inkR") or 0
     ap_b_same = ap_b_off >= 0.02 and abs(ap_b_on - ap_b_off) <= max(0.005, 0.12 * ap_b_off)
-    ap_b_in = ((ap_on.get("f6") or {}).get("ink") or 0) >= 0.02 \
+    ap_b_in = ((ap_on.get("f6") or {}).get("inkR") or 0) >= 0.02 \
               and (ap_off.get("f6") or {}).get("cov") == 0
     p125b = ap_present and ap_b_same and ap_b_in
 
@@ -2100,6 +2127,80 @@ def main():
     aq_pl_mid = pl_both.get((12, 32)) if pl_both else None
     aq_d = aq_pl_top is not None and aq_pl_top <= 0.001 and (aq_pl_mid or 0) >= 0.01
 
+    # ---------- M2-AR：滚动条 ----------
+    # 读数来自 `kindStats` 的 `bars`（按**条色** (148,163,184)±6 扫每个 ScrollView 的右侧
+    # 12 逻辑像素），不是按墨判——`10_feed` 的 ListTile 分隔线就在同一条带上（实测差 50px）。
+    bar0 = (ns.get("BAR0") or {}).get("bars") or {}
+    barmax = (ns.get("BARMAX") or {}).get("bars") or {}
+    barshort = (ns.get("BARSHORT") or {}).get("bars") or {}
+    barhid = (ns.get("BARHID") or {}).get("bars") or {}
+    barthin = (ns.get("BARTHIN") or {}).get("bars") or {}
+    g0 = bar0.get("bar") or {}
+    gmax = barmax.get("bar") or {}
+    gshort = barshort.get("bar") or {}
+    ghid = barhid.get("bar") or {}
+    gthin = barthin.get("bar") or {}
+    ar_present = bool(g0) and bool(gmax)
+    ar_top0 = g0.get("top")
+    ar_topmax = gmax.get("top")
+    ar_a = (ar_present and ar_top0 is not None and ar_topmax is not None
+            and abs(ar_top0 - 12) <= 2 and abs(ar_topmax - (12 + 57)) <= 2
+            and (ar_topmax - ar_top0) >= 40)
+    ar_b = (bool(gshort) and bool(ghid)
+            and (gshort.get("cov") or 0) <= 0.001 and (ghid.get("cov") or 0) <= 0.001)
+    ar_left = g0.get("left")
+    ar_right = g0.get("right")
+    ar_c = (ar_left is not None and ar_right is not None
+            and abs(ar_left - 340) <= 2 and abs(ar_right - 344) <= 2)
+    ar_d = (bool(gthin) and (gthin.get("left") is not None) and (gthin.get("right") is not None)
+            and abs((gthin.get("right") - gthin.get("left")) - 3) <= 1)
+
+    def bar_pl(boxes, tag):
+        """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
+        if not boxes:
+            return None
+        try:
+            bj = CSIV / ("_ar_pillow_%s.json" % tag)
+            bj.write_text(json.dumps({"screen": "M2-AR %s (Pillow)" % tag, "nodes": len(boxes),
+                                      "boxes": boxes}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / ("_ar_pillow_%s.png" % tag)
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return None
+            im3 = Image.open(png).convert("RGB")
+            px3 = im3.load()
+            w3, h3 = im3.size
+            top = bot = left = right = None
+            k3 = n3 = 0
+            for yy in range(h3):
+                for xx in range(0, w3):
+                    p3 = px3[xx, yy]
+                    if (abs(p3[0] - 148) <= 6 and abs(p3[1] - 163) <= 6 and abs(p3[2] - 184) <= 6):
+                        k3 += 1
+                        if top is None:
+                            top = yy
+                        bot = yy
+                        left = xx if left is None else min(left, xx)
+                        right = xx if right is None else max(right, xx)
+                    n3 += 1
+            return {"cov": round(k3 / n3, 4) if n3 else None,
+                    "top": None if top is None else round(top / 2, 2),
+                    "bot": None if bot is None else round((bot + 1) / 2, 2),
+                    "left": None if left is None else round(left / 2, 2),
+                    "right": None if right is None else round((right + 1) / 2, 2)}
+        except Exception:
+            return None
+
+    ar_pl0 = bar_pl((ns.get("BAR0") or {}).get("boxes"), "bar0")
+    ar_plmax = bar_pl((ns.get("BARMAX") or {}).get("boxes"), "barmax")
+    ar_e = (ar_pl0 is not None and ar_plmax is not None
+            and ar_pl0.get("top") is not None and ar_plmax.get("top") is not None
+            and abs(ar_pl0.get("top") - 12) <= 2 and abs(ar_plmax.get("top") - 69) <= 2
+            and abs(ar_pl0.get("left") - 340) <= 2 and abs(ar_pl0.get("right") - 344) <= 2)
+
     checks += [
         ("M2-AN 标题分级（%d 级 %s、盒高-字号 %s、墨高 %s、最暗 %s；坏 %d）"
          % (len(hs), an_h_size, an_h_boxh, [p.get("vspan") for p in hs], an_h_dark,
@@ -2124,6 +2225,16 @@ def main():
          % (len(ars), len(an_a_dir), len(an_a_x), an_a_none, an_a_top, an_a_bot), p123),
         ("M2-AN 层次等距（%d 层 y %s、层距 %s、每层节点数 %s、行高统一 %s）"
          % (len(an_ys), an_ys, an_l_step, sorted(an_l_cnt.values()), an_l_h), p124),
+        (f"M2-AR 条随偏移移动（canvas：BAR0 顶 {ar_top0}、BARMAX 顶 {ar_topmax}，"
+         f"差 {None if ar_top0 is None or ar_topmax is None else round(ar_topmax - ar_top0, 1)} ≥40；"
+         f"期望 12 / 69）", ar_a),
+        (f"M2-AR 不超与 Hidden 不画（BARSHORT cov {gshort.get('cov')}、BARHID cov {ghid.get('cov')} ≤0.001）", ar_b),
+        (f"M2-AR 条宽与右边距（BAR0 左缘 {ar_left} / 右缘 {ar_right}，期望 340 / 344：距右 4、宽 4）", ar_c),
+        (f"M2-AR Thin 更窄（左 {gthin.get('left')} 右 {gthin.get('right')} → 宽 "
+         f"{None if gthin.get('left') is None else round(gthin.get('right') - gthin.get('left'), 1)}，期望 3）", ar_d),
+        (f"M2-AR Pillow 同盒表同判（顶 {None if ar_pl0 is None else ar_pl0.get('top')} / "
+         f"{None if ar_plmax is None else ar_plmax.get('top')}；左 {None if ar_pl0 is None else ar_pl0.get('left')} / "
+         f"右 {None if ar_pl0 is None else ar_pl0.get('right')}）", ar_e),
         ("M2-AP 滚出视口的不画（上沿带上墨 %s ≤0.001；无偏移同带 %s ≥0.02；f1 覆盖 %s→%s）"
          % (ap1.get("regionInk"), ap0.get("regionInk"),
             (ap_off.get("f1") or {}).get("cov"), (ap_on.get("f1") or {}).get("cov")), p125a),
@@ -2155,12 +2266,14 @@ def main():
                                   or n.startswith("M2-AN ")
                                   or n.startswith("M2-AP ")
                                   or n.startswith("M2-AQ ")
+                                  or n.startswith("M2-AR ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
-            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ", "M2-AP ", "M2-AI canvas ")) else cpx_why
+            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
+                                         "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

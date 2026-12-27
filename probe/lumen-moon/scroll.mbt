@@ -110,6 +110,99 @@ fn offset_for(scroll : Array[(String, Int)], id : String) -> Int {
 }
 
 ///|
+/// M2-AR：整数 half-up 除法（`a/b` 四舍五入到最近整数，.5 向上）。
+///
+/// 为什么不用语言自带的 `round`：Python 的 `round` 是**银行家舍入**（`round(0.5)=0`），
+/// JS 的 `Math.round` 是 .5 进位——两侧在 .5 处必然分叉（E79 的教训）。
+/// 这里两侧都不许算，只许**读**盒上的整数：算法只有这一份。
+fn half_up(a : Int, b : Int) -> Int {
+  if b <= 0 {
+    return 0
+  }
+  (a + b / 2) / b
+}
+
+///|
+/// M2-AR：滚动条上界（可读下限）。再短的条既读不出「还剩多少」，2x 下也不到 50 像素高。
+const BAR_MIN : Int = 24
+
+///|
+/// M2-AR：`barY` / `barH` 的**唯一**算法（规格卡 D4）。
+///
+/// - `bar == ""` 或 `max <= 0` → 不画（`barH = 0`，`barY = 0`）：没有可滚的东西却画条是谎话；
+/// - 否则 `thumbH = clamp(half_up(vh*vh, vh+max), BAR_MIN, vh)`：thumb 长度表达「视口占内容的比例」；
+/// - `barY = half_up(off*(vh-thumbH), max)`：thumb 顶按已钳位偏移在「剩余可滑距离」上线性插值。
+///
+/// `vh` 用**自己的 `h`**（ScrollView 没有 title，`h` 就是视口高）；
+/// `max` 必须来自无滚动布局（`scroll_max`），否则分母会被自己的平移污染（B1）。
+fn bar_geometry(b : Box, max : Int, off : Int) -> (String, Int, Int) {
+  if b.bar == "" || max <= 0 || b.h <= 0 {
+    return ("", 0, 0)
+  }
+  let vh = b.h
+  let content = vh + max
+  let mut th = half_up(vh * vh, content)
+  if th < BAR_MIN {
+    th = BAR_MIN
+  }
+  if th > vh {
+    th = vh
+  }
+  let span = vh - th
+  let by = if span <= 0 {
+    0
+  } else {
+    half_up(off * span, max)
+  }
+  (b.bar, by, th)
+}
+
+///|
+/// M2-AR：把滚动条三件套写进盒。与 `with_view` 分开，是因为几何与视图是两个来源：
+/// 视图（`vis`/`clip`）取决于祖先，条取决于自己。
+fn with_bar(b : Box, bar : String, barY : Int, barH : Int) -> Box {
+  {
+    id: b.id,
+    kind: b.kind,
+    parent: b.parent,
+    x: b.x,
+    y: b.y,
+    w: b.w,
+    h: b.h,
+    depth: b.depth,
+    label: b.label,
+    sub: b.sub,
+    tr: b.tr,
+    src: b.src,
+    fit: b.fit,
+    radius: b.radius,
+    size: b.size,
+    wt: b.wt,
+    ink: b.ink,
+    sel: b.sel,
+    vis: b.vis,
+    clip: b.clip,
+    ph: b.ph,
+    sec: b.sec,
+    tone: b.tone,
+    en: b.en,
+    ld: b.ld,
+    role: b.role,
+    val: b.val,
+    on: b.on,
+    prog: b.prog,
+    frac: b.frac,
+    mask: b.mask,
+    elev: b.elev,
+    tabs: b.tabs,
+    tab: b.tab,
+    bar,
+    barY,
+    barH,
+  }
+}
+
+///|
 /// 滚动祖先（由内到外）。用于 clip（取最内层）与 vis（每一层视口都要相交）。
 fn scroll_ancestors(boxes : Array[Box], id : String) -> Array[String] {
   let out : Array[String] = []
@@ -173,6 +266,9 @@ fn copy_box(b : Box, y : Int) -> Box {
       elev: b.elev,
       tabs: b.tabs,
       tab: b.tab,
+      bar: b.bar,
+      barY: b.barY,
+      barH: b.barH,
   }
 }
 
@@ -213,6 +309,9 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
       elev: b.elev,
       tabs: b.tabs,
       tab: b.tab,
+      bar: b.bar,
+      barY: b.barY,
+      barH: b.barH,
   }
 }
 
@@ -220,6 +319,9 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
 /// 平移 + 裁剪。输入是按无滚动布局算出的盒表与（已钳位的）偏移表，输出同样长度、同样顺序的盒表：
 /// **滚出视口的盒仍然在，只是 `vis=false`**——删掉它，滚回来就恢复不了。
 pub fn apply_scroll(boxes : Array[Box], scroll : Array[(String, Int)]) -> Array[Box] {
+  // M2-AR：滚动条的分母必须来自**无滚动布局**——`boxes` 正是那一份，
+  // 所以在任何平移之前算一次 `maxs`，后面只读不算。
+  let maxs = scroll_max(boxes)
   let out : Array[Box] = []
   for b in boxes {
     out.push(b)
@@ -265,5 +367,18 @@ pub fn apply_scroll(boxes : Array[Box], scroll : Array[(String, Int)]) -> Array[
     }
     res.push(with_view(b, vis, clip))
   }
-  res
+  // M2-AR：条的几何最后写（只动 ScrollView 自己，不碰内容）。
+  // 顺序上放在 vis 之后：`bar` 要不要画与 `vis` 无关（自己的 vis 恒真——不滚自己的自己），
+  // 但**被外层滚出视口的 ScrollView 不画条**由绘制层判（`vis === false` 就跳过），
+  // 这里不把 `vis` 折进 `barH`——折进去等于让「几何」表达「可见性」，两个量从此无法分别判。
+  let fin : Array[Box] = []
+  for b in res {
+    if scroll_is_container(b) {
+      let (bar, by, bh) = bar_geometry(b, max_for(maxs, b.id), offset_for(scroll, b.id))
+      fin.push(with_bar(b, bar, by, bh))
+    } else {
+      fin.push(b)
+    }
+  }
+  fin
 }

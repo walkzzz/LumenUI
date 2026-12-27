@@ -1,0 +1,134 @@
+{
+ "total": 6,
+ "pass": 6,
+ "cases": [
+  {
+   "id": "BAR-1",
+   "ok": true,
+   "build": true,
+   "buildLog": " D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\main\\main.js\n  walkzzz/lumen-moon/cmd/web   js  D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\web\\web.js\n | RESULT OK applied  4b95a2fc22bc9aec 10179549B  -> D:\\forMoonbit365\\LumenUI\\assets\\render\\lumen_api.js\n",
+   "apiCode": 2,
+   "apiReds": [
+    "43a",
+    "43b",
+    "43g"
+   ],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AR 条随偏移移动（canvas：BAR0 顶 12、BARMAX 顶 108，差 96 ≥40；期望 12 / 69）",
+    "M2-AR Pillow 同盒表同判（顶 12.0 / 108.0；左 340.0 / 右 344.0）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [
+    "43a",
+    "43b",
+    "43g"
+   ],
+   "expectPaint": [
+    "条随偏移移动"
+   ],
+   "why": "thumbH 不再按比例：10_feed 的 168 变 24、小节样本的 63 变 24"
+  },
+  {
+   "id": "BAR-2",
+   "ok": true,
+   "build": true,
+   "buildLog": " D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\main\\main.js\n  walkzzz/lumen-moon/cmd/web   js  D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\web\\web.js\n | RESULT OK applied  3b323e34a080418a 10179654B  -> D:\\forMoonbit365\\LumenUI\\assets\\render\\lumen_api.js\n",
+   "apiCode": 2,
+   "apiReds": [
+    "43e"
+   ],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AR 不超与 Hidden 不画（BARSHORT cov 0、BARHID cov 0.175 ≤0.001）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [
+    "43e"
+   ],
+   "expectPaint": [
+    "不超与 Hidden 不画"
+   ],
+   "why": "Hidden 不再被认：声明层认、绘制层画"
+  },
+  {
+   "id": "BAR-5",
+   "ok": true,
+   "build": true,
+   "buildLog": " D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\main\\main.js\n  walkzzz/lumen-moon/cmd/web   js  D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\web\\web.js\n | RESULT OK applied  cf0b537f4086752c 10179651B  -> D:\\forMoonbit365\\LumenUI\\assets\\render\\lumen_api.js\n",
+   "apiCode": 2,
+   "apiReds": [
+    "43b",
+    "43g"
+   ],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AR 条随偏移移动（canvas：BAR0 顶 12、BARMAX 顶 120，差 108 ≥40；期望 12 / 69）",
+    "M2-AR Pillow 同盒表同判（顶 12.0 / 120.0；左 340.0 / 右 344.0）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [
+    "43b",
+    "43g"
+   ],
+   "expectPaint": [
+    "条随偏移移动"
+   ],
+   "why": "barY 分母从 max 变 span：off 满格时条冲到视口底外"
+  },
+  {
+   "id": "BAR-6",
+   "ok": true,
+   "build": true,
+   "buildLog": " D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\main\\main.js\n  walkzzz/lumen-moon/cmd/web   js  D:\\forMoonbit365\\LumenUI\\probe\\lumen-moon\\_build\\js\\release\\build\\cmd\\web\\web.js\n | RESULT OK applied  687090a69565eb31 10179684B  -> D:\\forMoonbit365\\LumenUI\\assets\\render\\lumen_api.js\n",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 0,
+   "paintReds": [],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [],
+   "why": "下界在 vh<24 时退化成 vh（本样本 vh=120，逐值等价）"
+  },
+  {
+   "id": "BAR-3",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AR 条随偏移移动（canvas：BAR0 顶 None、BARMAX 顶 None，差 None ≥40；期望 12 / 69）",
+    "M2-AR 条宽与右边距（BAR0 左缘 None / 右缘 None，期望 340 / 344：距右 4、宽 4）",
+    "M2-AR Thin 更窄（左 None 右 None → 宽 None，期望 3）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "条随偏移移动",
+    "条宽与右边距",
+    "Thin 更窄"
+   ],
+   "why": "canvas 不画：canvas 三项红、Pillow 仍绿（各判一次）"
+  },
+  {
+   "id": "BAR-4",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AR Pillow 同盒表同判（顶 None / None；左 None / 右 None）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "Pillow 同盒表同判"
+   ],
+   "why": "Pillow 不画：唯 P129 红，canvas 四项仍绿"
+  }
+ ]
+}

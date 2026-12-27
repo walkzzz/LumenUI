@@ -360,6 +360,11 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
       label: b.label || '', size: b.size || 14,
       cov: cover(b),
       ink: inkIn(b, r.x0, r.y0, r.x1, r.y1).r,
+      // M2-AR：右内缩 8px 的墨比。最右 8px 是**装饰带**：ScrollView 的滚动条落在
+      // `x1-8..x1-4`，尾随锚点靠 `x1-2`。凡「这块内容有没有被画出来」的判据都该读这一档，
+      // 否则条一盖，`ink` 就在「内容没画」时也 >0（10_feed 的 f6 由 0→0.048 就是这么来的）。
+      // 窄盒（w ≤ 8）退化回全量——不为一个没有样本的分支返回 null。
+      inkR: (r.x1 - 8 > r.x0) ? inkIn(b, r.x0, r.y0, r.x1 - 8, r.y1).r : inkIn(b, r.x0, r.y0, r.x1, r.y1).r,
       inkW: spanOf(b, b.kind === 'Button' ? 3 : 0),
       adv: advOf(b),
       ld: !!b.ld,
@@ -380,8 +385,12 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
     }
     if (b.kind === 'ListTile') {
       const ym = (r.y0 + r.y1) / 2;
-      o.row1 = inkIn(b, r.x0 + 8, r.y0 + 4, r.x1 - 4, ym).r;
-      o.row2 = inkIn(b, r.x0 + 8, ym, r.x1 - 4, r.y1 - 4).r;
+      // M2-AR：右界从 `x1-4` 收到 `x1-8`。最右 8px 是**装饰带**（ScrollView 滚动条
+      // 落在 `x1-8..x1-4`、尾随锚点靠 `x1-2`），它不属于「行内容」——1.34.0 时
+      // 这条带是空的，所以旧右界（-4）一直是绿的；`10_feed` 有了条之后 row2 立刻读到 0.012。
+      // 收 8px 不是放松：判据问的是「行内容有没有墨」，而不是「盒里任何位置有没有墨」。
+      o.row1 = inkIn(b, r.x0 + 8, r.y0 + 4, r.x1 - 8, ym).r;
+      o.row2 = inkIn(b, r.x0 + 8, ym, r.x1 - 8, r.y1 - 4).r;
       o.trArea = inkIn(b, r.x1 - b.w * 0.28, r.y0 + 4, r.x1 - 2, r.y1 - 4).r;
     }
     if (b.kind === 'Dialog') {
@@ -473,6 +482,46 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
     per.push(o);
   });
 
+  // M2-AR：滚动条按**条色**统计（(148,163,184)±6），不按「非白」。
+  // 10_feed 的 ListTile 分隔线 (229,231,235) 就落在同一条竖带上、仍在 isInk 阈值内：
+  // 按墨读会读到 78（分隔线），按色读才是 128（barY=52 → 逻辑 64）。两条读数差 50 像素，
+  // 所以这里的口径是「读值」而不是「读大概」（E79 的同类纪律）。
+  // 扫的范围是壳内右侧 12 逻辑像素（条最宽 6 + 右边距 4 = 10，留 2 像素抗锯齿余量）。
+  const BAR_RGB = [148, 163, 184];
+  const isBar = (p) => Math.abs(p[0] - BAR_RGB[0]) <= 6
+    && Math.abs(p[1] - BAR_RGB[1]) <= 6 && Math.abs(p[2] - BAR_RGB[2]) <= 6;
+  const bars = {};
+  for (const b of boxes) {
+    if (b.kind !== 'ScrollView') continue;
+    const bx0 = Math.max(0, Math.round((b.x + b.w - 12) * sc));
+    const bx1 = Math.min(W, Math.round((b.x + b.w) * sc));
+    const by0 = Math.max(0, Math.round(b.y * sc));
+    const by1 = Math.min(H, Math.round((b.y + b.h) * sc));
+    let n = 0, k = 0, top = null, bot = null, left = null, right = null;
+    for (let y = by0; y < by1; y++) {
+      for (let x = bx0; x < bx1; x++) {
+        n++;
+        if (isBar(at(x, y))) {
+          k++;
+          if (top === null) top = y;
+          bot = y;
+          if (left === null || x < left) left = x;
+          if (right === null || x > right) right = x;
+        }
+      }
+    }
+    // 一律换回**逻辑坐标**（观测器的判据与调用方都按逻辑像素说话）：
+    // 左缘用 floor、右缘用 ceil，读数保守（宁可报宽一格，也不让「差 1 像素」被 2x 采样吃掉）。
+    bars[b.id] = {
+      cov: n ? +(k / n).toFixed(4) : null,
+      top: top === null ? null : +(top / sc).toFixed(2),
+      bot: bot === null ? null : +((bot + 1) / sc).toFixed(2),
+      left: left === null ? null : +(left / sc).toFixed(2),
+      right: right === null ? null : +((right + 1) / sc).toFixed(2),
+      barH: b.barH, barY: b.barY, bar: b.bar,
+    };
+  }
+
   const whole = inkIn({ x: 0, y: 0, w: W / sc, h: H / sc, clip: '' }, 0, 0, W / sc, H / sc);
   // M2-AP：指定纵向条带（逻辑坐标）上的墨占比。虚拟盒只用来借 rectOf 的求交，
   // 所以它的 y/h 就是条带本身、clip 为空——否则会被祖先裁剪再算一次。
@@ -510,7 +559,7 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
     probes = rawProbes.map((p) => ({ id: p.id, y0: p.y0, y1: p.y1, ink: rawInk(p.id, p.y0, p.y1) }));
   }
   return { W: W, H: H, sc: sc, n: boxes.length, screenInk: whole.r, regionInk: regionInk,
-           regionInks: regionInks, probes: probes, boxes: boxes,
+           regionInks: regionInks, probes: probes, boxes: boxes, bars: bars,
            screenAvg: avgIn(0, 0, W / sc, H / sc), per: per };
 }
 """

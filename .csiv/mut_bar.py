@@ -1,0 +1,178 @@
+# -*- coding: utf-8 -*-
+"""M2-AR 变异：判据必须先被判。六例，含两个后端各一例 + 一条合法等价。
+
+分工与 M2-AQ 一致：
+- BAR-3/BAR-4 打**绘制后端**（手写 JS / 手写 Python），不 rebuild；
+- BAR-1/BAR-2/BAR-5/BAR-6 打**库侧** `bar_geometry` / `bar_of`，必须 rebuild + sync 才是真变异。
+
+判定只看目标片段是否出现（变异落在共享后端上，老判据一起红是正常的）。
+
+用法：python .csiv/mut_bar.py [--only BAR-3,BAR-4]
+"""
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = r"D:\forMoonbit365\LumenUI"
+CANVAS = os.path.join(ROOT, "assets", "render", "lumen_canvas.js")
+PL = os.path.join(ROOT, "tools", "paint_layout.py")
+SCROLL = os.path.join(ROOT, "probe", "lumen-moon", "scroll.mbt")
+LAYOUT = os.path.join(ROOT, "probe", "lumen-moon", "layout.mbt")
+APIJS = os.path.join(ROOT, "assets", "render", "lumen_api.js")
+
+
+def rd(p):
+    return io.open(p, encoding="utf-8", newline="").read()
+
+
+def wr(p, t):
+    with io.open(p, "w", encoding="utf-8", newline="") as f:
+        f.write(t)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def build_and_sync():
+    """库侧变异后必须真的重建 + 同步，否则测的是旧产物（变异自己也要被检查）。"""
+    b = subprocess.run(["moon", "build", "--target", "js", "--release"],
+                       cwd=os.path.join(ROOT, "probe", "lumen-moon"),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if b.returncode != 0:
+        return False, (b.stdout or "")[-400:] + (b.stderr or "")[-400:]
+    s = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "sync_api.py"), "--apply"],
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace")
+    return s.returncode == 0, ((b.stdout or "")[-200:] + " | " + (s.stdout or "")[-200:])
+
+
+def run_api():
+    p = subprocess.run(["node", os.path.join(ROOT, "tools", "check_api.mjs")],
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace")
+    reds = re.findall(r"^FAIL (\S+)", p.stdout, re.M)
+    return p.returncode, reds
+
+
+def run_paint():
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_paint.py")],
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace")
+    reds, skips = [], 0
+    for line in (p.stdout or "").splitlines():
+        if line.startswith("[FAIL]"):
+            reds.append(line[7:].strip())
+        elif line.startswith("[SKIP]"):
+            skips += 1
+    return p.returncode, reds, skips
+
+
+CASES = []
+
+
+def case(cid, path, subs, expect_api, expect_paint, why, build=False):
+    CASES.append(dict(id=cid, path=path, subs=subs, api=expect_api,
+                      paint=expect_paint, why=why, build=build))
+
+
+# BAR-1 thumbH 恒 24（丢掉「视口占内容比例」这一层）
+case("BAR-1", SCROLL,
+     [("  let mut th = half_up(vh * vh, content)",
+       "  let mut th = BAR_MIN   // 变异 BAR-1：thumbH 恒 24，不再表达比例")],
+     ["43a", "43b", "43g"], ["条随偏移移动"],
+     "thumbH 不再按比例：10_feed 的 168 变 24、小节样本的 63 变 24", build=True)
+
+# BAR-2 忽略 Hidden（`bar_of` 不认 Hidden）
+case("BAR-2", LAYOUT,
+     [('  if raw == "Hidden" {\n    ""\n  } else if raw == "Thin" {',
+       '  if raw == "Hidden" {\n    "auto"   // 变异 BAR-2：Hidden 当 auto\n  } else if raw == "Thin" {')],
+     ["43e"], ["不超与 Hidden 不画"],
+     "Hidden 不再被认：声明层认、绘制层画", build=True)
+
+# BAR-5 barY 忽略「已钳位偏移」，直接按位移自己除以 span
+case("BAR-5", SCROLL,
+     [("    half_up(off * span, max)", "    half_up(off * span, span)   // 变异 BAR-5：分母错成 span")],
+     ["43b", "43g"], ["条随偏移移动"],
+     "barY 分母从 max 变 span：off 满格时条冲到视口底外", build=True)
+
+# BAR-6 合法等价：clamp 下界在 vh 更小时退化（等价路径）→ 必须全绿
+case("BAR-6", SCROLL,
+     [("  let mut th = half_up(vh * vh, content)\n  if th < BAR_MIN {\n    th = BAR_MIN\n  }",
+       "  let mut th = half_up(vh * vh, content)\n"
+       "  let lo = if vh < BAR_MIN { vh } else { BAR_MIN }   // 变异 BAR-6：等价下界\n"
+       "  if th < lo {\n    th = lo\n  }")],
+     [], [], "下界在 vh<24 时退化成 vh（本样本 vh=120，逐值等价）", build=True)
+
+# ---- 绘制后端 ----
+# BAR-3 canvas 不画条：P128a（顶）/c（宽）/d（Thin）红，b（不画）仍绿、P129 绿。
+# 这条与 BAR-4 成对，缺任一条都证明不了「两个后端各判一次」。
+case("BAR-3", CANVAS,
+     [("  function overlayBars(ctx, boxes) {\n    for (const b of boxes) {",
+       "  function overlayBars(ctx, boxes) {\n    return;   // 变异 BAR-3：canvas 不画条\n    for (const b of boxes) {")],
+     [], ["条随偏移移动", "条宽与右边距", "Thin 更窄"],
+     "canvas 不画：canvas 三项红、Pillow 仍绿（各判一次）")
+
+# BAR-4 Pillow 不画条：只有 P129 红、canvas 四项全绿
+case("BAR-4", PL,
+     [('    bar = b.get("bar") or ""\n    bh = b.get("barH") or 0',
+       '    bar = b.get("bar") or ""\n    bh = 0   # 变异 BAR-4：Pillow 不画条（其余流程照走）\n'
+       '    _bh = b.get("barH") or 0')],
+     [], ["Pillow 同盒表同判"],
+     "Pillow 不画：唯 P129 红，canvas 四项仍绿")
+
+ONLY = None
+for i, a in enumerate(sys.argv):
+    if a == "--only" and i + 1 < len(sys.argv):
+        ONLY = [x.strip() for x in sys.argv[i + 1].split(",") if x.strip()]
+
+results = []
+for c in CASES:
+    if ONLY and c["id"] not in ONLY:
+        continue
+    path = c["path"]
+    bak = rd(path)
+    crlf = "\r\n" in bak
+    try:
+        t = bak.replace("\r\n", "\n")
+        for old, new in c["subs"]:
+            assert t.count(old) == 1, c["id"] + " 锚点不唯一/不在：" + old[:60]
+            t = t.replace(old, new, 1)
+        wr(path, t.replace("\n", "\r\n") if crlf else t)
+        okb, blog = True, ""
+        if c["build"]:
+            okb, blog = build_and_sync()
+        acode, areds = run_api()
+        pcode, preds, pskips = run_paint()
+        hit_api = all(any(e in r for r in areds) for e in c["api"]) if c["api"] else True
+        hit_paint = all(any(e in r for r in preds) for e in c["paint"]) if c["paint"] else True
+        okapi = ((acode != 0 and hit_api) if c["api"] else (acode == 0 and not areds))
+        okpaint = ((pcode != 0 and hit_paint) if c["paint"] else (pcode == 0 and not preds))
+        okc = okb and okapi and okpaint and pskips == 0
+        results.append({"id": c["id"], "ok": okc, "build": okb, "buildLog": blog,
+                        "apiCode": acode, "apiReds": areds, "paintCode": pcode,
+                        "paintReds": preds, "paintSkips": pskips,
+                        "expectApi": c["api"], "expectPaint": c["paint"], "why": c["why"]})
+        print("%-6s %s  api=%d red=%s | paint=%d skip=%d reds=%s  ← %s"
+              % (c["id"], "PASS" if okc else "MISS", acode,
+                 ",".join(areds[:6]) or "-", pcode, pskips,
+                 " | ".join(preds) or "-", c["why"]))
+        if not okb:
+            print("   build 失败：", blog[-300:])
+    finally:
+        wr(path, bak)
+        if c["build"]:
+            build_and_sync()
+
+green = sum(1 for r in results if r["ok"])
+with io.open(os.path.join(ROOT, ".csiv", "mut_bar_result.json"), "w", encoding="utf-8") as f:
+    f.write(json.dumps({"total": len(results), "pass": green, "cases": results},
+                       ensure_ascii=False, indent=1))
+print("\nRESULT %d/%d" % (green, len(results)))
+
+acode, areds = run_api()
+pcode, preds, pskips = run_paint()
+print("restore-check: api=%d red=%s | paint=%d skip=%d red=%d"
+      % (acode, ",".join(areds[:4]) or "-", pcode, pskips, len(preds)))
+sys.exit(0 if green == len(results) and acode == 0 and pcode == 0 else 3)

@@ -3019,3 +3019,27 @@ Rules 是生成物、每条带 source；知识库分策展层（讲为什么）�
 
 复现：`python ../../tools/check_paint.py`（P126/P127 四条）｜`node ../../tools/check_api.mjs`（§42）
 ｜`python ../../.csiv/mut_aq.py`（6/6）。
+
+### M2-AR
+
+`ScrollView.scrollbar` 从死声明到真落地（收 E116 的 LIM-2）。**契约 1.34.0 → 1.35.0**：`renderShape.boxes`
+34 → **37**（末尾 `bar` / `barY` / `barH`）。语料零变化。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | `scroll.mbt` + `m2ar_wbtest.mbt` | `half_up` / `BAR_MIN=24` / `bar_geometry` / `with_bar`；S14 缺省即 auto（63）/ S15 偏移推条（0·14·29）/ S16 满格 57 且**库层不钳位**（999 → 527 是反向证据）/ S17 不超与 Hidden 都不画 / S18 样式只换样式 + 小视口钳回 20 |
+| 盒 | `tools/check_api.mjs` §43 | a 缺省即 auto（168）/ b 偏移推条（52）/ c 钳位对条生效（999≡68）/ d 内容不超不画 / e Hidden 不画 / f 样式三态几何相同 / g 单调且落在视口内（0·14·29·57）/ h 其余盒全默认 |
+| 像素 | `tools/canvas_kind.py`（`bars`）+ `check_paint.py` P128/P129 | a 条随偏移（顶 12 / 69）/ b 两条不画（`cov` 0）/ c 宽与右边距（左 340 / 右 344）/ d `Thin` 宽 3 / P129 Pillow 同盒表同判（12.0 / 69.0，逐值相同） |
+| 绘制 | `assets\render\lumen_canvas.js` `overlayBars` + `tools\paint_layout.py` `paint_bar_overlay` | 直角矩形、宽按 `bar` 三档、距视口右内边 4、色 `#94a3b8`、画在所有盒之后、走视口裁剪 |
+
+三条要记住的：
+
+1. **先证「声明被消费」再谈判据**。`scrollbar:` 五种写法在 1.34.0 里盒表**逐字节相同**——
+   字段本身不存在，两个后端也不画。这是 D95/E91 家族最隐蔽的一例（E117）。
+2. **像素判据要按「专属色」判，不能按「非白」判**。`10_feed` 的 ListTile 分隔线 `(229,231,235)`
+   就在同一条竖带里：按墨读到顶 **78**、按条色读到顶 **128**，差 **50 像素**。
+3. **钳位只有一个真源，判据要把「没有第二个」也判出来**。`apply_scroll` 是纯函数不钳位，
+   钳位在 `parse_state`；S16 的一半就是这条反向证据。
+
+复现：`node ../../tools/check_api.mjs`（§43 八条）｜`python ../../tools/check_paint.py`（P128/P129 五条）
+｜`python ../../.csiv/mut_bar.py`（6/6）｜`moon test`（S14–S18）。

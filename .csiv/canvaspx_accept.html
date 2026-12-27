@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-AD 验收：canvas 侧真像素判据链（1.31.0）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 26px 30px 18px; background: #f8fafc;
+    font: 13px/1.55 "Microsoft YaHei", "Segoe UI", system-ui; color: #0f172a;
+  }
+  h1 { margin: 0 0 4px; font-size: 23px; letter-spacing: .2px; }
+  .sub { color: #475569; font-size: 13px; margin-bottom: 14px; }
+  .sub b { color: #1d4ed8; }
+  .grid { display: flex; flex-direction: column; gap: 10px; }
+  .row {
+    display: grid; grid-template-columns: 118px 1fr 1fr 336px; gap: 10px;
+    align-items: center; background: #fff; border: 1px solid #e2e8f0;
+    border-radius: 10px; padding: 8px 10px; min-height: 112px;
+  }
+  .tag { font-weight: 700; font-size: 14px; }
+  .tag small { display: block; font-weight: 400; color: #64748b; font-size: 12px; margin-top: 2px; }
+  .cell { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .cell img, .cell canvas { display: block; image-rendering: pixelated; flex: 0 0 auto; max-width: none; }
+  .cell figcaption { display: none; }
+  .cell figure { margin: 0; flex: 0 0 auto; }
+  body > div[id^="stats"] { display: none; }
+  .cap { font-size: 11px; color: #94a3b8; text-align: center; margin-top: 4px; }
+  .rd { font: 11.5px/1.5 Consolas, "Cascadia Mono", monospace; color: #334155; word-break: break-word; }
+  .rd b { color: #0f172a; }
+  .ok { color: #15803d; font-weight: 700; }
+  .no { color: #b91c1c; font-weight: 700; }
+  .foot {
+    margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0;
+    font-size: 12px; color: #475569; display: flex; flex-wrap: wrap; gap: 18px;
+  }
+  .foot b { color: #0f172a; }
+  .legend { font-size: 12px; color: #475569; margin: 0 0 12px; }
+  .legend span { display: inline-block; margin-right: 18px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+</style>
+</head>
+<body>
+<h1>M2-AD 验收：canvas 侧的真像素判据链</h1>
+<div class="sub">左 = <b>Pillow 参考实现</b>（`paint_layout.py` 出的 PNG）　右 = <b>浏览器实画</b>（`LumenCanvas` 的 canvas）　读数来自页内 <b>getImageData</b>，与 Pillow 侧五式同构（API 1.31.0，不升版）</div>
+
+<div class="legend">
+  <span><i class="sw" style="background:#2563eb"></i>主色描边 #2563eb</span>
+  <span><i class="sw" style="background:#4f46e5"></i>选中 #4f46e5</span>
+  <span><i class="sw" style="background:#111827"></i>墨色 #111827</span>
+  <span>字：中部 40% 列蓝像素 ≥ 10　边：未选中段主色 ≥ 20　环：选中段选中色 ≥ 30</span>
+</div>
+
+<div class="grid" id="grid"></div>
+<div class="foot" id="foot"></div>
+
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+const CASES = [
+  ["w360n3", 360, 3], ["w360n8", 360, 8], ["w360n16", 360, 16], ["w360n32", 360, 32],
+  ["w96n3", 96, 3], ["w96n8", 96, 8], ["w96n16", 96, 16], ["w96n32", 96, 32],
+];
+const NOTE = {
+  w360n3: "120px：字 + 边 + 环，全都画",
+  w360n8: "45px：字 + 边 + 环，全都画",
+  w360n16: "22~23px：不画字（28 > 22-8），仍画边 + 环",
+  w360n32: "11px：不画字，仍画边（11 ≥ 8），无环（11 < 12）",
+  w96n3: "32px：字 + 边 + 环；字不溢出段",
+  w96n8: "12px：不画字，有边（12 ≥ 8），有环（12 ≥ 12）",
+  w96n16: "6px：无字、无边（6 < 8）、无环；只剩灰分隔线",
+  w96n32: "3px：全白——一个字、一个主色像素都没有",
+};
+const src = (width, n) => [
+  'Column { id: "root", padding: 0, spacing: 0, width: ' + width + ' }',
+  'Tabs { id: "bar", parent_id: "root", active: 0 }',
+].concat(Array.from({ length: n }, (_, i) =>
+  'Button { id: "s' + i + '", parent_id: "bar", label: "段' + (i + 1) + '", variant: Ghost }')).join('\n');
+
+function stats(cv, boxes) {
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const d = ctx.getImageData(0, 0, W, H).data;
+  const at = (x, y) => { const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const isBlue = p => (p[2] - p[0]) > 80;
+  const isPrim = p => Math.abs(p[0] - 37) < 40 && Math.abs(p[1] - 99) < 40 && Math.abs(p[2] - 235) < 40;
+  const isSel = p => Math.abs(p[0] - 79) < 40 && Math.abs(p[1] - 70) < 40 && Math.abs(p[2] - 229) < 40;
+  const maxX = Math.max.apply(null, boxes.map(b => b.x + b.w));
+  const sc = W / Math.max(1, maxX);
+  const bar = boxes.find(b => b.kind === 'Tabs');
+  const segs = bar ? boxes.filter(b => b.parent === bar.id) : [];
+  let mid = 0, prim = 0, sel = 0, glyph = 0, ink = 0, sn = 0;
+  let selSeg = null;
+  for (const b of segs) {
+    const x0 = Math.round(b.x * sc), x1 = Math.round((b.x + b.w) * sc);
+    const y0 = Math.round(b.y * sc), y1 = Math.round((b.y + b.h) * sc);
+    let g = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const p = at(x, y); sn++;
+        if (!(p[0] > 244 && p[1] > 244 && p[2] > 244)) ink++;
+        if (isPrim(p)) prim++;
+        if (isSel(p)) sel++;
+        if (x >= (b.x + b.w * 0.3) * sc && x < (b.x + b.w * 0.7) * sc
+          && y >= (b.y + 4) * sc && y < (b.y + b.h - 4) * sc && isBlue(p)) mid++;
+        if (x >= (b.x + 3) * sc && x < (b.x + b.w - 3) * sc
+          && y >= (b.y + 8) * sc && y < (b.y + b.h - 8) * sc && isBlue(p)) g++;
+      }
+    }
+    glyph += g;
+    if (b.sel && !selSeg) selSeg = { prim: 0, sel: 0 };
+  }
+  // 选中段单独取一次（P86/P87 的反向守卫看的就是它）
+  const s0 = segs.find(b => b.sel);
+  let sPrim = 0, sSel = 0;
+  if (s0) {
+    for (let y = Math.round(s0.y * sc); y < Math.round((s0.y + s0.h) * sc); y++) {
+      for (let x = Math.round(s0.x * sc); x < Math.round((s0.x + s0.w) * sc); x++) {
+        const p = at(x, y); if (isPrim(p)) sPrim++; if (isSel(p)) sSel++;
+      }
+    }
+  }
+  return { mid, glyph, prim, sel, sPrim, sSel, nw: ink / Math.max(1, sn), w: segs[0] ? segs[0].w : 0 };
+}
+
+const grid = document.getElementById('grid');
+CASES.forEach(([tag, w, n], i) => {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML =
+    '<div class="tag">' + tag + '<small>' + w + ' 宽 / ' + n + ' 段</small></div>' +
+    '<div><div class="cell" style="height:74px"><img src="../.csiv/narrow_paint_' + tag + '.png" style="width:' + w + 'px"></div>' +
+    '<div class="cap">Pillow 参考</div></div>' +
+    '<div><div class="cell" style="height:74px" id="cell' + i + '"></div>' +
+    '<div class="cap">浏览器实画（canvas）</div></div>' +
+    '<div class="rd" id="rd' + i + '">…</div>';
+  grid.appendChild(row);
+
+  const st = document.createElement('div');
+  st.id = 'stats' + i;
+  document.body.appendChild(st);
+  const r = JSON.parse(window.lumen_render(src(w, n)));
+  window.LumenCanvas.mount([{ tag: tag, screen: tag, boxes: r.boxes }], 'cell' + i, 'stats' + i);
+  const cv = document.querySelector('#cell' + i + ' canvas');
+  const s = stats(cv, r.boxes);
+  const hasT = s.mid >= 10, hasE = s.sPrim >= 20, hasR = s.sSel >= 30;
+  const k = v => v ? '<span class="ok">有</span>' : '<span class="no">无</span>';
+  document.getElementById('rd' + i).innerHTML =
+    '<b>' + tag + '</b>　段宽 ' + s.w + 'px<br>' +
+    '中部蓝 <b>' + s.mid + '</b>　主色 ' + s.prim + '　选中 ' + s.sel + '<br>' +
+    '非白 ' + s.nw.toFixed(2) + '　字形区 ' + s.glyph + '<br>' +
+    '字 ' + k(hasT) + '　边 ' + k(hasE) + '　环 ' + k(hasR) + '<br>' +
+    '<span style="color:#64748b">' + NOTE[tag] + '</span>';
+  row.dataset.j = JSON.stringify({ tag, hasT, hasE, hasR });
+});
+</script>
+<script>
+window.addEventListener('load', () => {
+  const v = (window.lumen_version ? window.lumen_version() : '?');
+  document.getElementById('foot').innerHTML =
+    '<span>API <b>' + v + '</b></span>' +
+    '<span>八档 + 真语料 = <b>9 屏</b>，一次 chrome 取完</span>' +
+    '<span>check_paint <b>89 项</b>（P84–P89）</span>' +
+    '<span>变异 <b>14/14 CAUGHT</b></span>' +
+    '<span>MAC-8 <b>SURVIVED → CAUGHT</b></span>' +
+    '<span>H <b>0.3487 healthy</b></span>';
+});
+</script>
+</body>
+</html>

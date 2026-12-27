@@ -1029,6 +1029,102 @@ def main():
         ("M2-AC 真语料零回归（09_tabs 三段仍画字、跨度不越段）", p83),
     ]
 
+    # ===== M2-AD：canvas 侧的真像素判据（P84–P89）=====
+    # 为什么要有这一节：M2-AC 的变异 MAC-8（canvas `edge` 恒 true，3px 段照样画描边）**SURVIVED**——
+    # 判定表没变、页面也不报错，画面已经错了。函数级一致抓不到「判定对了没照画」（D87）。
+    # 口径与 Pillow 侧**同构**（glyph_box / mid_blue / primary / sel / nonwhite），不是「看着差不多」。
+    # chrome 缺失时这六条记「不可测」并退 3——不记成通过，也不记成失败（判据 12③）。
+    CPX = {"ok": False, "why": "未加载"}
+    _cpxp = ROOT / "tools" / "canvas_px.py"
+    if not _cpxp.exists():
+        CPX["why"] = "tools/canvas_px.py 不存在"
+    else:
+        try:
+            import importlib.util as _ilu2
+            _spec2 = _ilu2.spec_from_file_location("canvas_px", _cpxp)
+            _mod2 = _ilu2.module_from_spec(_spec2)
+            _spec2.loader.exec_module(_mod2)
+            CPX = _mod2.collect()
+        except Exception as e:
+            CPX = {"ok": False, "why": ("canvas_px 抛错：" + repr(e))[:160]}
+
+    cps = CPX.get("screens") or {}
+
+    def cseg(tag):
+        return (cps.get(tag) or {}).get("per") or []
+
+    def c_has_text(tag):
+        return [(s["id"], s["midBlue"] >= 10) for s in cseg(tag)]
+
+    def c_has_mark(tag):
+        return [(s["id"], (s["selN"] >= 30) if s.get("sel") else (s["primN"] >= 20)) for s in cseg(tag)]
+
+    # Pillow 侧补三档（w96n3 / w360n16 / w360n32）—— P88 要 8 档逐档对齐，缺一档就只能比 5 档，
+    # 而 96/3（32px，装得下字）与 360/32（11px，不画字但画描边）恰好是转折最密的两档。
+    im_n3p, doc_n3p = narrow_paint("w96n3", 3, 96)
+    im_n16w, doc_n16w = narrow_paint("w360n16", 16, 360)
+    im_n32w, doc_n32w = narrow_paint("w360n32", 32, 360)
+    seg_n3p = segs_of(doc_n3p)[1]
+    seg_n16w = segs_of(doc_n16w)[1]
+    seg_n32w = segs_of(doc_n32w)[1]
+
+    def p_has_text(img, segs):
+        return [(b["id"], mid_blue(img, b) > 20) for b in segs]
+
+    def p_has_mark(img, segs):
+        return [(b["id"], (sel_in(img, b) > 30) if b.get("sel") else (primary_in(img, b) > 20))
+                for b in segs]
+
+    EIGHT = [("w360n3", im_n3, seg_n3), ("w360n8", im_n8w, seg_n8w),
+             ("w360n16", im_n16w, seg_n16w), ("w360n32", im_n32w, seg_n32w),
+             ("w96n3", im_n3p, seg_n3p), ("w96n8", im_n8, seg_n8),
+             ("w96n16", im_n16, seg_n16), ("w96n32", im_n32, seg_n32)]
+    # 只比前两段（s0 选中 / s1 未选中）：8 档 × 2 段 × 2 量 = 32 个布尔，够密且读数读得懂
+    p88_detail = []
+    p88 = bool(CPX.get("ok"))
+    for tag, img, segs in EIGHT:
+        if not p88:
+            break
+        # 只比布尔序列，不比段名（Pillow 侧 n0/n1，canvas 侧 s0/s1，名不同不该算不一致）
+        pt = [v for _, v in p_has_text(img, segs)[:2]]
+        pm = [v for _, v in p_has_mark(img, segs)[:2]]
+        ct = [v for _, v in c_has_text(tag)[:2]]
+        cm = [v for _, v in c_has_mark(tag)[:2]]
+        if not (len(pt) == 2 and len(pm) == 2 and len(ct) == 2 and len(cm) == 2) \
+                or pt != ct or pm != cm:
+            p88 = False
+            p88_detail.append(f"{tag}: 字 P{pt}/C{ct} 标 P{pm}/C{cm}")
+        else:
+            p88_detail.append(f"{tag}✓")
+
+    t09 = cps.get("t09") or {}
+    t09per = t09.get("per") or []
+    p84 = bool(CPX.get("ok")) and all(v for _, v in c_has_text("w360n3"))
+    p85 = bool(CPX.get("ok")) and all(s["glyphN"] == 0 for s in cseg("w96n16"))
+    p86 = bool(CPX.get("ok")) and \
+        all(s["primN"] < 20 and s["nonwhite"] < 0.5 for s in cseg("w96n32")) and \
+        any((s["primN"] >= 20) for s in cseg("w96n8") if not s.get("sel"))
+    p87 = bool(CPX.get("ok")) and \
+        all(s["selN"] < 30 for s in cseg("w96n32") if s.get("sel")) and \
+        all(s["selN"] < 30 for s in cseg("w96n16") if s.get("sel")) and \
+        any(s["selN"] >= 30 for s in cseg("w96n8") if s.get("sel"))
+    p89 = bool(CPX.get("ok")) and len(t09per) == 3 and \
+        all(s["midBlue"] > 20 for s in t09per) and \
+        any(s["selN"] >= 30 for s in t09per if s.get("sel"))
+
+    cpx_why = "" if CPX.get("ok") else str(CPX.get("why") or "未知")[:90]
+    checks += [
+        (f"M2-AD canvas 宽段画字（360/3 三段中部蓝 {[(s['id'], s['midBlue']) for s in cseg('w360n3')] or cpx_why} 均 ≥ 10）", p84),
+        (f"M2-AD canvas 窄段不带字（96/16 字形区蓝 {[s['glyphN'] for s in cseg('w96n16')[:4]] or cpx_why}，应全 0）", p85),
+        (f"M2-AD canvas 极窄段无描边（96/32 主色 {[s['primN'] for s in cseg('w96n32')[:4]] or cpx_why} < 20、"
+         f"非白 {[round(s['nonwhite'], 2) for s in cseg('w96n32')[:3]]} < 0.5；反向：96/8 未选中段仍有描边）", p86),
+        (f"M2-AD canvas 选中环降级（96/32 与 96/16 选中段选中色 "
+         f"{[s['selN'] for s in cseg('w96n32') if s.get('sel')]} / "
+         f"{[s['selN'] for s in cseg('w96n16') if s.get('sel')]} < 30；反向：96/8 选中段 ≥ 30）", p87),
+        (f"M2-AD 跨端逐档同构（8 档 × {{字, 标}}：{' '.join(p88_detail) if p88_detail else cpx_why}）", p88),
+        (f"M2-AD canvas 真语料零回归（09_tabs 三段中部蓝 {[s['midBlue'] for s in t09per] or cpx_why}，含选中环）", p89),
+    ]
+
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {n}")

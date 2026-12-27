@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>M2-AC · Tabs 窄段可见降级</title>
+<style>
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; margin: 16px; background: #f8fafc; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  code { background: #eef2ff; padding: 1px 4px; border-radius: 4px; }
+  .sub { font-size: 12px; color: #475569; line-height: 1.7; max-width: 1180px; margin: 0 0 12px; }
+  #grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; display: block;
+           box-shadow: 0 1px 3px rgba(15,23,42,.06); }
+  figcaption { font-size: 11px; color: #334155; margin: 4px 0 2px; max-width: 360px; }
+  #stats { font-size: 12px; color: #334155; margin-top: 8px; }
+  pre { font-size: 11px; line-height: 1.6; color: #0f172a; background: #fff; border: 1px solid #e2e8f0;
+        border-radius: 8px; padding: 10px; white-space: pre-wrap; max-width: 1180px; }
+</style>
+</head>
+<body>
+<h1>M2-AC · <code>Tabs</code> 的<b>窄段可见降级</b>（API 1.31.0）</h1>
+<p class="sub">八格。①②③④⑤ 是同一件事在不同栏宽下的五档：<b>装得下就画整条，装不下就一个字都不画</b>。
+判据是 <code>textW ≤ 段宽 − 8</code>，其中 <code>textW</code> 是<b>字宽表估算</b>（全角 14、半角 8），
+不是各端的字体度量——两侧字体栈不同，各量各的会让同一个 32px 段在一侧画字、另一侧不画（D88）。
+所以 ②（32px）<b>照画</b>、③（12px）起才关，⑥ 在 45px 段上给出与 ③ 相反的结果：
+<b>规则只有一条，结果随宽度变</b>。⑦ 是真语料 <code>09_tabs</code>（112px 段）<b>零回归</b>。
+1.30.0 的病象是 <b>字宽横向跨度恒为段宽的 2 倍</b>（八档实测无一例外，label 居中且不裁），
+那才是「糊片」的病因，<b>不是</b>分隔线抽稀（D86 的归因更正）。</p>
+<div id="grid"></div>
+<div id="stats"></div>
+<pre id="out"></pre>
+<script src="../assets/render/lumen_api.js"></script>
+<script src="../assets/render/lumen_canvas.js"></script>
+<script>
+(function () {
+  // 竖排 Tabs：宽度由外层 Column 的 width 定，段数由子节点数定（布局核边界式等分）。
+  const narrow = (n, width, label, extra) => {
+    const out = [
+      'Column { id: "root", padding: 0, spacing: 0, width: ' + width + ' }',
+      'Tabs { id: "bar", parent_id: "root"' + (extra || '') + ' }',
+    ];
+    for (let i = 0; i < n; i++) {
+      out.push('Button { id: "s' + i + '", parent_id: "bar", label: "' + label + (i + 1) + '", variant: Ghost }');
+    }
+    return out.join('\n');
+  };
+  const R = (s) => JSON.parse(window.lumen_render(s));
+  const corpus = JSON.parse(window.lumen_corpus());
+  const tabs09 = corpus.find((c) => c.name === '09_tabs').source;
+
+  // 第五格再点一下：3px 段点得中吗？命中是几何，本段只做视觉降级（§7）
+  const S32 = narrow(32, 96, '段');
+  const b32 = R(S32).boxes.filter((b) => b.parent === 'bar');
+  const hit32 = window.lumen_dispatch(S32, '{}',
+    Math.floor(b32[10].x + b32[10].w / 2), Math.floor(b32[10].y + b32[10].h / 2));
+
+  const cases = [
+    ['① 360 宽 / 3 段（每段 120px）', narrow(3, 360, '段'), '余量 112 ≥ 字宽 22 → 画'],
+    ['② 96 宽 / 3 段（每段 32px）', narrow(3, 96, '段'), '余量 24 ≥ 22 → 照画（32px 格装 22px 字，不溢出）'],
+    ['③ 96 宽 / 8 段（每段 12px）', narrow(8, 96, '段'), '余量 4 &lt; 22 → 一个字都不画；12 ≥ 8 描边还在'],
+    ['④ 96 宽 / 16 段（每段 6px）', narrow(16, 96, '段'), '不画字；6 &lt; 8 → 描边也没了'],
+    ['⑤ 96 宽 / 32 段（每段 3px）', narrow(32, 96, '段'), '全白：只剩父盒那条指示条（E99 的真源）'],
+    ['⑥ 360 宽 / 8 段（每段 45px）', narrow(8, 360, '段'), '同一条规则：余量 37 ≥ 22 → 有字'],
+    ['⑦ 真语料 09_tabs（段 112px）', tabs09, '零回归：字、描边、选中环都在'],
+    ['⑧ 选中环降级（11px 段不画环）', narrow(9, 96, '段', ', active: 0'), '11 &lt; 12 → 无环，选中只由指示条表达'],
+  ];
+
+  const screens = cases.map(([name, src]) => ({
+    screen: name,
+    boxes: R(src).boxes,
+  }));
+  window.LumenCanvas.mount(screens, 'grid', 'stats');
+
+  const segW = (bs) => {
+    // 段的父不是固定 id（真语料里 Tabs 叫 `tabs`，这里叫 `bar`）——按 kind 认父。
+    const bar = bs.find((b) => b.kind === 'Tabs');
+    if (!bar) return '—';
+    const w = bs.filter((b) => b.parent === bar.id).map((b) => b.w);
+    return w.length ? Math.min.apply(null, w) + '~' + Math.max.apply(null, w) + 'px' : '—';
+  };
+  const segsOf = (bs) => {
+    const bar = bs.find((b) => b.kind === 'Tabs');
+    return bar ? bs.filter((b) => b.parent === bar.id) : [];
+  };
+  const lines = [];
+  lines.push('API ' + window.lumen_version() + ' · 屏数 ' + screens.length
+    + ' · 用例 301 · check_api 248 项 / 36 段 · check_paint 83 项 · 变异 11/12 CAUGHT（MISS=MAC-8，即 D87）');
+  cases.forEach(([name, src], i) => {
+    const bs = screens[i].boxes;
+    const segs = segsOf(bs);
+    lines.push(name.replace(/&lt;/g, '<') + '：段宽 ' + segW(bs)
+      + ' · 段数 ' + segs.length
+      + ' · 选中 ' + (segs.filter((s) => s.sel).map((s) => s.id).join(',') || '（无）'));
+  });
+  lines.push('');
+  lines.push('⑤/⑧ 同一个 96 宽屏：点第 11 段 → hit=' + JSON.parse(hit32).hit
+    + '，handled=' + JSON.parse(hit32).handled
+    + '（3px 段点得中，但热区就是 3px —— 触摸热区扩张不在本段，规格卡 §7）');
+  lines.push('降级在绘制层，判定只吃 w 与 textW，不看 sel/en/state —— 否则会出现「选中段画字、未选中段不画」这第三种形态。');
+  lines.push('字宽按字宽表估（全角=14、半角=8），不用各端字体度量：两侧字体栈不同，各量各的会让同一个 32px 段'
+    + '在一侧画字、另一侧不画，而「两侧判定函数相等」看不见这种分叉（D88，MAC-11/12 已锁）。');
+  lines.push('盒字段仍 31、dispatchRules 仍 49、无新错误码：字段与规则数一个都没变，变的是窄栏里的画面（M2-I 口径仍升版）。');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script>
+</body>
+</html>

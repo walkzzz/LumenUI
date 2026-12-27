@@ -827,6 +827,208 @@ def main():
         ("M2-AA 三段文字都到像素（每段墨点 > 20）", p76),
     ]
 
+    # ===== M2-AC：窄段降级（P77–P83）=====
+    # 起点实测（`.csiv/exp_mac.py`）：蓝像素跨度**恒为段宽的 2 倍**，八档无一例外——
+    # 因为 label 居中且不裁，两端各溢出一半字宽。所以「糊片」的病因是 label 溢出，
+    # 不是分隔线抽稀（D86 的归因更正）。判据因此不能数「蓝像素总量」（描边也是蓝），
+    # 必须把**文字带的中部**与**左右描边列**分开：
+    #   · 字居中 → 中部 40% 列里必有笔画
+    #   · 只剩描边 → 中部一列都没有
+    def narrow_src(n, width, label="段"):
+        rows = [f'Column {{ id: "nroot", padding: 0, spacing: 0, width: {width} }}',
+                'Tabs { id: "nbar", parent_id: "nroot", active: 0 }']
+        for i in range(n):
+            rows.append(f'Button {{ id: "n{i}", parent_id: "nbar", label: "{label}{i + 1}", '
+                        'variant: Ghost }')
+        return "\n".join(rows)
+
+    def narrow_paint(tag, n, width):
+        bj = CSIV / f"narrow_boxes_{tag}.json"
+        png = CSIV / f"narrow_paint_{tag}.png"
+        run = CSIV / f"_narrow_{tag}.cjs"
+        run.write_text(
+            "const fs = require('fs');\n"
+            "const code = fs.readFileSync('assets/render/lumen_api.js','utf8');\n"
+            "const api = new Function(code + '; return {lumen_render};')();\n"
+            f"const SRC = {json.dumps(narrow_src(n, width))};\n"
+            "const r = JSON.parse(api.lumen_render(SRC));\n"
+            f"fs.writeFileSync({json.dumps(str(bj).replace(chr(92), '/'))},\n"
+            "  JSON.stringify({screen:'M2-AC narrow', nodes:r.boxes.length, boxes:r.boxes}, null, 1));\n",
+            encoding="utf-8")
+        rr6 = subprocess.run(["node", str(run.relative_to(ROOT))], cwd=str(ROOT),
+                             capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if rr6.returncode != 0:
+            raise RuntimeError(f"取盒表失败(narrow {tag})：{(rr6.stderr or '')[-300:]}")
+        d6 = json.loads(bj.read_text(encoding="utf-8"))
+        pp6 = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                             cwd=str(ROOT), capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
+        if pp6.returncode != 0:
+            raise RuntimeError(f"Pillow 画布失败(narrow {tag})：{(pp6.stderr or pp6.stdout)[-300:]}")
+        return Image.open(png).convert("RGB"), d6
+
+    def segs_of(doc):
+        bar = next((b for b in doc["boxes"] if b["kind"] == "Tabs"), None)
+        if bar is None:
+            return None, []
+        return bar, [b for b in doc["boxes"] if b.get("parent") == bar["id"]]
+
+    def glyph_box(img, b, inset=3):
+        """文字带里的蓝像素（排除左右 inset 列与上下 8px），返回 (n, 跨度逻辑px)。"""
+        x0 = int((b["x"] + inset) * 2)
+        x1 = int((b["x"] + b["w"] - inset) * 2)
+        y0 = int((b["y"] + 8) * 2)
+        y1 = int((b["y"] + b["h"] - 8) * 2)
+        xs = []
+        for yy in range(y0, y1):
+            for xx in range(x0, x1):
+                p = img.getpixel((xx, yy))
+                if p[2] - p[0] > 80:
+                    xs.append(xx)
+        return (len(xs), (max(xs) - min(xs) + 1) / 2.0) if xs else (0, 0.0)
+
+    def mid_blue(img, b):
+        """中部 40% 列（字居中必落这里）的蓝像素数。"""
+        x0 = int((b["x"] + b["w"] * 0.3) * 2)
+        x1 = int((b["x"] + b["w"] * 0.7) * 2)
+        y0, y1 = int((b["y"] + 4) * 2), int((b["y"] + b["h"] - 4) * 2)
+        n = 0
+        for yy in range(y0, y1):
+            for xx in range(x0, x1):
+                p = img.getpixel((xx, yy))
+                if p[2] - p[0] > 80:
+                    n += 1
+        return n
+
+    def primary_in(img, b):
+        n = 0
+        for yy in range(int(b["y"] * 2), int((b["y"] + b["h"]) * 2)):
+            for xx in range(int(b["x"] * 2), int((b["x"] + b["w"]) * 2)):
+                if img.getpixel((xx, yy)) == PRIM:
+                    n += 1
+        return n
+
+    def nonwhite_ratio(img, b):
+        tot = nw = 0
+        for yy in range(int(b["y"] * 2), int((b["y"] + b["h"]) * 2)):
+            for xx in range(int(b["x"] * 2), int((b["x"] + b["w"]) * 2)):
+                tot += 1
+                if img.getpixel((xx, yy)) != (255, 255, 255):
+                    nw += 1
+        return nw / max(1, tot)
+
+    im_n3, doc_n3 = narrow_paint("w360n3", 3, 360)
+    im_n8, doc_n8 = narrow_paint("w96n8", 8, 96)
+    im_n16, doc_n16 = narrow_paint("w96n16", 16, 96)
+    im_n32, doc_n32 = narrow_paint("w96n32", 32, 96)
+    im_n8w, doc_n8w = narrow_paint("w360n8", 8, 360)
+
+    bar_n3, seg_n3 = segs_of(doc_n3)
+    bar_n8, seg_n8 = segs_of(doc_n8)
+    bar_n16, seg_n16 = segs_of(doc_n16)
+    bar_n32, seg_n32 = segs_of(doc_n32)
+    bar_n8w, seg_n8w = segs_of(doc_n8w)
+
+    def unsel(segs):
+        return [b for b in segs if not b.get("sel")]
+
+    # P77 存在性：360 宽 3 段（120px）仍画字 —— 降级不许把宽段也一起关掉
+    p77 = bool(seg_n3) and all(glyph_box(im_n3, b)[0] > 20 for b in seg_n3)
+    # P78 降级：96 宽 16 段（6px）→ 未选中段中部一个蓝像素都没有
+    p78 = bool(seg_n16) and all(mid_blue(im_n16, b) == 0 for b in unsel(seg_n16))
+    # P79 不溢出：360/3 的字横向跨度 ≤ 段宽-6（字落在段内，不侵入邻段）
+    p79 = bool(seg_n3) and all(glyph_box(im_n3, b)[1] <= b["w"] - 6 for b in seg_n3)
+    # P80 转折：同一条规则两种结果（96/8 的 12px 装不下 → 0；360/8 的 45px 装得下 → 有字）
+    p80 = (bool(seg_n8) and all(mid_blue(im_n8, b) == 0 for b in unsel(seg_n8))) and \
+          (bool(seg_n8w) and all(mid_blue(im_n8w, b) > 20 for b in unsel(seg_n8w)))
+    # P81 描边降级：96/32（3px）未选中段无主色描边、非白占比 < 0.5（起点实测 0.65~0.99）；
+    #     选中段（3px < TAB_SEL_MIN=12）也不许有 SEL 环——3px 环 × 2 已经超过段宽
+    def sel_in(img, b):
+        n = 0
+        for yy in range(int(b["y"] * 2), int((b["y"] + b["h"]) * 2)):
+            for xx in range(int(b["x"] * 2), int((b["x"] + b["w"]) * 2)):
+                if img.getpixel((xx, yy)) == (79, 70, 229):
+                    n += 1
+        return n
+
+    p81 = bool(seg_n32) and all(primary_in(im_n32, b) == 0 and nonwhite_ratio(im_n32, b) < 0.5
+                                for b in unsel(seg_n32)) and \
+        all(sel_in(im_n32, b) == 0 for b in seg_n32 if b.get("sel")) and \
+        bool(seg_n16) and all(primary_in(im_n16, b) == 0 for b in unsel(seg_n16))
+    # P82 判定表跨端一致 + 字宽估算一致（D88）。两件事都要比：
+    #   · `tabsFit(w, textW)` 是判定函数（阈值）
+    #   · `tabsTextW(label)` 是**输入**——两侧各自用字体度量时输入就不一样，
+    #     于是同一个 32px 段一侧画字另一侧不画，而只比判定函数的判据看不见（D88 实证）
+    FIT_CASES = [(120, 28), (112, 42), (45, 28), (36, 28), (32, 28), (28, 28), (32, 14),
+                 (20, 14), (23, 28), (22, 14), (12, 28), (12, 14), (12, 6), (6, 28), (3, 14)]
+    TW_CASES = ["段1", "段", "已支付", "已取消", "全部", "Tab", "A", "订单 #20261225"]
+    fit_py = None
+    try:
+        import importlib.util as _ilu
+        _spec = _ilu.spec_from_file_location("_pl", ROOT / "tools" / "paint_layout.py")
+        _mod = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_mod)
+        fit_py = getattr(_mod, "tabs_fit", None)
+    except Exception:
+        fit_py = None
+    run82 = CSIV / "_fit82.cjs"
+    run82.write_text(
+        "const fs = require('fs');\n"
+        "const code = fs.readFileSync('assets/render/lumen_canvas.js','utf8');\n"
+        "global.window = {};\n"
+        "new Function('window','document', code)(global.window, {createElement(){return {};}});\n"
+        "const L = global.window.LumenCanvas || {};\n"
+        "const f = L.tabsFit, tw = L.tabsTextW;\n"
+        f"const CS = {json.dumps(FIT_CASES)};\n"
+        f"const TLS = {json.dumps(TW_CASES, ensure_ascii=False)};\n"
+        "if (!f || !tw) { console.log('MISSING'); }\n"
+        "else { console.log(JSON.stringify({fit: CS.map(([w,t]) => !!f(w,t)), tw: TLS.map(s => tw(s,14))})); }\n",
+        encoding="utf-8")
+    r82 = subprocess.run(["node", str(run82.relative_to(ROOT))], cwd=str(ROOT),
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
+    out82 = (r82.stdout or "").strip()
+    js_fit = js_tw = None
+    if out82 and out82 != "MISSING":
+        try:
+            obj = json.loads(out82)
+            js_fit, js_tw = obj["fit"], obj["tw"]
+        except Exception:
+            js_fit = js_tw = None
+    tw_py = getattr(_mod, "tabs_text_w", None) if fit_py is not None else None
+    if fit_py is None or js_fit is None:
+        p82 = False
+        fit_note = ("Pillow 无 tabs_fit" if fit_py is None else "") + \
+                   ("canvas 无 tabsFit/tabsTextW" if js_fit is None else "")
+    else:
+        py_fit = [bool(fit_py(w, t)) for (w, t) in FIT_CASES]
+        py_tw = [tw_py(s, 14) for s in TW_CASES] if tw_py else None
+        ok_fit = py_fit == js_fit
+        ok_tw = py_tw is not None and py_tw == js_tw
+        p82 = ok_fit and ok_tw
+        fit_note = (f"判定 {sum(1 for a, b2 in zip(py_fit, js_fit) if a == b2)}/{len(FIT_CASES)}"
+                    f" · 字宽 {(sum(1 for a, b2 in zip(py_tw or [], js_tw or []) if a == b2))}/"
+                    f"{len(TW_CASES)}")
+
+    # P83 负向守卫：真语料 09_tabs（112px 段）零回归 —— 仍画字、跨度不越段
+    p83 = seg_ok and all(mid_blue(im_s0, s0[k]) > 20 and glyph_box(im_s0, s0[k], 4)[1] <= s0[k]["w"]
+                         for k in SEG)
+
+    checks += [
+        (f"M2-AC 宽段仍画字（360/3 每段字带蓝像素 > 20；字形跨度 "
+         f"{[round(glyph_box(im_n3, b)[1], 1) for b in seg_n3[:2]]}）", p77),
+        (f"M2-AC 窄段不画字（96/16 每段中部蓝={[mid_blue(im_n16, b) for b in unsel(seg_n16)[:4]]}，"
+         "应全 0）", p78),
+        (f"M2-AC 字不越段（360/3 跨度 ≤ 段宽-6 = {[b['w'] - 6 for b in seg_n3[:2]]}）", p79),
+        (f"M2-AC 转折同规则（96/8 中部 "
+         f"{sum(mid_blue(im_n8, b) for b in unsel(seg_n8))} = 0；360/8 中部 "
+         f"{sum(mid_blue(im_n8w, b) for b in unsel(seg_n8w))} > 0）", p80),
+        (f"M2-AC 极窄段无描边（96/32 主色 "
+         f"{[primary_in(im_n32, b) for b in unsel(seg_n32)[:4]]}、非白 "
+         f"{[round(nonwhite_ratio(im_n32, b), 2) for b in unsel(seg_n32)[:3]]} < 0.5）", p81),
+        (f"M2-AC 判定表跨端一致（{fit_note if fit_note else '缺一侧'}）", p82),
+        ("M2-AC 真语料零回归（09_tabs 三段仍画字、跨度不越段）", p83),
+    ]
+
     bad = [n for n, ok in checks if not ok]
     for n, ok in checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {n}")

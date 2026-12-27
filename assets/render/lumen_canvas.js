@@ -18,7 +18,14 @@
         // Pillow 侧 `Image.blend(..., (17,24,39), 0.45)` 是同一件事的两个写法。
         // 0.45 不是审美：白底 (248,250,252) 混完约 (144,148,159)，与底色差 104，
         // 远大于 check_paint 的 NEAR_TOL=26，所以像素判据能精确判而不是 near 判。
-        MASK_FILL = 'rgba(17,24,39,0.45)';
+        MASK_FILL = 'rgba(17,24,39,0.45)',
+        // M2-AC：`Tabs` 段的窄段降级。三个阈值都是**逻辑像素**，必须与
+        // `tools/paint_layout.py` 的同名常量逐值相同（check_paint 的 P82 逐组钉住判定表）。
+        // 为什么按「文字自然宽」而不是拍的像素阈值：起点实测（`.csiv/exp_mac.py`）
+        // 蓝像素跨度**恒为段宽的 2 倍**，八档无一例外——label 居中且不裁，两端各溢出半个字宽。
+        TAB_PAD = 8,        // 两侧各 4px 呼吸位：textW <= w - TAB_PAD 才画字
+        TAB_EDGE_MIN = 8,   // 比这更窄时圆角描边左右压在一起（整格染主色）→ 不画描边
+        TAB_SEL_MIN = 12;   // 比这更窄时 3px 选中环吃满整格 → 不画环（选中仍由父盒指示条表达）
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   function rr(ctx, x, y, w, h, r, fill, stroke) {
@@ -44,6 +51,28 @@
     ctx.textBaseline = 'top';
     ctx.textAlign = align || 'left';
     ctx.fillText(str, x, y);
+  }
+
+  // M2-AC：段装得下字吗（逻辑像素）。**不截断、不缩放、不加省略号**——
+  // 只有两种形态：画 / 不画。截断会画半个字，缩放造出第 N 种字号（E87），
+  // 省略号需要「哪几个字」的规则而那条规则没有判据。
+  function tabsFit(w, textW) {
+    return textW <= w - TAB_PAD;
+  }
+
+  // M2-AC：量文字的**声明**宽度（逻辑像素）——按字宽表估，不用 `measureText`。
+  // 为什么不用度量（D88 的教训）：两侧字体栈不同（Pillow `msyh.ttc` / 浏览器 `Microsoft YaHei`
+  // + 系统回退），同一个「段1」一侧量 28、另一侧量 22——**判定表一样、输入不一样**，
+  // 于是同一个 32px 段在一侧画字、另一侧不画，而 P82 比对判定函数抓不到这种分叉。
+  // 全角 = 字号、半角 = 0.55 字号（四舍五入）之后，textW 与字体无关、两侧恒等且可复算。
+  // 代价是英文略保守（14px 英文实际约 7px，估 8px）——保守的方向是对的。
+  function tabsTextW(s, px) {
+    const p = px || 14;
+    let n = 0;
+    for (const ch of String(s || '')) {
+      n += ch.codePointAt(0) >= 0x2E80 ? p : Math.floor(p * 0.55 + 0.5);
+    }
+    return n;
   }
 
   function drawKind(ctx, b) {
@@ -91,27 +120,33 @@
           b.size || 16, MUTED_INK, 'center');
         return;
       case 'Button': {
+        // M2-AC：`underTabsOf(b)` = 这个 Button 是某个 `Tabs` 的段。段可能被塞进 3~45px 的窄格，
+        // 而 label 是居中的、画的时候不裁——所以「装不下」时只剩两种选择：溢出（糊一片）或不画。
+        // 降级只在这里做：布局核不知道字体，也不该知道。
+        const ut = underTabsOf(b);
+        const fits = !ut || tabsFit(b.w, ut ? tabsTextW(label, 14) : 0);
+        const edge = !ut || b.w >= TAB_EDGE_MIN;
         // M2-J：禁用优先于色调。`en == false` 时不再分 primary/danger——
         // 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。规则与 Pillow 替身同表。
         if (b.en === false) {
-          rr(ctx, x, y, w, h, 8 * S, DIS_BG, DIS_LINE);
-          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, DIS_INK, 'center');
+          if (edge) rr(ctx, x, y, w, h, 8 * S, DIS_BG, DIS_LINE);
+          if (fits) text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, DIS_INK, 'center');
           return;
         }
         // M2-H：按 tone 取色（与 Pillow 替身同表）。声明侧的 variant 到这里已被库翻成绘制语汇。
         const tone = b.tone || 'primary';
         if (tone === 'danger') {
           rr(ctx, x, y, w, h, 8 * S, DANGER);
-          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');
+          if (fits) text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');
         } else if (tone === 'ghost') {
-          rr(ctx, x, y, w, h, 8 * S, null, PRIMARY);
-          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, PRIMARY, 'center');
+          if (edge) rr(ctx, x, y, w, h, 8 * S, null, PRIMARY);
+          if (fits) text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, PRIMARY, 'center');
         } else if (tone === 'secondary') {
           rr(ctx, x, y, w, h, 8 * S, SECOND_BG, PRIMARY);
-          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, PRIMARY, 'center');
+          if (fits) text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, PRIMARY, 'center');
         } else {
           rr(ctx, x, y, w, h, 8 * S, PRIMARY);
-          text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');
+          if (fits) text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');
         }
         return;
       }
@@ -249,13 +284,17 @@
   function drawSel(ctx, b, underTabs) {
     if (!b.sel) return;
     const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S;
-    ctx.save();
-    ctx.strokeStyle = SEL;
-    ctx.lineWidth = 3 * S;
-    ctx.beginPath();
-    ctx.roundRect(x + S, y + S, w - 2 * S, h - 2 * S, 8 * S);
-    ctx.stroke();
-    ctx.restore();
+    // M2-AC：段窄到 `TAB_SEL_MIN` 以下时 3px 环会吃满整格（2×3 > 段宽）→ 不画环。
+    // 选中仍有父盒底部那条指示条（E99 的真源），环只是加强。
+    if ((!underTabs) || b.w >= TAB_SEL_MIN) {
+      ctx.save();
+      ctx.strokeStyle = SEL;
+      ctx.lineWidth = 3 * S;
+      ctx.beginPath();
+      ctx.roundRect(x + S, y + S, w - 2 * S, h - 2 * S, 8 * S);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (underTabs) return;
     ctx.fillStyle = SEL;
     ctx.fillRect(x + 8 * S, y + h - 4 * S, Math.max(0, w - 16 * S), 4 * S);
@@ -482,7 +521,9 @@
   // check_api 的 31i 直接拿它喂盒表验分组（源码审计只能看到语法，看不到语义）。
   // M2-AA：`paintAll` 是宿主唯一需要的入口（内部含 Tabs 的后置层）；
   // `overlayTabs` 单独导出只为门禁能只喂一个盒、只看那几笔。
-  window.LumenCanvas = { mount, drawBox, paintAll, overlayTabs, bench, maskSplit };
+  // M2-AC：`tabsFit` / `tabsTextW` 也导出——判定表与字宽估算都是两侧唯一会漂移的东西，
+  // 门禁逐组比对（P82）。
+  window.LumenCanvas = { mount, drawBox, paintAll, overlayTabs, bench, maskSplit, tabsFit, tabsTextW };
 })();
 
 

@@ -37,6 +37,9 @@ assets/render/lumen_api.js
 .csiv/_*
 .csiv/mask_boxes_*.json
 .csiv/mask_paint_*.png
+# M2-AC：窄栏八档实验的中间盒表与像素图（脚本 .csiv/exp_mac.py 可随时重跑）
+.csiv/narrow_boxes_*.json
+.csiv/narrow_paint_*.png
 .csiv/close_boxes_*.json
 .csiv/close_paint_*.png
 .csiv/pix_*_on.png

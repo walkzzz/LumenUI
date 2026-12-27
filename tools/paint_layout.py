@@ -45,6 +45,41 @@ MASK_INK = (17, 24, 39)
 MASK_ALPHA = 0.45
 SCALE = 2  # 2x 超采样，便于看字
 
+# M2-AC：`Tabs` 段的窄段降级。三个阈值都是**逻辑像素**，且必须与
+# `assets/render/lumen_canvas.js` 的同名常量逐值相同（check_paint 的 P82 逐组钉住判定表）。
+# 为什么用「文字自然宽」而不是拍的像素阈值：起点实测（`.csiv/exp_mac.py`）蓝像素跨度
+# **恒为段宽的 2 倍**，八档无一例外——label 居中且不裁，两端各溢出一半字宽。
+# 所以能不能画，取决于「这段装不装得下这几个字」，那是一个可算的量。
+TAB_PAD = 8        # 两侧各 4px 呼吸位：text_w <= w - TAB_PAD 才画字
+TAB_EDGE_MIN = 8   # 比这更窄时圆角描边左右压在一起（整格染主色）→ 不画描边
+TAB_SEL_MIN = 12   # 比这更窄时 3px 选中环吃满整格 → 不画环（选中仍由父盒指示条表达）
+
+
+def tabs_fit(w, text_w):
+    """段装得下字吗（逻辑像素）。**不截断、不缩放、不加省略号**——只有两种形态：画 / 不画。
+
+    截断会画半个字（比溢出更像乱码）；缩放造出第 N 种字号（E87 单一真源破裂）；
+    省略号需要「哪几个字」的规则，而那条规则没有判据。
+    """
+    return text_w <= w - TAB_PAD
+
+
+def tabs_text_w(s, px=14):
+    """文字的**声明宽度**（逻辑像素）——按字宽表估，不用各端的字体度量。
+
+    为什么不用 `textlength` / `measureText`（D88 的教训）：两侧的字体栈不同
+    （Pillow 是 `msyh.ttc`，浏览器是 `Microsoft YaHei` + 系统回退），
+    同一个「段1」一侧量 28、另一侧量 22 —— **判定表一样、输入不一样**，
+    于是同一个 32px 段在一侧画字、另一侧不画。P82 只比对判定函数，抓不到这种分叉。
+    改成「全角 = 字号、半角 = 0.55 字号（四舍五入）」之后，`text_w` 与字体无关，
+    两侧**恒等且可复算**。代价是英文略保守（14px 英文实际约 7px，估 8px）——
+    保守的方向是对的：宁可少画一个字，不要溢出半行。
+    """
+    n = 0
+    for ch in (s or ""):
+        n += px if ord(ch) >= 0x2E80 else int(px * 0.55 + 0.5)
+    return n
+
 # M2-O：`tone4` 的四个颜色角色。只有 ProgressBar / Badge 用这张表（由用户的 `tone:` 驱动）；
 # Button 走 variant 分支（danger 是更深的 DANGER）。危险色取 #ef4444 = Badge 的现状色，
 # 这样「引入 tone」不改任何既有像素。
@@ -134,7 +169,7 @@ def card_shadow(img, b):
     return img
 
 
-def draw_box(d, b):
+def draw_box(d, b, under_tabs=False):
     k = b["kind"]
     x, y, w, h = (b["x"] * SCALE, b["y"] * SCALE, b["w"] * SCALE, b["h"] * SCALE)
     r = (x, y, x + w, y + h)
@@ -170,29 +205,46 @@ def draw_box(d, b):
         d.text((_cx - d.textlength("×", font=_f) / 2, _cy), "×", font=_f, fill=MUTED_INK)
         return
     if k == "Button":
+        # M2-AC：`under_tabs` = 这个 Button 是某个 `Tabs` 的段。段比普通按钮多一条约束：
+        # 它可能被塞进 3~45px 的窄格。降级只在**绘制层**做——布局核不知道字体，
+        # 也不该知道（几何归几何，像素归像素）。
+        # 宽度用 `tabs_text_w` 的**估算**，不用 `textlength`：两侧字体栈不同，
+        # 各量各的会让同一个段在一侧画字、另一侧不画（D88）。
+        _f = font(14 * SCALE)
+        _txtw = tabs_text_w(label, 14) if label else 0.0
+        _wl = w / SCALE
+        _fits = (not under_tabs) or tabs_fit(_wl, _txtw)
+        _edge = (not under_tabs) or _wl >= TAB_EDGE_MIN
+
+        def _put(color, bold=False):
+            if label and _fits:
+                d.text((x + (w - d.textlength(label, font=_f)) / 2,
+                        y + (h - 18 * SCALE) / 2), label, font=_f, fill=color)
+
         # M2-J：禁用优先于色调。en == false 时不再分 primary/danger——
         # 灰化要一眼看出「点不了」，而不是「点不了的危险按钮」。与 Canvas 后端同表。
         if b.get("en") is False:
-            f = font(14 * SCALE)
-            rounded(d, r, 8 * SCALE, fill=DIS_BG, outline=DIS_LINE, width=1 * SCALE)
-            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=DIS_INK)
+            if _edge:
+                rounded(d, r, 8 * SCALE, fill=DIS_BG, outline=DIS_LINE, width=1 * SCALE)
+            _put(DIS_INK)
             return
         # M2-H：按 tone 取色。声明侧的 variant（Primary/Secondary/Ghost/Danger）到这里已经
         # 被库翻成绘制语汇，绘制层不理解组件枚举——四个值必须各有可辨差异。
         tone = b.get("tone") or "primary"
-        f = font(14 * SCALE)
+        f = _f
         if tone == "danger":
             rounded(d, r, 8 * SCALE, fill=DANGER)
-            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
+            _put(WHITE)
         elif tone == "ghost":
-            rounded(d, r, 8 * SCALE, fill=None, outline=PRIMARY, width=1 * SCALE)
-            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=PRIMARY)
+            if _edge:
+                rounded(d, r, 8 * SCALE, fill=None, outline=PRIMARY, width=1 * SCALE)
+            _put(PRIMARY)
         elif tone == "secondary":
             rounded(d, r, 8 * SCALE, fill=SECOND_BG, outline=PRIMARY, width=1 * SCALE)
-            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=PRIMARY)
+            _put(PRIMARY)
         else:
             rounded(d, r, 8 * SCALE, fill=PRIMARY)
-            d.text((x + (w - d.textlength(label, font=f)) / 2, y + (h - 18 * SCALE) / 2), label, font=f, fill=WHITE)
+            _put(WHITE)
         return
     if k == "Image":
         # M2-T：`fit` 只有**两档可见差异**——`contain` 缩进框内居中留白，其余（`cover`/`fill`）
@@ -341,7 +393,10 @@ def draw_sel(d, b, under_tabs=False):
     x, y, w, h = (b["x"] * SCALE, b["y"] * SCALE, b["w"] * SCALE, b["h"] * SCALE)
     r = (x, y, x + w, y + h)
     # 不铺底：铺底会把已经画好的文字盖掉（第一版就是这个问题，肉眼一看标签没了）
-    d.rounded_rectangle(r, radius=8 * SCALE, outline=SEL, width=3 * SCALE)
+    # M2-AC：段窄到 `TAB_SEL_MIN` 以下时环会吃满整格（3px 环 × 2 > 段宽），
+    # 只留父盒底部那条指示条——它一直是选中的真源（E99），环只是加强。
+    if (not under_tabs) or b["w"] >= TAB_SEL_MIN:
+        d.rounded_rectangle(r, radius=8 * SCALE, outline=SEL, width=3 * SCALE)
     if under_tabs:
         return
     d.rectangle((x + 8 * SCALE, y + h - 4 * SCALE, x + w - 8 * SCALE, y + h), fill=SEL)
@@ -446,20 +501,24 @@ def mask_split(boxes):
     return outer, inner
 
 
-def paint_box(img, boxes, b, W, H):
+def paint_box(img, boxes, b, W, H, parent=None):
     """画一个盒，返回（可能被 paste 改过的）图。裁剪走「先画透明层再只贴回视口那一块」。
 
     M2-Y：`Card` 的阴影在盒**之前**铺、且走同一条路径——这样「被 clip 的 Card」
     阴影也会一起被裁到视口内（阴影不是一个盒，不走盒表，所以它的裁剪必须寄生在这里）。
+
+    M2-AC：`parent` 只用来判「这是不是某个 `Tabs` 的段」（窄段降级）。不在这里查盒表——
+    索引由调用方持有，多建一份就多一处可能不同步的真源。
     """
+    ut = bool(parent and parent.get("kind") == "Tabs")
     cr = clip_rect(boxes, b)
     if cr is None:
         img = card_shadow(img, b)
-        draw_box(ImageDraw.Draw(img), b)
+        draw_box(ImageDraw.Draw(img), b, ut)
         return img
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     layer = card_shadow(layer, b)
-    draw_box(ImageDraw.Draw(layer), b)
+    draw_box(ImageDraw.Draw(layer), b, ut)
     x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
     if x1 <= x0 or y1 <= y0:
         return img
@@ -478,6 +537,8 @@ def render(doc):
     split = mask_split(boxes)
     groups = [boxes] if split is None else [split[0], split[1]]
     hidden = 0
+    # M2-AC：父表建一次。段降级要判「父是不是 Tabs」，而 `draw_box` 只看单个盒。
+    idx0 = {b["id"]: b for b in boxes}
     for gi, group in enumerate(groups):
         if gi == 1:
             # 同屏多个遮罩只铺一次、不叠 alpha（规格卡 §3.4）：两次 blend 得 0.70，
@@ -488,7 +549,7 @@ def render(doc):
             if b.get("vis") is False:
                 hidden += 1
                 continue
-            img = paint_box(img, boxes, b, W, H)
+            img = paint_box(img, boxes, b, W, H, idx0.get(b.get("parent") or ""))
         # 选中态在本趟盒全部画完之后再画，否则会被后画的兄弟盖掉
         # （同 depth 取后画的在上，和命中口径一致）；遮罩下与遮罩上各画各的一趟。
         d = ImageDraw.Draw(img)

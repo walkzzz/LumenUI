@@ -1,0 +1,143 @@
+{
+ "cases": 7,
+ "ok": 7,
+ "mismatch": 0,
+ "limits": 1,
+ "limits_as_expected": 1,
+ "cases_detail": [
+  {
+   "id": "DAK-1",
+   "label": "边框不画（描边色改白）",
+   "verdict": "OK",
+   "want": {
+    "p108": false,
+    "p109": false
+   },
+   "observed": {
+    "p108": "FAIL",
+    "p109": "FAIL",
+    "rc": 3
+   },
+   "lines": [
+    "[FAIL] M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；样本 5（占位符 4 / 真值 1）；超 adv 0 条 / 窄于 0.85·adv 0 条 / 未量到边框 5 条 / 无字读数 0 条；inkWi÷adv [0.916, 0.921, 0.996, 0.946, 1.0]；dark 占位符 [164.7, 164.7",
+    "[FAIL] M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；dark 差 138.0 ≥40）"
+   ]
+  },
+  {
+   "id": "DAK-2",
+   "label": "占位符不画（text 调用删掉）",
+   "verdict": "OK",
+   "want": {
+    "p108": false,
+    "p109": false
+   },
+   "observed": {
+    "p108": "FAIL",
+    "p109": "FAIL",
+    "rc": 3
+   },
+   "lines": [
+    "[FAIL] M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；样本 5（占位符 4 / 真值 1）；超 adv 0 条 / 窄于 0.85·adv 0 条 / 未量到边框 0 条 / 无字读数 5 条；inkWi÷adv []；dark 占位符 [255, 255, 255, 255] / 真值 [255]）",
+    "[FAIL] M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；dark 差 — ≥40）"
+   ]
+  },
+  {
+   "id": "DAK-3",
+   "label": "占位符画成墨色（灰 → INK）",
+   "verdict": "OK",
+   "want": {
+    "p108": true,
+    "p109": false
+   },
+   "observed": {
+    "p108": "PASS",
+    "p109": "FAIL",
+    "rc": 3
+   },
+   "lines": [
+    "[PASS] M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；样本 5（占位符 4 / 真值 1）；超 adv 0 条 / 窄于 0.85·adv 0 条 / 未量到边框 0 条 / 无字读数 0 条；inkWi÷adv [0.916, 0.925, 0.996, 0.946, 1.0]；dark 占位符 [26.7, 26.7, ",
+    "[FAIL] M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；dark 差 — ≥40）"
+   ]
+  },
+  {
+   "id": "DAK-4",
+   "label": "真值也画成灰（INK → #9ca3af）",
+   "verdict": "OK",
+   "want": {
+    "p108": true,
+    "p109": false
+   },
+   "observed": {
+    "p108": "PASS",
+    "p109": "FAIL",
+    "rc": 3
+   },
+   "lines": [
+    "[PASS] M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；样本 5（占位符 4 / 真值 1）；超 adv 0 条 / 窄于 0.85·adv 0 条 / 未量到边框 0 条 / 无字读数 0 条；inkWi÷adv [0.916, 0.921, 0.996, 0.946, 1.0]；dark 占位符 [164.7, 164.7",
+    "[FAIL] M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；dark 差 — ≥40）"
+   ]
+  },
+  {
+   "id": "DAK-5",
+   "label": "字放大 1.6 倍（超 advance）",
+   "verdict": "OK",
+   "want": {
+    "p108": false,
+    "p109": true
+   },
+   "observed": {
+    "p108": "FAIL",
+    "p109": "PASS",
+    "rc": 3
+   },
+   "lines": [
+    "[FAIL] M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；样本 5（占位符 4 / 真值 1）；超 adv 5 条 / 窄于 0.85·adv 0 条 / 未量到边框 0 条 / 无字读数 0 条；inkWi÷adv [1.456, 1.475, 1.591, 1.511, 1.583]；dark 占位符 [164.7, 164",
+    "[PASS] M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；dark 差 138.0 ≥40）"
+   ]
+  },
+  {
+   "id": "DAK-6",
+   "label": "字缩小 0.6 倍（低于 0.85·adv）",
+   "verdict": "OK",
+   "want": {
+    "p108": false,
+    "p109": true
+   },
+   "observed": {
+    "p108": "FAIL",
+    "p109": "PASS",
+    "rc": 3
+   },
+   "lines": [
+    "[FAIL] M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；样本 5（占位符 4 / 真值 1）；超 adv 0 条 / 窄于 0.85·adv 5 条 / 未量到边框 0 条 / 无字读数 0 条；inkWi÷adv [0.548, 0.554, 0.6, 0.568, 0.604]；dark 占位符 [164.7, 164.7",
+    "[PASS] M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；dark 差 138.0 ≥40）"
+   ]
+  },
+  {
+   "id": "DAK-7",
+   "label": "字起点 12 → 16（合法几何变更，应仍绿）",
+   "verdict": "OK",
+   "want": {
+    "p108": true,
+    "p109": true
+   },
+   "observed": {
+    "p108": "PASS",
+    "p109": "PASS",
+    "rc": 0
+   },
+   "lines": [
+    "[PASS] M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；样本 5（占位符 4 / 真值 1）；超 adv 0 条 / 窄于 0.85·adv 0 条 / 未量到边框 0 条 / 无字读数 0 条；inkWi÷adv [0.916, 0.921, 0.996, 0.946, 1.0]；dark 占位符 [164.7, 164.7",
+    "[PASS] M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；dark 差 138.0 ≥40）"
+   ]
+  }
+ ],
+ "limits_detail": [
+  {
+   "id": "LIM-1",
+   "label": "字改画成 1px 描边空心字（最暗值仍是字色，darkMin 抓不到）",
+   "why": "darkMin 只看最暗像素；空心字照样有字色像素 → P109 判不出「不可读」",
+   "note": "可信基三行里点名：判据只承诺「颜色分层」，不承诺「字形可读」"
+  }
+ ]
+}

@@ -1523,6 +1523,54 @@ def main():
         (f"M2-AI loading 不改几何（{ld_note or '读数占位为空'}）", p106),
         (f"M2-AI canvas 侧同构（{ld_ck_note or '读数占位为空'}）", p107),
     ]
+    # ===== M2-AK：TextField 的占位符与边框（P108–P109）=====
+    # 起点（D94）：TextField 5 个样本没有任何像素判据。卡点不在「量什么」，而在**怎么量**——
+    # 占位符字与四边闭合的边框在同一个盒里，`spanOf` 的「非底色跨度」会把左右竖边一起量进去。
+    # 实测（`.csiv/_probe_ak.json`，5 个样本，见 `.csiv/_show_ak.py`）：
+    #   不内缩的 `inkW` 全部 = 312 = 盒宽（5/5）：这一档量到的是框，不是字；
+    #   内缩 5 的 `inkWi` / canvas measureText：0.916 / 0.921 / 0.946 / 1.000 / 0.996。
+    #   差的不是误差——全角括号的 advance 含两侧 bearing，墨迹比 advance 窄，所以阈值给 0.85 不贴边。
+    #   字色 `dark`：ph=True 的 4 个盒 = 164.7（#9ca3af 的亮度），ph=False 的 1 个 = 26.7（INK）——差 138。
+    # 两条判据各钉住一件不同的事，缺一条就有一种假绿：
+    #   P108 字的**宽度**对（不画 → 0；画大 → 超 adv；画小 → 低于 0.85·adv），
+    #        并反向要求「不内缩那一档必须量到边框」——否则这一段的立足点（边框会污染）没有证据；
+    #   P109 字的**颜色分层**（占位符灰 / 真值墨）+ **边框闭合**（左右竖边真的在）。
+    #        「占位符和值同一个颜色」在宽度上完全看不出来，只能靠颜色。
+    tfd = [p for t in ks for p in (ks[t].get("per") or [])
+           if p["kind"] == "TextField" and (p.get("cov") or 0) >= 0.9]
+    TF_N = 5
+    tfd_ph = [p for p in tfd if p.get("ph")]
+    tfd_val = [p for p in tfd if not p.get("ph")]
+    over_w = [(p["id"], round(p["inkWi"] - p["adv"], 2)) for p in tfd
+              if p.get("inkWi") is not None and p.get("adv") and p["inkWi"] > p["adv"] + 2.0]
+    low_w = [(p["id"], round(p["inkWi"] / p["adv"], 3)) for p in tfd
+             if p.get("inkWi") is not None and p.get("adv") and p["inkWi"] < p["adv"] * 0.85]
+    # 反向守卫：不内缩那一档必须量到边框（≈ 盒宽），否则「必须内缩」这件事没有证据。
+    # 触发器：若某天 TextField 改成无边框（或边框内缩 ≥3），这条会红——那是口径变更，不是回归。
+    no_edge = [p["id"] for p in tfd if p.get("inkW") is None or p["inkW"] < p["w"] - 2]
+    # 空读数不是合规：字完全没画时 `inkWi` 是 null，over/low 两条都沉默——那会变成假绿。
+    no_ink = [p["id"] for p in tfd if p.get("inkWi") is None or not p.get("adv")]
+    p108 = (len(tfd) == TF_N and not over_w and not low_w and not no_edge and not no_ink)
+    closed = [p["id"] for p in tfd
+              if (p.get("edgeL") or 0) < 0.3 or (p.get("edgeR") or 0) < 0.3]
+    ph_dark = [p.get("dark") for p in tfd_ph]
+    val_dark = [p.get("dark") for p in tfd_val]
+    # 灰占位符的亮度区间是双边的：只给下界时「一个字都不画」（最暗=白底 255）也会过。
+    ph_ok = bool(ph_dark) and all(d is not None and 140 <= d <= 220 for d in ph_dark)
+    val_ok = bool(val_dark) and all(d is not None and d <= 100 for d in val_dark)
+    gap = (min(ph_dark) - max(val_dark)) if (ph_ok and val_ok) else None
+    p109 = (len(tfd) == TF_N and not closed and ph_ok and val_ok
+            and gap is not None and gap >= 40)
+    ak_note = (f"样本 {len(tfd)}（占位符 {len(tfd_ph)} / 真值 {len(tfd_val)}）；"
+               f"超 adv {len(over_w)} 条 / 窄于 0.85·adv {len(low_w)} 条 / "
+               f"未量到边框 {len(no_edge)} 条 / 无字读数 {len(no_ink)} 条；"
+               f"inkWi÷adv {[round(p['inkWi'] / p['adv'], 3) for p in tfd if p.get('adv') and p.get('inkWi') is not None]}；"
+               f"dark 占位符 {ph_dark} / 真值 {val_dark}")
+    checks += [
+        (f"M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；{ak_note}）", p108),
+        (f"M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；"
+         f"dark 差 {gap if gap is not None else '—'} ≥40）", p109),
+    ]
     # M2-AE：判据名固定成「读数占位为空」的形态，原因只在 [SKIP] 行出现一次。
     # （M2-AD 时把 `or cpx_why` 塞进名字里，红行是点名的；但 skip 时同一句话会出现两遍。）
     checks += [
@@ -1544,12 +1592,13 @@ def main():
     def is_skipped(n):
         return (bool(cpx_why) and n.startswith("M2-AD ")) or \
                (bool(ck_why) and (n.startswith("M2-AG ") or n.startswith("M2-AH ")
+                                  or n.startswith("M2-AK ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
-            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AI canvas ")) else cpx_why
+            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

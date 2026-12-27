@@ -5,10 +5,11 @@
 不写这道门，「不可测」那段代码就是一段没跑过的代码——而它恰好是
 唯一能防住「工具坏了却显示全绿」的东西（D89）。
 
-S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 18、[SKIP]×18、无 [FAIL]
-    （18 = M2-AD 的 6 条 P84–P89 + M2-AG 的 8 条 P90–P97 + M2-AH 的 3 条 P98/P99/P101
-      + M2-AI 的 1 条 P107（canvas 侧同构；P102–P106 走 Pillow，不吃 chrome）；
-      两个不可测源各自独立生效。M2-AG 把基线从 6 抬到 14，M2-AH 抬到 17，M2-AI 抬到 18——
+S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 20、[SKIP]×20、无 [FAIL]
+    （20 = M2-AD 的 6 条 P84–P89 + M2-AG 的 8 条 P90–P97 + M2-AH 的 3 条 P98/P99/P101
+      + M2-AI 的 1 条 P107（canvas 侧同构；P102–P106 走 Pillow，不吃 chrome）
+      + M2-AK 的 2 条 P108/P109；
+      两个不可测源各自独立生效。M2-AG 把基线从 6 抬到 14，M2-AH 抬到 17，M2-AI 抬到 18，M2-AK 抬到 20——
       抬基线本身就是「新增判据真的接进了 skip 协议」的证据；
       P100 不吃 chrome（只比 tools/char_adv.json 与 JS 内联表），所以它不在 skip 里）
 S2  采集可用：canvas_px.collect() ok=True 且九屏齐（约 2s，不重复跑 check_paint——
@@ -53,7 +54,9 @@ def main():
     fails = [ln for ln in out.splitlines() if ln.startswith("[FAIL]")]
     total = [ln for ln in out.splitlines() if ln.startswith("TOTAL ")]
     m = re.search(r"skip\s+(\d+)", total[0]) if total else None
-    s1 = rc == 3 and len(skips) == 18 and not fails and bool(m) and int(m.group(1)) == 18
+    SKIP_BASE = 20   # M2-AK 把基线从 18 抬到 20（TextField 的 P108/P109 也吃 canvas 采集）
+    s1 = (rc == 3 and len(skips) == SKIP_BASE and not fails
+          and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"
                    f"skip={m.group(1) if m else '缺'}", s1))
 

@@ -32,13 +32,15 @@ import canvas_px  # noqa: E402  只借它的 _chrome()（LUMEN_CHROME 注入口�
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROBE = os.path.join(ROOT, ".csiv", "_kind_probe.html")
 
-# 要采的 kind。Column/Row/Stack/Text 没有「可判的图形量」（它们的差异由盒表与文字判据承担），
-# TextField 的掩码点/值由 Pillow 侧 13a–13c 与 check_api 承担，都不在本批。
 # 要采的 kind。Column/Row/Stack 没有「可判的图形量」（它们的差异由盒表与文字判据承担）。
 # M2-AH 加入 Text / Button：这两个 kind 的判据是「墨迹横向跨度 vs 声明宽度」，
 # 与 P90–P97 的「面积占比」不是一类量，但采样区（盒 ∩ clip 链 ∩ 画布）与 `cov` 前置完全一样，
 # 所以复用同一趟采集，而不是再起一次 chrome。
-KINDS = ["Image", "ListTile", "Divider", "Dialog", "ScrollView", "Text", "Button"]
+# M2-AK 加入 TextField（D94 的前半）：它的可判量是**占位符字宽**，而字与四边闭合的边框在同一个盒里。
+# 解法不是给它写一套新采样，而是给 `spanOf` 多一个「横向内缩」档——边框贴边，内缩 5 逻辑像素后
+# 中间带里只剩字。所以仍旧复用这一趟采集，并同时报**两档**（`inkW` 不内缩 / `inkWi` 内缩 5），
+# 前者用来证明「不内缩时量到的是边框」，后者才是字的宽度。两档都是读数，判据只在后者上立。
+KINDS = ["Image", "ListTile", "Divider", "Dialog", "ScrollView", "Text", "Button", "TextField"]
 
 JS = r"""
 function clipRectOf(b, byId) {
@@ -140,6 +142,27 @@ function kindStats(cv, boxes) {
     return x1 >= x0 ? +(((x1 - x0 + 1) / sc)).toFixed(2) : null;
   };
 
+  // M2-AK：中间带、横向内缩区里**最暗**像素的亮度（0–255）。
+  // 用来分「灰占位符」与「墨色真值」：绘制端写死 `b.ph ? '#9ca3af' : INK`，
+  // 但观测器不该抄这两个常量——只说「这一盒的字最暗到多少」。字形是实心填充，
+  // 中心必有整块纯色像素，抗锯齿只在边缘，所以最暗值 ≈ 真实字色而不是混出来的中间值。
+  const darkMin = (b, ins) => {
+    const r = rectOf(b);
+    ins = ins || 0;
+    const hh = r.y1 - r.y0;
+    const px0 = Math.max(0, Math.round((r.x0 + ins) * sc));
+    const px1 = Math.min(W, Math.round((r.x1 - ins) * sc));
+    const py0 = Math.max(0, Math.round((r.y0 + hh * 0.2) * sc));
+    const py1 = Math.min(H, Math.round((r.y0 + hh * 0.8) * sc));
+    if (px1 <= px0 || py1 <= py0) return null;
+    let m = 255;
+    for (let y = py0; y < py1; y++) for (let x = px0; x < px1; x++) {
+      const p = at(x, y); const l = (p[0] + p[1] + p[2]) / 3;
+      if (l < m) m = l;
+    }
+    return +m.toFixed(1);
+  };
+
   // M2-AI：`quadRatio(b)` —— 环带上「上左 / 上右 / 下左 / 下右」四片的非底色占比。
   // 口径来自定标实验 `.csiv/exp_mai2.py`（44 高按钮、312 宽）：
   //   环带 `d ∈ [8.5, 12]`（逻辑像素，**锚定 h=44**：语料里全部 Button 都是 44 高），
@@ -229,6 +252,19 @@ function kindStats(cv, boxes) {
     if (b.kind === 'Dialog') {
       o.innerAvg = avgIn(r.x0 + 8, r.y0 + 8, r.x1 - 8, r.y1 - 8);
       o.outerAvg = avgIn(0, 0, W / sc, Math.max(1, r.y0 - 2));
+    }
+    if (b.kind === 'TextField') {
+      // M2-AK（D94 前半）：同一个盒里有两类墨——占位符字与四边闭合的边框。
+      // `inkW` 不内缩，必然量到左右竖边（值 ≈ 盒宽）；`inkWi` 内缩 5 逻辑像素后只剩字。
+      // 两档都报：差值本身就是「不内缩会量错」的实测证据，而不是靠注释断言。
+      o.inkWi = spanOf(b, 5);
+      o.ph = !!b.ph;
+      o.dark = darkMin(b, 5);
+      // 边框存在性：中间带里、左右各 1 逻辑像素内是否为非底色（框线色 vs 白底）
+      const ym0 = r.y0 + (r.y1 - r.y0) * 0.35;
+      const ym1 = r.y0 + (r.y1 - r.y0) * 0.65;
+      o.edgeL = inkIn(b, r.x0, ym0, r.x0 + 1, ym1).r;
+      o.edgeR = inkIn(b, r.x1 - 1, ym0, r.x1, ym1).r;
     }
     per.push(o);
   });

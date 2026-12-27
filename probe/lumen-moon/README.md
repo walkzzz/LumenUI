@@ -2536,3 +2536,54 @@ DAJ-5 内容同而 mtime 不同 / DAJ-6 内容不同而 mtime 相同 —— **6/
 - **给 `canvas_kind.py` / 页面再加同样的判据**：它们读的是同一份副本，`P0` 已覆盖（规则 13①）；
 - **让 `check_api` 在 `_build` 缺失时优雅退出**：那是既有行为，改了会让「跑了但没真跑」变得可能；
 - **改 `check_skip.py` 里 `TOTAL 107` 的字面量**：那是 `parse_total` 的单元用例字符串，与真实项数无关。
+
+### M2-AK TextField 的占位符与边框（API 不升版，仍 1.32.0）
+
+D94 的前半。本段不碰 MoonBit 一行，只回答一个问题：**输入框里那个灰字，到底画出来了没有、画得对不对？**
+
+#### 起点读数
+
+`tools/canvas_kind.py` 原先不采 TextField（D94 记为「卡在占位符边框取样」）。读绘制端
+（`assets/render/lumen_canvas.js:302-308`）发现卡点在**采样区**而不是可判量：边框贴边、字内缩 12，
+原来的「非底色横向跨度」把两者框在一起。不内缩实测：
+
+| screen | id | label | ph | inkW | inkWi | adv | inkWi÷adv | dark |
+| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| 01_login | phone | 手机号（11 位） | true | 312 | 109.5 | 119.5 | 0.916 | 164.7 |
+| 01_login | pwd | 密码（至少 8 位） | true | 312 | 120.5 | 130.85 | 0.921 | 164.7 |
+| 11_form | mail | a@lumen.dev | false | 312 | 104.5 | 104.95 | 0.996 | 26.7 |
+| 11_form | bio | 一句话简介（最多 10 字） | true | 312 | 178 | 188.23 | 0.946 | 164.7 |
+| 11_form | phone | 手机号 | true | 312 | 48 | 48 | 1.000 | 164.7 |
+
+`inkW` 全部 = 312 = 盒宽：那一档量到的是框。`inkWi`（内缩 5）才是字。`dark` 两组差 138。
+
+#### 仪器改动
+
+`canvas_kind.py`：`KINDS` 加 `TextField`；新增 `darkMin(b, ins)`（中间带 + 内缩区的最暗像素亮度）；
+TextField 分支报 `inkWi` / `ph` / `dark` / `edgeL` / `edgeR`。观测器不抄 `'#9ca3af'` 与 `INK` 两个常量。
+
+#### 判据
+
+- **P108** `inkWi ≤ adv+2` 且 `≥ 0.85·adv`；反向 `inkW ≥ w-2`（证明边框贴边）。
+- **P109** 左右竖边 `edge ≥ 0.3`；`dark` 在 ph=true 时 ∈ `[140, 220]`（双边）、ph=false 时 ≤ 100；差 ≥ 40。
+
+下界 0.85 不是拍脑袋：全角括号的 advance 含两侧 bearing，墨迹必然窄一截（实测最松 0.916）。
+
+#### 变异（`.csiv/mut_mak.py`）
+
+改**绘制端**（与 M2-AJ 的 `mut_maj.py` 相反，那是测判据链自己）：DAK-1 不画框 / DAK-2 不画字 /
+DAK-3 灰改墨 / DAK-4 墨改灰 / DAK-5 放大 1.6 / DAK-6 缩小 0.6 → 六例按预期红；
+DAK-7 字起点 12→16（合法几何变更）→ 不误红。另登记 LIM-1（1px 空心字：颜色分层测不出可读性）。
+
+#### 门禁与读数
+
+`check_paint` **109** 项（107 → 109，P0 前置不占项；`skip` 基线 **18 → 20**，P108/P109 也吃 canvas 采集）；
+`check_api` 256 项 / 38 段；`moon test` 305；`gate.py` 十道全绿。契约零变化，故不升版。
+
+#### 本段不做
+
+- **ScrollView**（D94 后半）：偏移恒 0 时它与 Column 像素上无从区分；需语料带 scrolled 屏 + 盒表带 `scroll` 字段，
+  两条都是契约变更。已另开台账条目（带 `--revisit-if`）；
+- **掩码点**：由 Pillow 侧 13a–13c 与 `check_api` 承担，canvas 侧不重复判；
+- **caret**：绘制端明确不画（焦点归宿主），判据不该要求一个被有意省略的东西；
+- **值编辑**：空态→输入态已有 `login_initial/typed`、`form_initial/typed` 四张专图。

@@ -1,0 +1,71 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1500px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AK 验收：把「字与框」在同一个盒里分开</h1>
+<p class="sub">API 不升版（仍 <b>1.32.0</b>，零 MoonBit 变更）· 观测器加第三档采样
+<code>inkWi</code>（内缩 5）+ <code>darkMin</code> + <code>edge</code> ·
+<code>check_paint</code> 107 → <b>109</b> 项（+P108/P109）· <code>skip</code> 基线 18 → <b>20</b> ·
+台账 135 条 / 126 闭 / 9 开（D94 收窄为「ScrollView 单条」）</p>
+<section><div class="lab">① 5 个 TextField 的真读数：同一盒里的字与框</div><div class="cmd">python .csiv\_probe_ak.py  →  .csiv/_probe_ak.json</div><pre>screen   id     label                ph     inkW   inkWi  advance   ratio   dark
+01_login phone  手机号（11 位）            True    312   109.5    119.5   0.916  164.7
+01_login pwd    密码（至少 8 位）           True    312   120.5   130.85   0.921  164.7
+11_form  mail   a@lumen.dev          False    312   104.5   104.95   0.996   26.7
+11_form  bio    一句话简介（最多 10 字）       True    312     178   188.23   0.946  164.7
+11_form  phone  手机号                  True    312      48       48   1.000  164.7
+
+inkW 五条全 = 312 = 盒宽 → 这一档量到的是框；inkWi（内缩 5）才是字。
+dark：占位符 4 条恒 164.7（#9ca3af 亮度）、真值 1 条 26.7（INK）——差 138。
+ratio 下界取 0.85 而非 0.95：全角括号的 advance 含两侧 bearing，墨迹必然窄一截。</pre></section>
+<section><div class="lab">② 两条判据（真跑 check_paint；含反向守卫「必须量到边框」与双边颜色区间）</div><div class="cmd">python tools\check_paint.py  →  rc=0</div><pre>[PASS] M2-AK TextField 占位符按 advance 画（inkWi ≤ adv+2 且 ≥0.85·adv；样本 5（占位符 4 / 真值 1）；超 adv 0 条 / 窄于 0.85·adv 0 条 / 未量到边框 0 条 / 无字读数 0 条；inkWi÷adv [0.916, 0.921, 0.996, 0.946, 1.0]；dark 占位符 [164.7, 164.7, 164.7, 164.7] / 真值 [26.7]）
+[PASS] M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值（左右竖边 ≥0.3；dark 差 138.0 ≥40）
+TOTAL 109 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异 mut_mak：改绘制端 7 例（6 红 + 1 合法几何变更不误红）+ LIM-1</div><div class="cmd">python .csiv\mut_mak.py</div><pre>SUMMARY {&quot;cases&quot;:7,&quot;ok&quot;:7,&quot;mismatch&quot;:0,&quot;limits&quot;:1,&quot;limits_as_expected&quot;:1}
+
+DAK-1  OK        p108=FAIL p109=FAIL rc=3  边框不画（描边色改白）
+DAK-2  OK        p108=FAIL p109=FAIL rc=3  占位符不画（text 调用删掉）
+DAK-3  OK        p108=PASS p109=FAIL rc=3  占位符画成墨色（灰 → INK）
+DAK-4  OK        p108=PASS p109=FAIL rc=3  真值也画成灰（INK → #9ca3af）
+DAK-5  OK        p108=FAIL p109=PASS rc=3  字放大 1.6 倍（超 advance）
+DAK-6  OK        p108=FAIL p109=PASS rc=3  字缩小 0.6 倍（低于 0.85·adv）
+DAK-7  OK        p108=PASS p109=PASS rc=0  字起点 12 → 16（合法几何变更，应仍绿）
+
+LIM-1  LIMIT   字改画成 1px 描边空心字（最暗值仍是字色，darkMin 抓不到）
+        darkMin 只看最暗像素；空心字照样有字色像素 → P109 判不出「不可读」
+        可信基三行里点名：判据只承诺「颜色分层」，不承诺「字形可读」</pre></section>
+<section><div class="lab">④ gate 十道全绿（109 项 / skip 基线 18 → 20）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 305 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 109 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=116 post=0 unphased=19
+TOTAL 10 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+D94 的原话：「TextField 5 个样本仍无像素判据：前者卡在占位符边框取样」。听上去像缺一套观测方法，
+实际缺的是<strong>一个采样档</strong>——边框贴着盒边，字内缩 12，中间带里两者并存，
+而「非底色横向跨度」把它们框在一起。<code>inkW</code> 报出的 312 看着完全正常，
+这正是这类缺口最危险的地方：<strong>它不报错，它报一个像真的数</strong>。
+<br>本段真正多出来的不是两条判据，而是把「同一盒里有两类墨」变成一个可分的读数：
+<code>inkWi</code> 说宽度、<code>dark</code> 说颜色、<code>edge</code> 说边框在不在。
+三者各自都能被单独打红——DAK-3 改颜色时宽度的绿一点也不冤枉，因为宽度确实没变。
+<br>顺带记两件本段自己踩的：判据绿了但报告崩了（<code>inkWi/adv</code> 遇 None 抛错，rc=1），
+以及 gate 第 9 道 S1 首轮把「不可测被报成 FAIL」抓了出来。红行打不出来，等于红没发生。
+</footer>
+</body></html>

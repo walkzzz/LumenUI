@@ -1,8 +1,8 @@
 {
-  "task_id": "M2AJ",
+  "task_id": "M2AK",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-27T07:15:05Z",
+  "finished_at": "2026-12-27T07:40:31Z",
   "counts": {
     "blocker": 0,
     "major": 3,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 9,
-  "closed": 125,
+  "closed": 126,
   "closed_counts": {
     "blocker": 0,
     "major": 58,
-    "minor": 63,
+    "minor": 64,
     "nit": 4
   },
-  "total_all": 134,
+  "total_all": 135,
   "blocking": true,
   "issues": [
     {
@@ -1549,7 +1549,10 @@
       "target": "tools/canvas_kind.py+check_paint.py",
       "found_at": "2026-12-27T05:32:43Z",
       "found_phase": "pre-release",
-      "detail": "# D94：canvas 侧 TextField / ScrollView 仍无像素判据（D93 收窄后的残余）\n\n**阶段**：M2-AH 收口（pre-release）\n**严重度**：minor\n**来源**：D93 的残余项，M2-AH 关掉了其中两类（Text / Button），剩两类。\n\n## 已经做掉的部分（不再是缺口）\n\nM2-AH 用同一趟 `tools/canvas_kind.py` 采集，给 Text(21) / Button(13) 共 34 个带 label 的盒\n上了四条判据：\n\n| 判据 | 内容 | 实测 |\n| :--- | :--- | ---: |\n| P98 | `inkW ≤ tw + 2`（墨迹不超声明） | 最大 `inkW-tw` = 0.00 |\n| P99 | `inkW ≥ tw × 0.70`（声明不虚高） | 最小比值 0.769 |\n| P100 | 两侧字宽表逐项同源 | 95/95，差异 0 |\n| P101 | `tw ≥` canvas measureText 且 `≥` Pillow textlength | 34/34 |\n\n## 剩下的两类，各自卡在哪\n\n### TextField（5 个样本）\n\n`03_detail` 有输入框、`11_form` 有表单行，但盒字段里**没有「值」**——\nTextField 的 `label` 是占位符（`ph`），真实输入内容不在盒表里（Pillow 侧 13a–13c 用的是\n`ph` 与掩码点，canvas 侧画的是同一份 `ph`）。\n\n所以能判的只有「占位符画出来了没有」，而占位符是浅灰字（`MUTED_INK`），\n与**边框线**（`LINE`，也偏灰）在同一盒里，`spanOf` 的「非底色跨度」会把边框一起量进去——\n这就是 Button 那个坑的同一形状（边框贴边，中间带也躲不开），只是 TextField 的边框是\n四边闭合，横向内缩 3px 后仍会撞到左右竖边。\n\n补齐条件：**给 spanOf 增加「只取纵向中间带里、且与左右竖边内缩 ≥4px」的第三档采样**，\n并在真语料上验证 5 个 TextField 的 `inkW` 落在 `ph` 的 `tw ± 2` 内。这条改动同时会改\nP98/P99 的采样口径，必须与现有 34 个样本一起复跑，不能只加不改。\n\n### ScrollView（2 个样本）\n\n`10_feed` 的两个 ScrollView，`scroll` 偏移在真语料里恒为 0（`audit_kind.py` 实测），\n所以「滚动后内容是否被裁」这一可判量**没有非零样本**。偏移恒 0 时它画出来的就是普通容器，\n像素上与 Column 无从区分——判「它是 ScrollView」等于判「它是容器」，那不是判据。\n\n补齐条件：语料里需要有**偏移非 0** 的 ScrollView（例如 `10_feed` 追加一屏 `scrolled:120`），\n且 `lumen_render` 的盒表带上 `scroll` 字段；两条都就位后再定「内容上移 N 像素、\n视口下沿露出 N 像素高的下一项」这个判据。在此之前不做。\n\n## 为什么记成缺陷而不是「不做」\n\nD93 原来把四个 kind 写成一条。D90 的教训是**缺口混在一起就会一直被读成「一大批没做」**，\n而实际可做面是分层的：Text/Button 只需要一条判据（本轮做了），TextField 需要先改采样口径，\nScrollView 需要先造语料。三类的前提不同，混在一条里就没人知道下一步该动哪。\n"
+      "detail": "# D94：canvas 侧 TextField / ScrollView 仍无像素判据（D93 收窄后的残余）\n\n**阶段**：M2-AH 收口（pre-release）\n**严重度**：minor\n**来源**：D93 的残余项，M2-AH 关掉了其中两类（Text / Button），剩两类。\n\n## 已经做掉的部分（不再是缺口）\n\nM2-AH 用同一趟 `tools/canvas_kind.py` 采集，给 Text(21) / Button(13) 共 34 个带 label 的盒\n上了四条判据：\n\n| 判据 | 内容 | 实测 |\n| :--- | :--- | ---: |\n| P98 | `inkW ≤ tw + 2`（墨迹不超声明） | 最大 `inkW-tw` = 0.00 |\n| P99 | `inkW ≥ tw × 0.70`（声明不虚高） | 最小比值 0.769 |\n| P100 | 两侧字宽表逐项同源 | 95/95，差异 0 |\n| P101 | `tw ≥` canvas measureText 且 `≥` Pillow textlength | 34/34 |\n\n## 剩下的两类，各自卡在哪\n\n### TextField（5 个样本）\n\n`03_detail` 有输入框、`11_form` 有表单行，但盒字段里**没有「值」**——\nTextField 的 `label` 是占位符（`ph`），真实输入内容不在盒表里（Pillow 侧 13a–13c 用的是\n`ph` 与掩码点，canvas 侧画的是同一份 `ph`）。\n\n所以能判的只有「占位符画出来了没有」，而占位符是浅灰字（`MUTED_INK`），\n与**边框线**（`LINE`，也偏灰）在同一盒里，`spanOf` 的「非底色跨度」会把边框一起量进去——\n这就是 Button 那个坑的同一形状（边框贴边，中间带也躲不开），只是 TextField 的边框是\n四边闭合，横向内缩 3px 后仍会撞到左右竖边。\n\n补齐条件：**给 spanOf 增加「只取纵向中间带里、且与左右竖边内缩 ≥4px」的第三档采样**，\n并在真语料上验证 5 个 TextField 的 `inkW` 落在 `ph` 的 `tw ± 2` 内。这条改动同时会改\nP98/P99 的采样口径，必须与现有 34 个样本一起复跑，不能只加不改。\n\n### ScrollView（2 个样本）\n\n`10_feed` 的两个 ScrollView，`scroll` 偏移在真语料里恒为 0（`audit_kind.py` 实测），\n所以「滚动后内容是否被裁」这一可判量**没有非零样本**。偏移恒 0 时它画出来的就是普通容器，\n像素上与 Column 无从区分——判「它是 ScrollView」等于判「它是容器」，那不是判据。\n\n补齐条件：语料里需要有**偏移非 0** 的 ScrollView（例如 `10_feed` 追加一屏 `scrolled:120`），\n且 `lumen_render` 的盒表带上 `scroll` 字段；两条都就位后再定「内容上移 N 像素、\n视口下沿露出 N 像素高的下一项」这个判据。在此之前不做。\n\n## 为什么记成缺陷而不是「不做」\n\nD93 原来把四个 kind 写成一条。D90 的教训是**缺口混在一起就会一直被读成「一大批没做」**，\n而实际可做面是分层的：Text/Button 只需要一条判据（本轮做了），TextField 需要先改采样口径，\nScrollView 需要先造语料。三类的前提不同，混在一条里就没人知道下一步该动哪。\n",
+      "status": "closed",
+      "resolution": "TextField 已上 P108/P109（占位符 inkWi vs advance + 边框闭合 + 灰占位符/墨真值分层）；口径落在 docs/规格卡-M2-AK §5 的 Test List、准出判据 E110，与 .csiv/mut_mak.py 的 7 例变异（6 例按预期红、1 例合法几何变更不误红）；ScrollView 另开第 135 条并带 --revisit-if（触发器：语料出现 scroll≠0 的屏且 lumen_render 盒表带 scroll 字段）。",
+      "closed_at": "2026-12-27T07:29:52Z"
     },
     {
       "severity": "minor",
@@ -1610,6 +1613,16 @@
       "status": "closed",
       "resolution": "本段把 D96 补记进台账并即时关闭（issues.jsonl 第 133 行）；纪律写进 docs/准出判据.md E109 的反面清单与设计概要 13AG。钉住：关闭问题.py --triage 的 open 清单现在能看到该条；detail 里带可测删除触发器（.csiv/check_doc_ids.py 落地即删）与过期日 2027-01-31",
       "closed_at": "2026-12-27T07:14:43Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "canvas 侧 ScrollView 仍无像素判据：scroll 偏移恒 0，与 Column 像素上无从区分；需语料带 scrolled 屏 + 盒表带 scroll 字段（均为契约变更）",
+      "target": "tools/canvas_kind.py+check_paint.py",
+      "found_at": "2026-12-27T07:29:32Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T07:29:32Z",
+      "detail": "# D94 后半：canvas 侧 ScrollView 仍无像素判据（M2-AK 收窄后的残余）\n\n**阶段**：M2-AK 收口（pre-release）\n**严重度**：minor\n**来源**：D94 的分层收窄——M2-AK 关掉了 TextField 那一半（P108/P109），ScrollView 这一半的前提还没就位。\n\n## 已经做掉的部分（不再是缺口）\n\nM2-AK 用 `tools/canvas_kind.py` 的同一趟采集，给 TextField 5 个样本上了两条判据：\n\n| 判据 | 内容 | 实测 |\n| :--- | :--- | ---: |\n| P108 | `inkWi ≤ adv+2` 且 `≥ 0.85·adv`（占位符按 advance 画；反向要求 `inkW ≥ w-2` 证明边框贴边） | inkWi÷adv 0.916–1.000，5/5 |\n| P109 | 边框闭合（左右竖边 `edge ≥ 0.3`）+ 灰占位符 `dark ∈ [140,220]` vs 墨真值 `dark ≤ 100` | edge 0.5/0.5，dark 164.7 vs 26.7 |\n\n`.csiv/mut_mak.py` 注入 7 种改法（不画框 / 不画字 / 灰改墨 / 墨改灰 / 放大 / 缩小 / 合法位移），\n前 6 例按预期红、第 7 例（合法几何变更）不误红。\n\n## 剩下的 ScrollView（2 个样本），卡在哪\n\n`10_feed` 的两个 ScrollView，`scroll` 偏移在真语料里**恒为 0**（`tools/audit_kind.py` 实测）。\n偏移为 0 时它画出来的就是普通容器，像素上与 Column 无从区分——判「它是 ScrollView」\n等于判「它是容器」，那不是判据。\n\n## 补齐条件（两条都要就位）\n\n1. 语料里需要有 **偏移非 0** 的 ScrollView（例如 `10_feed` 追加一屏 `scrolled:120`）；\n2. `lumen_render` 的盒表要带 **`scroll` 字段**（当前 32 字段里没有它）。\n\n两条都是契约变更（`apiVersion` 要升、盒字段 32 → 33、`renderShape.boxes` 与 `lumen-schema.json`\n两侧同步），所以不在 M2-AK 里顺手做。\n\n## 判据一旦可做，形状是这样的（先写下来，避免下次重新想）\n\n「内容整体上移 N 像素」：取视口盒内的像素，与同一屏的 `scroll: 0` 版本逐行比对，\n第 k 行（k < N）等于未滚动版本的第 k+N 行；视口下沿应露出下一项的上边缘。\n两条都成立才算「滚了」，且**只靠像素**，不读 `scroll` 字段本身（读数不能当判据）。\n\n## 为什么记成缺陷而不是「不做」\n\nD90 的教训：缺口混在一起就会一直被读成「一大批没做」。D94 把四个 kind 拆开之后，\nText 与 Button 在 M2-AH 做掉了、TextField 在 M2-AK 做掉了，剩这一个的**前提**与其他不同\n（要造语料 + 改契约），所以它有资格单独占一条，而不是继续挂在 D94 里。\n"
     }
   ]
 }

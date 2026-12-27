@@ -10,6 +10,7 @@ MAC-13 让 canvas_px 的蓝判据失效 → 必须红（否则「取不到像素
 MAC-14 让探针页漏挂真语料那一屏 → 必须红（否则缺屏静默通过）
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -68,6 +69,24 @@ def run_paint():
     return r.returncode, (total[0] if total else ""), fails
 
 
+def verdict_of(rc, total_line, fails):
+    """四态判定（M2-AE）：CAUGHT / SURVIVED / UNCLEAR / BUILD-ERR。
+
+    `UNCLEAR` 是这一版的新状态，也是整段的意义所在：
+    变异跑完但**观测端自己没起来**（`skip > 0`）时，`fails` 一定是空的——
+    老逻辑会把它判成 `SURVIVED`，或者更糟：换个方向就判成 `CAUGHT`。
+    两种都是假话。看不见就说看不见。
+    """
+    if not total_line:
+        return "BUILD-ERR", (fails[:1] or ["无 TOTAL 行"])[0][:120]
+    skip = re.search(r"skip\s+(\d+)", total_line or "")
+    if skip and int(skip.group(1)) > 0:
+        return "UNCLEAR", total_line[:100]
+    if fails:
+        return "CAUGHT", " | ".join(f[7:70] for f in fails[:3])
+    return "SURVIVED", total_line[:80]
+
+
 def main(only=None):
     bak = {}
     for p in (PY, JS, CPX):
@@ -88,12 +107,7 @@ def main(only=None):
             path.write_text(src.replace(old, new), encoding="utf-8")
             rc, total, fails = run_paint()
             path.write_text(src, encoding="utf-8")
-            if not total:
-                verdict, detail = "BUILD-ERR", (fails[:1] or ["无 TOTAL 行"])[0][:120]
-            elif fails:
-                verdict, detail = "CAUGHT", " | ".join(f[7:70] for f in fails[:3])
-            else:
-                verdict, detail = "SURVIVED", total[:80]
+            verdict, detail = verdict_of(rc, total, fails)
             rows.append({"id": mid, "verdict": verdict, "detail": detail, "desc": desc})
             print(f"[{verdict}] {mid} {desc} → {detail[:120]}", flush=True)
     finally:
@@ -102,9 +116,11 @@ def main(only=None):
             Path(str(p) + ".madbak").unlink(missing_ok=True)
 
     caught = sum(1 for r in rows if r["verdict"] == "CAUGHT")
-    RES.write_text(json.dumps({"total": len(rows), "caught": caught, "rows": rows},
-                              ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"== {caught}/{len(rows)} CAUGHT ==")
+    unclear = sum(1 for r in rows if r["verdict"] == "UNCLEAR")
+    RES.write_text(json.dumps({"total": len(rows), "caught": caught, "unclear": unclear,
+                               "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"== {caught}/{len(rows)} CAUGHT" + (f"，{unclear} UNCLEAR" if unclear else "") + " ==")
+    return unclear
 
 
 if __name__ == "__main__":

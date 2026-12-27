@@ -1,23 +1,23 @@
 {
-  "task_id": "M2AD",
+  "task_id": "M2AE",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-27T02:33:45Z",
+  "finished_at": "2026-12-27T02:53:28Z",
   "counts": {
     "blocker": 0,
     "major": 4,
-    "minor": 7,
+    "minor": 6,
     "nit": 0
   },
-  "total": 11,
-  "closed": 114,
+  "total": 10,
+  "closed": 116,
   "closed_counts": {
     "blocker": 0,
     "major": 54,
-    "minor": 58,
-    "nit": 2
+    "minor": 59,
+    "nit": 3
   },
-  "total_all": 125,
+  "total_all": 126,
   "blocking": true,
   "issues": [
     {
@@ -1476,7 +1476,10 @@
       "target": "tools/check_paint.py+tools/canvas_px.py",
       "found_at": "2026-12-27T02:27:46Z",
       "found_phase": "pre-release",
-      "detail": "# D89：canvas 像素判据无法区分「不可测」与「像素真错」\n\n## 事实\n\n`tools/canvas_px.py` 在拿不到观测时统一返回 `ok=false`：\n\n- 找不到 chrome（`chrome-missing`）；\n- 探针页 `#px` 停在 `PENDING`（脚本抛错、`mount` 第三参指向不存在的元素）；\n- `--dump-dom` 里没有 `#px`（chrome 崩、版本不认 `--headless=new`）；\n- 统计 JSON 解析失败；\n- 缺屏（九屏里少了几块）。\n\n`check_paint` 把这六种情况一律读成 `p84..p89 = False`，于是六条判据全红、`TOTAL ... 红 6`、退 3。\n语义上没错（判据 12③：不可测不许记通过），但**机器读不出「红是因为没测」还是「红是因为画错了」**：\n\n- `mut_mad.py` 只按 `[FAIL]` 行数判定 CAUGHT 与否 —— 如果某次运行环境里 chrome 突然不可用，\n  14 条变异会**全部 CAUGHT**，而这 14 个 CAUGHT 全是假的（真的 CAUGHT 与工具故障不可区分）；\n- `gate.py` 的 `check_paint` 一道同理：没有 chrome 的 CI 机器上它永久红，\n  红变成常态之后，真正的像素回归就没人看了（告警疲劳）。\n\n现在唯一的区分手段是**人读那行括号里的中文原因**。中文原因对人是够的，对脚本不够。\n\n## 为什么本段不修\n\n修它要动 `check_paint` 的输出契约（`TOTAL n 项，红 k`），而 `mut_mad.py` / `gate.py` /\n历史 12 个段的变异记录都按这个格式解析。本段的目标是「把判据建起来并证明它能转红」，\n改输出协议会把已有 14 条结果的可比性一起打掉——那是另一段。\n\n可行的最小修法（下一段）：`TOTAL` 行追加 ` skip=k`（不可测数），`ok=false` 时把六条记成\n`[SKIP]` 而不是 `[FAIL]`，`gate.py` 对 `SKIP>0` 单独报「不可测」状态；`mut_mad.py` 读\n`[FAIL]` 前先要求 `skip==0`。\n\n## 严重度\n\nminor：不影响本段结论（本机 chrome 在，14/14 是真 CAUGHT，逐条原因都在日志里可核），\n影响的是可移植性与告警信噪比。\n"
+      "detail": "# D89：canvas 像素判据无法区分「不可测」与「像素真错」\n\n## 事实\n\n`tools/canvas_px.py` 在拿不到观测时统一返回 `ok=false`：\n\n- 找不到 chrome（`chrome-missing`）；\n- 探针页 `#px` 停在 `PENDING`（脚本抛错、`mount` 第三参指向不存在的元素）；\n- `--dump-dom` 里没有 `#px`（chrome 崩、版本不认 `--headless=new`）；\n- 统计 JSON 解析失败；\n- 缺屏（九屏里少了几块）。\n\n`check_paint` 把这六种情况一律读成 `p84..p89 = False`，于是六条判据全红、`TOTAL ... 红 6`、退 3。\n语义上没错（判据 12③：不可测不许记通过），但**机器读不出「红是因为没测」还是「红是因为画错了」**：\n\n- `mut_mad.py` 只按 `[FAIL]` 行数判定 CAUGHT 与否 —— 如果某次运行环境里 chrome 突然不可用，\n  14 条变异会**全部 CAUGHT**，而这 14 个 CAUGHT 全是假的（真的 CAUGHT 与工具故障不可区分）；\n- `gate.py` 的 `check_paint` 一道同理：没有 chrome 的 CI 机器上它永久红，\n  红变成常态之后，真正的像素回归就没人看了（告警疲劳）。\n\n现在唯一的区分手段是**人读那行括号里的中文原因**。中文原因对人是够的，对脚本不够。\n\n## 为什么本段不修\n\n修它要动 `check_paint` 的输出契约（`TOTAL n 项，红 k`），而 `mut_mad.py` / `gate.py` /\n历史 12 个段的变异记录都按这个格式解析。本段的目标是「把判据建起来并证明它能转红」，\n改输出协议会把已有 14 条结果的可比性一起打掉——那是另一段。\n\n可行的最小修法（下一段）：`TOTAL` 行追加 ` skip=k`（不可测数），`ok=false` 时把六条记成\n`[SKIP]` 而不是 `[FAIL]`，`gate.py` 对 `SKIP>0` 单独报「不可测」状态；`mut_mad.py` 读\n`[FAIL]` 前先要求 `skip==0`。\n\n## 严重度\n\nminor：不影响本段结论（本机 chrome 在，14/14 是真 CAUGHT，逐条原因都在日志里可核），\n影响的是可移植性与告警信噪比。\n",
+      "status": "closed",
+      "resolution": "已修：check_paint 三态化（不可测打 [SKIP] 不计红、TOTAL 追加 skip s、有 skip 仍退 3）；canvas_px._chrome() 支持 LUMEN_CHROME=none 强制不可测；gate 新增第 9 道门禁 tools/check_skip.py（S1 用例钉住 rc=3 + skip 6 + [SKIP]x6 + 无 [FAIL]，S2 采集可用，S3/S5 parse_total 向后兼容，S4 verdict_of 四态）；.csiv/mut_mae.py 6 条协议变异 6/6 CAUGHT；规则 E104 入 docs/准出判据.md",
+      "closed_at": "2026-12-27T02:47:51Z"
     },
     {
       "severity": "minor",
@@ -1486,6 +1489,18 @@
       "found_at": "2026-12-27T02:27:46Z",
       "found_phase": "pre-release",
       "detail": "# D90：canvas 绘制层只有「Tabs 的段」被像素判据覆盖\n\n## 事实\n\nM2-AD 建起了从 canvas 缓冲读像素的能力（`tools/canvas_px.py`），但这一轮**只接了 Tabs 段**：\n\n- `check_paint` P1–P83 全部跑在 `paint_layout.py` 产出的 PNG 上；\n- P84–P89 是 canvas 侧唯一的像素判据，全部针对 `parent == Tabs` 的 `Button`（字/描边/选中环）。\n\n也就是说，`lumen_canvas.js` 里这 30 个 kind 的绘制分支——Card 的圆角与阴影、\nImage 的 fit/radius、ProgressBar 的分数段、Mask 的双层叠加、ScrollView 裁剪、\nPalette 的 12 语义色、Text 的字重与色、Dialog 的居中与 `closable` 叉——\n**至今没有任何一条判据读过浏览器真正画出来的像素**。\n\n它们被检查的方式只有三种，都不是像素：\n\n1. `check_api`（248 项/36 段）：调用契约与记账；\n2. `check_pages`（3 页 0 错）：页面能加载、不抛错；\n3. `check_paint`：Pillow 侧像素 —— 证明的是「参考实现画对了」，不证明「浏览器也画对了」。\n\nMAC-8 已经用一次实证说明这个缺口有多贵：`edge` 恒 `true` 时，判定表、API、Pillow 像素\n**全绿**，浏览器里那 1px 边照样在。同一类「判定对了但没照判定画」的缺陷，\n在另外 30 个分支上目前一条都抓不到。\n\n## 为什么本段不扩\n\n每扩一个 kind 都需要三件事同时具备：该 kind 在 8 档或真语料里有**边界样本**（例如\nImage 的 `fit` 四态在 canvas 侧没有单独成屏）、该 kind 的像素口径要在两侧**同构**、\n以及噪声可分离（字体、抗锯齿、`shadowBlur` 在 canvas 与 Pillow 上不是同一套）。\n这是逐 kind 的活，不是一次能铺开的。本段先把「链路 + 口径 + 变异能打红」这三件立住，\n后面按 kind 铺就是同一套模板。\n\n## 严重度\n\nminor：现有 30 个分支都有 Pillow 侧像素判据兜着（同一份绘制意图），\n积分风险在「两份实现分叉」而非「规则本身错」。但覆盖面账要记清——\n现在不能声称「canvas 绘制层有像素判据」，只能说「canvas 侧的 Tabs 段有」。\n"
+    },
+    {
+      "severity": "nit",
+      "stage": "M2-AE",
+      "summary": "判据名内嵌失败原因，三态下 [SKIP] 行原因被打印两遍",
+      "target": "tools/check_paint.py",
+      "found_at": "2026-12-27T02:48:04Z",
+      "found_phase": "pre-release",
+      "detail": "# D91：判据名里内嵌失败原因，三态下同一句话被打印两遍\n\n## 事实\n\nM2-AD 写 P84–P89 的判据名时用了 `{[…] or cpx_why}`：读数取不到时，把采集失败原因\n（`chrome-missing：找不到 Chrome/Chromium` 等）塞进**判据名**里，这样红行自带点名。\n\nM2-AE 给 `[SKIP]` 行加原因后缀之后，同一行变成：\n\n```\n[SKIP] M2-AD canvas 极窄段无描边（96/32 主色 chrome-missing：找不到 Chrome/Chromium（LUMEN_CHROME=none） < 20、…）\n       （chrome-missing：找不到 Chrome/Chromium（LUMEN_CHROME=none））\n```\n\n原因出现两遍，且第一遍插在读数位置中间，把「< 20」这类判据阈值和历史读数切开了——\n人读的时候要先把两句话从中间拆出来。\n\n## 处置\n\n判据名改为固定形态，读数取不到时留空列表（`[]` / `未采集`），原因只在 `[SKIP]` 后缀出现一次：\n\n```\n[SKIP] M2-AD canvas 极窄段无描边（96/32 主色 [] < 20、非白 [] < 0.5；反向：96/8 未选中段仍有描边）（chrome-missing：…）\n```\n\n红行不受影响：真错时读数是真值，本来就自带点名；不可测时由 `[SKIP]` + 原因后缀点。\n\n## 严重度\n\nnit：只影响不可测时的可读性，不影响任何判定。记它是因为**这个形态会被下一个人照抄**——\nM2-AD 的 `or cpx_why` 写法在 add 那一刻是合理的（当时只有两态），三态一上来才变成缺陷。\n",
+      "status": "closed",
+      "resolution": "已修：判据名改固定形态、读数取不到留空、原因只在 [SKIP] 后缀出现一次；门禁 tools/check_skip.py S1 的用例钉住 [SKIP]x6 且无 [FAIL]，三态文案不再重复",
+      "closed_at": "2026-12-27T02:48:05Z"
     }
   ]
 }

@@ -1,0 +1,112 @@
+# -*- coding: utf-8 -*-
+"""第 9 道门禁：`skip` 协议自检（S1–S5，M2-AE）。
+
+为什么需要一道独立的门：`skip` 的分支在正常机器上**永远不会走到**。
+不写这道门，「不可测」那段代码就是一段没跑过的代码——而它恰好是
+唯一能防住「工具坏了却显示全绿」的东西（D89）。
+
+S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 6、[SKIP]×6、无 [FAIL]
+S2  采集可用：canvas_px.collect() ok=True 且九屏齐（约 2s，不重复跑 check_paint——
+    正常环境的 skip=0 由 gate 第 8 道负责：skip>0 会退 3，所以它 PASS 就是证据）
+S3  gate 判读：parse_total 正确切出 (n, 红, skip)，status_of 把 skip>0 报「不可测」
+S4  mut 判定：skip>0 时 verdict_of 给 UNCLEAR（不是 CAUGHT，也不是 SURVIVED）
+S5  向后兼容：老格式尾行（无 skip 字段）解析为 skip=0，不抛错
+"""
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def run_paint(env_extra=None):
+    env = dict(os.environ)
+    if env_extra:
+        env.update(env_extra)
+    p = subprocess.run([sys.executable, "tools/check_paint.py"], cwd=str(ROOT),
+                       capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", env=env)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def main():
+    checks = []
+
+    # ---- S1 强制不可测 ----
+    rc, out = run_paint({"LUMEN_CHROME": "none"})
+    skips = [ln for ln in out.splitlines() if ln.startswith("[SKIP]")]
+    fails = [ln for ln in out.splitlines() if ln.startswith("[FAIL]")]
+    total = [ln for ln in out.splitlines() if ln.startswith("TOTAL ")]
+    m = re.search(r"skip\s+(\d+)", total[0]) if total else None
+    s1 = rc == 3 and len(skips) == 6 and not fails and bool(m) and int(m.group(1)) == 6
+    checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"
+                   f"skip={m.group(1) if m else '缺'}", s1))
+
+    # ---- S2 采集可用 ----
+    try:
+        cp = load(ROOT / "tools" / "canvas_px.py", "_cpx_probe")
+        res = cp.collect()
+        got = sorted((res.get("screens") or {}).keys())
+        want = sorted([t for t, _, _ in cp.CASES] + ["t09"])
+        s2 = bool(res.get("ok")) and got == want
+        detail = f"S2 采集可用：ok={res.get('ok')}、屏 {len(got)}/{len(want)}" + \
+                 ("" if s2 else f"、why={str(res.get('why'))[:60]}")
+    except Exception as e:
+        s2 = False
+        detail = "S2 采集可用：抛错 " + repr(e)[:80]
+    checks.append((detail, s2))
+
+    # ---- S3 / S5 gate 判读 ----
+    cases = [
+        ("TOTAL 89 项，红 0，skip 6；dan_off 底色=(1, 2, 3) pri_off 底色=(1, 2, 3)", (89, 0, 6)),
+        ("TOTAL 89 项，红 3，skip 0；dan_off 底色=(1, 2, 3) pri_off 底色=(1, 2, 3)", (89, 3, 0)),
+        ("TOTAL 89 项，红 0；dan_off 底色=(1, 2, 3) pri_off 底色=(1, 2, 3)", (89, 0, 0)),
+    ]
+    try:
+        gate = load(ROOT / "tools" / "gate.py", "_gate_probe")
+        got = [gate.parse_total(c[0]) for c in cases]
+        st = (gate.status_of(3, cases[0][0]), gate.status_of(3, cases[1][0]),
+              gate.status_of(0, cases[2][0]))
+        s3 = got[0] == cases[0][1] and got[1] == cases[1][1] and st == ("skip", "fail", "ok")
+        d3 = f"S3 gate 判读：{got}、状态 {'/'.join(st)}"
+        s5 = got[2] == (89, 0, 0)
+        d5 = f"S5 向后兼容：老格式尾行 → {got[2]}（skip 应 0）"
+    except Exception as e:
+        s3 = s5 = False
+        d3 = d5 = "缺 parse_total / status_of：" + repr(e)[:70]
+    checks.append((d3, s3))
+    checks.append((d5, s5))
+
+    # ---- S4 mut 判定 ----
+    try:
+        mut = load(ROOT / ".csiv" / "mut_mad.py", "_mut_probe")
+        v_skip, _ = mut.verdict_of(3, cases[0][0], [])
+        v_caught, _ = mut.verdict_of(3, cases[1][0], ["[FAIL] x"])
+        v_surv, _ = mut.verdict_of(0, cases[2][0], [])
+        v_err, _ = mut.verdict_of(0, "", [])
+        s4 = (v_skip, v_caught, v_surv, v_err) == ("UNCLEAR", "CAUGHT", "SURVIVED", "BUILD-ERR")
+        detail = f"S4 mut 判定：{v_skip}/{v_caught}/{v_surv}/{v_err}"
+    except Exception as e:
+        s4 = False
+        detail = "S4 mut 判定：抛错 " + repr(e)[:80]
+    checks.append((detail, s4))
+
+    bad = [n for n, ok in checks if not ok]
+    for n, ok in checks:
+        print(f"[{'PASS' if ok else 'FAIL'}] {n}")
+    print(f"TOTAL {len(checks)} 项，红 {len(bad)}，skip 0")
+    return 0 if not bad else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

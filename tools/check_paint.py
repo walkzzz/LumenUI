@@ -1113,23 +1113,37 @@ def main():
         any(s["selN"] >= 30 for s in t09per if s.get("sel"))
 
     cpx_why = "" if CPX.get("ok") else str(CPX.get("why") or "未知")[:90]
+    # M2-AE：判据名固定成「读数占位为空」的形态，原因只在 [SKIP] 行出现一次。
+    # （M2-AD 时把 `or cpx_why` 塞进名字里，红行是点名的；但 skip 时同一句话会出现两遍。）
     checks += [
-        (f"M2-AD canvas 宽段画字（360/3 三段中部蓝 {[(s['id'], s['midBlue']) for s in cseg('w360n3')] or cpx_why} 均 ≥ 10）", p84),
-        (f"M2-AD canvas 窄段不带字（96/16 字形区蓝 {[s['glyphN'] for s in cseg('w96n16')[:4]] or cpx_why}，应全 0）", p85),
-        (f"M2-AD canvas 极窄段无描边（96/32 主色 {[s['primN'] for s in cseg('w96n32')[:4]] or cpx_why} < 20、"
+        (f"M2-AD canvas 宽段画字（360/3 三段中部蓝 {[(s['id'], s['midBlue']) for s in cseg('w360n3')]} 均 ≥ 10）", p84),
+        (f"M2-AD canvas 窄段不带字（96/16 字形区蓝 {[s['glyphN'] for s in cseg('w96n16')[:4]]}，应全 0）", p85),
+        (f"M2-AD canvas 极窄段无描边（96/32 主色 {[s['primN'] for s in cseg('w96n32')[:4]]} < 20、"
          f"非白 {[round(s['nonwhite'], 2) for s in cseg('w96n32')[:3]]} < 0.5；反向：96/8 未选中段仍有描边）", p86),
         (f"M2-AD canvas 选中环降级（96/32 与 96/16 选中段选中色 "
          f"{[s['selN'] for s in cseg('w96n32') if s.get('sel')]} / "
          f"{[s['selN'] for s in cseg('w96n16') if s.get('sel')]} < 30；反向：96/8 选中段 ≥ 30）", p87),
-        (f"M2-AD 跨端逐档同构（8 档 × {{字, 标}}：{' '.join(p88_detail) if p88_detail else cpx_why}）", p88),
-        (f"M2-AD canvas 真语料零回归（09_tabs 三段中部蓝 {[s['midBlue'] for s in t09per] or cpx_why}，含选中环）", p89),
+        (f"M2-AD 跨端逐档同构（8 档 × {{字, 标}}：{' '.join(p88_detail) if p88_detail else '未采集'}）", p88),
+        (f"M2-AD canvas 真语料零回归（09_tabs 三段中部蓝 {[s['midBlue'] for s in t09per]}，含选中环）", p89),
     ]
 
-    bad = [n for n, ok in checks if not ok]
+    # M2-AE：三态收尾。
+    # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
+    # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
+    # 现在唯一的不可测源是 canvas 像素采集（`cpx_why` 非空），影响 P84–P89 六条。
+    def is_skipped(n):
+        return bool(cpx_why) and n.startswith("M2-AD ")
+
+    bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
-        print(f"[{'PASS' if ok else 'FAIL'}] {n}")
-    print(f"TOTAL {len(checks)} 项，红 {len(bad)}；dan_off 底色={px('dan_off')} pri_off 底色={px('pri_off')}")
-    return 0 if not bad else 3
+        if is_skipped(n):
+            print(f"[SKIP] {n}（{cpx_why}）")
+        else:
+            print(f"[{'PASS' if ok else 'FAIL'}] {n}")
+    skip_n = sum(1 for n, _ in checks if is_skipped(n))
+    print(f"TOTAL {len(checks)} 项，红 {len(bad)}，skip {skip_n}；"
+          f"dan_off 底色={px('dan_off')} pri_off 底色={px('pri_off')}")
+    return 0 if (not bad and not skip_n) else 3
 
 
 if __name__ == "__main__":

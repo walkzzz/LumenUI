@@ -1,0 +1,42 @@
+{
+ "total": 6,
+ "caught": 6,
+ "rows": [
+  {
+   "id": "MAE-1",
+   "verdict": "CAUGHT",
+   "detail": "S1 强制不可测：rc=0、[SKIP]=0、[FAIL]=0、skip=0",
+   "desc": "注入被绕过（LUMEN_CHROME 失效 → 不可测那条路关死）"
+  },
+  {
+   "id": "MAE-2",
+   "verdict": "CAUGHT",
+   "detail": "S1 强制不可测：rc=3、[SKIP]=0、[FAIL]=6、skip=6",
+   "desc": "三态塌成两态（不可测被报成失败）"
+  },
+  {
+   "id": "MAE-3",
+   "verdict": "CAUGHT",
+   "detail": "S1 强制不可测：rc=0、[SKIP]=6、[FAIL]=0、skip=6",
+   "desc": "skip 退 0（看不见 = 通过）"
+  },
+  {
+   "id": "MAE-4",
+   "verdict": "CAUGHT",
+   "detail": "S1 强制不可测：rc=3、[SKIP]=6、[FAIL]=0、skip=缺",
+   "desc": "尾行不报 skip（下游无从判读）"
+  },
+  {
+   "id": "MAE-5",
+   "verdict": "CAUGHT",
+   "detail": "S3 gate 判读：[(89, 0, 6), (89, 3, 0), (89, 0, 0)]、状态 fail/fail/ok",
+   "desc": "gate 不再判 skip（不可测被报成失败）"
+  },
+  {
+   "id": "MAE-6",
+   "verdict": "CAUGHT",
+   "detail": "S4 mut 判定：SURVIVED/CAUGHT/SURVIVED/BUILD-ERR",
+   "desc": "变异判定丢了 UNCLEAR（看不见被读成 SURVIVED）"
+  }
+ ]
+}

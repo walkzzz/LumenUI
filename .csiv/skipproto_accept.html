@@ -1,0 +1,52 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1500px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;color:#475569}
+</style></head><body>
+<h1>M2-AE 验收：skip 协议（不可测与失败分开）</h1>
+<p class="sub">API 1.31.0（不升版）· 盒字段 31 · 规则 49 · <code>check_paint</code> 仍是 89 项 · 新增第 9 道 <code>check_skip</code> 5 项</p>
+<section><div class="lab">① 日常：89 项全 PASS，skip 0</div><div class="cmd">python tools\check_paint.py  →  rc=0</div><pre>[PASS] 可用 Danger 仍是红底
+[PASS] 禁用 Danger 是灰底
+[PASS] 禁用 Danger 不再是红
+[PASS] 可用 Primary 仍是蓝底
+…（共 90 行，中段省略）
+TOTAL 89 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">② 强制不可测：LUMEN_CHROME=none（6 条 [SKIP]、0 条 [FAIL]、仍退 3）</div><div class="cmd">LUMEN_CHROME=none python tools\check_paint.py  →  rc=3</div><pre>[SKIP] M2-AD canvas 宽段画字（360/3 三段中部蓝 [] 均 ≥ 10）（chrome-missing：找不到 Chrome/Chromium（LUMEN_CHROME=none））
+[SKIP] M2-AD canvas 窄段不带字（96/16 字形区蓝 []，应全 0）（chrome-missing：找不到 Chrome/Chromium（LUMEN_CHROME=none））
+[SKIP] M2-AD canvas 极窄段无描边（96/32 主色 [] &lt; 20、非白 [] &lt; 0.5；反向：96/8 未选中段仍有描边）（chrome-missing：找不到 Chrome/Chromium（LUMEN_CHROME=none））
+[SKIP] M2-AD canvas 选中环降级（96/32 与 96/16 选中段选中色 [] / [] &lt; 30；反向：96/8 选中段 ≥ 30）（chrome-missing：找不到 Chrome/Chromium（LUMEN_CHROME=none））
+[SKIP] M2-AD 跨端逐档同构（8 档 × {字, 标}：未采集）（chrome-missing：找不到 Chrome/Chromium（LUMEN_CHROME=none））
+[SKIP] M2-AD canvas 真语料零回归（09_tabs 三段中部蓝 []，含选中环）（chrome-missing：找不到 Chrome/Chromium（LUMEN_CHROME=none））
+TOTAL 89 项，红 0，skip 6；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 第 9 道门禁 S1–S5（真跑一次不可测）＋ gate 九道</div><div class="cmd">python tools\check_skip.py  →  rc=0</div><pre>[PASS] S1 强制不可测：rc=3、[SKIP]=6、[FAIL]=0、skip=6
+[PASS] S2 采集可用：ok=True、屏 9/9
+[PASS] S3 gate 判读：[(89, 0, 6), (89, 3, 0), (89, 0, 0)]、状态 skip/fail/ok
+[PASS] S5 向后兼容：老格式尾行 → (89, 0, 0)（skip 应 0）
+[PASS] S4 mut 判定：UNCLEAR/CAUGHT/SURVIVED/BUILD-ERR
+TOTAL 5 项，红 0，skip 0
+
+python tools\gate.py
+[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0
+[PASS] check_tests  rc=0  TOTAL 实际执行 301 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（11 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 89 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+TOTAL 9 道，红 0，skip 0（全绿）</pre></section>
+<footer>三态 <b>PASS / FAIL / SKIP</b>：SKIP 不计红，但仍退 3 —— 有 <b>6</b> 条判据属于「这一次没能观测」。
+尾行协议向后兼容：<code>TOTAL 89 项，红 0，skip 6</code>（老格式只认前两段，读不出 skip 当 0）。
+变异 <code>mut_mae</code> 6/6 CAUGHT（MAE-1 注入被绕过 … MAE-6 丢了 UNCLEAR）· H 0.3488 healthy</footer>
+</body></html>

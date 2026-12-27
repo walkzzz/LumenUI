@@ -1,10 +1,10 @@
-"""Lumen 全套门禁（M2-H 新增，M2-J 加到七道，M2-L 加构建）。
+"""Lumen 全套门禁（M2-H 新增，M2-J 加到七道，M2-L 加构建，M2-AE 加 skip 三态）。
 
 为什么要有这个入口：本段的真事故之一就是「改完实现忘了抬基线」——`moon test` 已经 110，
 `tools/check_tests.py` 里还写着 108，单看 `moon test` 全绿就会误判门禁全绿。
 分散手跑五道命令，漏掉一道没人会发现；串成一个入口，任一道红就整体红。
 
-八道（顺序即依赖顺序，前面的红了后面照跑，以便一次看全）：
+九道（顺序即依赖顺序，前面的红了后面照跑，以便一次看全）：
   0. build js            先重建产物（M2-L 补：此前 check_api/build_viewer 读的是上次构建的残留）
   1. moon test          库包 + cmd/api（真用例数）
   2. check_tests.py     用例数基线（防止用例被删/包被漏收集）
@@ -13,10 +13,16 @@
   5. check_pages.py     页面脚本顺序与自洽
   6. check_ledger.py    台账派生视图不许比真相源少字段
   7. check_paint.py     绘制层两侧同表（像素级：Canvas 与 Pillow 的禁用色必须一致）
+  8. check_skip.py      skip 协议自检（M2-AE：不可测与失败必须分得开）
 
-退出码：0 = 全绿；3 = 有一道红（不是「跑完了」就算绿）
+三态（M2-AE）：`ok` / `fail` / `skip`。`skip` 表示「这一次没能观测」——
+它既不算绿也不算红。存在 `skip` 时整体仍退 3（不能因为看不见就当没事），
+但报成 `[SKIP]` 而不是 `[FAIL]`，好让人一眼看出是「工具没跑起来」还是「东西真坏了」。
+
+退出码：0 = 全绿；3 = 有一道红或有一道不可测（不是「跑完了」就算绿）
 """
 
+import re
 import shutil
 import subprocess
 import sys
@@ -26,16 +32,45 @@ ROOT = Path(__file__).resolve().parent.parent
 PROBE = ROOT / "probe" / "lumen-moon"
 
 
+def parse_total(line):
+    """切 `TOTAL <n> 项，红 <k>[，skip <s>]；…` → (n, k, s)。
+
+    M2-AE 的向后兼容点：`skip` 段是后加的，老格式（M2-AD 及以前）没有它，
+    此时必须当 0 而不是抛错——门禁自己不能因为格式升级而崩在旧日志上。
+    """
+    n = re.search(r"TOTAL\s+(-?\d+)\s*项", line or "")
+    red = re.search(r"红\s+(\d+)", line or "")
+    skip = re.search(r"skip\s+(\d+)", line or "")
+    return (int(n.group(1)) if n else -1,
+            int(red.group(1)) if red else 0,
+            int(skip.group(1)) if skip else 0)
+
+
+def status_of(rc, out):
+    """把 (rc, 输出) 判成 `ok` / `fail` / `skip`。
+
+    只认 rc 是不够的：`check_paint` 在「观测不到」和「观测到错」时都退 3。
+    判据全在 `[SKIP]` 行里——有 skip 就报 skip，哪怕红也是 0。
+    """
+    if rc == 0:
+        return "ok"
+    total = [ln for ln in (out or "").splitlines() if ln.startswith("TOTAL ")]
+    if total and parse_total(total[-1])[2] > 0:
+        return "skip"
+    return "fail"
+
+
 def run(name, args, cwd):
     p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     out = (p.stdout or "") + (p.stderr or "")
     tail = [ln for ln in out.splitlines() if ln.strip()][-1:] or [""]
-    ok = p.returncode == 0
-    print(f"[{'PASS' if ok else 'FAIL'}] {name}  rc={p.returncode}  {tail[0][:90]}")
-    if not ok:
+    st = status_of(p.returncode, out)
+    tag = {"ok": "PASS", "fail": "FAIL", "skip": "SKIP"}[st]
+    print(f"[{tag}] {name}  rc={p.returncode}  {tail[0][:90]}")
+    if st != "ok":
         for ln in [ln for ln in out.splitlines() if ln.strip()][-8:]:
             print("      ", ln[:150])
-    return ok, p.returncode
+    return st
 
 
 def build_js_artifact():
@@ -47,17 +82,17 @@ def build_js_artifact():
         （`mark_checked` 被改成恒 false，`check_api` 仍 `RESULT OK`，只有 `moon test` 红）。
         变异检验要求「变异必须穿过构建这道门」，门禁入口自己也得穿过它。
         """
-        ok, rc = run("build_js", ["moon", "build", "--target", "js", "--release"], PROBE)
-        if not ok:
-            return False, rc
+        st, rc = run("build_js", ["moon", "build", "--target", "js", "--release"], PROBE)
+        if st != "ok":
+            return st, rc
         src = PROBE / "_build" / "js" / "release" / "build" / "cmd" / "api" / "api.js"
         dst = ROOT / "assets" / "render" / "lumen_api.js"
         if not src.exists():
             print(f"[FAIL] copy_api  rc=2  缺少产物 {src}")
-            return False, 2
+            return "fail", 2
         shutil.copy2(src, dst)
         print(f"[PASS] build_js  api.js -> {dst}")
-        return True, 0
+        return "ok", 0
 
 
 def main():
@@ -69,16 +104,18 @@ def main():
         ("check_pages", [sys.executable, "tools/check_pages.py"], ROOT),
         ("check_ledger", [sys.executable, "tools/check_ledger.py"], ROOT),
         ("check_paint", [sys.executable, "tools/check_paint.py"], ROOT),
+        ("check_skip", [sys.executable, "tools/check_skip.py"], ROOT),
     ]
-    rcs = []
-    ok, rc = build_js_artifact()
-    rcs.append(("build_js", ok, rc))
+    sts = []
+    st, rc = build_js_artifact()
+    sts.append(("build_js", st))
     for name, args, cwd in steps:
-        ok, rc = run(name, args, cwd)
-        rcs.append((name, ok, rc))
-    bad = [n for n, ok, _ in rcs if not ok]
-    print(f"TOTAL {len(rcs)} 道，红 {len(bad)}" + (f"：{'、'.join(bad)}" if bad else "（全绿）"))
-    return 0 if not bad else 3
+        sts.append((name, run(name, args, cwd)))
+    bad = [n for n, s in sts if s == "fail"]
+    skip = [n for n, s in sts if s == "skip"]
+    print(f"TOTAL {len(sts)} 道，红 {len(bad)}，skip {len(skip)}"
+          + ("（全绿）" if not bad and not skip else f"：{'、'.join(bad + skip)}"))
+    return 0 if (not bad and not skip) else 3
 
 
 if __name__ == "__main__":

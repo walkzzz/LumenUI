@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AE（D89 skip 协议）：check_paint 三态化 + gate 第 9 道 check_skip + mut 四态判定；MoonBit 0 行变更，c 承继；p=1.0 取自 gate 九道全绿（TOTAL 9 道，红 0，skip 0）"
+}

@@ -86,6 +86,19 @@ function statsFor(cv, boxes) {
 
 
 def _chrome():
+    """找浏览器。`LUMEN_CHROME` 优先（M2-AE）：
+
+    - `none` / `off` / `0`：**强制判为不可测**。没有这条注入，「不可测」那个分支
+      在这台机器上永远走不到，它就是一段没跑过的代码——而它恰好是唯一能防住
+      「工具坏了却显示全绿」的东西（D89）。
+    - 其它非空值：当作可执行文件路径（CI 上 chrome 常不在 Program Files）。
+    - 不设 / 空：按内置候选列表找（原行为）。
+    """
+    env = (os.environ.get("LUMEN_CHROME") or "").strip()
+    if env.lower() in ("none", "off", "0"):
+        return None
+    if env:
+        return env if os.path.exists(env) else None
     for p in CHROME_CANDIDATES:
         if p and os.path.exists(p):
             return p
@@ -139,7 +152,11 @@ def collect(timeout_ms=25000):
     """返回 {ok, screens:{tag:{W,H,per:[…]}}, why}。任何一步失败都显式 ok=false。"""
     chrome = _chrome()
     if not chrome:
-        return {"ok": False, "why": "chrome-missing：找不到 Chrome/Chromium", "screens": {}}
+        env = (os.environ.get("LUMEN_CHROME") or "").strip()
+        why = "chrome-missing：找不到 Chrome/Chromium"
+        if env:
+            why += "（LUMEN_CHROME=%s）" % env
+        return {"ok": False, "why": why, "screens": {}, "unmeasurable": True}
     try:
         os.makedirs(os.path.dirname(PROBE), exist_ok=True)
         with open(PROBE, "w", encoding="utf-8", newline="\n") as f:

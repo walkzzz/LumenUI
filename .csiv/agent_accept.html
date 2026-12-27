@@ -1,0 +1,105 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AO 验收：把「项目知道的」变成「agent 拿得到的」——MCP / Skills / RAG / Rules / KB</h1>
+<p class="sub">契约零变化：仍 <b>1.34.0</b> · 盒 34 字段 · 规则 49 条 · 导出 <b>11</b> · 错误码 <b>10</b> · 语料 12 屏 ·
+本段新增：MCP server <b>5 工具</b> · rules <b>15 条</b>带 source · kb <b>468 块</b> ·
+<code>check_agent</code> <b>11 项</b>（门禁第 <b>11</b> 道）· 变异 <b>6/6</b> ·
+台账 137 条 / 128 闭 / 9 开</p>
+<section><div class="lab">① 交付面真读数：rules 15 条（每条一个可追的 source）+ kb 468 块四类 + 检索 10/10（真跑 stdio，不是读文件）</div><div class="cmd">python tools/gen_agent.py --rebuild  →  agent/rules/lumen.rules.json + agent/kb/index.jsonl；检索走 node agent/mcp/server.mjs</div><pre>rules：15 条（must 8 / should 7）· 字段 34 · 导出 11 · 错误码 10 · apiVersion 1.34.0
+------------------------------------------------------------------------------------------------------------
+R-001  must   contract:renderShape     盒表每一项必须恰好 34 字段，键顺序与契约一致；加字段只改契约，判据自动跟随
+R-002  must   contract:apiVersion      apiVersion 必须与契约一致；不一致就拒绝服务，不许「降级兼容」
+R-003  must   E113                     源文本非法必须整份拒：boxes 为空 + 一条诊断，不许出「部分盒 + 警告」
+R-004  must   code:E1c                 Rich 只由 lumen_markdown / lumen_mermaid 产生，不许写进页面 DSL（被 E1c
+R-005  must   E113                     Mermaid 只接受 `graph TD`；`graph LR` 整份拒（转置会让窄高文字盒裁字）
+R-006  must   code:E4                  图表规格非法整份拒（E4），不许画半张图
+R-007  must   E100                     一次点击最多一个动作；动作来源只有两处：控件本体 + 页面 on_tap，顺序固定
+R-008  must   contract:exports         lumen_render 必须与 lumen_layout + lumen_check 等价（一次拿齐 boxes+
+R-009  should E106                     像素层判据只判「盒内实测」，不判「和上次一样」；容差来自实测，不许拍
+R-010  should E107                     字宽是**声明上界**，不是各端字体度量；两侧必须同源同一张表
+R-011  should E102                     可见降级必须二值、由内容装不装得下驱动，不许截断/缩放/省略号三选一
+R-012  should E94                      命中顺序必须等于绘制顺序（后画的先命中）
+R-013  should E108                     新增字段先回答「谁读它」；声明了没人读的字段等于契约在说谎
+R-014  should E112                     会改变元素数量的规则，必须在数量之外再被验一次
+R-015  should E113                     源语言接入的最低门槛：整份编译或整份拒、拒绝可枚举、每门语言要有只有它能坏的观测
+
+kb：468 块 = spec 390 / judge 41 / essential 14 / term 23
+错误码：E-SELGROUP E0 E1a E1b E1c E1d E2 E3 E4 E5
+
+检索（k=3，真跑 stdio）：
+  Q1  graph LR 为什么不支持        → essential:authoring#3(21.3) / term:mermaid(19.4) / judge:E113(15.9)
+  Q2  盒表 34 个字段 怎么读          → essential:essentials#2(27.9) / term:field12(21.7) / spec:M2-AO-agent-delivery#4(11.4)
+  Q3  画布盒必须第一个 push          → term:canvas-first(64.4) / essential:essentials#3(25.8) / essential:verification#3(19.7)
+  Q4  字宽 声明上界 advance        → term:advance(35.9) / judge:E107(29.0) / spec:M2-AH-char-adv#3(16.2)
+  Q5  抽稀 step 标签 对齐          → term:thin(21.5) / spec:M2-AM-chart-multiscreen#1(16.4) / spec:M2-AM-chart-multiscreen#5(15.4)
+  Q6  可见降级 二值                → term:degrade(33.7) / judge:E102(26.3) / spec:M2-AC-tabs-narrow#1(7.3)
+  Q7  错误码 E1d 非容器挂子          → term:e1d(45.3) / spec:M2-AB-tabs-onchange#2(31.8) / essential:authoring#0(22.7)
+  Q8  不可测 skip 三态协议          → term:skip(34.5) / spec:M2-AF-found-phase#5(22.4) / judge:E104(21.4)
+  Q9  MCP 工具 交付面             → term:mcp(38.7) / spec:M2-AO-agent-delivery#8(24.5) / spec:M2-AO-agent-delivery#2(19.3)
+  Q10 命中顺序 等于 绘制顺序           → term:hit-order(39.7) / judge:E94(31.0) / term:box(21.5)</pre></section>
+<section><div class="lab">② check_agent 11 项真跑（A3 拿 MCP 的返回和直调 oracle 逐盒 id 比，A7 两条入口都验 isError 口径）</div><div class="cmd">python tools\check_agent.py  →  rc=0</div><pre>[PASS] A1 握手：protocolVersion + serverInfo.version == 契约 1.34.0 + capabilities.tools
+[PASS] A2 工具清单：5 个，required 恰好等于各工具入参（source×3 / spec / query）
+[PASS] A3 lumen_compile 与直调一致：10 盒、id 序列逐项相同（01_login）
+[PASS] A4 Markdown 首盒 role=md_page、kind 全 Rich（22 盒）
+[PASS] A5 Mermaid mm_node_rect 3 个（33 盒）
+[PASS] A6 图表 bar 8 + labelX 8（32 盒）
+[PASS] A7 非法源：boxes 空 + E5/E4，且**未**设 isError（数据面 ≠ 协议面，两条入口都验）
+[PASS] A8 rules 同源：字段 34 / 导出 11 / 错误码 10 / 规则 15（must 8），每条 source 可解析
+[PASS] A9a KB 覆盖：规格卡 49 份 / 判据 40 条 / 策展 14 块，全部有块（共 468 块）
+[PASS] A9b 检索：10/10（首位命中且 top3 有真块，k=3）
+[PASS] A10 Skill 引用可达：6 个路径 / 5 个工具名 / 3 个判据编号，全部存在
+TOTAL 11 项，红 0，skip 0</pre></section>
+<section><div class="lab">③ 变异 mut_mao：六例——五例打「坏了要红」，一例（MAO-6，合法放宽 k 上限）打「好好改不许红」</div><div class="cmd">python .csiv\mut_mao.py  →  每例备份/改/跑/还原，末尾再复跑一次证明还原干净</div><pre>SUMMARY cases=6 ok=6
+
+MAO-1  OK   期望 A2 → 实测 exit=3 red=A2
+       工具 schema 少了 required，宿主就不知道必填什么
+MAO-2  OK   期望 A4 → 实测 exit=3 red=A4
+       只回前 15 盒——判据若只看「有盒」就会放过半张纸
+MAO-3  OK   期望 A7 → 实测 exit=3 red=A7
+       把「输入能改」报成「工具挂了」，宿主只会无脑重试
+MAO-4  OK   期望 A8 → 实测 exit=3 red=A8
+       rules 是生成物，与契约不同源就是撒谎
+MAO-5  OK   期望 A9 → 实测 exit=3 red=A9
+       判据块是「为什么」的那一半，缺了检索只剩作业
+MAO-6  OK   期望 （全绿） → 实测 exit=0 red=-
+       上限 20→25 与语义无关，判据咬着它就是咬常数</pre></section>
+<section><div class="lab">④ gate 十一道全绿（第 11 道 check_agent 插在 check_phase 之后；契约零变化仍 1.34.0）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 332 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 124 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=118 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+本段没有新讲一种「画法」，讲的是<strong>怎么把已经有的画法交出去</strong>：四个编译器在 MoonBit 里，
+MCP 只做接线（<code>vm.runInThisContext</code> 取 <code>lumen_*</code>，校验版本，不写一行解析）。
+一旦这里重写一份实现，判据只能判「哪份对」——所以 A3 不看代码，而是<strong>拿 MCP 的返回和直调 oracle 逐盒 id 序列比</strong>。
+<br>最值钱的两条口径：<strong>数据面失败 ≠ 协议面失败</strong>（输入错正常返回 + <code>diags</code>，
+只有环境坏才 <code>isError</code>，否则 agent 会一遍遍重试同一份错输入）；
+<strong>术语表是桥不是答案</strong>（A9b 要求 top3 里必须有一个非 term 的真块，否则把答案抄进词表就能全绿）。
+<br>这一段撞出来的坑几乎全在「知识的形态」上：接口参数名（<code>spec</code> vs <code>source</code>）、
+返回形状（数组 vs <code>{boxes}</code>）、块 id（<code>judge#32</code> vs <code>judge:E113</code>）、
+文档里的旧语法（图表 spec 被写成 JSON，实测四种写法全 <code>E4</code>）。
+一句话：<strong>交付面的 bug 不在算错，而在说错</strong>。
+</footer>
+</body></html>

@@ -2897,3 +2897,81 @@ MAN-1 / MAN-5 改 `rich.mbt`，每例都要 `moon build --target js --release` +
 - 真超链接：`md_link` 只上色，不产出 `on_tap`，`dispatchRules` 仍 49（MAN-6 正是判「上不上色」不算破坏）；
 - `graph LR` 的独立横向布局（B1）；
 - Pillow 侧 Markdown / Mermaid 替身（canvas 与 Pillow 现在是两份绘制端，替身要一起改才等价）。
+
+### M2-AO agent 交付面：MCP / Skills / RAG / Rules（API 不升版，仍 1.34.0）
+
+**这一段的起点是一句反问**：项目已经有 11 个纯函数导出、49 份规格卡、113 条判据、34 字段盒表，
+**agent 一个都拿不到**。一个 agent 想画一张图，它得自己读 4800 行设计概要，或者猜。
+
+**六条决断**（详见 `docs/规格卡-M2-AO-agent-delivery.md`）：一个 stdio MCP server 而不是五个；
+五个工具只转调编译产物，一行解析都不重写；RAG 用 BM25 + 中文二元组 + 受控术语表而不是向量；
+Rules 是生成物、每条带 source；知识库分策展层（讲为什么）与派生层（讲做了什么）；
+判据独立成第 11 道门禁。
+
+#### 接线（`agent/mcp/server.mjs`，约 240 行）
+
+- `vm.runInThisContext` 加载 `api.js`，从 `globalThis` 取 `lumen_*`，并校验
+  `lumen_version() === contract.apiVersion`——**不等就拒绝服务**（不写兼容层）。
+- 五个工具：`lumen_compile` / `lumen_compile_markdown` / `lumen_compile_mermaid` /
+  `lumen_compile_chart` / `lumen_lookup`；前四个返回同一形状 `{apiVersion, boxes, diags}`。
+- 协议：`initialize`（回显客户端 `protocolVersion`，缺省 `2025-06-18`）/ `ping` /
+  `tools/list` / `tools/call`；`notifications/*` 不回包；行分隔 JSON-RPC，错误码
+  -32700 / -32601 / -32602。
+- **一条口径**：源文本非法是数据面失败（`diags` 有 `E5`/`E4`、`boxes` 空、**不设** `isError`）；
+  `isError` 只留给环境坏（产物缺失 / 版本不符 / 索引缺失）。
+
+#### 判据读数（`check_agent.py`，11 项全绿）
+
+| 项 | 读数 |
+| :--- | :--- |
+| A1 握手 | `protocolVersion 2025-06-18` + `serverInfo.version 1.34.0` + `capabilities.tools` |
+| A2 清单 | 5 个工具，`required` 恰好等于真入参（source×3 / spec / query） |
+| A3 页面面 | 与直调 oracle **逐盒 id 序列相同**（10 盒，01_login） |
+| A4 Markdown | 22 盒，`boxes[0].role = md_page`，`kind` 全 `Rich` |
+| A5 Mermaid | 33 盒，`mm_node_rect` 恰 3 个 |
+| A6 图表 | `bar` 8 + `labelX` 8（总盒 32，**不判总数**） |
+| A7 非法源 | mermaid `flowchart TD` → `E5`；图表 x/y 不等 → `E4`；两者 `isError` 均未设 |
+| A8 rules | 字段 34 / 导出 11 / 错误码 10 / 规则 15（must 8），每条 source 可解析 |
+| A9a 覆盖 | 49 份规格卡 / 40 条判据 / 14 块策展，共 **468 块** |
+| A9b 检索 | **10/10**（首位命中且 top3 里有非术语块） |
+| A10 Skill | 5 个路径 / 5 个工具名 / 2 个判据编号，全部存在 |
+
+#### 变异（`.csiv/mut_mao.py`，6 例 6/6）
+
+| 用例 | 改法 | 期望 | 实测 |
+| :--- | :--- | :--- | :--- |
+| MAO-1 | 工具 schema `required: ['source']` → `[]` | A2 红 | `exit=3 red=A2` |
+| MAO-2 | markdown 只回前 15 盒 | A4 红 | `exit=3 red=A4` |
+| MAO-3 | mermaid 遇 `E5` 抛异常 | A7 红 | `exit=3 red=A7` |
+| MAO-4 | `rules.boxFields` 少一个字段 | A8 红 | `exit=3 red=A8` |
+| MAO-5 | kb 去掉全部 `judge` 块 | A9 红 | `exit=3 red=A9` |
+| MAO-6 | `k` 上限 20 → 25（**合法**） | 全绿 | `exit=0` |
+
+脚本对每例先备份、跑判据、**再还原**，最后复跑一次判据证明还原干净（`restore-check: exit=0`）。
+
+#### 这一段自己被撞红的七次（B1–B7，见规格卡 §6.1）
+
+值得单独记两条，因为它们是「判据先被判」的实例：
+
+1. **A2 太松**（B4）。原文只要求 `required ⊆ properties`，于是 `required: []` 也绿——
+   宿主因此不知道必填什么。变异 MAO-1 正是从这个缝里过去的。**判据被变异抓红，才改判据**，
+   不是先想到了再改。
+2. **图表 spec 不是 JSON**（B2 + 知识错）。`chart_boxes` 只认 `scan_fields` 抽出来的
+   `kind/x/y/title/height`，`kind` 必须 `Bar`，`vmax` 根本不是输入（`nice_ceil(max)` 自动算）。
+   而 `agent/kb/authoring.md` 与工具描述当时都写着 JSON `{kind,values,labels,vmax}`——
+   **错知识比缺知识更危险**：缺知识 agent 会去查，错知识 agent 会照着写然后全红。
+   修的是知识本身（`authoring.md` 整段重写、工具描述重写），并把这条写成 B2。
+
+检索从 2/10 到 10/10 走的也不是「调期望」，而是两件机制（B6）：**受控术语表**
+（`agent/kb/terms.json` 23 条，术语→别名→定义→相关块）+ **标题命中加成**（`0.6×idf`）
++ **术语块一跳展开**（首位是 `term:` 时按 `refs` 把它指的块拉到后面）。
+防伪同时加进判据：A9b 要求 **top3 里必须有一个非 `term` 的期望块**——
+否则把答案抄进词表就能全绿，那判的是抄写不是检索。
+
+#### 本段不做
+
+- HTTP / SSE 传输（stdio 是 MCP 的通用形态；HTTP 要在宿主侧另配鉴权与端口）；
+- 向量检索与 rerank（要模型与网络，判据会退化成「模型好不好」，不可复算）；
+- 写入类工具（MCP 只读：编译与检索，不改仓库文件）；
+- 多语言 Skill（中文一份，与项目文档同语）；
+- 把 `design/` 全量塞进索引（只切 `## §`、`### E`、`## ` 三级标题，避免「一段一块」把上下文打满）。

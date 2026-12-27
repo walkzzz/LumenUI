@@ -1,0 +1,74 @@
+{
+ "total": 6,
+ "pass": 6,
+ "cases": [
+  {
+   "id": "MAO-1",
+   "ok": true,
+   "code": 3,
+   "reds": [
+    "A2"
+   ],
+   "expect": [
+    "A2"
+   ],
+   "why": "工具 schema 少了 required，宿主就不知道必填什么"
+  },
+  {
+   "id": "MAO-2",
+   "ok": true,
+   "code": 3,
+   "reds": [
+    "A4"
+   ],
+   "expect": [
+    "A4"
+   ],
+   "why": "只回前 15 盒——判据若只看「有盒」就会放过半张纸"
+  },
+  {
+   "id": "MAO-3",
+   "ok": true,
+   "code": 3,
+   "reds": [
+    "A7"
+   ],
+   "expect": [
+    "A7"
+   ],
+   "why": "把「输入能改」报成「工具挂了」，宿主只会无脑重试"
+  },
+  {
+   "id": "MAO-4",
+   "ok": true,
+   "code": 3,
+   "reds": [
+    "A8"
+   ],
+   "expect": [
+    "A8"
+   ],
+   "why": "rules 是生成物，与契约不同源就是撒谎"
+  },
+  {
+   "id": "MAO-5",
+   "ok": true,
+   "code": 3,
+   "reds": [
+    "A9"
+   ],
+   "expect": [
+    "A9"
+   ],
+   "why": "判据块是「为什么」的那一半，缺了检索只剩作业"
+  },
+  {
+   "id": "MAO-6",
+   "ok": true,
+   "code": 0,
+   "reds": [],
+   "expect": [],
+   "why": "上限 20→25 与语义无关，判据咬着它就是咬常数"
+  }
+ ]
+}

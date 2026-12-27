@@ -1,0 +1,157 @@
+{
+ "version": "1",
+ "apiVersion": "1.34.0",
+ "boxFields": [
+  "id",
+  "kind",
+  "parent",
+  "x",
+  "y",
+  "w",
+  "h",
+  "depth",
+  "label",
+  "sub",
+  "tr",
+  "src",
+  "fit",
+  "radius",
+  "size",
+  "wt",
+  "ink",
+  "sel",
+  "vis",
+  "clip",
+  "ph",
+  "sec",
+  "tone",
+  "en",
+  "on",
+  "prog",
+  "frac",
+  "mask",
+  "elev",
+  "tabs",
+  "tab",
+  "ld",
+  "role",
+  "val"
+ ],
+ "exports": [
+  "lumen_version",
+  "lumen_render",
+  "lumen_layout",
+  "lumen_check",
+  "lumen_corpus",
+  "lumen_hittest",
+  "lumen_dispatch",
+  "lumen_input",
+  "lumen_chart",
+  "lumen_markdown",
+  "lumen_mermaid"
+ ],
+ "errorCodes": [
+  "E-SELGROUP",
+  "E0",
+  "E1a",
+  "E1b",
+  "E1c",
+  "E1d",
+  "E2",
+  "E3",
+  "E4",
+  "E5"
+ ],
+ "rules": [
+  {
+   "id": "R-001",
+   "level": "must",
+   "statement": "盒表每一项必须恰好 34 字段，键顺序与契约一致；加字段只改契约，判据自动跟随",
+   "source": "contract:renderShape"
+  },
+  {
+   "id": "R-002",
+   "level": "must",
+   "statement": "apiVersion 必须与契约一致；不一致就拒绝服务，不许「降级兼容」",
+   "source": "contract:apiVersion"
+  },
+  {
+   "id": "R-003",
+   "level": "must",
+   "statement": "源文本非法必须整份拒：boxes 为空 + 一条诊断，不许出「部分盒 + 警告」",
+   "source": "E113"
+  },
+  {
+   "id": "R-004",
+   "level": "must",
+   "statement": "Rich 只由 lumen_markdown / lumen_mermaid 产生，不许写进页面 DSL（被 E1c 拒）",
+   "source": "code:E1c"
+  },
+  {
+   "id": "R-005",
+   "level": "must",
+   "statement": "Mermaid 只接受 `graph TD`；`graph LR` 整份拒（转置会让窄高文字盒裁字）",
+   "source": "E113"
+  },
+  {
+   "id": "R-006",
+   "level": "must",
+   "statement": "图表规格非法整份拒（E4），不许画半张图",
+   "source": "code:E4"
+  },
+  {
+   "id": "R-007",
+   "level": "must",
+   "statement": "一次点击最多一个动作；动作来源只有两处：控件本体 + 页面 on_tap，顺序固定",
+   "source": "E100"
+  },
+  {
+   "id": "R-008",
+   "level": "must",
+   "statement": "lumen_render 必须与 lumen_layout + lumen_check 等价（一次拿齐 boxes+diags）",
+   "source": "contract:exports"
+  },
+  {
+   "id": "R-009",
+   "level": "should",
+   "statement": "像素层判据只判「盒内实测」，不判「和上次一样」；容差来自实测，不许拍",
+   "source": "E106"
+  },
+  {
+   "id": "R-010",
+   "level": "should",
+   "statement": "字宽是**声明上界**，不是各端字体度量；两侧必须同源同一张表",
+   "source": "E107"
+  },
+  {
+   "id": "R-011",
+   "level": "should",
+   "statement": "可见降级必须二值、由内容装不装得下驱动，不许截断/缩放/省略号三选一",
+   "source": "E102"
+  },
+  {
+   "id": "R-012",
+   "level": "should",
+   "statement": "命中顺序必须等于绘制顺序（后画的先命中）",
+   "source": "E94"
+  },
+  {
+   "id": "R-013",
+   "level": "should",
+   "statement": "新增字段先回答「谁读它」；声明了没人读的字段等于契约在说谎",
+   "source": "E108"
+  },
+  {
+   "id": "R-014",
+   "level": "should",
+   "statement": "会改变元素数量的规则，必须在数量之外再被验一次",
+   "source": "E112"
+  },
+  {
+   "id": "R-015",
+   "level": "should",
+   "statement": "源语言接入的最低门槛：整份编译或整份拒、拒绝可枚举、每门语言要有只有它能坏的观测",
+   "source": "E113"
+  }
+ ]
+}

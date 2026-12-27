@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AO（agent 交付面：MCP / Skills / RAG / Rules / KB，契约零变化仍 1.34.0）：新增 agent/mcp/server.mjs（stdio JSON-RPC 2.0、零依赖、五个工具只转调编译产物、版本不符拒绝服务）、agent/rules/lumen.rules.json（15 条：must 8 / should 7，每条带 contract:/E<n>/code: 三种 source，生成期校验可解析）、agent/kb/index.jsonl（468 块 = spec 390 / judge 41 / essential 14 / term 23）、agent/kb/terms.json（受控术语表 23 条，手写源）、agent/skills/lumen-authoring/SKILL.md（Agent Skill，四步自查与源语言边界）、tools/gen_agent.py（--rebuild/--check 双模式，rules 与 kb 同源校验）、tools/agent_oracle.mjs（判据侧直调，layout/src/md/mm/chart 五命令）、tools/check_agent.py（A1-A10 十一项，内部自建 MCP 客户端）；判据：check_agent 11 项全绿（A2 已加硬为 required 恰好等于真入参；A7 两条入口都验 isError 口径；A9b 首位命中 + top3 有真块 10/10）；变异 mut_mao.py 六例 6/6（MAO-1 只红 A2、MAO-2 只红 A4、MAO-3 只红 A7、MAO-4 只红 A8、MAO-5 只红 A9、MAO-6 合法放宽 k 20→25 全绿，末尾 restore-check exit=0）；gate 十道→十一道全绿（build_js / moon test 332 / check_tests 332 / check_api 279 / build_viewer 12 屏 / check_pages 3 / check_ledger / check_paint 124 / check_skip 5 / check_phase pre=118 post=0 unphased=19 / check_agent 11）；台账 137→151 条 / 128→142 闭 / 9 开（新增 14 条并当场全关：图表 spec 被写成 JSON、A2 太松、oracle 返回形状、judge 块 id、A7 单入口、检索 2/10、策展知识凭印象）；设计过程台账 38→43 条；p=1.0 取自 gate 十一道全绿，c=1.0 承继（新接口无未覆盖变更），tau 承继（无新修复时长样本）"
+}

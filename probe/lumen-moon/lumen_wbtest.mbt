@@ -112,7 +112,7 @@ test "T09 102 行语料 0 拒绝行（P1 = 100%）" {
     // 每屏至少要挂上 root 之后的第一个子节点
     assert_true(res.mounted > 0)
   }
-  assert_eq(total, 102)
+  assert_eq(total, 107)
   // M2-J 之前这里是 `total == 101` + `bad <= 4`，注释写着「失败行数仍应停在 1
   // （E1a Text 无 padding）」——把 04_settings 天天掉的一行当成了设计（D33）。
   // 修完语料后必须 0 拒绝：任何一行被拒都要让本用例红。

@@ -140,11 +140,52 @@ function kindStats(cv, boxes) {
     return x1 >= x0 ? +(((x1 - x0 + 1) / sc)).toFixed(2) : null;
   };
 
+  // M2-AI：`quadRatio(b)` —— 环带上「上左 / 上右 / 下左 / 下右」四片的非底色占比。
+  // 口径来自定标实验 `.csiv/exp_mai2.py`（44 高按钮、312 宽）：
+  //   环带 `d ∈ [8.5, 12]`（逻辑像素，**锚定 h=44**：语料里全部 Button 都是 44 高），
+  //   并排除 `|dy| < 8.5` —— 这一条是关键：字的墨迹纵向只在 |dy| ≤ 8 内，
+  //   排除之后「字」对四片的贡献**实测恒为 0**（`.csiv/exp_mai2.json` 的 `text` 行），
+  //   于是这四片只可能被弧点亮。
+  // 实测锚点：3/4 弧 → 上左 0.00、其余 0.37~0.38；整圈 → 四片 0.37~0.38；无弧 → 全 0。
+  // 为什么不写绘制端的 `r = min(w,h)/2 - 12`：观测器抄了它，半径一改判据就得跟着改。
+  // 这里只说「中心之外 8.5~12 这一圈、上下左右四片」——半径换算法不换形状。
+  const modeOf = (b) => {
+    const r = rectOf(b);
+    const py0 = Math.max(0, Math.round((r.y0 + (r.y1 - r.y0) * 0.2) * sc));
+    const py1 = Math.min(H, Math.round((r.y0 + (r.y1 - r.y0) * 0.8) * sc));
+    const hist = {};
+    for (let y = py0; y < py1; y++) for (let x = Math.max(0, Math.round(r.x0 * sc)); x < Math.min(W, Math.round(r.x1 * sc)); x++) {
+      const p = at(x, y); const k = p[0] + ',' + p[1] + ',' + p[2];
+      hist[k] = (hist[k] || 0) + 1;
+    }
+    let bk = null, bn = -1;
+    for (const k in hist) if (hist[k] > bn) { bn = hist[k]; bk = k; }
+    return bk ? bk.split(',').map(Number) : [255, 255, 255];
+  };
+  const dist30 = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]);
+  const quadRatio = (b) => {
+    const r = rectOf(b);
+    const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+    const base = modeOf(b);
+    const n = [0, 0, 0, 0], hit = [0, 0, 0, 0];   // 0 上左 1 上右 2 下左 3 下右
+    for (let y = Math.max(0, Math.round(r.y0 * sc)); y < Math.min(H, Math.round(r.y1 * sc)); y++) {
+      for (let x = Math.max(0, Math.round(r.x0 * sc)); x < Math.min(W, Math.round(r.x1 * sc)); x++) {
+        const dx = x / sc - cx, dy = y / sc - cy;
+        if (Math.abs(dy) < 8.5) continue;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 8.5 || d > 12) continue;
+        const q = (dy < 0 ? 0 : 2) + (dx < 0 ? 0 : 1);
+        n[q]++;
+        if (dist30(at(x, y), base) > 60) hit[q]++;
+      }
+    }
+    return n.map((v, i) => (v ? +(hit[i] / v).toFixed(3) : null));
+  };
+
   const per = [];
   boxes.forEach((b) => {
     if (KINDS.indexOf(b.kind) < 0) return;
-    const r = rectOf(b);
-    // M2-AH：浏览器侧的 advance 宽度（逻辑像素）。字宽表的契约是「声明 >= 任一端 advance」，
+    const r = rectOf(b);    // M2-AH：浏览器侧的 advance 宽度（逻辑像素）。字宽表的契约是「声明 >= 任一端 advance」，
     // 只有把它量出来，「声明是保守的」才是读数而不是断言。
     // 注意用 `sc`（本文件算出的 设备像素/逻辑像素），不是绘制层的私有常量 `S`——
     // 观测器里没有 `S`（M2-AH 第一次跑就抛 ReferenceError: S is not defined）。
@@ -163,7 +204,13 @@ function kindStats(cv, boxes) {
       ink: inkIn(b, r.x0, r.y0, r.x1, r.y1).r,
       inkW: spanOf(b, b.kind === 'Button' ? 3 : 0),
       adv: advOf(b),
+      ld: !!b.ld,
     };
+    if (b.kind === 'Button') {
+      // M2-AI：`ld` 是盒表第 32 字段（声明态）；`quad` 是它的**像素后果**。
+      // 「字还在不在」直接用 `inkW`（横向跨度）：字 ≥ 60，弧 ≈ 20，空 ≈ 0，三档分得很开。
+      o.quad = quadRatio(b);
+    }
     if (b.kind === 'Image') {
       const k = 5;                                  // 角格 5 逻辑像素见方
       const c = (x, y) => inkIn(b, x, y, x + k, y + k).r;

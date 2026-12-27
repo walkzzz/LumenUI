@@ -133,6 +133,18 @@ pub fn corpus() -> Array[(String, Array[String])] {
       "TextField { id: \"phone\", parent_id: \"root\", placeholder: \"手机号\", max_chars: 11, width: Pct(100) }",
       "Text { id: \"hint\", parent_id: \"root\", text: \"手机号仅用于登录，不对外展示\", size: 12, color: Named(\"on_surface_variant\") }",
     ]),
+    // M2-AI：`loading: true`。这一屏只做一件事——让「提交中」和「普通按钮」并排出现，
+    // 于是「拦住了没有」与「画得对不对」都能在同一张图上读出来（P102–P104、P107）。
+    // 屏里刻意**不写** `enabled: false`：check_api 的 18e/21e 是「全 11 屏没有一个 en=false」，
+    // 那是真语料的零污染基线；组合优先级（en 压过 ld）改用 P105 的专用三按钮小图钉，
+    // 不进语料、不碰任何既有基线。
+    ("12_loading", [
+      "Column { id: \"root\", spacing: 12, padding: 24, width: Pct(100) }",
+      "Text { id: \"title\", parent_id: \"root\", text: \"确认订单\", size: 20, weight: 600 }",
+      "Button { id: \"pay\", parent_id: \"root\", label: \"支付 ¥ 189\", loading: true, width: Pct(100), on_tap: \"hide:note\" }",
+      "Button { id: \"cancel\", parent_id: \"root\", label: \"取消订单\", variant: Ghost, width: Pct(100), on_tap: \"hide:note\" }",
+      "Text { id: \"note\", parent_id: \"root\", text: \"支付中请不要关闭页面\", size: 12 }",
+    ]),
   ]
 }
 

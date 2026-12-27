@@ -96,7 +96,7 @@ test "A42 非 Slider 恒 0 且真语料零污染" {
     assert_eq(zero, boxes)
     screens = screens + 1
   }
-  assert_eq(screens, 11)
+  assert_eq(screens, 12)
 }
 
 ///|

@@ -141,6 +141,37 @@
         }
         // M2-H：按 tone 取色（与 Pillow 替身同表）。声明侧的 variant 到这里已被库翻成绘制语汇。
         const tone = b.tone || 'primary';
+        // M2-AI：`ld`（提交中）——**几何一个像素不动，只换盒内画什么**：不画 label，
+        // 改画一条 3/4 弧（12 点起顺时针 270°，缺口在左上）。
+        // 位置与 Pillow 替身逐行对应：`en === false` 之后（它已 return，所以禁用永远赢）、tone 分派之前。
+        // 底色与同 tone 的普通按钮逐像素相同——变的是内容，不是外观类别。
+        if (b.ld === true) {
+          if (tone === 'danger') {
+            rr(ctx, x, y, w, h, 8 * S, DANGER);
+          } else if (tone === 'ghost') {
+            if (edge) rr(ctx, x, y, w, h, 8 * S, null, PRIMARY);
+          } else if (tone === 'secondary') {
+            rr(ctx, x, y, w, h, 8 * S, SECOND_BG, PRIMARY);
+          } else {
+            rr(ctx, x, y, w, h, 8 * S, PRIMARY);
+          }
+          // 弧色必须与底色形成对比：深底白弧，浅底主色弧（ghost/secondary 是白/浅底）
+          const arcC = (tone === 'primary' || tone === 'danger') ? WHITE : PRIMARY;
+          const rr2 = Math.min(w, h) / 2 - 12 * S;
+          if (rr2 > 2 * S) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.lineWidth = 2 * S;
+            ctx.lineCap = 'butt';
+            ctx.strokeStyle = arcC;
+            // -π/2 是 12 点，顺次到 π（9 点）= 顺时针 270°；缺口落在左上。
+            // 与 Pillow 的 `start=-90,end=180` 是同一个区间（Pillow 的 0 在 3 点、顺时针）。
+            ctx.arc(x + w / 2, y + h / 2, rr2, -Math.PI / 2, Math.PI, false);
+            ctx.stroke();
+            ctx.restore();
+          }
+          return;
+        }
         if (tone === 'danger') {
           rr(ctx, x, y, w, h, 8 * S, DANGER);
           if (fits) text(ctx, label, x + w / 2, y + (h - 14 * S) / 2, 14, WHITE, 'center');

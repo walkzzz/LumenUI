@@ -1,0 +1,74 @@
+[
+ {
+  "id": "MAI-1",
+  "what": "loading_of 恒 false（派生删掉）",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 38；墨迹超声明 0 条；声明虚高(<0.70) 0 条；声明<advC 0 / <advP 0 条）",
+   "[FAIL] M2-AH 声明不虚高（inkW ≥ tw×0.70：最小比值 0.769）",
+   "[FAIL] M2-AH 声明 ≥ 两端 advance（38 个 label：tw ≥ canvas measureText 且 ≥ Pillow textlength）",
+   "[FAIL] M2-AI loading 按钮不画字（span ≤ 24.0：pay span=67.5 quad=[0.0, 0.0, 0.0, 0.0]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）",
+   "[FAIL] M2-AI loading 环上三高一低、缺在左上（quad：pay span=67.5 quad=[0.0, 0.0, 0.0, 0.0]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）"
+  ],
+  "total": "TOTAL 107 项，红 7，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ },
+ {
+  "id": "MAI-2",
+  "what": "loading_of 恒 true（谁都是提交中）",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AA 点 tab_b 后指示条搬到第二段（(24, 247)）",
+   "[FAIL] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 23；墨迹超声明 0 条；声明虚高(<0.70) 0 条；声明<advC 0 / <advP 0 条）",
+   "[FAIL] M2-AH 声明不虚高（inkW ≥ tw×0.70：最小比值 0.769）",
+   "[FAIL] M2-AH 声明 ≥ 两端 advance（23 个 label：tw ≥ canvas measureText 且 ≥ Pillow textlength）",
+   "[FAIL] M2-AI 反向守卫：普通按钮有字、无弧（pay span=20.5 quad=[0.0, 0.38, 0.369, 0.38]；cancel span=20.5 quad=[0.0, 0.38, 0.369, 0.38]；w/h=312×44 vs 312×44）"
+  ],
+  "total": "TOTAL 107 项，红 7，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ },
+ {
+  "id": "MAI-3",
+  "what": "event 拦截退回 !b.en（ld 不进出口）",
+  "verdict": "CAUGHT",
+  "rc": 0,
+  "fails": [
+   "FAIL 37c 没拦住：hit=true id=busy blocked=false handled=true handler=busy state=hidden=tip",
+   "FAIL 37e 语料 loading 没拦住：blocked=false handled=true note=false state=hidden=note"
+  ],
+  "total": "TOTAL 107 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ },
+ {
+  "id": "MAI-4",
+  "what": "Pillow 弧画成整圈（end 180→270）",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AI loading 环上三高一低、缺在左上（quad：pay span=20.5 quad=[0.369, 0.38, 0.369, 0.38]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）",
+   "[FAIL] M2-AI enabled:false 压过 loading（专图三按钮 span/quad：a(load)=20.5/[0.37, 0.38, 0.37, 0.38] b(both)=27.5/[0.0, 0.0, 0.0, 0.0] c(norm)=27.5/[0.0, 0.0, 0.0, 0.0]）"
+  ],
+  "total": "TOTAL 107 项，红 2，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ },
+ {
+  "id": "MAI-5",
+  "what": "Pillow 不画弧、照旧画 label",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AI loading 按钮不画字（span ≤ 24.0：pay span=67.5 quad=[0.0, 0.0, 0.0, 0.0]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）",
+   "[FAIL] M2-AI loading 环上三高一低、缺在左上（quad：pay span=67.5 quad=[0.0, 0.0, 0.0, 0.0]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）",
+   "[FAIL] M2-AI enabled:false 压过 loading（专图三按钮 span/quad：a(load)=27.5/[0.0, 0.0, 0.0, 0.0] b(both)=27.5/[0.0, 0.0, 0.0, 0.0] c(norm)=27.5/[0.0, 0.0, 0.0, 0.0]）"
+  ],
+  "total": "TOTAL 107 项，红 3，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ },
+ {
+  "id": "MAI-6",
+  "what": "canvas 不画弧（跨端同构破）",
+  "verdict": "CAUGHT",
+  "rc": 3,
+  "fails": [
+   "[FAIL] M2-AI canvas 侧同构（canvas pay inkW=2 quad=[0, 0, 0, 0]；cancel inkW=56 quad=[0.036, 0, 0, 0]）"
+  ],
+  "total": "TOTAL 107 项，红 1，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)"
+ }
+]

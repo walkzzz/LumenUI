@@ -38,15 +38,18 @@ test "A02 lumen_check：坏源码必须带出错误码，好源码零拒绝" {
 }
 
 ///|
-test "A03 lumen_corpus：11 屏且能被 lumen_layout 全部布局" {
+test "A03 lumen_corpus：12 屏且能被 lumen_layout 全部布局" {
   let c = lumen_corpus()
-  assert_eq(count_of(c, "\"name\":"), 11)
+  assert_eq(count_of(c, "\"name\":"), 12)
   // 语料里的换行必须被转义成 \n，否则 JSON 解析会断
   assert_true(count_of(c, "\\n") >= 10)
-  assert_eq(count_of(c, "\"source\":\""), 11)
+  assert_eq(count_of(c, "\"source\":\""), 12)
   // 第 11 屏是受控输入屏：语料里必须真有 TextField 与 text_from
   assert_true(count_of(c, "TextField {") >= 3)
   assert_true(count_of(c, "text_from:") >= 1)
+  // 第 12 屏（M2-AI）是提交中屏：`loading: true` 必须在语料里真的出现一次，
+  // 否则「判据覆盖 loading」就只是在测小屏，语料里一个都没有（D90 的老路）。
+  assert_eq(count_of(c, "loading: true"), 1)
 }
 
 ///|

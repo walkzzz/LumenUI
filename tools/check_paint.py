@@ -15,8 +15,10 @@
 """
 
 import json
+import math
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 from PIL import Image
@@ -1182,11 +1184,16 @@ def main():
         and all((p.get("ink") or 0) >= 0.95 for p in divs) \
         and all((p.get("ink") or 0) <= 0.15 for p in tiles)
 
-    # P94 遮罩压暗整屏（盒外明显变暗）；反向：其余 10 屏整屏平均是浅色
+    # P94 遮罩压暗整屏（盒外明显变暗）；反向：除 05_dialog 外的每一屏整屏都不是暗的。
+    # 阈值 230 → **200**（M2-AI）：新增的 `12_loading` 里有一个 312×44 的主色按钮，
+    # 占整屏 17.7%，把整屏均值从 255 拉到 231 上下——它没遮罩，只是「有一块大的深色」。
+    # 「整屏够白」不是遮罩的反面，「整屏不发暗」才是；真遮罩的屏（05_dialog）outerAvg=152，
+    # 200 这条线把它与「有大色块」的屏干净地分开。
+    p94_avg = {t: (round(klum((ks[t] or {}).get("screenAvg")), 1)
+                   if klum((ks[t] or {}).get("screenAvg")) is not None else None) for t in ks}
     p94 = bool(CK.get("ok")) and len(dlg) == 1 \
         and klum(dlg[0].get("outerAvg")) is not None and klum(dlg[0]["outerAvg"]) <= 180 \
-        and all(klum((ks[t] or {}).get("screenAvg")) is not None
-                and klum(ks[t]["screenAvg"]) >= 230 for t in ks if t != "05_dialog")
+        and all(v is not None and v >= 200 for t, v in p94_avg.items() if t != "05_dialog")
 
     # P95 遮罩之下对话框本身是亮的（内 − 外 亮度差 ≥60）
     p95 = bool(CK.get("ok")) and len(dlg) == 1 \
@@ -1220,8 +1227,13 @@ def main():
             ADVDOC = json.loads(_advp.read_text(encoding="utf-8"))
         except Exception:
             ADVDOC = {}
+    # M2-AI：`ld`（loading）的盒**不进这批样本**——它的设计就是「不画 label、只画弧」，
+    # 拿它去问「墨迹够不够宽」是问错了对象（样本不适用，不是判据弱）。
+    # 语料 12 屏共 38 个带 label 的 Text/Button，减掉 12_loading/pay 这 1 个 → 37。
     labelled = [p for t in ks for p in ALL_K[t]
-                if p["kind"] in ("Text", "Button") and p.get("label") and p.get("inkW")]
+                if p["kind"] in ("Text", "Button") and p.get("label") and p.get("inkW")
+                and not p.get("ld")]
+    LAB_N = 37
     tw_fn = tw_py
     if tw_fn is None or not ADVDOC.get("k"):
         p98 = p99 = p101 = False
@@ -1230,10 +1242,10 @@ def main():
         tri = [(p, tw_fn(p["label"], p.get("size") or 14)) for p in labelled]
         # P98 墨迹不超声明（声明是上界；超了说明判定会放行溢出）
         over = [(p["id"], round(p["inkW"] - tw, 2)) for p, tw in tri if p["inkW"] > tw + 2.0]
-        p98 = len(tri) == 34 and not over
+        p98 = len(tri) == LAB_N and not over
         # P99 声明不虚高（虚高会让「明明装得下」判成不画）
         low = [(p["id"], round(p["inkW"] / tw, 3)) for p, tw in tri if tw and p["inkW"] < tw * 0.70]
-        p99 = len(tri) == 34 and not low
+        p99 = len(tri) == LAB_N and not low
         # P101 声明 >= 两端 advance（这才是「不溢出」的不变量本身）
         badc = [(p["id"], tw, p.get("adv")) for p, tw in tri if p.get("adv") and tw < p["adv"]]
         badp = []
@@ -1244,7 +1256,7 @@ def main():
                 ap = None
             if ap is not None and tw < ap:
                 badp.append((p["id"], tw, round(ap, 2)))
-        p101 = len(tri) == 34 and not badc and not badp
+        p101 = len(tri) == LAB_N and not badc and not badp
         ah_note = (f"样本 {len(tri)}；墨迹超声明 {len(over)} 条；"
                    f"声明虚高(<0.70) {len(low)} 条；声明<advC {len(badc)} / <advP {len(badp)} 条")
 
@@ -1265,6 +1277,183 @@ def main():
     diff100 = [k for k in set(list(py_tab) + list(js_tab or {}))
                if (py_tab.get(k) != (js_tab or {}).get(k))][:6]
 
+    # ===== M2-AI：`Button.loading` 真参与（P102–P107）=====
+    # 起点（`.csiv/exp_mai.mjs`，S0 口径）：`loading: true` 的按钮点下去 handled=true、
+    # state 真的变了——与一个字都不写的按钮逐字段相同；盒表 31 字段里也没有任何 loading 痕迹。
+    # 本轮要把它变成「拦得住 + 看得见」。判据必须同时钉住五件不同的事，缺一条就有一种假绿：
+    #   1) 字真的没了（P102）——只加弧不擦字，P103 照样能绿；
+    #   2) 环上真有一圈、且**缺一角**（P103）——整圈与 3/4 圈在语义上不同；
+    #   3) 普通按钮没被一起改掉（P104）——否则「全擦字 + 全画圈」也能绿；
+    #   4) 组合优先级 `enabled:false` 赢（P105，专图）——这条只在两处绘制代码里各写一遍；
+    #   5) 几何一个像素不动（P106）——M2-J §70 三条约束里唯一能被测量的那条。
+    # 观测口径（两侧同构，都不抄绘制端的 `r = min(w,h)/2 - 12`）：
+    #   `core` = 以盒中心为心、d < 0.36·R（R = min(w,h)/2）内**与盒底色不同**的像素占比。
+    #            字居中，直径约 8 逻辑像素的圆必落在字形行内；弧在 d ≈ 9..11，进不来。
+    #   `quad` = 环带 0.30R–0.55R 按左上/右上/左下/右下分四个象限，各自的非底色占比。
+    #            3/4 弧 → 三个象限高、左上一个近乎空；整圈 → 四个都高；没画 → 四个都低。
+    #            带宽刻意放宽：44 高时覆盖 6.6–12.1（弧 9–11），36 高时覆盖 5.4–9.9（弧 6）。
+    LD_SRC = "\n".join([
+        'Column { id: "root", spacing: 12, padding: 24, width: Pct(100) }',
+        'Text { id: "title", parent_id: "root", text: "确认订单", size: 20, weight: 600 }',
+        'Button { id: "pay", parent_id: "root", label: "支付 ¥ 189", loading: true, '
+        'width: Pct(100), on_tap: "hide:note" }',
+        'Button { id: "cancel", parent_id: "root", label: "取消订单", variant: Ghost, width: Pct(100) }',
+        'Text { id: "note", parent_id: "root", text: "支付中请不要关闭页面", size: 12 }',
+    ])
+    LD_WHY_SRC = "\n".join([
+        'Column { id: "root", spacing: 12, padding: 24, width: Pct(100) }',
+        'Button { id: "a_load", parent_id: "root", label: "提交", loading: true, width: Pct(100) }',
+        'Button { id: "b_both", parent_id: "root", label: "提交", loading: true, enabled: false, '
+        'width: Pct(100) }',
+        'Button { id: "c_norm", parent_id: "root", label: "提交", width: Pct(100) }',
+    ])
+
+    def render_png(tag, src):
+        """任意源码 → (Pillow 图, 盒表)。与 narrow_paint 同一条链，只是源码由调用方给。"""
+        bj = CSIV / f"ld_boxes_{tag}.json"
+        png = CSIV / f"ld_paint_{tag}.png"
+        run = CSIV / f"_ld_{tag}.cjs"
+        run.write_text(
+            "const fs = require('fs');\n"
+            "const code = fs.readFileSync('assets/render/lumen_api.js','utf8');\n"
+            "const api = new Function(code + '; return {lumen_render};')();\n"
+            f"const r = JSON.parse(api.lumen_render({json.dumps(src)}));\n"
+            f"fs.writeFileSync({json.dumps(str(bj).replace(chr(92), '/'))},\n"
+            "  JSON.stringify({screen:'M2-AI loading', nodes:r.boxes.length, boxes:r.boxes}, null, 1));\n",
+            encoding="utf-8")
+        rl = subprocess.run(["node", str(run.relative_to(ROOT))], cwd=str(ROOT),
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if rl.returncode != 0:
+            raise RuntimeError(f"取盒表失败(ld {tag})：{(rl.stderr or '')[-300:]}")
+        d = json.loads(bj.read_text(encoding="utf-8"))
+        pl = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                            cwd=str(ROOT), capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+        if pl.returncode != 0:
+            raise RuntimeError(f"Pillow 画布失败(ld {tag})：{(pl.stderr or pl.stdout)[-300:]}")
+        return Image.open(png).convert("RGB"), d
+
+    def ld_mode(img, b):
+        """盒内纵向中间带的众数色（不假设白底：primary 是白字蓝底，ghost 是白底蓝字）。"""
+        c = Counter()
+        y0, y1 = int((b["y"] + b["h"] * 0.2) * 2), int((b["y"] + b["h"] * 0.8) * 2)
+        for yy in range(y0, y1):
+            for xx in range(int(b["x"] * 2), int((b["x"] + b["w"]) * 2)):
+                c[img.getpixel((xx, yy))] += 1
+        return c.most_common(1)[0][0] if c else (255, 255, 255)
+
+    def ld_span(img, b, ins=3):
+        """中间带（20%–80%）非底色像素的**横向跨度**（逻辑像素）。与 canvas_kind 的 spanOf 同口径。
+
+        三档区分（`.csiv/exp_mai2.json` 实测，312×44 的盒）：
+          一排字  67.5（≈ 声明宽度 tw）
+          一条弧  20.5（≈ 弧直径，与 label 长短无关）
+          什么都没画 0.0
+        """
+        base = ld_mode(img, b)
+        x0, x1 = 1e9, -1
+        for yy in range(int((b["y"] + b["h"] * 0.2) * 2), int((b["y"] + b["h"] * 0.8) * 2)):
+            for xx in range(int((b["x"] + ins) * 2), int((b["x"] + b["w"] - ins) * 2)):
+                p = img.getpixel((xx, yy))
+                if abs(p[0] - base[0]) + abs(p[1] - base[1]) + abs(p[2] - base[2]) > 60:
+                    if xx < x0:
+                        x0 = xx
+                    if xx > x1:
+                        x1 = xx
+        return round((x1 - x0 + 1) / 2.0, 2) if x1 >= x0 else 0.0
+
+    def ld_quad(img, b):
+        """环带四片 [上左, 上右, 下左, 下右] 的非底色占比。与 canvas_kind 的 quadRatio 逐字同构。
+
+        环带 `d ∈ [8.5, 12]` 且排除 `|dy| < 8.5`——关键就在这个排除：字的纵向墨迹只在 |dy| ≤ 8，
+        排除之后**字对这四片的贡献恒为 0**（`exp_mai2.json` 的 `text` 行就是全 0），
+        于是四片只可能被弧点亮。实测：3/4 弧 → [0.00, 0.38, 0.37, 0.38]；整圈 → 四片 0.37；无弧 → 全 0。
+        """
+        cx, cy = b["x"] + b["w"] / 2.0, b["y"] + b["h"] / 2.0
+        base = ld_mode(img, b)
+
+        def diff(p):
+            return abs(p[0] - base[0]) + abs(p[1] - base[1]) + abs(p[2] - base[2])
+
+        n_q = [0, 0, 0, 0]
+        h_q = [0, 0, 0, 0]
+        for yy in range(int(b["y"] * 2), int((b["y"] + b["h"]) * 2)):
+            for xx in range(int(b["x"] * 2), int((b["x"] + b["w"]) * 2)):
+                dx, dy = xx / 2.0 - cx, yy / 2.0 - cy
+                if abs(dy) < 8.5:
+                    continue
+                d = math.hypot(dx, dy)
+                if d < 8.5 or d > 12:
+                    continue
+                q = (0 if dy < 0 else 2) + (0 if dx < 0 else 1)
+                n_q[q] += 1
+                if diff(img.getpixel((xx, yy))) > 60:
+                    h_q[q] += 1
+        return [(h_q[i] / float(n_q[i])) if n_q[i] else None for i in range(4)]
+
+    # 两个绝对阈值，都来自上面的三档实测：弧 20.5 / 字 ≥ 26（2 个汉字 14 号 = 28）。
+    SPAN_ARC_MAX = 24.0     # ≤ 24 → 横向只有一条弧
+    SPAN_TXT_MIN = 26.0     # ≥ 26 → 横向是一排字
+
+    def is_arc3(q):
+        """3/4 弧：上左空（≤0.06），其余三片都亮（≥0.15）。缺口必须在**左上**——
+        两侧绘制都从 12 点顺时针画到 9 点，缺口落在左上；这条同时抓住「画整圈」（上左不空）。"""
+        return bool(q) and q[0] is not None and q[0] <= 0.06 and \
+            all((x is not None and x >= 0.15) for x in q[1:])
+
+    def no_arc(q):
+        return bool(q) and all((x is not None and x <= 0.06) for x in q)
+
+    ld_img, ld_doc = render_png("corpus", LD_SRC)
+    ldb = {b["id"]: b for b in ld_doc["boxes"]}
+    wh_img, wh_doc = render_png("why", LD_WHY_SRC)
+    whb = {b["id"]: b for b in wh_doc["boxes"]}
+
+    p102 = p103 = p104 = p105 = p106 = p107 = False
+    ld_note = ""
+    ld_why_note = ""
+    ld_ck_note = ""
+    if not all(k in ldb for k in ("pay", "cancel")):
+        ld_note = "盒表缺 pay/cancel"
+    else:
+        pay_span, pay_quad = ld_span(ld_img, ldb["pay"]), ld_quad(ld_img, ldb["pay"])
+        can_span, can_quad = ld_span(ld_img, ldb["cancel"]), ld_quad(ld_img, ldb["cancel"])
+        # P102 横向只剩一条弧（字没了）。弧的直径 20.5 与 label 长短无关，所以「≤24」不会误伤
+        p102 = pay_span <= SPAN_ARC_MAX
+        # P103 环上有一圈且缺左上角（整圈会让上左不空 → 红；没画 → 其余三片不亮 → 红）
+        p103 = is_arc3(pay_quad)
+        # P104 反向：普通按钮横向是一排字、环上全空
+        p104 = (can_span >= SPAN_TXT_MIN) and no_arc(can_quad)
+        # P106 几何不变：两个 `Pct(100)` 按钮的 w/h 逐字段全等
+        p106 = (ldb["pay"]["w"], ldb["pay"]["h"]) == (ldb["cancel"]["w"], ldb["cancel"]["h"])
+        ld_note = (f"pay span={pay_span} quad={[None if q is None else round(q, 3) for q in pay_quad]}；"
+                   f"cancel span={can_span} quad={[None if q is None else round(q, 3) for q in can_quad]}；"
+                   f"w/h={ldb['pay']['w']}×{ldb['pay']['h']} vs "
+                   f"{ldb['cancel']['w']}×{ldb['cancel']['h']}")
+        # P105 组合优先级：loading→弧；loading+disabled→禁用外观（字在、无弧）；normal→字在、无弧
+        if all(k in whb for k in ("a_load", "b_both", "c_norm")):
+            a_span, a_quad = ld_span(wh_img, whb["a_load"]), ld_quad(wh_img, whb["a_load"])
+            b_span, b_quad = ld_span(wh_img, whb["b_both"]), ld_quad(wh_img, whb["b_both"])
+            c_span, c_quad = ld_span(wh_img, whb["c_norm"]), ld_quad(wh_img, whb["c_norm"])
+            p105 = (a_span <= SPAN_ARC_MAX and is_arc3(a_quad)
+                    and b_span >= SPAN_TXT_MIN and no_arc(b_quad)
+                    and c_span >= SPAN_TXT_MIN and no_arc(c_quad))
+            _f = lambda s, q: f"{s}/{[None if x is None else round(x, 2) for x in q]}"
+            ld_why_note = f"a(load)={_f(a_span, a_quad)} b(both)={_f(b_span, b_quad)} c(norm)={_f(c_span, c_quad)}"
+        else:
+            ld_why_note = "专图盒表缺 a_load/b_both/c_norm"
+        # P107 canvas 侧同构（依赖 canvas_kind 的 inkW/quad）
+        ld_ck = [p for p in (ks.get("12_loading") or {}).get("per") or [] if p["kind"] == "Button"]
+        byc = {p["id"]: p for p in ld_ck}
+        if byc.get("pay") and byc.get("cancel"):
+            _pw, _cw = byc["pay"].get("inkW"), byc["cancel"].get("inkW")
+            p107 = (_pw is not None and _pw <= SPAN_ARC_MAX and is_arc3(byc["pay"].get("quad"))
+                    and _cw is not None and _cw >= SPAN_TXT_MIN and no_arc(byc["cancel"].get("quad")))
+            ld_ck_note = (f"canvas pay inkW={_pw} quad={byc['pay'].get('quad')}；"
+                          f"cancel inkW={_cw} quad={byc['cancel'].get('quad')}")
+        else:
+            ld_ck_note = "12_loading 里没有 pay/cancel 的 Button 读数"
+
     cpx_why = "" if CPX.get("ok") else str(CPX.get("why") or "未知")[:90]
     ck_why = "" if CK.get("ok") else str(CK.get("why") or "未知")[:90]
 
@@ -1278,7 +1467,8 @@ def main():
          f"反向 ListTile ink ≤0.15：max={max([p.get('ink') or 0 for p in tiles] or [0])}）", p93),
         (f"M2-AG 遮罩压暗盒外（05_dialog 盒外亮度 "
          f"{round(klum(dlg[0]['outerAvg']), 1) if len(dlg) == 1 and dlg[0].get('outerAvg') else '—'} ≤180；"
-         f"反向其余 10 屏整屏亮度 ≥230）", p94),
+         f"反向其余 {max(0, len(p94_avg) - 1)} 屏整屏亮度 ≥200：最低 "
+         f"{min([v for t, v in p94_avg.items() if t != '05_dialog' and v is not None], default='—')}）", p94),
         (f"M2-AG 遮罩下对话框仍亮（内 − 外 ≥60："
          f"{round(klum(dlg[0]['innerAvg']) - klum(dlg[0]['outerAvg']), 1) if len(dlg) == 1 and dlg[0].get('innerAvg') and dlg[0].get('outerAvg') else '—'}）", p95),
         (f"M2-AG ListTile 两行（有 sub {len(subs)} 盒 row2 "
@@ -1293,7 +1483,15 @@ def main():
          if tw_fn and labelled else "M2-AH 声明不虚高（读数占位为空）", p99),
         (f"M2-AC 字宽表逐项同源（tools/char_adv.json {len(py_tab)} 项 vs canvas 内联 {len(js_tab or {})} 项；"
          f"差异 {diff100 if diff100 else '无'}）", p100),
-        (f"M2-AH 声明 ≥ 两端 advance（34 个 label：tw ≥ canvas measureText 且 ≥ Pillow textlength）", p101),
+        (f"M2-AH 声明 ≥ 两端 advance（{len(tri)} 个 label：tw ≥ canvas measureText 且 ≥ Pillow textlength）", p101),
+    ]
+    checks += [
+        (f"M2-AI loading 按钮不画字（span ≤ {SPAN_ARC_MAX}：{ld_note or '读数占位为空'}）", p102),
+        (f"M2-AI loading 环上三高一低、缺在左上（quad：{ld_note or '读数占位为空'}）", p103),
+        (f"M2-AI 反向守卫：普通按钮有字、无弧（{ld_note or '读数占位为空'}）", p104),
+        (f"M2-AI enabled:false 压过 loading（专图三按钮 span/quad：{ld_why_note or '读数占位为空'}）", p105),
+        (f"M2-AI loading 不改几何（{ld_note or '读数占位为空'}）", p106),
+        (f"M2-AI canvas 侧同构（{ld_ck_note or '读数占位为空'}）", p107),
     ]
     # M2-AE：判据名固定成「读数占位为空」的形态，原因只在 [SKIP] 行出现一次。
     # （M2-AD 时把 `or cpx_why` 塞进名字里，红行是点名的；但 skip 时同一句话会出现两遍。）
@@ -1315,12 +1513,14 @@ def main():
     # 现在两个不可测源：canvas 像素采集（M2-AD 的 8 档 Tabs）与 canvas 逐 kind 采集（M2-AG）。
     def is_skipped(n):
         return (bool(cpx_why) and n.startswith("M2-AD ")) or \
-               (bool(ck_why) and (n.startswith("M2-AG ") or n.startswith("M2-AH ")))
+               (bool(ck_why) and (n.startswith("M2-AG ") or n.startswith("M2-AH ")
+                                  or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
-            print(f"[SKIP] {n}（{ck_why if n.startswith('M2-AG ') else cpx_why}）")
+            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AI canvas ")) else cpx_why
+            print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")
     skip_n = sum(1 for n, _ in checks if is_skipped(n))

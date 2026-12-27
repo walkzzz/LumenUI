@@ -120,6 +120,16 @@ pub struct Box {
   /// 理由同 E87：两侧各写一遍「active 缺省算几」就是给同一个概念两个答案。
   /// `-1` 因此专指「这一条 Tabs 没有槽位概念」，与 `tabs == -1` 恒同时出现。
   tab : Int
+  /// M2-AI：`Button.loading`（提交中）。**只有 `Button` 可能为真，其余 kind 恒 `false`**。
+  ///
+  /// 为什么必须进盒：绘制层要画「提交中」，而 `nodes` 在绘制层不可见。
+  /// 不进盒，就还是 D95 的老样子——声明了，没人搬，`loading: true` 与不写逐字节相同。
+  ///
+  /// 为什么追加在末尾而不是紧跟 `en`：字段顺序是契约的一部分（`check_api` 逐字段位置断言、
+  /// `layouts/*.json` 是逐字节快照）。夹在中间会改写全部 11 屏的盒表，收益是零。
+  ///
+  /// **不随 state 变**（与 `en` 不同）：见 `loading_of` 的注释与规格卡 §2 决断 3。
+  ld : Bool
 }
 
 ///|
@@ -152,6 +162,24 @@ fn enabled_of(node : Node) -> Bool {
     return str_field(node.fields, "enabled") != "false"
   }
   true
+}
+
+///|
+/// M2-AI：`loading` → `ld`。只有 `Button` 有这个字段。
+///
+/// 与 `en` 的三个差别，每一个都影响读者：
+/// 1. **不是初值**：`en` 出盒表后会被 `mark_enabled` 按 state 的 `disabled` 段覆盖，
+///    `ld` 不会——`UiState` 里没有对应段，`loading` 是**页面数据**（请求发出去了），
+///    不是用户交互的产物。要让状态机把它关掉，得新增一个动作动词 + 一轮契约（规格卡 §2 决断 3）。
+/// 2. **只是为了被看见**：`en` 同时参与拦截与绘制，`ld` 也参与两者，但方向不同——
+///    `en == false` 是「一直不许点、灰色」，`ld` 是「现在别点、画一条弧」。
+/// 3. **`en` 优先**：两个都为真时绘制侧走禁用外观（一个从没发起过提交的按钮，
+///    显示「正在提交」是谎话）。这条优先级写在两处绘制代码里，由 P105 钉住。
+fn loading_of(node : Node) -> Bool {
+  if node.kind == "Button" {
+    return str_field(node.fields, "loading") == "true"
+  }
+  false
 }
 
 ///|
@@ -1013,6 +1041,7 @@ fn emit(
     sec: node.kind == "TextField" && str_field(node.fields, "secure") == "true",
     tone: tone_of(node),
     en: enabled_of(node),
+    ld: loading_of(node),
     on: on_of(node),
     prog: prog_of(node),
     frac: frac_of(node),
@@ -1234,6 +1263,7 @@ fn emit(
           sec: false,
           tone: "",
           en: true,
+          ld: false,
           on: false,
           prog: 0,
           frac: 0,
@@ -1374,6 +1404,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       b.tabs.to_string() +
       ",\"tab\":" +
       b.tab.to_string() +
+      ",\"ld\":" +
+      (if b.ld { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -1543,6 +1575,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       sec: b.sec,
       tone: b.tone,
       en: b.en,
+      ld: b.ld,
       on,
       prog: b.prog,
       frac: b.frac,
@@ -1597,6 +1630,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       sec: b.sec,
       tone: b.tone,
       en,
+      ld: b.ld,
       on: b.on,
       prog: b.prog,
       frac: b.frac,
@@ -1674,6 +1708,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       sec: b.sec,
     tone: b.tone,
     en: b.en,
+    ld: b.ld,
     on: b.on,
     prog: b.prog,
     frac: b.frac,

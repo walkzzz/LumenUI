@@ -1,0 +1,88 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1500px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+</style></head><body>
+<h1>M2-AI 验收：<code>Button.loading</code> 从「声明」到「真参与」</h1>
+<p class="sub">API 1.31.0 → <b>1.32.0</b> · 盒字段 31 → <b>32</b>（末尾 <code>ld</code>）· 规则仍 49
+· 拦截与 <code>enabled: false</code> 同一出口（<code>blocked=true / handled=false / state</code> 不变）
+· 两侧画 3/4 弧（缺口左上、<b>几何不动</b>、<code>enabled:false</code> 优先）
+· <code>check_paint</code> 101 → <b>107</b> 项 · <code>check_api</code> 248 → <b>255</b> 项 ·
+<code>check_skip</code> 基线 17 → <b>18</b> · 语料 11 → <b>12</b> 屏（<code>12_loading</code>）</p>
+<section><div class="lab">① check_paint：P102–P107 六条全 PASS（101 → 107 项，红 0，skip 0）</div><div class="cmd">python tools\check_paint.py  →  rc=0</div><pre>[PASS] M2-AI loading 按钮不画字（span ≤ 24.0：pay span=20.5 quad=[0.0, 0.38, 0.369, 0.38]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）
+[PASS] M2-AI loading 环上三高一低、缺在左上（quad：pay span=20.5 quad=[0.0, 0.38, 0.369, 0.38]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）
+[PASS] M2-AI 反向守卫：普通按钮有字、无弧（pay span=20.5 quad=[0.0, 0.38, 0.369, 0.38]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）
+[PASS] M2-AI enabled:false 压过 loading（专图三按钮 span/quad：a(load)=20.5/[0.0, 0.38, 0.37, 0.38] b(both)=27.5/[0.0, 0.0, 0.0, 0.0] c(norm)=27.5/[0.0, 0.0, 0.0, 0.0]）
+[PASS] M2-AI loading 不改几何（pay span=20.5 quad=[0.0, 0.38, 0.369, 0.38]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）
+[PASS] M2-AI canvas 侧同构（canvas pay inkW=22 quad=[0, 0.641, 0.583, 0.533]；cancel inkW=56 quad=[0.036, 0, 0, 0]）
+TOTAL 107 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">② 判据口径的定标实验：环带收窄 + 排除中间带之后，字与弧才分得开</div><div class="cmd">python .csiv\exp_mai2.py  →  .csiv/exp_mai2.json</div><pre>312×44 · 蓝底 #2563eb · 白字/白弧 · r=10 · 线宽 2 · @2x
+
+图                span    四片（上左/上右/下左/下右）        判定
+只有字（label）       67.5    [0.000, 0.000, 0.000, 0.000] 
+3/4 弧（缺口左上）      20.5    [0.000, 0.380, 0.369, 0.380] ← 采纳的目标形态
+整圈               20.5    [0.369, 0.380, 0.369, 0.380] 
+空（无字无弧）          0.0     [0.000, 0.000, 0.000, 0.000] 
+
+环带取 d 在 [8.5,12] 且排除 |dy| &lt; 8.5：字的纵向墨迹只到 |dy| ≤ 8，
+所以「字」对四片的贡献恒为 0 —— 第一版按 0.30R–0.55R 量时，
+Ghost 按钮的字笔画伸进环带（cancel 读到 0.19–0.30），正反向分不开。
+
+阈值来自这条空带：SPAN_ARC_MAX = 24.0（弧 20.5）、SPAN_TXT_MIN = 26.0（最短真 label「提交」）
+quad：3/4 弧 → 左上 ≤ 0.06 且其余三片 ≥ 0.15；整圈 → 四片都 ≥ 0.15（必须红）</pre></section>
+<section><div class="lab">③ 变异 mut_mai：6/6 CAUGHT（3 条打实现、3 条打绘制；MAI-3 只由协议面抓住）</div><div class="cmd">python .csiv\mut_mai.py</div><pre>6/6 CAUGHT
+
+MAI-1  CAUGHT   loading_of 恒 false（派生删掉）
+        [FAIL] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 38；墨迹超声明 0 条；声明虚高(&lt;0.70) 0 条；声明&lt;advC 0 / &lt;advP 0 条）
+        [FAIL] M2-AH 声明不虚高（inkW ≥ tw×0.70：最小比值 0.769）
+
+MAI-2  CAUGHT   loading_of 恒 true（谁都是提交中）
+        [FAIL] M2-AA 点 tab_b 后指示条搬到第二段（(24, 247)）
+        [FAIL] M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 23；墨迹超声明 0 条；声明虚高(&lt;0.70) 0 条；声明&lt;advC 0 / &lt;advP 0 条）
+
+MAI-3  CAUGHT   event 拦截退回 !b.en（ld 不进出口）
+        FAIL 37c 没拦住：hit=true id=busy blocked=false handled=true handler=busy state=hidden=tip
+        FAIL 37e 语料 loading 没拦住：blocked=false handled=true note=false state=hidden=note
+
+MAI-4  CAUGHT   Pillow 弧画成整圈（end 180→270）
+        [FAIL] M2-AI loading 环上三高一低、缺在左上（quad：pay span=20.5 quad=[0.369, 0.38, 0.369, 0.38]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）
+        [FAIL] M2-AI enabled:false 压过 loading（专图三按钮 span/quad：a(load)=20.5/[0.37, 0.38, 0.37, 0.38] b(both)=27.5/[0.0, 0.0, 0.0, 0.0] c(norm)=27.5/[0.0, 0.0, 
+
+MAI-5  CAUGHT   Pillow 不画弧、照旧画 label
+        [FAIL] M2-AI loading 按钮不画字（span ≤ 24.0：pay span=67.5 quad=[0.0, 0.0, 0.0, 0.0]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）
+        [FAIL] M2-AI loading 环上三高一低、缺在左上（quad：pay span=67.5 quad=[0.0, 0.0, 0.0, 0.0]；cancel span=56.0 quad=[0.0, 0.0, 0.0, 0.0]；w/h=312×44 vs 312×44）
+
+MAI-6  CAUGHT   canvas 不画弧（跨端同构破）
+        [FAIL] M2-AI canvas 侧同构（canvas pay inkW=2 quad=[0, 0, 0, 0]；cancel inkW=56 quad=[0.036, 0, 0, 0]）
+</pre></section>
+<section><div class="lab">④ gate 十道全绿 + 语料 12 屏 + 不可测基线 18</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 305 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 107 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=112 post=0 unphased=19
+TOTAL 10 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+D95 的原话（M2-J §106）：「<code>loading: true</code> 的按钮现在仍然可点、仍然执行」。
+它在台账里躺了 6 个阶段——不是没人看见，是<strong>没有任何判据能发现它</strong>：
+<code>moon test</code> 全绿（它不进任何断言）、<code>check_paint</code> 全绿（盒表 31 字段里没有它）、
+<code>check_api</code> 全绿（<code>blocked</code> 只认 <code>en</code>）。闸门越严，越容易让人以为它已经在工作。
+<br>本段真正多出来的不是 6 条判据、也不是一条弧，而是 37a 的那句「<b>真语料里恰好一个 <code>true</code></b>」：
+它把「声明」与「读者」之间的差值变成了一个可判的数——差值是 0 才算真的接上了。
+</footer>
+</body></html>

@@ -258,6 +258,29 @@ def draw_box(d, b, under_tabs=False):
         # M2-H：按 tone 取色。声明侧的 variant（Primary/Secondary/Ghost/Danger）到这里已经
         # 被库翻成绘制语汇，绘制层不理解组件枚举——四个值必须各有可辨差异。
         tone = b.get("tone") or "primary"
+        # M2-AI：`ld`（提交中）——**几何一个像素不动，只换盒内画什么**：不画 label，
+        # 改画一条 3/4 弧（12 点起顺时针 270°，缺口在左上）。
+        # 位置在「en 之后、tone 分派之前」正是决断 5 的顺序：`enabled: false` 优先（上面已 return），
+        # 一个从没发起过提交的按钮不该显示「正在提交」。
+        # 底色与同 tone 的普通按钮逐像素相同——变的是内容，不是外观类别。
+        if b.get("ld"):
+            if tone == "danger":
+                rounded(d, r, 8 * SCALE, fill=DANGER)
+            elif tone == "ghost":
+                if _edge:
+                    rounded(d, r, 8 * SCALE, fill=None, outline=PRIMARY, width=1 * SCALE)
+            elif tone == "secondary":
+                rounded(d, r, 8 * SCALE, fill=SECOND_BG, outline=PRIMARY, width=1 * SCALE)
+            else:
+                rounded(d, r, 8 * SCALE, fill=PRIMARY)
+            # 弧色必须与底色形成对比：深底用白弧，浅底用主色弧（ghost/secondary 是白/浅底）
+            _arc = WHITE if tone in ("primary", "danger") else PRIMARY
+            _cx, _cy = x + w / 2.0, y + h / 2.0
+            _rr = min(w, h) / 2.0 - 12 * SCALE
+            if _rr > 2 * SCALE:
+                d.arc((_cx - _rr, _cy - _rr, _cx + _rr, _cy + _rr),
+                      start=-90, end=180, fill=_arc, width=2 * SCALE)
+            return
         f = _f
         if tone == "danger":
             rounded(d, r, 8 * SCALE, fill=DANGER)

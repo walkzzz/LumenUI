@@ -880,12 +880,18 @@ pub fn dispatch(
       // 若这里「跳过禁用节点继续找」，父容器的 on_tap 就会被执行——
       // 这正是实验的第四条事实（卡片可点 + 卡里一个禁用的删除按钮 = 误触即删）。
       // 所以顺序是「先看有没有人被禁用，再谈谁接这个点击」。
+      //
+      // M2-AI：`ld == true`（提交中）走**同一个出口**，不新增第二套拦截语义。
+      // 两个来源、一个结果：宿主只判 `blocked` 就够了，不必分辨「为什么不能点」——
+      // 而分辨的结果也只有一个，就是「什么都别做」。
+      // 为什么 loading 必须拦：它的存在意义就是「请求已经发出去了，别再来一下」，
+      // 不拦就等于写不写都一样（D95 的起点读数：busy 与 idle 逐字段相同，state 照样变）。
       let mut blocker = ""
       let mut bi = path.length() - 1
       while bi >= 0 && blocker == "" {
         let pid = path[bi]
         for b in boxes {
-          if b.id == pid && !b.en {
+          if b.id == pid && (!b.en || b.ld) {
             blocker = pid
           }
         }

@@ -64,7 +64,7 @@ if (v !== contract.apiVersion) {
 
 // 2) 语料
 const corpus = JSON.parse(lumen_corpus());
-corpus.length === 11 ? ok(`corpus 11 屏`) : bad(`corpus 期望 11 屏，实得 ${corpus.length}`);
+corpus.length === 12 ? ok(`corpus 12 屏`) : bad(`corpus 期望 12 屏，实得 ${corpus.length}`);
 
 // 3) 单次调用与两条老路径等价
 {
@@ -120,7 +120,7 @@ good1.rejected === 0 ? ok(`好源码零拒绝（mounted=${good1.mounted}）`)
 // 6) 逐行闸门统计必须对上 P8（62/63）
 //    M2-J 修 04_settings 之前这里是 100/101——那个「1 拒」不是设计，是 04_settings 的
 //    `Text{... padding: 16}` 每天被 E1a 掉一行，被当成了「预期内的 1 条拒绝」写进基线（D33）。
-//    修完语料后必须 102/102：任何一行被拒都要让本段红。
+//    修完语料后必须 107/107：任何一行被拒都要让本段红（M2-AI 新增 12_loading 的 5 行）。
 let lines = 0, passed = 0;
 for (const c of corpus) {
   for (const line of c.source.split('\n')) {
@@ -129,9 +129,9 @@ for (const c of corpus) {
     if (JSON.parse(lumen_check(line)).rejected === 0) passed++;
   }
 }
-(lines === 102 && passed === 102)
+(lines === 107 && passed === 107)
   ? ok(`逐行闸门 ${passed}/${lines}（全过，与 P8 一致）`)
-  : bad(`逐行闸门期望 102/102，实得 ${passed}/${lines}（有行被拒→去看 diags）`);
+  : bad(`逐行闸门期望 107/107，实得 ${passed}/${lines}（有行被拒→去看 diags）`);
 
 
 // 7) 命中测试：点得动才算真 UI
@@ -2848,8 +2848,9 @@ const yRej = (src) => JSON.parse(lumen_check(src)).diags;
 //     M2-Z 起 `tabs`/`tab` 接在 `elev` 之后成为第 30/31，这条判据伸到链尾（不钉「最后一个是 elev」，
 //     否则每加一个字段都得改一次——那正是 E91「判据不许钉全局计数」的同类问题）。
 fieldBefore('mask', 'elev') && fieldBefore('elev', 'tabs') && fieldBefore('tabs', 'tab') &&
-  fieldBefore('mask', 'tabs') && lastField() === 'tab' && ctrFields.length === 31
-  ? ok(`33a elev/tabs/tab 顺序正确（共 ${ctrFields.length} 字段，elev 第 29、tabs 第 30、tab 第 31）`)
+  fieldBefore('tab', 'ld') && fieldBefore('mask', 'tabs') && lastField() === 'ld' &&
+  ctrFields.length === 32
+  ? ok(`33a elev/tabs/tab/ld 顺序正确（共 ${ctrFields.length} 字段，elev 第 29、tabs 第 30、tab 第 31、ld 第 32）`)
   : bad(`33a 字段位置不对：last=${lastField()} n=${ctrFields.length}`);
 
 // 33b `elev` 三态可分：`-1` = 没写、`0` = 显式贴平、`12` = 浮起
@@ -3255,11 +3256,13 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     ? ok('35h 无子 Tabs 保留旧语义（tabs=4/tab=1、无段盒）')
     : bad(`35h 无子语义变了：盒=${oNone.boxes.length} tabs=${nb.tabs} tab=${nb.tab}`);
 
-  // 35i `Box` 字段数仍是 31：E86 的硬账——段是节点，节点自有 `label`/`sel`，
-  //     所以「让 Tabs 有段」这条需求**没有**换来一个新字段
+  // 35i `Box` 字段数：E86 的硬账——段是节点，节点自有 `label`/`sel`，
+  //     所以「让 Tabs 有段」这条需求**没有**换来一个新字段。
+  //     M2-AI 的 `ld` 是另一件事（`Button.loading` 确实需要一个盒字段），
+  //     字段数因此从 31 到 32，且只加这一个、只加在末尾。
   const keys = Object.keys(bar3);
-  (keys.length === 31)
-    ? ok('35i Tabs 容器化不吃新字段（Box 仍 31 字段，E86）')
+  (keys.length === 32 && keys[keys.length - 1] === 'ld')
+    ? ok('35i Tabs 容器化不吃新字段（Box 32 字段，末位 ld 是 M2-AI 的，E86）')
     : bad(`35i 字段数变了：${keys.length} → ${keys.join(',')}`);
 
   // 35j 段的位置只认子盒：`Box.tabs` 是段数（子数优先），`Box.tab` 是 active 解析值
@@ -3445,6 +3448,88 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   (d.handled === true && d.state.includes('selected=tab_b') && ids.includes('pa_b') && !ids.includes('pa_a') && !ids.includes('pa_c'))
     ? ok(`36j 09_tabs 点第 2 段 → ${d.state}，面板 a→b`)
     : bad(`36j 语料点段不对：handled=${d.handled} state=${d.state} 面板=${ids.filter((x) => x.startsWith('pa_'))}`);
+}
+
+// ===== 37) M2-AI：`Button.loading` 真参与（第 32 字段 `ld` + 拦截）=====
+// 起点（`.csiv/exp_mai.mjs`，**先取 lumene_render 的初态再递回**的 S0 口径）：
+//   busy(`loading:true`) → handled=true、state 真的变了；盒表 31 字段里没有任何 loading 痕迹。
+//   也就是「写与不写逐字段相同」（D95）。
+// 本段钉协议面：字段在不在、派生对不对、拦没拦住、同屏普通按钮有没有被一起改掉。
+// 像素面（字没了 / 环上有一圈且缺左上 / 几何不变 / canvas 同构）在 check_paint 的 P102–P107。
+{
+  const m37 = (src) => JSON.parse(lumen_render(src));
+  const mk37 = (extra) => 'Column { id: "root", spacing: 8, padding: 12 }\n' +
+    'Button { id: "busy", parent_id: "root", label: "支付", on_tap: "hide:tip"' + extra + ' }\n' +
+    'Text { id: "tip", parent_id: "root", text: "点过就藏" }\n';
+
+  // 37a 每屏每盒都带 `ld` 且是 bool；真语料里**恰好一个** true（12_loading/pay）。
+  //     「恰好一个」是硬账：多一个说明派生把别人的字段认成了 loading。
+  const allBool = corpus.every((c) => m37(c.source).boxes.every((b) => typeof b.ld === 'boolean'));
+  const trues37 = [];
+  for (const c of corpus) {
+    for (const b of m37(c.source).boxes) if (b.ld === true) trues37.push(`${c.name}/${b.id}`);
+  }
+  (allBool && trues37.length === 1 && trues37[0] === '12_loading/pay')
+    ? ok(`37a 全 ${corpus.length} 屏每盒带 ld(bool)，真语料恰一个 true：${trues37.join(',')}`)
+    : bad(`37a ld 不合规：allBool=${allBool} trues=${JSON.stringify(trues37).slice(0, 140)}`);
+
+  // 37b 派生三态（true / false / 不写）+ 非 Button 写 `loading` 被闸门拒（E1a）。
+  const ldOf = (extra) => m37(mk37(extra)).boxes.find((b) => b.id === 'busy').ld;
+  const bT = ldOf(', loading: true');
+  const bF = ldOf(', loading: false');
+  const bN = ldOf('');
+  const tRej37 = yRej('Column { id: "root" }\nText { id: "t", parent_id: "root", text: "x", loading: true }\n');
+  (bT === true && bF === false && bN === false && tRej37.length === 1 && tRej37[0].code === 'E1a')
+    ? ok(`37b ld 三态可分（${bT}/${bF}/${bN}）+ 非 Button 写 loading 被拒（${tRej37[0].code}）`)
+    : bad(`37b 派生不对：${bT}/${bF}/${bN} diags=${JSON.stringify(tRej37).slice(0, 120)}`);
+
+  // 37c 拦截四件套（× busy）：不执行、不冒泡、状态一个字不动。
+  //     必须用初态 S0 递回——传空串会绕过 enabled:false 的 disabled 段（起点第一版实验的假数）。
+  const src37 = mk37(', loading: true');
+  const g37 = m37(src37);
+  const busy37 = g37.boxes.find((b) => b.id === 'busy');
+  const d37 = JSON.parse(lumen_dispatch(src37, g37.state,
+    Math.floor(busy37.x + busy37.w / 2), Math.floor(busy37.y + busy37.h / 2)));
+  (d37.hit === true && d37.id === 'busy' && d37.blocked === true && d37.handled === false &&
+    d37.handler === '' && d37.action === '' && d37.state === g37.state)
+    ? ok(`37c loading 吞掉点击（blocked=${d37.blocked} handled=${d37.handled} state 未变）`)
+    : bad(`37c 没拦住：hit=${d37.hit} id=${d37.id} blocked=${d37.blocked} handled=${d37.handled} handler=${d37.handler} state=${d37.state}`);
+
+  // 37d 反向（× 同屏不写 loading 的按钮）：照旧执行。
+  //     没有这条，「把所有点击都拦掉」也能让 37c 绿。
+  const src37d = mk37('');
+  const g37d = m37(src37d);
+  const busy37d = g37d.boxes.find((b) => b.id === 'busy');
+  const d37d = JSON.parse(lumen_dispatch(src37d, g37d.state,
+    Math.floor(busy37d.x + busy37d.w / 2), Math.floor(busy37d.y + busy37d.h / 2)));
+  (d37d.blocked === false && d37d.handled === true && d37d.handler === 'busy' &&
+    d37d.state === 'hidden=tip')
+    ? ok(`37d 反向：不写 loading 照旧执行（handled=${d37d.handled} state=${d37d.state}）`)
+    : bad(`37d 反向不成立：blocked=${d37d.blocked} handled=${d37d.handled} handler=${d37d.handler} state=${d37d.state}`);
+}
+
+// 37e–37f 真语料 `12_loading`：同一屏上「loading 拦住了」与「普通按钮没被误拦」并排可读。
+//     这两条是全段唯一的真语料判据——单元用例都是三行小屏，语料才是「12 屏里那一屏」。
+{
+  const ldSrc = corpus.find((c) => c.name === '12_loading').source;
+  const g = JSON.parse(lumen_render(ldSrc));
+  const pay = g.boxes.find((b) => b.id === 'pay');
+  const can = g.boxes.find((b) => b.id === 'cancel');
+  const dPay = JSON.parse(lumen_dispatch(ldSrc, g.state,
+    Math.floor(pay.x + pay.w / 2), Math.floor(pay.y + pay.h / 2)));
+  const idsPay = dPay.boxes.map((b) => b.id);
+  // 37e 点 loading 按钮：被拦，`note` 仍可见（hide:note 没执行）
+  (dPay.blocked === true && dPay.handled === false && idsPay.includes('note') && dPay.state === g.state)
+    ? ok('37e 12_loading/pay 被拦（blocked=true，note 仍在、state 未变）')
+    : bad(`37e 语料 loading 没拦住：blocked=${dPay.blocked} handled=${dPay.handled} note=${idsPay.includes('note')} state=${dPay.state}`);
+
+  // 37f 同屏 cancel：照旧执行，`note` 被藏掉（这是 37e 的正面证据：这一屏的动作是真的能跑的）
+  const dCan = JSON.parse(lumen_dispatch(ldSrc, g.state,
+    Math.floor(can.x + can.w / 2), Math.floor(can.y + can.h / 2)));
+  const idsCan = dCan.boxes.map((b) => b.id);
+  (dCan.blocked === false && dCan.handled === true && !idsCan.includes('note'))
+    ? ok(`37f 12_loading/cancel 照旧执行（note 已藏，state=${dCan.state}）`)
+    : bad(`37f 语料普通按钮被误拦：blocked=${dCan.blocked} handled=${dCan.handled} note=${idsCan.includes('note')}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

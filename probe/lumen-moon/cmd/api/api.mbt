@@ -24,7 +24,20 @@
 ///   2. `Tabs.count` 语义收窄：有子时写了必须等于子数，否则 `E3`（以前任意值都收）；
 ///   3. `Tabs.active` 收窄为**初值**：现在它会被布局核派生成第 active 段的 `sel`，
 ///      而 `state.selected` 仍可覆盖（同父被 state 触碰后完全听 state）。
-const API_VERSION : String = "1.31.0"
+/// 1.32.0（M2-AI）：`Button.loading` 由「闸门认、没人搬」（缺陷 D95）变**真参与**。
+/// 三件事，宿主要听清的只有第三件：
+///   1. 盒表第 32 个字段 `ld`（Bool，接在 `tab` 之后；非 `Button` 恒 false）。纯加法——
+///      多一个键，旧宿主按名取字段，不会因为末尾多一个键而错位；
+///   2. `ld == true` 与 `en == false` **同一出口**：命中链上第一个不能点的盒就吞掉点击，
+///      `blocked=true / handled=false / handler="" / action="" / state` 逐字节不变
+///      ——**`Dispatch` 没有新增字段**，宿主已有的 `blocked` 分支不用改一行；
+///   3. 视觉：`ld && en` 的按钮不再画 label，改画一条 3/4 弧（白、线宽 2、12 点起顺时针 270°、
+///      缺口在左上）；`en == false` **优先**于 `ld`（两者同时为真画禁用外观）。
+///      **几何不变**：`sizeof` 不读 `loading`，`w/h/x/y` 与不写时逐字节相同（E86）。
+/// 为什么 `ld` 不随 state 变：`loading` 是**页面数据**，不是交互结果——`UiState` 里没有对应段，
+/// 也没有 `setloading:` 动作（要关掉得新增动词 + 一轮契约，本版不做）。这与 `en` 是**关键差别**：
+/// `en` 会被 `disabled` 段覆盖，`ld` 没有。
+const API_VERSION : String = "1.32.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

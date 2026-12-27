@@ -1,8 +1,8 @@
 {
-  "task_id": "M2AM",
-  "level": "M",
+  "task_id": "M2AN",
+  "level": null,
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-27T08:21:13Z",
+  "finished_at": "2026-12-27T09:36:23Z",
   "counts": {
     "blocker": 0,
     "major": 3,
@@ -10,14 +10,14 @@
     "nit": 0
   },
   "total": 9,
-  "closed": 127,
+  "closed": 128,
   "closed_counts": {
     "blocker": 0,
     "major": 58,
-    "minor": 65,
+    "minor": 66,
     "nit": 4
   },
-  "total_all": 136,
+  "total_all": 137,
   "blocking": true,
   "issues": [
     {

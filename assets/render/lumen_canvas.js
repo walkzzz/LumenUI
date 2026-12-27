@@ -25,7 +25,13 @@
         // 蓝像素跨度**恒为段宽的 2 倍**，八档无一例外——label 居中且不裁，两端各溢出半个字宽。
         TAB_PAD = 8,        // 两侧各 4px 呼吸位：textW <= w - TAB_PAD 才画字
         TAB_EDGE_MIN = 8,   // 比这更窄时圆角描边左右压在一起（整格染主色）→ 不画描边
-        TAB_SEL_MIN = 12;   // 比这更窄时 3px 选中环吃满整格 → 不画环（选中仍由父盒指示条表达）
+        TAB_SEL_MIN = 12,   // 比这更窄时 3px 选中环吃满整格 → 不画环（选中仍由父盒指示条表达）
+        // M2-AN：两种源语言（markdown / mermaid）的三新色。都不是审美，是层次差：
+        // 代码块底 #f3f4f6 与正文墨 #111827 的 R 差 228（P119 判的就是「背景比字浅 20+」），
+        // 节点描边 #94a3b8 与边线 #cbd5e1 差 48（边能穿过节点区而不与边框混淆）。
+        CODE_BG = '#f3f4f6',
+        CODE_INK = '#334155',
+        NODE_LINE = '#94a3b8';
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   function rr(ctx, x, y, w, h, r, fill, stroke) {
@@ -337,6 +343,85 @@
         }
         if (role === 'title') {
           text(ctx, label, x, y, 13, INK, 'left', 600); return;
+        }
+        return;
+      }
+      // M2-AN：Markdown 与 Mermaid 两个源语言编译器共用这一个 kind。
+      //
+      // 为什么不拆两个 case（`MD` / `MM`）：它们的**观测口径完全相同**——都是「按 role 分派、
+      // 一块一盒」；拆开会让 `canvas_kind.py` 的 KINDS 多一项、采集多一轮，而判据读的量
+      // 一个也不会多。role 前缀（`md_*` / `mm_*`）已经足够区分来源。
+      //
+      // 每个分支必须 `return`：这个函数末尾的 `default` 会兜底画灰块，
+      // 漏了 return 就在正确图形下面多一个灰底（M2-A 选中态踩过同一个坑）。
+      case 'Rich': {
+        const role = b.role || '';
+        // 画布本身：铺白。它只负责把 canvas 的尺寸撑到整页（canvas 宽高 = max(x+w)/max(y+h)），
+        // 不参与任何墨的判据（P116–P124 都按 role 白名单取量）。
+        if (role === 'md_page' || role === 'mm_page') {
+          ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h); return;
+        }
+        // ---- markdown ----
+        if (role === 'md_h') {
+          text(ctx, b.label, x, y + 5 * S, b.size || 20, INK, null, b.wt || 600); return;
+        }
+        if (role === 'md_p') { text(ctx, b.label, x, y + 4 * S, 14, INK); return; }
+        if (role === 'md_strong') { text(ctx, b.label, x, y + 4 * S, 14, INK, null, 600); return; }
+        if (role === 'md_link') { text(ctx, b.label, x, y + 4 * S, 14, PRIMARY); return; }
+        if (role === 'md_code') { text(ctx, b.label, x, y + 5 * S, 12, CODE_INK); return; }
+        if (role === 'md_ord') { text(ctx, b.label, x + w, y + 4 * S, 14, MUTED_INK, 'right'); return; }
+        if (role === 'md_bullet') { rr(ctx, x, y, w, h, h / 2, MUTED_INK); return; }
+        if (role === 'md_quote_bar') {
+          ctx.fillStyle = LINE; ctx.fillRect(x, y, Math.max(1, w), Math.max(1, h)); return;
+        }
+        if (role === 'md_code_block') { rr(ctx, x, y, w, h, 4 * S, CODE_BG); return; }
+        if (role === 'md_code_line') { text(ctx, b.label, x, y + 2 * S, 12, CODE_INK); return; }
+        if (role === 'md_hr') {
+          ctx.fillStyle = LINE; ctx.fillRect(x, y, w, Math.max(1, h)); return;
+        }
+        // ---- mermaid ----
+        // 四种节点形状。`diamond` 走多边形：圆角矩形的 `arcTo` 画不出尖角，
+        // 而「菱形和矩形看得出区别」正是 P121 要判的事（形状只在几何里，不在色值里）。
+        if (role === 'mm_node_rect' || role === 'mm_node_round') {
+          // `round` 是圆角矩形（半径取半高 → 胶囊），不是圆：`( )` 在 mermaid 里就是圆角框。
+          const rad = role === 'mm_node_rect' ? 6 * S : h / 2;
+          rr(ctx, x, y, w, h, rad, WHITE, NODE_LINE); return;
+        }
+        if (role === 'mm_node_circle') {
+          // `(( ))` 画**椭圆**而不是胶囊：宽 64 高 34 时胶囊两端是半圆、中间一条直边，
+          // 与矩形只差两个圆角；椭圆才对得上「圆」这个语义。用 ellipse。
+          ctx.beginPath();
+          ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+          ctx.fillStyle = WHITE; ctx.fill();
+          ctx.strokeStyle = NODE_LINE; ctx.lineWidth = S; ctx.stroke(); return;
+        }
+        if (role === 'mm_node_diamond') {
+          ctx.beginPath();
+          ctx.moveTo(x + w / 2, y);
+          ctx.lineTo(x + w, y + h / 2);
+          ctx.lineTo(x + w / 2, y + h);
+          ctx.lineTo(x, y + h / 2);
+          ctx.closePath();
+          ctx.fillStyle = WHITE; ctx.fill();
+          ctx.strokeStyle = NODE_LINE; ctx.lineWidth = S; ctx.stroke(); return;
+        }
+        if (role === 'mm_node_label') { text(ctx, b.label, x, y, 14, INK); return; }
+        if (role === 'mm_edge_v' || role === 'mm_edge_h') {
+          ctx.fillStyle = LINE; ctx.fillRect(x, y, Math.max(1, w), Math.max(1, h)); return;
+        }
+        // 箭头：尖端朝**上**（画在目标节点顶边之下 8px 的方盒里）。
+        // `P123` 判「盒内下半的墨比上半宽」——这条判据只有在尖端朝上时成立，
+        // 所以它同时钉住了「箭头存在」与「箭头指对方向」两件事（反向箭头会读成上宽下窄）。
+        if (role === 'mm_arrow') {
+          ctx.beginPath();
+          ctx.moveTo(x + w / 2, y);
+          ctx.lineTo(x + w, y + h);
+          ctx.lineTo(x, y + h);
+          ctx.closePath();
+          ctx.fillStyle = PRIMARY; ctx.fill(); return;
+        }
+        if (role === 'mm_edge_label') {
+          text(ctx, b.label, x + w / 2, y + 1 * S, 12, MUTED_INK, 'center'); return;
         }
         return;
       }

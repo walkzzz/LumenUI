@@ -46,7 +46,7 @@
 ///   3. 新错误码 `E4`（8 → 9）：spec 不合法就**整份拒**（`boxes: []`），不画半张图——
 ///      半张图的柱高比例仍然成立，像素判据会全绿（规格卡 §D3 的反面）。
 /// `dispatchRules` 仍 49：图表的盒不进 dispatch 链（没有 handler、没有 `on_tap`）。
-const API_VERSION : String = "1.33.0"
+const API_VERSION : String = "1.34.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -194,6 +194,30 @@ pub fn lumen_input(source : String, state : String, target : String, text : Stri
 /// 诊断非空时 `boxes` 恒 `[]`：不画半张图（理由见 `chart.mbt` 的 `chart_boxes` 注释）。
 pub fn lumen_chart(spec : String) -> String {
   let (boxes, diags) = @lib.chart_boxes(spec)
+  "{\"version\":\"" + API_VERSION + "\",\"boxes\":" + @lib.layout_json(boxes) +
+  ",\"diags\":" + diags_json(diags) + "}"
+}
+
+/// Markdown 语义编译（M2-AN）：markdown 源 → `{version, boxes, diags}`。
+///
+/// 第三个「源文本 → 盒表」编译器（前两个：`lumen_render` 的页面 DSL、`lumen_chart` 的 spec）。
+/// 三者产物逐字段同构，所以 markdown 的标题字号、列表圆点、代码块底色**不需要新的观测器**：
+/// 现成的盒表观测器（`tools/canvas_kind.py`）按 `role` 取量即可。
+///
+/// 诊断非空时 `boxes` 恒 `[]`：不画半份文档（半份文档的几何全都仍然「对」，
+/// 判据会全绿——少了几段的文档在判据眼里是完美的）。
+pub fn lumen_markdown(src : String) -> String {
+  let (boxes, diags) = @lib.md_boxes(src)
+  "{\"version\":\"" + API_VERSION + "\",\"boxes\":" + @lib.layout_json(boxes) +
+  ",\"diags\":" + diags_json(diags) + "}"
+}
+
+/// Mermaid 语义编译（M2-AN）：flowchart TD 源 → `{version, boxes, diags}`。
+///
+/// 只做 TD。`graph LR` 整份拒（`E5`）：横向布局需要另一套「层沿 x、层内沿 y」的几何，
+/// 用坐标转置会让文字盒变成窄高的条，字被裁——那会是「看起来支持了」的假绿。
+pub fn lumen_mermaid(src : String) -> String {
+  let (boxes, diags) = @lib.mm_boxes(src)
   "{\"version\":\"" + API_VERSION + "\",\"boxes\":" + @lib.layout_json(boxes) +
   ",\"diags\":" + diags_json(diags) + "}"
 }

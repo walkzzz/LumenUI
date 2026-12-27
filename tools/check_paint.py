@@ -140,7 +140,7 @@ def main():
         print("[FAIL] P0 api 副本落后于构建产物：src=" + _p0sig(_p0d.get("src"))
               + " / dst=" + _p0sig(_p0d.get("dst")) + "（" + str(_p0d.get("why") or "") + "）"
               + "——修法：python tools/sync_api.py --apply")
-        print("TOTAL 115 项 未执行（P0 前置红），红 1，skip 0")
+        print("TOTAL 125 项 未执行（P0 前置红），红 1，skip 0")
         return 3
     else:
         print("[SKIP] P0 api 副本新鲜度未判定：缺构建产物"
@@ -1187,7 +1187,8 @@ def main():
             _spec3 = _ilu3.spec_from_file_location("canvas_kind", _ckp)
             _mod3 = _ilu3.module_from_spec(_spec3)
             _spec3.loader.exec_module(_mod3)
-            CK = _mod3.collect(chart_spec=[CHART_SPEC, CHART_SPEC2])
+            CK = _mod3.collect(chart_spec=[CHART_SPEC, CHART_SPEC2],
+                    rich={"md": _mod3.MD_SAMPLE, "mm": _mod3.MM_SAMPLE})
         except Exception as e:
             CK = {"ok": False, "why": ("canvas_kind 抛错：" + repr(e))[:160]}
 
@@ -1759,6 +1760,200 @@ def main():
             len(am_align), am_note), p115),
     ]
 
+
+    # ===== M2-AN：Markdown / Mermaid（两个源文本 → 盒表 的编译器）=====
+    #
+    # 这一组的判据结构与 M2-AL/AM 不同：那两组判的是「一个**数值**有没有如实变成几何」
+    # （柱高、柱脚、步长），这一组判的是「一条**排版规则**有没有落到像素」——
+    # 字号分级、圆点是不是圆的、竖条有没有压字、代码块的底比字浅、边线端点贴不贴、
+    # 箭头朝哪边、层距是否等距。规则型的判据更容易「恒真」，所以每条都配了一个
+    # **能在盒表层面被绕开**的读法（见各条注释）。
+    md = [p for p in ((ks.get("MD") or {}).get("per") or []) if (p.get("cov") or 0) >= 0.9]
+    mm = [p for p in ((ks.get("MM") or {}).get("per") or []) if (p.get("cov") or 0) >= 0.9]
+    an_present = bool(ks.get("MD")) and bool(ks.get("MM"))
+
+    def mrole(rows, r):
+        return [p for p in rows if p.get("role") == r]
+
+    # ---- P116 标题：字号分级真的分到了像素 ----
+    # 防的假绿：盒里写 size 24/20/17，绘制端却按固定 14 画——盒表全对、屏上三行一样大。
+    # 所以这条既判**声明**（size 递减、属于六级表、盒高 = size+10），
+    # 也判**后果**（墨高 vspan ≈ size、墨够深 dark ≤ 150）。
+    # 只判声明是盒表的活（check_api §40），只判后果又分不出「三行一样大」和「字号表错了」。
+    hs = sorted(mrole(md, "md_h"), key=lambda p: p["y"])
+    an_h_n = len(hs) == 3
+    an_h_size = [p["size"] for p in hs]
+    an_h_dec = len(hs) >= 2 and all(an_h_size[i] > an_h_size[i + 1] for i in range(len(an_h_size) - 1))
+    an_h_tab = bool(an_h_size) and all(s in (24, 20, 17, 15, 13, 12) for s in an_h_size)
+    an_h_boxh = [p["h"] - p["size"] for p in hs]
+    an_h_vbad = [p["id"] for p in hs
+                 if p.get("vspan") is None or abs(p["vspan"] - p["size"]) > 3.5]
+    an_h_dark = [round(p.get("dark") if p.get("dark") is not None else 255) for p in hs]
+    an_h_darkbad = [d for d in an_h_dark if d > 150]
+    p116 = (an_present and an_h_n and an_h_dec and an_h_tab
+            and bool(an_h_boxh) and all(x == 10 for x in an_h_boxh)
+            and not an_h_vbad and not an_h_darkbad)
+
+    # ---- P117 列表圆点：它是圆的，不是方块 ----
+    # 防的假绿：盒是 8×8、覆盖率 0.85，方块也是 0.99——只看「有墨」两条都过。
+    # 所以量四角的白占比：圆内切于方盒，四角必白（实测 0.264）；方块四角是墨（≈0）。
+    bl1 = mrole(md, "md_bullet")
+    an_b_n = len(bl1) == 1
+    an_b_box = bool(bl1) and abs(bl1[0]["w"] - 8) <= 0.5 and abs(bl1[0]["h"] - 8) <= 0.5
+    an_b_ink = [p.get("ink") for p in bl1]
+    an_b_round = bool(bl1) and all(0.70 <= (p.get("ink") or 0) <= 0.92 for p in bl1)
+    an_b_corner = bool(bl1) and all((p.get("cornerWhite") or 0) >= 0.15 for p in bl1)
+    p117 = an_present and an_b_n and an_b_box and an_b_round and an_b_corner
+
+    # ---- P118 引用竖条：位置对，而且没压字 ----
+    # 防的假绿：竖条画对了，但文本 x 也挪到 16——两者叠在一起，覆盖率一样是 1。
+    # 所以除了「竖条 x=16 / w=3 / 整条是墨」，还要「同 y 的正文左边留出 ≥4 的空气位」。
+    qb = mrole(md, "md_quote_bar")
+    an_q_n = len(qb) == 1
+    an_q_geo = bool(qb) and abs(qb[0]["x"] - 16) <= 0.5 and abs(qb[0]["w"] - 3) <= 0.5
+    an_q_cover = bool(qb) and (qb[0].get("rowCover") or 0) >= 0.9
+    qp = ([p for p in md if p.get("role") == "md_p" and abs(p["y"] - qb[0]["y"]) <= 1]
+          if qb else [])
+    an_q_gap = [round(p["x"] - (qb[0]["x"] + qb[0]["w"]), 1) for p in qp]
+    an_q_space = bool(an_q_gap) and all(g >= 4 for g in an_q_gap)
+    p118 = an_present and an_q_n and an_q_geo and an_q_cover and an_q_space
+
+    # ---- P119 代码块：底比字浅 20+ ----
+    # 防的假绿：代码行画在白底上——字仍然在、行高仍然对、覆盖率仍然满，
+    # 唯独「块」这个东西不存在。所以判「块的内部亮 ≥230（有底色）且 ≤252（不是纯白）」，
+    # 再判「行里的最暗像素比那块底深 20+」（字压在底色上，而不是浮在白底上）。
+    cb = mrole(md, "md_code_block")
+    cl = mrole(md, "md_code_line")
+    an_c_n = len(cb) == 1 and len(cl) >= 1
+    an_c_bg = bool(cb) and 230 <= (cb[0].get("innerAvg") or 0) <= 252
+    an_c_deep = bool(cb) and bool(cl) and all(
+        (p.get("dark") is not None and p["dark"] <= (cb[0].get("innerAvg") or 0) - 20) for p in cl)
+    an_c_ink = bool(cl) and all((p.get("ink") or 0) >= 0.9 for p in cl)
+    p119 = an_present and an_c_n and an_c_bg and an_c_deep and an_c_ink
+
+    # ---- P120 分隔线：它在，而且盖满内容宽 ----
+    # 防的假绿：1px 高的盒，「有墨」和「只画了 10px」在 `ink` 上差 30 倍但都 >0；
+    # 所以用中线一行的非白占比（rowCover）判「盖满」，另判 h=1 与 w≥300。
+    hr = mrole(md, "md_hr")
+    an_r_n = len(hr) == 1
+    an_r_geo = bool(hr) and abs(hr[0]["h"] - 1) <= 0.5 and hr[0]["w"] >= 300
+    an_r_cov = bool(hr) and (hr[0].get("rowCover") or 0) >= 0.9
+    an_r_last = bool(hr) and bool(md) and hr[0]["y"] >= max(
+        [p["y"] + p["h"] for p in md if p.get("role") not in ("md_page", "md_hr")] or [0])
+    p120 = an_present and an_r_n and an_r_geo and an_r_cov and an_r_last
+
+    # ---- P121 图节点：每个节点有框，每个节点有字，字在框里居中 ----
+    # 防的假绿：「节点画了」很容易过——画一个灰块也是节点。所以分三档：
+    # 数量（6/6）、包含（每个 label 的矩形整个落在某个 node 里）、居中（中心差 ≤2）。
+    nodes = [p for p in mm if (p.get("role") or "").startswith("mm_node_")
+             and p.get("role") != "mm_node_label"]
+    labs = mrole(mm, "mm_node_label")
+    an_n_n = len(nodes) == 6 and len(labs) == 6
+
+    def an_inside(l, n):
+        return (n["x"] - 0.5 <= l["x"] and l["x"] + l["w"] <= n["x"] + n["w"] + 0.5
+                and n["y"] - 0.5 <= l["y"] and l["y"] + l["h"] <= n["y"] + n["h"] + 0.5)
+
+    an_n_out = [l["id"] for l in labs if not any(an_inside(l, n) for n in nodes)]
+    an_n_off = []
+    for l in labs:
+        cand = [n for n in nodes if an_inside(l, n)]
+        if cand:
+            n = cand[0]
+            dx = abs((l["x"] + l["w"] / 2) - (n["x"] + n["w"] / 2))
+            dy = abs((l["y"] + l["h"] / 2) - (n["y"] + n["h"] / 2))
+            if dx > 2 or dy > 2:
+                an_n_off.append((l["id"], round(dx, 1), round(dy, 1)))
+    an_n_ink = [p["id"] for p in nodes if (p.get("ink") or 0) < 0.05]
+    p121 = an_present and an_n_n and not an_n_out and not an_n_off and not an_n_ink
+
+    # ---- P122 边：端点真的贴住节点（或贴住折线的横段 / 箭头的底）----
+    # 防的假绿：边画在「差不多」的位置——离节点 3px 的缝在盒表里看不出来，
+    # 在像素上也只是「一条线段」，覆盖率照样 1。所以判端点坐标：竖段的起止
+    # 必须落在某个节点的底边 / 顶边、横段的 y、或箭头盒的顶边（±1.5）。
+    hs2 = mrole(mm, "mm_edge_h")
+    ars = mrole(mm, "mm_arrow")
+    vs = mrole(mm, "mm_edge_v")
+    an_tops = [(n["y"], n["x"], n["x"] + n["w"]) for n in nodes]
+    an_bots = [(n["y"] + n["h"], n["x"], n["x"] + n["w"]) for n in nodes]
+    an_hy = [(h["y"], h["x"], h["x"] + h["w"]) for h in hs2]
+    an_ay = [(a["y"], a["x"], a["x"] + a["w"]) for a in ars]
+
+    def an_near(v, ys, tol=1.5):
+        return any(abs(v - y) <= tol for y, _, _ in ys)
+
+    an_e_bad = []
+    for p in vs:
+        y0, y1 = p["y"], p["y"] + p["h"]
+        ok0 = an_near(y0, an_bots) or an_near(y0, an_hy)
+        ok1 = an_near(y1, an_tops) or an_near(y1, an_hy) or an_near(y1, an_ay)
+        if not (ok0 and ok1):
+            an_e_bad.append((p["id"], y0, round(y1, 1)))
+    an_e_cover = [p["id"] for p in vs if (p.get("rowCover") or 0) < 0.9]
+    an_e_n = len(vs) >= 5
+    p122 = an_present and an_e_n and not an_e_bad and not an_e_cover
+
+    # ---- P123 箭头：朝上，且对着目标节点的中心 ----
+    # 防的假绿：箭头画反了仍然「是一个箭头」——盒是 8×8、覆盖率 0.56，正反一模一样。
+    # 唯一的方向痕迹是**上下两半的墨宽**：尖端朝上时下半宽（8）上半窄（3）。
+    # 再加一条「箭头中心 x = 目标节点中心 x」——反了方向但位置对，也会被这一条抓住（若目标在另一列）。
+    an_a_n = len(ars) == 5
+    an_a_dir = [p["id"] for p in ars
+                if (p.get("inkWBot") or 0) - (p.get("inkWTop") or 0) < 2]
+    an_a_x = []
+    for a in ars:
+        cxx = a["x"] + a["w"] / 2
+        ayy = a["y"] + a["h"]
+        if not any(abs(n["y"] - ayy) <= 1.5 and abs((n["x"] + n["w"] / 2) - cxx) <= 2 for n in nodes):
+            an_a_x.append(a["id"])
+    # 反向证据：`---` 的边不许有箭头（它的竖段一直画到节点顶）
+    an_a_none = len([p for p in vs if an_near(p["y"] + p["h"], an_tops)]) >= 1
+    an_a_top = sorted([round(p.get("inkWTop") or 0, 1) for p in ars])
+    an_a_bot = sorted([round(p.get("inkWBot") or 0, 1) for p in ars])
+    p123 = an_present and an_a_n and not an_a_dir and not an_a_x and an_a_none
+
+    # ---- P124 层次：同层对齐、层距等距、行高统一 ----
+    # 防的假绿：层距写死 36 而节点高 34 —— 差 2 在肉眼上几乎看不出，但它是
+    # 「层间距是否由一条规则决定」的唯一证据。同层多节点（第 2、3 层各 2 个）
+    # 是 M2-AM 的教训：一层一个节点时「等分」这条规则永远不可达。
+    an_ys = sorted(set(round(p["y"], 1) for p in nodes))
+    an_l_n = len(an_ys) == 4
+    an_l_step = [round(an_ys[i + 1] - an_ys[i], 1) for i in range(len(an_ys) - 1)]
+    an_l_ok = bool(an_l_step) and all(abs(d - 70) <= 0.5 for d in an_l_step)
+    an_l_cnt = {}
+    for p in nodes:
+        k = round(p["y"], 1)
+        an_l_cnt[k] = an_l_cnt.get(k, 0) + 1
+    an_l_same = sorted(an_l_cnt.values()) == [1, 1, 2, 2]
+    an_l_h = all(abs(p["h"] - 34) <= 0.5 for p in nodes)
+    p124 = an_present and an_l_n and an_l_ok and an_l_same and an_l_h
+
+    checks += [
+        ("M2-AN 标题分级（%d 级 %s、盒高-字号 %s、墨高 %s、最暗 %s；坏 %d）"
+         % (len(hs), an_h_size, an_h_boxh, [p.get("vspan") for p in hs], an_h_dark,
+            len(an_h_vbad) + len(an_h_darkbad)), p116),
+        ("M2-AN 圆点是圆的（%d 个，盒 %s×%s，ink %s、四角白 %s）"
+         % (len(bl1), bl1[0]["w"] if bl1 else "?", bl1[0]["h"] if bl1 else "?",
+            an_b_ink, [p.get("cornerWhite") for p in bl1]), p117),
+        ("M2-AN 引用竖条不压字（竖条 x=%s w=%s 覆盖 %s；正文留白 %s）"
+         % (qb[0]["x"] if qb else "?", qb[0]["w"] if qb else "?",
+            [p.get("rowCover") for p in qb], an_q_gap), p118),
+        ("M2-AN 代码块底比字浅 20+（底 %s、字最暗 %s、行覆盖 %s）"
+         % ([p.get("innerAvg") for p in cb], [p.get("dark") for p in cl],
+            [p.get("ink") for p in cl]), p119),
+        ("M2-AN 分隔线盖满内容宽（h=%s w=%s 覆盖 %s、在最后 %s）"
+         % (hr[0]["h"] if hr else "?", hr[0]["w"] if hr else "?",
+            [p.get("rowCover") for p in hr], an_r_last), p120),
+        ("M2-AN 节点有框有字且居中（节点 %d 字 %d、出框 %d、偏心 %d、无墨 %d）"
+         % (len(nodes), len(labs), len(an_n_out), len(an_n_off), len(an_n_ink)), p121),
+        ("M2-AN 边端点贴合（竖段 %d 条、端点不贴 %d、线不连续 %d；横段 %d）"
+         % (len(vs), len(an_e_bad), len(an_e_cover), len(hs2)), p122),
+        ("M2-AN 箭头朝上且对准（%d 个、方向错 %d、错位 %d、无箭头边 %s；上 %s 下 %s）"
+         % (len(ars), len(an_a_dir), len(an_a_x), an_a_none, an_a_top, an_a_bot), p123),
+        ("M2-AN 层次等距（%d 层 y %s、层距 %s、每层节点数 %s、行高统一 %s）"
+         % (len(an_ys), an_ys, an_l_step, sorted(an_l_cnt.values()), an_l_h), p124),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -1769,12 +1964,13 @@ def main():
                                   or n.startswith("M2-AK ")
                                   or n.startswith("M2-AL ")
                                   or n.startswith("M2-AM ")
+                                  or n.startswith("M2-AN ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
-            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AI canvas ")) else cpx_why
+            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

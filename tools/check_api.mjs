@@ -43,7 +43,7 @@ const lastField = () => ctrFields[ctrFields.length - 1];
 // 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
 // 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
 vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
-const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart } = globalThis;
+const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart, lumen_markdown, lumen_mermaid } = globalThis;
 const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart };
 const missing = Object.entries(need).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
 if (missing.length) {
@@ -3698,6 +3698,158 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   (noHandler && ctr.dispatchRules.length === 49)
     ? ok(`39l 图表不可点：盒里无 handler、dispatchRules 仍 ${ctr.dispatchRules.length} 条`)
     : bad(`39l 图表进了交互链：handler=${!noHandler} rules=${ctr.dispatchRules.length}`);
+}
+
+
+// ===== §40 M2-AN：Markdown 与 Mermaid 两个源文本编译器 =====
+//
+// 与 P116–P124 的关系和 §39 ↔ P110–P114 完全同型：
+//   本段在**盒层**判算术（块结构、折行宽度、层级等分、边的三段算式、E5 整份拒）；
+//   P116–P124 在**像素层**判同源（字号真的画大了、圆点真的是圆的、箭头真的朝上）。
+// 只判盒层：「编译器对、绘制端错」全绿。只判像素层：「两边一起错」全绿。
+//
+// 这里的样本是**本段自建**的，不复用 `tools/canvas_kind.py` 的 MD_SAMPLE：
+// 两份样本若能漂，那「像素层绿」就只说明它和自己那份样本处得好。
+// 两边用不同的源文本，反而多验了一次「同一组规则对另一份输入也成立」。
+{
+  const RICH_MD = [
+    '# 甲',
+    '## 乙',
+    '正文一段',
+    '一'.repeat(30),
+    '- 项',
+    '1. 项',
+    '> 引',
+    '```',
+    'code',
+    '```',
+    '---',
+  ].join('\n');
+  const RICH_MM = [
+    'graph TD',
+    'A[一] --> B(二)',
+    'B --> C{三}',
+    'C --> D((四))',
+    'C -.-> E[五]',
+    'B --> F[六]',
+    'F --- D',
+  ].join('\n');
+  const md = JSON.parse(lumen_markdown(RICH_MD));
+  const mm = JSON.parse(lumen_mermaid(RICH_MM));
+  const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+
+  // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
+  (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
+    && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
+    && ctr.apiVersion === '1.34.0')
+    ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
+    : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
+
+  // 40b 契约 11 导出，且每个名字在实现上真的是函数（契约说了、实现没有 = 假文档）
+  const wantEx = ['lumen_version', 'lumen_render', 'lumen_layout', 'lumen_check', 'lumen_corpus',
+    'lumen_hittest', 'lumen_dispatch', 'lumen_input', 'lumen_chart', 'lumen_markdown', 'lumen_mermaid'];
+  (ctr.exports.length === 11 && wantEx.every((n) => ctr.exports.includes(n) && typeof globalThis[n] === 'function'))
+    ? ok('40b 契约 11 导出且全部在实现上可调（含 lumen_markdown / lumen_mermaid）')
+    : bad(`40b 导出表不一致：${ctr.exports.join(',')}`);
+
+  // 40c `Rich` 不是 DSL kind：页面里写不出来（E1c）。
+  // 理由与 39i 相同：一旦它能被写进页面，富文本就会长成第二个组件体系，
+  // 而它的盒是「按 role 分派」的——DSL 的 fields_of 校验对 role 一无所知。
+  const dr = JSON.parse(lumen_render('Column { id: "root" }\nRich { id: "r", parent_id: "root" }'));
+  (dr.mounted === 1 && dr.rejected === 1 && dr.diags.some((d) => d.code === 'E1c'))
+    ? ok('40c Rich 仍不在 DSL：页面写 Rich 被 E1c 拒')
+    : bad(`40c Rich 进了 DSL？mounted=${dr.mounted} rejected=${dr.rejected} diags=${JSON.stringify(dr.diags)}`);
+
+  // 40d 盒仍是 34 字段、末两位 role/val（这是「纯加法」的账本：M2-AN 一个字段都没加）
+  const ck = Object.keys(md.boxes[0]);
+  (ck.length === 34 && ck[ck.length - 2] === 'role' && ck[ck.length - 1] === 'val'
+    && md.boxes.every((b) => b.val === 0))
+    ? ok('40d 富文本盒仍 34 字段（末两位 role/val；M2-AN 未加字段，val 恒 0）')
+    : bad(`40d 字段数变了：${ck.length} → ${ck.join(',')}`);
+
+  // 40e 块结构：11 行源 → 15 盒，role 计数逐项相等。
+  // 这一条钉的是「块级 6 类 + 画布」的**完整清单**：少了 md_ord 或多了 md_p 都会红。
+  const cnt = {};
+  md.boxes.forEach((b) => { cnt[b.role] = (cnt[b.role] || 0) + 1; });
+  const want = { md_page: 1, md_h: 2, md_p: 6, md_bullet: 1, md_ord: 1, md_quote_bar: 1,
+    md_code_block: 1, md_code_line: 1, md_hr: 1 };
+  const cntOk = md.boxes.length === 15 && Object.keys(want).every((k) => cnt[k] === want[k]);
+  cntOk
+    ? ok(`40e markdown 块结构：15 盒，role 计数 ${JSON.stringify(cnt)}`)
+    : bad(`40e 块结构不对：n=${md.boxes.length} cnt=${JSON.stringify(cnt)}`);
+
+  // 40f 折行：声明宽 = 字数×字号，装不下就换行（30 字长段 → 23 字 + 7 字两行）。
+  // 这条判的是 R3 的算术，不是「看着像两行」：首行 23 字（322 ≤ 328）、次行 7 字（98）、行距 22。
+  const long1 = md.boxes.find((b) => b.role === 'md_p' && b.label.length === 23);
+  const long2 = md.boxes.find((b) => b.role === 'md_p' && b.label.length === 7);
+  const wAcc = md.boxes.filter((b) => ['md_p', 'md_strong', 'md_code', 'md_link'].indexOf(b.role) >= 0)
+    .every((b) => b.w === b.label.length * b.size && b.w <= 328);
+  (long1 && long2 && long1.w === 322 && long2.w === 98 && long2.y === long1.y + 22 && wAcc)
+    ? ok(`40f 折行：30 字 → ${long1.label.length} 字(${long1.w}) + ${long2.label.length} 字(${long2.w})，行距 ${long2.y - long1.y}`)
+    : bad(`40f 折行不对：long1=${long1 && long1.w}@${long1 && long1.y} long2=${long2 && long2.w}@${long2 && long2.y} wAcc=${wAcc}`);
+
+  // 40g 标题：六级字号表 + 盒高 = size+10 + 字重 600 + 内容宽 328。
+  // 为什么盒高必须绑 size：所有盒都写死 34 也能「看起来是标题」，但那是把字号信息丢在盒外。
+  const hs = md.boxes.filter((b) => b.role === 'md_h');
+  (hs.length === 2 && hs[0].size === 24 && hs[1].size === 20
+    && hs.every((b) => b.h === b.size + 10 && b.wt === 600 && b.x === 16 && b.w === 328))
+    ? ok(`40g 标题：${hs.map((b) => b.size + '/' + b.h).join(',')}（盒高 = 字号+10，wt 600）`)
+    : bad(`40g 标题不对：${hs.map((b) => b.size + '/' + b.h + '/w' + b.wt).join(',')}`);
+
+  // 40h 层次：4 层、层距恒 70（节点高 34 + 层间隙 36）、同层两个节点等分内容宽（164 = 328/2）。
+  // 「同层两个」是必须的：一层一个节点时「等分」永远不可达（M2-AM 的教训）。
+  const nodes = mm.boxes.filter((b) => (b.role || '').indexOf('mm_node_') === 0 && b.role !== 'mm_node_label');
+  const ySet = Array.from(new Set(nodes.map((b) => b.y))).sort((a, b) => a - b);
+  const l2 = nodes.filter((b) => b.y === ySet[2]).map((b) => b.x).sort((a, b) => a - b);
+  const layerOk = ySet.length === 4 && ySet.every((y, i) => i === 0 || y - ySet[i - 1] === 70)
+    && nodes.every((b) => b.h === 34)
+    && l2.length === 2 && l2[1] - l2[0] === 164;
+  layerOk
+    ? ok(`40h 层次：4 层 y ${ySet.join('/')}、层距 70、同层两节点相差 ${l2[1] - l2[0]}（= 328/2）`)
+    : bad(`40h 层次不对：ys=${ySet.join(',')} l2=${l2.join(',')} h=${nodes.map((b) => b.h).join(',')}`);
+
+  // 40i 边：三段结构与端点算式。每条箭头 = (源底 → 横段) + (横段 → 箭头顶) + (箭头底 = 目标顶)。
+  // 这一条是**盒层的算式**（P122 判的是像素上的端点贴合，两层缺一不可）：
+  // 算式对而画错 → P122 红；算式错而照着画 → 这条红。
+  const vs = mm.boxes.filter((b) => b.role === 'mm_edge_v');
+  const ars = mm.boxes.filter((b) => b.role === 'mm_arrow');
+  const badA = ars.filter((a) => {
+    const ty = a.y + a.h;
+    return !nodes.some((n) => n.y === ty) || !vs.some((v) => v.y + v.h === a.y);
+  });
+  const noArrow = vs.filter((v) => nodes.some((n) => n.y === v.y + v.h));
+  (ars.length === 5 && badA.length === 0 && noArrow.length === 1)
+    ? ok(`40i 边三段：箭头 ${ars.length} 条全部「竖段底=箭头顶、箭头底=目标顶」；无箭头边 ${noArrow.length} 条画到顶`)
+    : bad(`40i 边不对：箭头 ${ars.length} 坏 ${badA.length} 无箭头边 ${noArrow.length}`);
+
+  // 40j E5 六种非法整份拒（boxes=[] + 一条 E5）。
+  // 「整份拒」而不是「能画几块画几块」：半份文档的标题比例、缩进、竖条位置全都仍然成立，
+  // 判据会全绿——少了几段的文档在判据眼里是完美的（与 E4 同一个理由）。
+  const e5 = [
+    ['md 空源', () => lumen_markdown('')],
+    ['mm 空源', () => lumen_mermaid('')],
+    ['mm 首行非 graph', () => lumen_mermaid('flowchart TD\nA --> B')],
+    ['mm graph LR', () => lumen_mermaid('graph LR\nA --> B')],
+    ['mm 端点空', () => lumen_mermaid('graph TD\nA[一] -->')],
+    ['mm 零节点', () => lumen_mermaid('graph TD')],
+  ];
+  const e5miss = [];
+  for (const [name, f] of e5) {
+    const r = JSON.parse(f());
+    if (!(r.boxes.length === 0 && r.diags.some((d) => d.code === 'E5'))) e5miss.push(name);
+  }
+  (e5miss.length === 0)
+    ? ok('40j 六种非法源全部整份拒（boxes=[] + E5）：不画半份文档')
+    : bad(`40j 这些非法源没被整份拒：${e5miss.join('、')}`);
+
+  // 40k 两族 role 前缀与 kind 一致：md 屏全 `md_*`、mm 屏全 `mm_*`、kind 全 `Rich`。
+  // 这一条钉「一个 kind 两个前缀」这个契约形状——若哪天有人给 markdown 分了 `MD` kind，
+  // `canvas_kind.py` 的 KINDS 就会多一项而采集脚本不会报错（它会安静地少采一屏）。
+  const preOk = md.boxes.every((b) => b.kind === 'Rich' && b.role.indexOf('md_') === 0)
+    && mm.boxes.every((b) => b.kind === 'Rich' && b.role.indexOf('mm_') === 0);
+  preOk
+    ? ok('40k role 两族互斥（md_* / mm_*）、kind 全 Rich')
+    : bad(`40k role 前缀或 kind 不对：md=${md.boxes.map((b) => b.kind + ':' + b.role).slice(0, 3).join(',')}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

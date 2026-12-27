@@ -5,7 +5,7 @@
 不写这道门，「不可测」那段代码就是一段没跑过的代码——而它恰好是
 唯一能防住「工具坏了却显示全绿」的东西（D89）。
 
-S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 26、[SKIP]×26、无 [FAIL]
+S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 35、[SKIP]×35、无 [FAIL]
     （26 = M2-AD 的 6 条 P84–P89 + M2-AG 的 8 条 P90–P97 + M2-AH 的 3 条 P98/P99/P101
       + M2-AI 的 1 条 P107（canvas 侧同构；P102–P106 走 Pillow，不吃 chrome）
       + M2-AK 的 2 条 P108/P109
@@ -57,7 +57,7 @@ def main():
     fails = [ln for ln in out.splitlines() if ln.startswith("[FAIL]")]
     total = [ln for ln in out.splitlines() if ln.startswith("TOTAL ")]
     m = re.search(r"skip\s+(\d+)", total[0]) if total else None
-    SKIP_BASE = 26   # M2-AM 把基线从 25 抬到 26（P115 抽稀的像素证据需第二屏采集）
+    SKIP_BASE = 35   # M2-AN 把基线从 26 抬到 35（P116–P124 九条判据挂在 MD/MM 两屏上）
     s1 = (rc == 3 and len(skips) == SKIP_BASE and not fails
           and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"

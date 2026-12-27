@@ -44,7 +44,7 @@ PROBE = os.path.join(ROOT, ".csiv", "_kind_probe.html")
 # 所以仍旧复用这一趟采集，按 `role` 取不同读数（柱量纵向跨度、标签量横向跨度、轴量覆盖率）。
 # 图表屏不是 12 屏语料的一部分——它由 `collect(chart_spec=…)` 单独注入一屏 `CHART`，
 # 因为语料是 Lumen 源、图表是数据 spec，两者走不同入口（见规格卡 D1）。
-KINDS = ["Image", "ListTile", "Divider", "Dialog", "ScrollView", "Text", "Button", "TextField", "Chart"]
+KINDS = ["Image", "ListTile", "Divider", "Dialog", "ScrollView", "Text", "Button", "TextField", "Chart", "Rich"]
 
 JS = r"""
 function clipRectOf(b, byId) {
@@ -261,6 +261,82 @@ function kindStats(cv, boxes) {
     return { bl: cnt(x0 - kk, x0), br: cnt(x1, x1 + kk) };
   };
 
+  // M2-AN：**纵向**墨跨度（逻辑像素）。`spanOf` 量横向，对「一行字」正好，
+  // 对「8×8 的圆点」只量到宽——圆点画成方块，宽度一模一样（P117 的假绿就是这么来的）。
+  // 与 `barSpan` 的差别：那个只扫中线一列（柱是竖的），这个扫每一行（块状物没有「中线」）。
+  const vspanOf = (b, k) => {
+    const r = rectOf(b);
+    const base = modeOf(b);
+    const x0 = Math.max(0, Math.round((r.x0 + k) * sc)), x1 = Math.min(W, Math.round((r.x1 - k) * sc));
+    const y0 = Math.max(0, Math.round((r.y0 - 2) * sc)), y1 = Math.min(H, Math.round((r.y1 + 2) * sc));
+    let top = -1, bot = -1;
+    for (let y = y0; y < y1; y++) {
+      let hit = false;
+      for (let x = x0; x < x1; x++) { if (dist30(at(x, y), base) > 60) { hit = true; break; } }
+      if (hit) { if (top < 0) top = y; bot = y; }
+    }
+    if (top < 0) return 0;
+    return +((bot - top + 1) / sc).toFixed(2);
+  };
+
+  // M2-AN：盒内某一纵向带里**最长连续非底色段**的宽（逻辑像素）。只给箭头用。
+  // 三角形尖端朝上时上半的墨比下半窄——这是「方向」在像素上唯一的痕迹；
+  // 没有它只能判「这里有墨」，而正反两个箭头都有墨（MAN-4 就是这么漏的）。
+  const runWIn = (b, f0, f1) => {
+    const r = rectOf(b);
+    const base = modeOf(b);
+    const y0 = Math.max(0, Math.round((r.y0 + (r.y1 - r.y0) * f0) * sc));
+    const y1 = Math.min(H, Math.round((r.y0 + (r.y1 - r.y0) * f1) * sc));
+    const x0 = Math.max(0, Math.round(r.x0 * sc)), x1 = Math.min(W, Math.round(r.x1 * sc));
+    let best = 0;
+    for (let y = y0; y < y1; y++) {
+      let run = 0;
+      for (let x = x0; x < x1; x++) {
+        if (dist30(at(x, y), base) > 60) { run++; if (run > best) best = run; } else run = 0;
+      }
+    }
+    return +(best / sc).toFixed(2);
+  };
+
+  // M2-AN：盒四角「接近纯白」的占比（0..1）。圆点的四角是白（圆内切于方盒），方点的四角是墨。
+  //
+  // 为什么不用 `inkIn`：它的底色是**盒内众数**，而圆点几乎全墨 → 众数就是墨 →
+  // 量出来的是「白占比」（第一版读到 0.736，看着像「有墨」，其实是「四角是白」）。
+  // 数能给两档、方向却是反的，这比量不出来更危险：判据一改方向，读数就从对变成错。
+  // 所以这里不取参照色，直接按绝对亮度分白/非白（底色恒是页面白）。
+  const WHITE_L = 250;
+  const cornerWhite = (b) => {
+    const r = rectOf(b), k = 3;
+    const w4 = (x0, y0) => {
+      let n = 0, tot = 0;
+      for (let y = Math.max(0, Math.round(y0 * sc)); y < Math.min(H, Math.round((y0 + k) * sc)); y++) {
+        for (let x = Math.max(0, Math.round(x0 * sc)); x < Math.min(W, Math.round((x0 + k) * sc)); x++) {
+          const p = at(x, y); tot++;
+          if ((p[0] + p[1] + p[2]) / 3 >= WHITE_L) n++;
+        }
+      }
+      return tot ? n / tot : 0;
+    };
+    const v = [w4(r.x0, r.y0), w4(r.x1 - k, r.y0), w4(r.x0, r.y1 - k), w4(r.x1 - k, r.y1 - k)];
+    return +(((v[0] + v[1] + v[2] + v[3]) / 4)).toFixed(3);
+  };
+
+  // M2-AN：沿盒**中线一行**数「非白」占比（0..1）。
+  // 给细长盒用：1px 高的分隔线、1px 宽的边线、3px 宽的引用竖条。
+  // `spanOf` 对这些盒失效——它取纵向中间带（h 的 20%~80%），h=1 时中间带是空的，恒 null。
+  const rowCover = (b) => {
+    const r = rectOf(b);
+    const ym = Math.round(((r.y0 + r.y1) / 2) * sc);
+    const x0 = Math.max(0, Math.round(r.x0 * sc)), x1 = Math.min(W, Math.round(r.x1 * sc));
+    if (x1 <= x0) return null;
+    let n = 0, tot = 0;
+    for (let x = x0; x < x1; x++) {
+      const p = at(x, ym); tot++;
+      if ((p[0] + p[1] + p[2]) / 3 < WHITE_L) n++;
+    }
+    return tot ? +(n / tot).toFixed(3) : null;
+  };
+
   const per = [];
   boxes.forEach((b) => {
     if (KINDS.indexOf(b.kind) < 0) return;
@@ -363,6 +439,37 @@ function kindStats(cv, boxes) {
         o.inkGrid = inkIn(b, r.x0, r.y0, r.x1, r.y1).r;
       }
     }
+    if (b.kind === 'Rich') {
+      // M2-AN：两种源语言共用这一个采集分支——判据要的量与 Chart 高度重合
+      // （位置 + 覆盖率 + 一两个跨度），差别只在 role 的命名。
+      // 盒字段 `x`/`y`/`w`/`h` 是**盒层**证据（P118/P121/P124 全在盒层判），像素只加四种新观测。
+      o.role = b.role || '';
+      const thin = (r.y1 - r.y0) < 3;
+      const _av = avgIn(r.x0 + 1, thin ? r.y0 : r.y0 + (r.y1 - r.y0) * 0.2,
+                        r.x1 - 1, thin ? r.y1 : r.y0 + (r.y1 - r.y0) * 0.8);
+      o.avg = _av ? +((_av[0] + _av[1] + _av[2]) / 3).toFixed(1) : null;
+      if (o.role !== 'md_page' && o.role !== 'mm_page') {
+        o.inkWi = spanOf(b, 1);
+        o.vspan = vspanOf(b, 1);
+        // 盒内最暗像素（≈ 真字色，抗锯齿只在边缘）。P116/P119 靠它判「墨够深」，
+        // 而不是靠 `avg`——`avg` 把字和底混在一起，代码块的字与底只差 2.3，判不动。
+        o.dark = darkMin(b, 1);
+      }
+      if (o.role === 'md_bullet') { o.cornerWhite = cornerWhite(b); }
+      if (o.role === 'mm_arrow') {
+        o.inkWTop = runWIn(b, 0.0, 0.4);
+        o.inkWBot = runWIn(b, 0.6, 1.0);
+      }
+      if (o.role === 'md_code_block') {
+        const ia = avgIn(r.x0 + 4, r.y0 + 4, r.x1 - 4, r.y1 - 4);
+        o.innerAvg = ia ? +((ia[0] + ia[1] + ia[2]) / 3).toFixed(1) : null;
+      }
+      // 细长盒的另一把尺：中线一行的非白占比（P118 的竖条 / P120 的分隔线 / P122 的边线）。
+      if (o.role === 'md_hr' || o.role === 'md_quote_bar' || o.role === 'md_bullet'
+          || o.role === 'mm_edge_v' || o.role === 'mm_edge_h') {
+        o.rowCover = rowCover(b);
+      }
+    }
     per.push(o);
   });
 
@@ -384,6 +491,9 @@ const KINDS = %s;
 // M2-AM：**多个**图表样本（数组）。此前是单值 `CHART_SPEC`——那让「step>1」的抽稀分支
 // 在缺省样本下不可达（8 个两字标签 → 槽 38 > 标签 20 → step=1），像素层永远只验「一个都不抽」。
 const CHART_SPECS = %s;
+// M2-AN：两种源语言的样本各一份（`null` = 这一屏不采）。
+const MD_SRC = %s;
+const MM_SRC = %s;
 (function () {
   const corpus = JSON.parse(window.lumen_corpus());
   const screens = corpus.map((c) => ({
@@ -403,6 +513,16 @@ const CHART_SPECS = %s;
       });
     }
   }
+  // M2-AN：markdown / mermaid 都是「源文本 → 盒表」，所以注入方式与 CHART 完全同构：
+  // 拿到 boxes 就 push 一屏，后面的采集成对屏的代码一行都不用改。
+  if (MD_SRC && typeof window.lumen_markdown === 'function') {
+    const mr = JSON.parse(window.lumen_markdown(MD_SRC));
+    screens.push({ tag: 'MD', screen: 'MD markdown', boxes: mr.boxes });
+  }
+  if (MM_SRC && typeof window.lumen_mermaid === 'function') {
+    const gr = JSON.parse(window.lumen_mermaid(MM_SRC));
+    screens.push({ tag: 'MM', screen: 'MM mermaid', boxes: gr.boxes });
+  }
   window.LumenCanvas.mount(screens, 'grid', 'kind_stats');
   const cvs = document.querySelectorAll('#grid canvas');
   const out = { ok: true, screens: {} };
@@ -418,6 +538,40 @@ const CHART_SPECS = %s;
 """
 
 
+# M2-AN 的两个**缺省**样本。放这里而不是 check_paint：观测器与判据必须看同一份源文本，
+# 否则「判据绿」只说明判据与样本处得好，不说明编译器对。
+#
+# 这两份样本是**故意做难**的，每一行都在打一条规则：
+#   标题 1–3 级（字号三档都要出现，P116 才有可比的三个点）、
+#   `**粗**` / `` `码` `` / `[文](url)` 三种行内、
+#   一段长到必须折行（> 328/14 = 23 字）、一个无序项 + 一个有序项、一个引用、一个代码块、一条分隔线。
+MD_SAMPLE = (
+    "# 标题一\n"
+    "## 标题二\n"
+    "### 标题三\n"
+    "这是一段足够长的正文，用来验证折行规则在超过内容宽度时会换行而不是溢出边界。\n"
+    "短段：**粗体** 与 `代码` 与 [链接](https://example.com/x)。\n"
+    "- 无序项\n"
+    "1. 有序项\n"
+    "> 引用一行\n"
+    "```\n"
+    "let x = 1\n"
+    "```\n"
+    "---\n"
+)
+
+# mermaid 的样本同样做难：四层结构、四种节点形状、三种边、带标签的边、两条汇聚边。
+# 层距 / 节点宽 / 抽稀三件事都要在这一屏里出现真实分支（`slot` 小于节点署名宽时才裁宽）。
+MM_SAMPLE = (
+    "graph TD\n"
+    "A[开始] --> B(处理)\n"
+    "B --> C{判断}\n"
+    "C -->|是| D((结束))\n"
+    "C -.-> E[异常]\n"
+    "B --> F[旁路]\n"
+    "F --- D\n"
+)
+
 def _norm_specs(chart_spec):
     """把 `chart_spec` 归一成 list。单值仍是单屏（`CHART`），多值依次 `CHART` / `CHART2` / …
 
@@ -431,15 +585,18 @@ def _norm_specs(chart_spec):
     return [s for s in chart_spec if s]
 
 
-def _build_html(kinds=None, chart_spec=None):
+def _build_html(kinds=None, chart_spec=None, rich=None):
+    rich = rich or {}
     return HTML % (
         json.dumps(kinds or KINDS, ensure_ascii=False),
         JS,
         json.dumps(_norm_specs(chart_spec), ensure_ascii=False),
+        json.dumps(rich.get("md"), ensure_ascii=False),
+        json.dumps(rich.get("mm"), ensure_ascii=False),
     )
 
 
-def collect(timeout_ms=30000, kinds=None, chart_spec=None):
+def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None):
     """返回 {ok, screens:{name:{W,H,sc,screenInk,screenAvg,per:[…]}}, why, unmeasurable}。
 
     `kinds` 允许调用方换采样面（M2-AH 要看 Text/Button）；缺省仍是 `KINDS`，
@@ -456,7 +613,7 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None):
     try:
         os.makedirs(os.path.dirname(PROBE), exist_ok=True)
         with open(PROBE, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_build_html(kinds, chart_spec))
+            f.write(_build_html(kinds, chart_spec, rich))
     except Exception as e:
         return {"ok": False, "why": "探针页写不出来：" + repr(e), "screens": {}}
 
@@ -493,7 +650,7 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None):
     # M2-AM：底线从「11 屏」抬到「11 屏 + 图表屏数」。
     # 原来的 `< 11` 是宽松底线（12 语料少一屏也过）——单图表时它被 13 屏盖住，
     # 多图表时「少一屏」就会被它放过。期望值必须跟着样本数走。
-    want = 11 + len(_norm_specs(chart_spec))
+    want = 11 + len(_norm_specs(chart_spec)) + (1 if (rich or {}).get("md") else 0) + (1 if (rich or {}).get("mm") else 0)
     if len(obj["screens"]) < want:
         why = obj.get("why") or ""
         return {"ok": False, "why": "缺屏：只拿到 %d/%d%s" % (len(obj["screens"]), want,

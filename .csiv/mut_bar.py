@@ -159,12 +159,55 @@ case("BAR-10", CKP,
      [], ["带内第三色可识别且不污染条读数", "第三色与条共行的情形真实存在"],
      "近白阈值降到 200：分隔线 229 被判成底色，third 塌成 0")
 
+# ---- M2-AU：内层视口下沿（LIM-3）两后端各一钉 ----
+# BAR-11 canvas 的本层矩形不再收下界（`y1 = a.y + a.h` → `1e9`）：
+# NEST_LONG 的内层内容（380 高）溢出内层视口（60 高）的下沿，本该被裁在 72，
+# 现在一直画到外层上界 132 → 76..88 带出现墨，P134 红。
+# 上界那半仍裁，所以 P126a/b/c（外层视口之上零墨）全绿 —— 这条只钉下沿。
+case("BAR-11", CANVAS,
+     [("    let x0 = a.x, y0 = a.y, x1 = a.x + a.w, y1 = a.y + a.h;",
+       "    let x0 = a.x, y0 = a.y, x1 = a.x + a.w, y1 = 1e9;   // 变异 BAR-11：本层不收下界")],
+     [], ["内层视口下沿裁住"],
+     "canvas 本层不收下界：NEST_LONG 内层内容溢出 72，76..88 有墨；上界仍收故 P126 全绿")
+
+# BAR-12 Pillow 拿父层当最近裁剪（≈「内层那一刀不存在」）：只红 P135 的 base 那一半，
+# P127（外层上界 0..12）仍绿 —— 两个判据各管一刀，缺一个另一个照样绿。
+case("BAR-12", PL,
+     [('    a0 = idx.get(cid)\n    if not a0:\n        return None',
+       '    a0 = idx.get(cid)\n    if not a0:\n        return None\n'
+       '    a0 = idx.get(a0.get("parent") or "") or a0   # 变异 BAR-12：拿父层当最近裁剪')],
+     [], ["Pillow 后端内层下沿同判"],
+     "Pillow 拿父层当最近裁剪：内层 72 那一刀被换成外层 132，P135 的 base 读到墨 0.0238；P127 同时红（0..12 0.0111）——两刀错位，一个判据只盯一刀")
+
 ONLY = None
 for i, a in enumerate(sys.argv):
     if a == "--only" and i + 1 < len(sys.argv):
         ONLY = [x.strip() for x in sys.argv[i + 1].split(",") if x.strip()]
 
+# M2-AU：单实例锁。mut_bar 逐例改源文件 + build，两个进程并发会互相 restore，
+# 症状是「每一例都红同一个与它无关的项」（本段实测：并发时 P134 在所有例上恒红 0.0153）。
+LOCK = os.path.join(ROOT, ".csiv", "_mut.lock")
+if os.path.exists(LOCK):
+    try:
+        pid = int((io.open(LOCK, encoding="utf-8").read() or "0").strip() or 0)
+    except Exception:
+        pid = 0
+    alive = False
+    if pid:
+        try:
+            os.kill(pid, 0)
+            alive = True
+        except Exception:
+            alive = False
+    if alive:
+        print("ABORT 另一个 mut_bar 正在跑（pid %d）。并发会互相 restore，先等它结束或杀掉。" % pid)
+        sys.exit(4)
+with io.open(LOCK, "w", encoding="utf-8") as _lf:
+    _lf.write(str(os.getpid()))
+    _lf.flush()
+
 results = []
+restore_ok = True
 for c in CASES:
     if ONLY and c["id"] not in ONLY:
         continue
@@ -200,16 +243,23 @@ for c in CASES:
     finally:
         wr(path, bak)
         if c["build"]:
-            build_and_sync()
+            okrb, rblog = build_and_sync()
+            if not okrb:
+                print("   !! restore build 失败（后续例会在变异基线上跑）：", rblog[-300:])
+                restore_ok = False
 
 green = sum(1 for r in results if r["ok"])
 with io.open(os.path.join(ROOT, ".csiv", "mut_bar_result.json"), "w", encoding="utf-8") as f:
     f.write(json.dumps({"total": len(results), "pass": green, "cases": results},
                        ensure_ascii=False, indent=1))
-print("\nRESULT %d/%d" % (green, len(results)))
+print("\nRESULT %d/%d%s" % (green, len(results), "" if restore_ok else "（restore build 失败过）"))
 
 acode, areds = run_api()
 pcode, preds, pskips = run_paint()
 print("restore-check: api=%d red=%s | paint=%d skip=%d red=%d"
       % (acode, ",".join(areds[:4]) or "-", pcode, pskips, len(preds)))
-sys.exit(0 if green == len(results) and acode == 0 and pcode == 0 else 3)
+try:
+    os.remove(LOCK)
+except Exception:
+    pass
+sys.exit(0 if green == len(results) and acode == 0 and pcode == 0 and restore_ok else 3)

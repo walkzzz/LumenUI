@@ -2196,6 +2196,32 @@
       "status": "closed",
       "resolution": "已修：阈值写进规格卡 §2 D3 并配变异 BAR-10（240→200 即红）；残余风险记入规格卡 §7 的 LIM-8（240 与底色 248 只差 8）",
       "closed_at": "2026-12-27T14:18:01Z"
+    },
+    {
+      "severity": "major",
+      "stage": "VERIFY",
+      "summary": "mut_bar 可在超时后残留进程且 finally 不检查 restore build，并发跑时每一例都红同一无关项、日志停在半途",
+      "target": "project",
+      "found_at": "2026-12-27T15:34:30Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T15:34:30Z",
+      "detail": "\nprobe inner  y  76..88   ink=0           # 内层下沿（72）以下：该裁\nprobe outer  y 136..148  ink=0           # 外层下沿（132）以下：不作判据\nouter  ScrollView x=12 y=12 w=336 h=120\ninner  ScrollView x=12 y=12 w=336 h=60\n```\n\n## 3. Pillow 侧的同盒表反事实对照（`.csiv/_probe_au3.py`）\n\n同一份盒表出图两次，只把指 `inner` 的 `clip` 改指 `outer`：\n\n```\nn* clip: ['inner']\n基准：  16..28=0.0300  76..88=0.0000  136..148=0.0000\n单层：  16..28=0.0300  76..88=0.0238  136..148=0.0000\n全清：  16..28=0.0300  76..88=0.0238  136..148=0.0000\n```\n\n**0 → 0.0238**，只改一个字段。这就是 P135 自带分辨力的依据（M2-AQ 时该带只有 0.0035，判不出）。\n\n## 4. 判据（`python tools/check_paint.py`，140 → 142）\n\n```\n[PASS] M2-AU 内层视口下沿裁住（NEST_LONG：内层内部 16..28 0.0316 ≥0.01、下沿 72 以下 76..88 0 ≤0.001；同一盒表不裁时实测 0.0238）\n[PASS] M2-AU Pillow 后端内层下沿同判（base 内部 0.029976851851851852 ≥0.01、下沿 0.0 ≤0.001；单层裁剪对照 0.02378472222222222 ≥0.01）\nTOTAL 142 项，红 0，skip 0\n```\n\n## 5. 变异（`python .csiv/mut_bar.py`，10 → 12/12）\n\n```\nBAR-11 PASS  paint reds: M2-AH 墨迹不超声明（1 条）、M2-AU 内层视口下沿裁住（下沿 0.0153）\n              ← canvas 本层不收下界（y1 = a.y + a.h → 1e9）；上界仍收故 P126 全绿\nBAR-12 PASS  paint reds: M2-AQ Pillow 后端同裁（0..12 0.0111）、M2-AU Pillow 内层下沿同判（下沿 0.0238）\n              ← Pillow 拿父层当最近裁剪（内层那刀被换成外层 132）\nRESULT 12/12\nrestore-check: api=0 red=- | paint=0 skip=0 red=0\n```\n\n## 6. 五次返工（规格卡 §6 B1–B5）\n\n- **B1** BAR-11 初版删的是祖先求交的下界 → 0 红（内层那刀来自 `a` 自身矩形）。\n- **B2** BAR-12 初版退回单层裁剪 → 0 红（单层保留最近层 inner，方向相反）。\n- **B3** BAR-12 文案「P127 仍绿」与实测矛盾（P127 红 0..12 0.0111）→ 改文案并同步 `mut_bar_result.json`。\n- **B4** 外层下沿 `136..148` 曾想做判据 → 距画布底 8 像素，「裁住」与「截断」同值 → 撤掉，记 LIM-9。\n- **B5** 一次全量 `mut_bar` 在工具超时后未退出，又起第二个 → 并发互踩：**每例都红 P134 0.0153 与 M2-AH 1 条**，\n  `BAR-6`（等价例）MISS，日志停在 `BAR-10`，`lumen_canvas.js` 残留 BAR-11 变异。\n  处置：杀进程 → `git checkout` 两文件 → 重建 + `sync --apply` 回到 `4774670926f1acf1` →\n  给 `mut_bar.py` 加单实例锁（`.csiv/_mut.lock`，pid 存活即 ABORT 退 4）与 restore build 结果检查。\n\n## 7. 收口读数\n\n`check_api` 297 / 0 FAIL、`check_paint` 142 / 红 0 / skip 0、`moon test` 346 / 346、\n`check_skip` 5/5（SKIP_BASE 51→53）、契约 1.35.0 不变、`sync_api --check` fresh `4774670926f1acf1`。\n",
+      "status": "closed",
+      "resolution": "已修：mut_bar.py 加单实例锁 .csiv/_mut.lock（pid 存活即 ABORT 退 4）+ finally 里检查 restore build 结果（失败置 restore_ok=false 并退 3）；规则写进规格卡-M2-AU §6 B5，回归入口 python .csiv/mut_bar.py 全 12 例 + restore-check 双绿",
+      "closed_at": "2026-12-27T15:36:38Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "SPECIFY",
+      "summary": "「某一刀不可判」的归因容易落在观测器上，实际根因常是样本里那段没有东西可裁（M2-AQ 的 LIM-3）",
+      "target": "project",
+      "found_at": "2026-12-27T15:34:30Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T15:34:30Z",
+      "detail": "\nprobe inner  y  76..88   ink=0           # 内层下沿（72）以下：该裁\nprobe outer  y 136..148  ink=0           # 外层下沿（132）以下：不作判据\nouter  ScrollView x=12 y=12 w=336 h=120\ninner  ScrollView x=12 y=12 w=336 h=60\n```\n\n## 3. Pillow 侧的同盒表反事实对照（`.csiv/_probe_au3.py`）\n\n同一份盒表出图两次，只把指 `inner` 的 `clip` 改指 `outer`：\n\n```\nn* clip: ['inner']\n基准：  16..28=0.0300  76..88=0.0000  136..148=0.0000\n单层：  16..28=0.0300  76..88=0.0238  136..148=0.0000\n全清：  16..28=0.0300  76..88=0.0238  136..148=0.0000\n```\n\n**0 → 0.0238**，只改一个字段。这就是 P135 自带分辨力的依据（M2-AQ 时该带只有 0.0035，判不出）。\n\n## 4. 判据（`python tools/check_paint.py`，140 → 142）\n\n```\n[PASS] M2-AU 内层视口下沿裁住（NEST_LONG：内层内部 16..28 0.0316 ≥0.01、下沿 72 以下 76..88 0 ≤0.001；同一盒表不裁时实测 0.0238）\n[PASS] M2-AU Pillow 后端内层下沿同判（base 内部 0.029976851851851852 ≥0.01、下沿 0.0 ≤0.001；单层裁剪对照 0.02378472222222222 ≥0.01）\nTOTAL 142 项，红 0，skip 0\n```\n\n## 5. 变异（`python .csiv/mut_bar.py`，10 → 12/12）\n\n```\nBAR-11 PASS  paint reds: M2-AH 墨迹不超声明（1 条）、M2-AU 内层视口下沿裁住（下沿 0.0153）\n              ← canvas 本层不收下界（y1 = a.y + a.h → 1e9）；上界仍收故 P126 全绿\nBAR-12 PASS  paint reds: M2-AQ Pillow 后端同裁（0..12 0.0111）、M2-AU Pillow 内层下沿同判（下沿 0.0238）\n              ← Pillow 拿父层当最近裁剪（内层那刀被换成外层 132）\nRESULT 12/12\nrestore-check: api=0 red=- | paint=0 skip=0 red=0\n```\n\n## 6. 五次返工（规格卡 §6 B1–B5）\n\n- **B1** BAR-11 初版删的是祖先求交的下界 → 0 红（内层那刀来自 `a` 自身矩形）。\n- **B2** BAR-12 初版退回单层裁剪 → 0 红（单层保留最近层 inner，方向相反）。\n- **B3** BAR-12 文案「P127 仍绿」与实测矛盾（P127 红 0..12 0.0111）→ 改文案并同步 `mut_bar_result.json`。\n- **B4** 外层下沿 `136..148` 曾想做判据 → 距画布底 8 像素，「裁住」与「截断」同值 → 撤掉，记 LIM-9。\n- **B5** 一次全量 `mut_bar` 在工具超时后未退出，又起第二个 → 并发互踩：**每例都红 P134 0.0153 与 M2-AH 1 条**，\n  `BAR-6`（等价例）MISS，日志停在 `BAR-10`，`lumen_canvas.js` 残留 BAR-11 变异。\n  处置：杀进程 → `git checkout` 两文件 → 重建 + `sync --apply` 回到 `4774670926f1acf1` →\n  给 `mut_bar.py` 加单实例锁（`.csiv/_mut.lock`，pid 存活即 ABORT 退 4）与 restore build 结果检查。\n\n## 7. 收口读数\n\n`check_api` 297 / 0 FAIL、`check_paint` 142 / 红 0 / skip 0、`moon test` 346 / 346、\n`check_skip` 5/5（SKIP_BASE 51→53）、契约 1.35.0 不变、`sync_api --check` fresh `4774670926f1acf1`。\n",
+      "status": "closed",
+      "resolution": "已落成规则：准出判据 E120 通则 1「一刀恒 0 时先查样本里那一段有没有东西可裁」，由新样本 NEST_LONG 与 P134/P135 两条判据钉住（check_paint 142 项红 0）",
+      "closed_at": "2026-12-27T15:36:38Z"
     }
   ]
 }

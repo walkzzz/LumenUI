@@ -1,0 +1,101 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AU 验收：把「不可判」拆成「样本里没东西」与「解不开」</h1>
+<p class="sub">契约 <b>1.35.0 零变化</b> · 库层 <b>零改动</b>（<code>moon test</code> 346）·
+<code>check_paint</code> <b>140 → 142</b> · 变异 <b>10 → 12/12</b> · skip 基线 <b>51 → 53</b> · E120<br>
+本段做：新样本 <code>NEST_LONG</code>（内层视口 60、内容 380）+ 两条判据（P134/P135）+ 两例变异（BAR-11/BAR-12）
++ <code>mut_bar.py</code> 单实例锁。</p>
+<section><div class="lab">① 起点：M2-AQ 的样本里「下沿以下本来没东西」（内容 156 / 视口 92）；`NEST_LONG` 让内容长过视口后，同一把刀在「不裁」时读到 0.0238、「裁住」时读到 0</div><div class="cmd">python .csiv\_probe_au.py ｜ _probe_au3.py  →  rc=0 / 0</div><pre>$ python .csiv/_probe_au.py   →  rc=0（NEST_LONG：内层视口 60、内容 380）
+
+ok = True 
+boxes = 23
+probe inner  y  16..28   ink=0.0316
+probe inner  y  76..88   ink=0
+probe outer  y 136..148  ink=0
+outer  kind=ScrollView  x=12 y=12 w=336 h=120
+inner  kind=ScrollView  x=12 y=12 w=336 h=60
+
+$ python .csiv/_probe_au3.py   →  rc=0（同一份盒表出两图：只改 clip 指向）
+
+n* clip: [&#x27;inner&#x27;]
+基准：16..28=0.0300  76..88=0.0000  136..148=0.0000
+单层(inner→outer)：16..28=0.0300  76..88=0.0238  136..148=0.0000
+全清：16..28=0.0300  76..88=0.0238  136..148=0.0000</pre></section>
+<section><div class="lab">② 像素两条：P134（canvas，两带配对）与 P135（Pillow，同盒表两图自带反事实对照）</div><div class="cmd">python tools\check_paint.py  →  rc=0（142 项）</div><pre>$ python tools/check_paint.py   →  rc=0（142 项）
+
+[PASS] M2-AU 内层视口下沿裁住（NEST_LONG：内层内部 16..28 0.0316 ≥0.01、下沿 72 以下 76..88 0 ≤0.001；同一盒表不裁时实测 0.0238）
+[PASS] M2-AU Pillow 后端内层下沿同判（base 内部 0.029976851851851852 ≥0.01、下沿 0.0 ≤0.001；单层裁剪对照 0.02378472222222222 ≥0.01）
+TOTAL 142 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异十二例：BAR-11 只动 canvas（本层不收下界）、BAR-12 只动 Pillow（拿父层当最近裁剪）——两个后端各被单一变异命中一次</div><div class="cmd">python .csiv\mut_bar.py  →  每例备份/改/（库侧 rebuild+sync）/跑两层判据/还原</div><pre>SUMMARY cases=12 ok=12
+
+BAR-1  OK   api=2 red=43a,43b,43g paint=3 red=4
+       thumbH 不再按比例：10_feed 的 168 变 24、小节样本的 63 变 24
+BAR-2  OK   api=2 red=43e        paint=3 red=1
+       Hidden 不再被认：声明层认、绘制层画
+BAR-5  OK   api=2 red=43b,43g    paint=3 red=2
+       barY 分母从 max 变 span：off 满格时条冲到视口底外
+BAR-6  OK   api=0 red=-          paint=0 red=0
+       下界在 vh&lt;24 时退化成 vh（本样本 vh=120，逐值等价）
+BAR-3  OK   api=0 red=-          paint=3 red=7
+       canvas 不画：canvas 七项红（P128a/c/d + M2-AS 两条 + M2-AT 两条）、P129 仍绿（各判一次）
+BAR-4  OK   api=0 red=-          paint=3 red=1
+       Pillow 不画：唯 P129 红，canvas 七项仍绿
+BAR-7  OK   api=0 red=-          paint=3 red=1
+       视口高 20 时条高 24：溢出 4 像素，只 spill 抓到
+BAR-8  OK   api=0 red=-          paint=3 red=1
+       rounded 只比 thin 宽 1：同屏对照抓得到，单看 thin 抓不到
+BAR-9  OK   api=0 red=-          paint=3 red=2
+       容差放到 ±90：分隔线 229/231/235 全落进条色，third 塌成 0
+BAR-10 OK   api=0 red=-          paint=3 red=2
+       近白阈值降到 200：分隔线 229 被判成底色，third 塌成 0
+BAR-11 OK   api=0 red=-          paint=3 red=2
+       canvas 本层不收下界：NEST_LONG 内层内容溢出 72，76..88 有墨；上界仍收故 P126 全绿
+BAR-12 OK   api=0 red=-          paint=3 red=2
+       Pillow 拿父层当最近裁剪：内层 72 那一刀被换成外层 132，P135 的 base 读到墨 0.0238；P127 同时红（0..12 0.0111）——两刀错位，一个判据只盯一刀</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 零变化 / 37 字段；check_paint 142、check_api 297、moon test 346、skip 基线 53）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 142 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=160 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：E116 的最后一条限制是 M2-AQ 自己登记的——<b>内层视口下沿那一刀没有像素证据</b>，
+当时试了 <code>inner:22/24/28/32</code> 四档、<code>92..96</code> 恒 0，撤掉并记 LIM-3。
+本段先不写代码，先问「那一段里到底有没有东西可裁」：<b>没有</b>。
+内层只有 6 个 <code>ListTile</code>（内容到 156），内层视口 92 —— 下沿以下空着，
+所以「裁住」与「没东西」读同一个 0。这不是观测器的问题，是<b>样本</b>的问题。
+<br>换 <code>NEST_LONG</code>（20 行 <code>Text</code>，内容 380 &gt; 视口 60）之后：
+canvas 内部 <code>16..28</code> = <b>0.0316</b>、下沿 <code>76..88</code> = <b>0</b>；
+Pillow 同一份盒表，只把指 <code>inner</code> 的 <code>clip</code> 改指 <code>outer</code>，
+下沿从 <b>0.0000</b> 变 <b>0.0238</b> —— 判据自己就有了分辨力，不必等变异脚本替它作证。
+<br>两次变异都切偏过：删「祖先求交」的下界（内层那刀来自 <code>a</code> 自身矩形）、退回单层裁剪
+（单层恰好<b>保留</b>最近层，方向正相反），读数都是 0 红。切中之后：BAR-11 只红 P134（0.0153），
+BAR-12 只红 P135（0.0238）与 P127（0.0111）。
+<br>还踩了一次<b>跑法</b>的坑：全量 <code>mut_bar</code> 在工具超时后没退出、又起了第二个，
+两个进程互相 restore —— 症状是<b>每一例都红同一个无关项</b>，日志停在第十例。
+已加单实例锁与 restore build 结果检查。
+<br>不可判的 0 有两种：<b>本来没有</b>（换样本能救）与<b>解不开</b>（画布底 8 像素内「裁住」与「截断」同值 → LIM-9）。
+一句话：<strong>先问样本里有没有东西可裁，再问阈值。</strong>
+</footer>
+</body></html>

@@ -1209,6 +1209,17 @@ def main():
         'ListTile { id: "o5", parent_id: "outer", title: "外层 5", trailing: ">" }',
         'ListTile { id: "o6", parent_id: "outer", title: "外层 6", trailing: ">" }',
     ])
+    # M2-AU：内层视口下沿那一刀（E116 LIM-3 的前半）。M2-AQ 的 B3 试过 inner:22/24/28/32 四档、
+    # 92..96 恒 0 —— 因为那几个样本**内层内容不够长**（6 个 tile 只到 156，内层下沿以下本来就没
+    # 东西），读 0 是「本来就没有」而不是「裁掉了」（E115 通则 3 的同一类假绿）。
+    # 这里只改一处：内层视口 60、内容 20×19 = 380 → 下沿（72）以下该画的那一截真的存在，
+    # 「裁住 = 0 / 不裁 = 有墨」这才成为可判的命题（探针实测 P134 侧 0 对 0.0238）。
+    AU_LONG_SRC = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "outer", parent_id: "root", height: 120, padding: 0, direction: Vertical }',
+        'ScrollView { id: "inner", parent_id: "outer", height: 60, padding: 0, direction: Vertical }',
+    ] + ['Text { id: "n%d", parent_id: "inner", text: "行 %d", size: 14 }' % (i, i)
+         for i in range(1, 21)])
     NEST_SPECS = [
         {"tag": "NEST", "source": NEST_SRC, "state": "scroll=outer:60,inner:48",
          "regions": [{"y0": 0, "y1": 12}, {"y0": 12, "y1": 32}],
@@ -1227,6 +1238,11 @@ def main():
         # x 范围与 t3 完全重叠 —— 逐 2px 试了 inner:22/24/28/32 四档，92..96 恒 0。
         # 恒 0 的判据就是假判据（E115 通则 3），所以撤掉，记为可信基 LIM-3（规格卡 §6）。
         # 内层那一刀仍被 P126b 咬住：0..12 同时在内外两层视口之外，少任一层都会出现墨。
+        # M2-AU：内层下沿（LIM-3）——只把内层内容拉长，其余与 NEST 同构。
+        {"tag": "NEST_LONG", "source": AU_LONG_SRC, "state": "",
+         "rawProbes": [{"id": "inner", "y0": 16, "y1": 28},      # 内层内部：该画
+                       {"id": "inner", "y0": 76, "y1": 88},      # 内层下沿（72）以下：该裁
+                       {"id": "outer", "y0": 136, "y1": 148}]},   # 外层下沿（132）以下（不作判据，见读数段）
     ]
     # M2-AR：滚动条四个样本（同一列 12 行 Text，视口 h=120、内容 228、max=108 → thumbH=63）。
     # 为什么用 Text 而不是 ListTile：ListTile 铺白底 + 尾随 `>`，右侧带不干净；Text 只有左侧字，
@@ -2154,6 +2170,51 @@ def main():
     aq_pl_mid = pl_both.get((12, 32)) if pl_both else None
     aq_d = aq_pl_top is not None and aq_pl_top <= 0.001 and (aq_pl_mid or 0) >= 0.01
 
+    # ---------- M2-AU：内层视口下沿（E116 LIM-3） ----------
+    # 读法：`rawProbes` 是「盒矩形 ∩ 子带、**不** ∩ 祖先裁剪」（canvas_kind 的 rawInk）。
+    # 观测器自己算上裁剪就必然读到 0，那就判不出绘制端到底裁没裁（E115 通则 3）。
+    n_long = ns.get("NEST_LONG") or {}
+    n_present_long = bool(n_long)
+    au_in = probe(n_long, 0)          # 内层内部 16..28：该画
+    au_below = probe(n_long, 1)       # 内层下沿 72 以下 76..88：该裁（LIM-3 的正题）
+    au_out = probe(n_long, 2)         # 外层下沿 132 以下 136..148：**不作判据**
+    # 为什么外层那一条不作判据：canvas 高 = root 高（144），136..148 离画布底只有 8 像素，
+    # 「裁住」与「画布截断」在这里读同一个 0，不可分辨。内层那刀离画布底 72，不受此扰（LIM-9）。
+    au_d = (au_in or 0) >= 0.01 and au_below is not None and au_below <= 0.001
+
+    # P135：Pillow 后端的内层下沿（LIM-3 的后半）。M2-AQ 时这条读不到证据（该带墨密度 0.0035，
+    # 未裁也只有 0.0035 —— 恒绿），现在内容拉长后「不裁」那段是 0.0238，可判。
+    # 判法用**同一份盒表的反事实对照**：把指 inner 的 clip 改指 outer（= 单层裁剪，正是 AQ-2
+    # 的真实缺陷态），下沿以下必须出现墨。判据自带分辨力证明，不必等变异脚本替它作证。
+    def au_pillow(boxes, tag, remap):
+        if not boxes:
+            return None
+        try:
+            bxs = [dict(b, clip="outer") if remap and b.get("clip") == "inner" else b
+                   for b in boxes]
+            bj = CSIV / ("_au_pillow_%s.json" % tag)
+            bj.write_text(json.dumps({"screen": "M2-AU %s (Pillow)" % tag, "nodes": len(bxs),
+                                      "boxes": bxs}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / ("_au_pillow_%s.png" % tag)
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return None
+            im2 = Image.open(png).convert("RGB")
+            return {"in": band_ink(im2, 16, 28), "below": band_ink(im2, 76, 88)}
+        except Exception:
+            return None
+
+    au_pl = au_pillow(n_long.get("boxes"), "base", False)
+    au_pl_one = au_pillow(n_long.get("boxes"), "onestep", True)
+    au_pl_in = au_pl.get("in") if au_pl else None
+    au_pl_below = au_pl.get("below") if au_pl else None
+    au_pl_below_one = au_pl_one.get("below") if au_pl_one else None
+    au_e = au_pl_below is not None and au_pl_below <= 0.001 and (au_pl_in or 0) >= 0.01 \
+        and (au_pl_below_one or 0) >= 0.01
+
     # ---------- M2-AR：滚动条 ----------
     # 读数来自 `kindStats` 的 `bars`（按**条色** (148,163,184)±6 扫每个 ScrollView 的右侧
     # 12 逻辑像素），不是按墨判——`10_feed` 的 ListTile 分隔线就在同一条带上（实测差 50px）。
@@ -2322,6 +2383,11 @@ def main():
          % (rg(n_inner, 0), rg(n_inner, 1, 0)), n_present and aq_c),
         ("M2-AQ Pillow 后端同裁（0..12 %s ≤0.001、12..32 %s ≥0.01）"
          % (aq_pl_top, aq_pl_mid), n_present and aq_d),
+        ("M2-AU 内层视口下沿裁住（NEST_LONG：内层内部 16..28 %s ≥0.01、下沿 72 以下 76..88 %s "
+         "≤0.001；同一盒表不裁时实测 0.0238）" % (au_in, au_below), n_present_long and au_d),
+        ("M2-AU Pillow 后端内层下沿同判（base 内部 %s ≥0.01、下沿 %s ≤0.001；"
+         "单层裁剪对照 %s ≥0.01）" % (au_pl_in, au_pl_below, au_pl_below_one),
+         n_present_long and au_e),
     ]
 
     # M2-AE：三态收尾。
@@ -2340,6 +2406,7 @@ def main():
                                   or n.startswith("M2-AR ")
                                   or n.startswith("M2-AS ")
                                   or n.startswith("M2-AT ")
+                                  or n.startswith("M2-AU ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2347,7 +2414,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                        "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

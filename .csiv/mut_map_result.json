@@ -1,0 +1,115 @@
+{
+ "total": 6,
+ "pass": 6,
+ "cases": [
+  {
+   "id": "MAP-1",
+   "ok": true,
+   "apiCode": 2,
+   "paintCode": 3,
+   "apiReds": [
+    "越界没钳住：\"scroll=feed:9999\"",
+    "41b"
+   ],
+   "paintReds": [
+    "M2-AP 钳位两态同画"
+   ],
+   "expectApi": [
+    "41b"
+   ],
+   "expectPaint": [
+    "钳位"
+   ],
+   "why": "钳位失效后 999 与 68 变成两种画法"
+  },
+  {
+   "id": "MAP-2",
+   "ok": true,
+   "apiCode": 2,
+   "paintCode": 3,
+   "apiReds": [
+    "平移不对：f1",
+    "滚动没影响命中：\"f4\"",
+    "滚走的行还能点中：{\"hit\":true,\"id\":\"f1\",\"kind\":\"ListTile\",\"handler\":\"\",\"action\":\"\",\"handled\":false,\"blocked\":false,\"state\":\"scroll=feed:68\",\"boxes\":[{\"id\":\"root\",\"kind\":\"Column\",",
+    "滚动复制丢了",
+    "41a",
+    "41c"
+   ],
+   "paintReds": [
+    "M2-AP 滚出视口的不画",
+    "M2-AP 搬进视口的还在画"
+   ],
+   "expectApi": [
+    "41a"
+   ],
+   "expectPaint": [],
+   "why": "偏移算出来了但没落到盒上"
+  },
+  {
+   "id": "MAP-3",
+   "ok": true,
+   "apiCode": 2,
+   "paintCode": 3,
+   "apiReds": [
+    "04_settings:",
+    "10_feed:",
+    "视口外盒被误判：{\"id\":\"f6\",\"kind\":\"ListTile\",\"parent\":\"feed\",\"x\":12,\"y\":252,\"w\":336,\"h\":48,\"depth\":2,\"label\":\"条目",
+    "平移不对：f1",
+    "41c",
+    "41d"
+   ],
+   "paintReds": [
+    "M2-AP 滚出视口的不画",
+    "M2-AP 搬进视口的还在画"
+   ],
+   "expectApi": [
+    "41c"
+   ],
+   "expectPaint": [],
+   "why": "没有滚动祖先就没有裁剪，滚出的仍在"
+  },
+  {
+   "id": "MAP-4",
+   "ok": true,
+   "apiCode": 2,
+   "paintCode": 3,
+   "apiReds": [
+    "32n"
+   ],
+   "paintReds": [
+    "M2-AP 滚出视口的不画"
+   ],
+   "expectApi": [],
+   "expectPaint": [
+    "滚出"
+   ],
+   "why": "不裁剪时，部分滚出的元素会溢出到视口上沿以上"
+  },
+  {
+   "id": "MAP-5",
+   "ok": true,
+   "apiCode": 0,
+   "paintCode": 3,
+   "apiReds": [],
+   "paintReds": [
+    "M2-AP 滚出视口的不画"
+   ],
+   "expectApi": [],
+   "expectPaint": [
+    "滚出"
+   ],
+   "why": "条带多算 48 后能读到墨——证明判据咬的是具体这条带"
+  },
+  {
+   "id": "MAP-6",
+   "ok": true,
+   "apiCode": 0,
+   "paintCode": 0,
+   "apiReds": [],
+   "paintReds": [],
+   "expectApi": [],
+   "expectPaint": [],
+   "why": "off>0 与 off!=0 在钳位后等价（负偏移已被钳为 0），语义无关"
+  }
+ ]
+}

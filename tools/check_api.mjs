@@ -3852,6 +3852,70 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     : bad(`40k role 前缀或 kind 不对：md=${md.boxes.map((b) => b.kind + ':' + b.role).slice(0, 3).join(',')}`);
 }
 
+// ===== §41 M2-AP：滚动偏移（关台账 #9）=====
+//
+// #9 的原判是「需要盒表带 scroll 字段」。实测不需要：`apply_scroll` 已把偏移写进
+// `y`（子盒位移）、`vis`（滚出即 false）、`clip`（指向滚动祖先）三个**既有**字段。
+// 本段把「注入状态 → 盒表」这条链在调用面上钉住；像素层同源由 P125a–c 承担。
+// 两层缺一不可：只判盒层 → 「偏移算对了、画的时候没用」全绿；
+// 只判像素 → 「偏移算错、画的时候正好补上」全绿。
+//
+// 入口用的是 `lumen_dispatch(x=y=-9)`：-9 落在任何盒之外，动作不触发（handled=false），
+// 只走「状态 → clamp → apply_scroll」。这条路径不需要新导出（D1）。
+{
+  const FEED = JSON.parse(lumen_corpus()).find((s) => s.name === '10_feed');
+  const kidsOf = (r) => r.boxes.filter((b) => b.parent === 'feed');
+  const at = (r, id) => r.boxes.find((b) => b.id === id);
+  let d41 = null;
+  try { d41 = { FEED }; } catch (e) { d41 = null; }
+  const miss41 = [];
+  if (!FEED) {
+    bad('41 语料里找不到 10_feed（滚动判据的唯一真样本）');
+  } else {
+    const src = FEED.source;
+    const D = (st) => JSON.parse(lumen_dispatch(src, st, -9, -9));
+    const off = D('');
+    const on = D('scroll=feed:68');
+    const clamp = D('scroll=feed:999');
+    const zero = D('scroll=feed:0');
+
+    // 41a 位移：Δ 精确 68（f1 12→-56、f3 108→40），容器自己不动
+    (at(off, 'f1').y === 12 && at(on, 'f1').y === -56
+      && at(off, 'f3').y === 108 && at(on, 'f3').y === 40
+      && at(off, 'feed').y === 12 && at(on, 'feed').y === 12)
+      ? ok(`41a 偏移落到子盒：f1 12→${at(on, 'f1').y}、f3 108→${at(on, 'f3').y}（Δ=68）；容器 y 不动`)
+      : bad(`41a 位移不对：f1 ${at(off, 'f1').y}→${at(on, 'f1').y} f3 ${at(off, 'f3').y}→${at(on, 'f3').y} 容器 ${at(on, 'feed').y}`);
+
+    // 41b 钳位上界：999 → state 回显 68，且盒表与 68 逐盒相同
+    // （内容 6×48=288 − 视口 220 = 68；只判 68 的话钳位分支永远不可达）
+    const sameClamp = JSON.stringify(clamp.boxes) === JSON.stringify(on.boxes);
+    (clamp.state === 'scroll=feed:68' && sameClamp)
+      ? ok('41b 钳位上界 68：scroll=feed:999 回显 68 且盒表逐盒相同（288 − 220 = 68）')
+      : bad(`41b 钳位不对：state=${JSON.stringify(clamp.state)} boxesSame=${sameClamp}`);
+
+    // 41c 可见性按「与视口有正面积交集」翻转
+    (at(off, 'f1').vis === true && at(on, 'f1').vis === false
+      && at(off, 'f6').vis === false && at(on, 'f6').vis === true)
+      ? ok('41c 可见性翻转：f1 true→false、f6 false→true（f6 落到 184..232，与视口相交 48）')
+      : bad(`41c 可见性不对：f1 ${at(off, 'f1').vis}→${at(on, 'f1').vis} f6 ${at(off, 'f6').vis}→${at(on, 'f6').vis}`);
+
+    // 41d clip 指最内层滚动祖先（含偏移 0）
+    const allClip = kidsOf(on).every((b) => b.clip === 'feed')
+      && kidsOf(off).every((b) => b.clip === 'feed')
+      && at(on, 'feed').clip === '';
+    allClip
+      ? ok('41d 6 个子盒 clip 全为 feed（偏移 0 时同样成立）；容器自身 clip 为空')
+      : bad(`41d clip 不对：${kidsOf(on).map((b) => b.id + '=' + JSON.stringify(b.clip)).join(',')}`);
+
+    // 41e 回顶（offset 0）与空偏移逐盒相同
+    (JSON.stringify(zero.boxes) === JSON.stringify(off.boxes))
+      ? ok('41e 回顶（scroll=feed:0）与空状态逐盒相同：0 不是隐式偏移')
+      : bad('41e scroll=feed:0 与空状态不等价');
+
+    if (miss41.length) bad(`41 补判失败：${miss41.join('、')}`);
+  }
+}
+
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
 

@@ -1177,6 +1177,15 @@ def main():
         '  y: "12,31,28,45,52,38,17,25,33,48,41,29",\n'
         "}"
     )
+    # M2-AP：三条滚动样本共用**同一趟 chrome**（同一缩放、同一会话）。
+    # 分两次采会让「位移 68」被两次测量的缩放差吃掉——这是 M2-AG 的 `sc` 教训。
+    # 三条的分工：FEED0 = 无偏移参照（并报 12..60 带的墨）、
+    #            SCROLL = 偏移 68（并报 0..12 带的墨）、SCROLL999 = 钳位后的同态。
+    SCROLL_SPECS = [
+        {"name": "10_feed", "state": "", "tag": "FEED0", "region": {"y0": 12, "y1": 60}},
+        {"name": "10_feed", "state": "scroll=feed:68", "tag": "SCROLL", "region": {"y0": 0, "y1": 12}},
+        {"name": "10_feed", "state": "scroll=feed:999", "tag": "SCROLL999"},
+    ]
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
     if not _ckp.exists():
@@ -1188,7 +1197,8 @@ def main():
             _mod3 = _ilu3.module_from_spec(_spec3)
             _spec3.loader.exec_module(_mod3)
             CK = _mod3.collect(chart_spec=[CHART_SPEC, CHART_SPEC2],
-                    rich={"md": _mod3.MD_SAMPLE, "mm": _mod3.MM_SAMPLE})
+                    rich={"md": _mod3.MD_SAMPLE, "mm": _mod3.MM_SAMPLE},
+                    scroll_spec=SCROLL_SPECS)
         except Exception as e:
             CK = {"ok": False, "why": ("canvas_kind 抛错：" + repr(e))[:160]}
 
@@ -1928,6 +1938,47 @@ def main():
     an_l_h = all(abs(p["h"] - 34) <= 0.5 for p in nodes)
     p124 = an_present and an_l_n and an_l_ok and an_l_same and an_l_h
 
+    # ---- P125 滚动偏移（M2-AP，关台账 #9）：裁掉的不画 / 搬走的还在画 / 钳位两态同画 ----
+    # 为什么 `cov` 不能当证据：cov = 盒 ∩ clip 面积 / 盒面积，是**盒表算术**。
+    # 绘制层即使完全不裁剪，滚出视口的盒也是 cov=0（采样区落在视口外，读到的是背景）。
+    # 真正的像素证据只有两种：
+    #   ① 滚出之后，视口上沿以上的条带**没有墨**（不裁剪，f1 的墨会跑到 -56..-8，即画面顶部）；
+    #   ② 被搬进视口的元素，盒内墨占比与无偏移态同量级（不认偏移后的 y，那里就是空白）。
+    # 滚动样本在**独立面** `CK["scroll"]` 上（见 canvas_kind.collect 的 B4 说明）。
+    # 读 ks 会拿到空表 → ap_present 假、三条判据全红，而红的原因与实现无关。
+    aps = CK.get("scroll") or {}
+    ap0 = aps.get("FEED0") or {}
+    ap1 = aps.get("SCROLL") or {}
+    ap9 = aps.get("SCROLL999") or {}
+    ap_off = {p["id"]: p for p in (ap0.get("per") or [])}
+    ap_on = {p["id"]: p for p in (ap1.get("per") or [])}
+    ap_cl = {p["id"]: p for p in (ap9.get("per") or [])}
+    ap_present = bool(ap0) and bool(ap1) and bool(ap9)
+
+    # P125a 裁剪：滚动态 0..12 带零墨；无偏移态 12..60 带有墨（反向证据：样本本身有效）
+    ap_a_top = (ap1.get("regionInk") or 0) <= 0.001
+    ap_a_ref = (ap0.get("regionInk") or 0) >= 0.02
+    # f1（12→-56）在无偏移态满覆盖有墨、滚动态无采样面积
+    # 注意 `== 0` 必须直接比：写成 `(x or 1) == 0` 时，x=0 会被 `or` 换成 1，
+    # 判据永远红——本段 B3 就是这么红了两条，读数却全对。
+    ap_a_gone = ((ap_off.get("f1") or {}).get("cov") or 0) >= 0.9 \
+                and (ap_on.get("f1") or {}).get("cov") == 0
+    p125a = ap_present and ap_a_top and ap_a_ref and ap_a_gone
+
+    # P125b 位移：f3（108→40，完全在视口内）两态墨占比同量级；
+    # f6（252→184，从视口外滚进来）在无偏移态无墨、滚动态有墨。
+    ap_b_off = (ap_off.get("f3") or {}).get("ink") or 0
+    ap_b_on = (ap_on.get("f3") or {}).get("ink") or 0
+    ap_b_same = ap_b_off >= 0.02 and abs(ap_b_on - ap_b_off) <= max(0.005, 0.12 * ap_b_off)
+    ap_b_in = ((ap_on.get("f6") or {}).get("ink") or 0) >= 0.02 \
+              and (ap_off.get("f6") or {}).get("cov") == 0
+    p125b = ap_present and ap_b_same and ap_b_in
+
+    # P125c 钳位：999 与 68 两态逐盒 ink 相同、整屏墨量相同（钳位若只改回显串，这里会分叉）
+    ap_on_inks = [(k, round((v.get("ink") or -1), 4)) for k, v in sorted(ap_on.items())]
+    ap_cl_inks = [(k, round((v.get("ink") or -1), 4)) for k, v in sorted(ap_cl.items())]
+    p125c = ap_present and ap_on_inks == ap_cl_inks and ap9.get("screenInk") == ap1.get("screenInk")
+
     checks += [
         ("M2-AN 标题分级（%d 级 %s、盒高-字号 %s、墨高 %s、最暗 %s；坏 %d）"
          % (len(hs), an_h_size, an_h_boxh, [p.get("vspan") for p in hs], an_h_dark,
@@ -1952,6 +2003,14 @@ def main():
          % (len(ars), len(an_a_dir), len(an_a_x), an_a_none, an_a_top, an_a_bot), p123),
         ("M2-AN 层次等距（%d 层 y %s、层距 %s、每层节点数 %s、行高统一 %s）"
          % (len(an_ys), an_ys, an_l_step, sorted(an_l_cnt.values()), an_l_h), p124),
+        ("M2-AP 滚出视口的不画（上沿带上墨 %s ≤0.001；无偏移同带 %s ≥0.02；f1 覆盖 %s→%s）"
+         % (ap1.get("regionInk"), ap0.get("regionInk"),
+            (ap_off.get("f1") or {}).get("cov"), (ap_on.get("f1") or {}).get("cov")), p125a),
+        ("M2-AP 搬进视口的还在画（f3 墨 %s↔%s；f6 由 %s→%s）"
+         % (ap_b_off, ap_b_on, (ap_off.get("f6") or {}).get("cov"),
+            (ap_on.get("f6") or {}).get("ink")), p125b),
+        ("M2-AP 钳位两态同画（999 与 68 逐盒 ink 相同=%s、整屏 %s↔%s）"
+         % (ap_on_inks == ap_cl_inks, ap1.get("screenInk"), ap9.get("screenInk")), p125c),
     ]
 
     # M2-AE：三态收尾。
@@ -1965,12 +2024,13 @@ def main():
                                   or n.startswith("M2-AL ")
                                   or n.startswith("M2-AM ")
                                   or n.startswith("M2-AN ")
+                                  or n.startswith("M2-AP ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
-            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ", "M2-AI canvas ")) else cpx_why
+            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ", "M2-AP ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

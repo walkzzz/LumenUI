@@ -1,0 +1,83 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AP 验收：台账 #9 要的不是新字段，是一次注入</h1>
+<p class="sub">契约零变化：仍 <b>1.34.0</b> · 盒 <b>34</b> 字段 · 导出 <b>11</b> · 错误码 <b>10</b> · 语料 <b>12</b> 屏（<code>10_feed</code> 原样）·
+本段只做：注入入口（<code>lumen_dispatch(-9,-9)</code> 与 <code>collect(scroll_spec=…)</code>）+
+三层判据（<code>check_api</code> <b>284</b> / <code>moon test</code> <b>337</b> / <code>check_paint</code> <b>127</b>）·
+skip 基线 <b>38</b> · 变异 <b>6/6</b> · 台账 <b>155</b> 条全闭 · E115</p>
+<section><div class="lab">① 盒表四态真读数：偏移早就在 y / vis / clip 三个既有字段上——「恒 0」的真因是入口固定传空表</div><div class="cmd">node .csiv\_probe_scroll2.mjs（vm 加载 assets/render/lumen_api.js，调 lumen_dispatch(src, state, -9, -9)）</div><pre>$ node .csiv/_probe_scroll2.mjs   →  rc=0
+
+state echoed: off=&quot;&quot; on=&quot;scroll=feed:68&quot; clamp=&quot;scroll=feed:68&quot;
+off       boxes=10 kids=6 visKids=5 f1@12 f2@60 f3@108 f4@156 f5@204 f6@252(x)  feedClip=feed
+on68      boxes=10 kids=6 visKids=5 f1@-56(x) f2@-8 f3@40 f4@88 f5@136 f6@184  feedClip=feed
+clamp999  boxes=10 kids=6 visKids=5 f1@-56(x) f2@-8 f3@40 f4@88 f5@136 f6@184  feedClip=feed
+on28      boxes=10 kids=6 visKids=6 f1@-16 f2@32 f3@80 f4@128 f5@176 f6@224  feedClip=feed
+f1 off y= 12  on y= -56  delta= 68
+feed y= 12 h= 220  f1 on y= -56  f1 h= 48  f6 on y= 184 vis= true
+max scroll (content-feed.h) = 68</pre></section>
+<section><div class="lab">② 三层判据真跑：盒层 §41 a–e（位移 / 钳位 / 可见性 / clip 链 / 回顶等价）+ 像素层 P125 a–c</div><div class="cmd">node tools\check_api.mjs  →  rc=0     python tools\check_paint.py  →  rc=0</div><pre>$ node tools/check_api.mjs  →  rc=0
+PASS 41a 偏移落到子盒：f1 12→-56、f3 108→40（Δ=68）；容器 y 不动
+PASS 41b 钳位上界 68：scroll=feed:999 回显 68 且盒表逐盒相同（288 − 220 = 68）
+PASS 41c 可见性翻转：f1 true→false、f6 false→true（f6 落到 184..232，与视口相交 48）
+PASS 41d 6 个子盒 clip 全为 feed（偏移 0 时同样成立）；容器自身 clip 为空
+PASS 41e 回顶（scroll=feed:0）与空状态逐盒相同：0 不是隐式偏移
+TOTAL 屏=12 盒=102
+
+$ python tools/check_paint.py  →  rc=0
+[PASS] M2-AP 滚出视口的不画（上沿带上墨 0 ≤0.001；无偏移同带 0.033 ≥0.02；f1 覆盖 1→0）
+[PASS] M2-AP 搬进视口的还在画（f3 墨 0.036↔0.036；f6 由 0→0.036）
+[PASS] M2-AP 钳位两态同画（999 与 68 逐盒 ink 相同=True、整屏 0.03↔0.03）
+TOTAL 127 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异 mut_map：六例——五例打「坏了要红」（含一条打观测器本身），一例（off&gt;0 与 off!=0 等价）打「好好改不许红」</div><div class="cmd">python .csiv\mut_map.py  →  每例备份/改/moon build/同步产物/跑两层判据/还原，末尾 restore-check 双绿</div><pre>SUMMARY cases=6 ok=6
+
+MAP-1  OK   期望 api=41b paint=钳位 → 实测 api=越界没钳住：&quot;scroll=feed:9999&quot;,41b paint=M2-AP 钳位两态同画
+       钳位失效后 999 与 68 变成两种画法
+MAP-2  OK   期望 api=41a paint=- → 实测 api=平移不对：f1,滚动没影响命中：&quot;f4&quot; paint=M2-AP 滚出视口的不画,M2-AP 搬进视口的还在画
+       偏移算出来了但没落到盒上
+MAP-3  OK   期望 api=41c paint=- → 实测 api=04_settings:,10_feed: paint=M2-AP 滚出视口的不画,M2-AP 搬进视口的还在画
+       没有滚动祖先就没有裁剪，滚出的仍在
+MAP-4  OK   期望 api=- paint=滚出 → 实测 api=32n paint=M2-AP 滚出视口的不画
+       不裁剪时，部分滚出的元素会溢出到视口上沿以上
+MAP-5  OK   期望 api=- paint=滚出 → 实测 api=- paint=M2-AP 滚出视口的不画
+       条带多算 48 后能读到墨——证明判据咬的是具体这条带
+MAP-6  OK   期望 api=- paint=- → 实测 api=- paint=-
+       off&gt;0 与 off!=0 在钳位后等价（负偏移已被钳为 0），语义无关</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约零变化仍 1.34.0；moon test 337、check_api 284、check_paint 127、skip 基线 38）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 337 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 127 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=136 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+台账 #9 的原判是「canvas 侧 ScrollView 无像素判据，需语料带 scrolled 屏 + 盒表带 scroll 字段，均为契约变更」。
+实测把这句话推翻了一半：<code>apply_scroll</code> 早已把偏移写进<strong>子盒 y（−68）、vis（滚出即 false）、clip（指向 feed）</strong>——
+再加一个字段是把同一件事记第二遍，并让 y 与 scroll 产生「谁是真相」的二义。守恒的是入口：<code>cmd/web/main.mbt</code> 一直传空表。
+<br>最值钱的两条口径：<strong><code>cov</code> 不是像素证据</strong>（盒 ∩ clip 的算术，绘制层完全不裁剪时照样是 0），
+所以 P125 只认「上沿以上没有墨」与「搬进来的元素墨占比与无偏移同量级」；
+<strong>判据红了先看读数</strong>（P125 首版恒红而读数全对，原因是 Python 把 <code>0</code> 当假值，改判据不改实现）。
+<br>还有一条被撞出来的纪律：<strong>给观测器挂新样本面，先问它会不会改掉老判据的输入集</strong>——
+3 屏滚动样本一度让 M2-AG/M2-AH 四条老判据变红，最终拆成独立的 <code>collect()["scroll"]</code> 面。
+一句话：<strong>能力已经在跑、只是看不见时，先接观测，别先改契约</strong>。
+</footer>
+</body></html>

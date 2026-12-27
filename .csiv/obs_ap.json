@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AP（滚动偏移的可观测性，契约零变化仍 1.34.0）：零新导出、零新字段、零语料改动——apply_scroll 早已把偏移写进 y/vis/clip，本段只做「注入入口 + 三层判据」；判据：moon test 332→337（S05 位移/ S06 钳位/ S07 可见性三档/ S08 clip 链/ S09 0≡空）、check_api 279→284（§41 a-e：位移 68 / 999→68 回显+逐盒相同 / vis 半开翻转 / clip 含偏移 0 / 回顶等价）、check_paint 124→127（P125a 上沿带零墨 0.000 且无偏移同带 0.033 / P125b f3 0.036↔0.036、f6 cov 0→ink 0.036 / P125c 999 与 68 逐盒 ink 相同）、check_skip 基线 35→38；变异 mut_map 6/6（clamp 上界、不减位移、不看滚动祖先、绘制层忽略 vis+clip、观测器条带 +48、off>0 合法全绿）；gate 十一道全绿（build_js / moon test 337 / check_tests 337 / check_api 284 / build_viewer 12 屏 / check_pages 3 / check_ledger 155 / check_paint 127 / check_skip 5(S1 基线 38) / check_phase pre=132 / check_agent 11，kb 468→476 块）；台账 151→155 条、入库即全闭（4 条偏差 minor：B1 裸输出判 vis、B2 空偏移参照、B3 Python falsy 恒红、B4 新样本面污染老判据）；设计过程台账 44→45；p=1.0 取自 gate 十一道全绿，c=1.0 承继（无契约变更），tau 承继（无新修复时长样本）"
+}

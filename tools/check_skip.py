@@ -57,7 +57,10 @@ def main():
     fails = [ln for ln in out.splitlines() if ln.startswith("[FAIL]")]
     total = [ln for ln in out.splitlines() if ln.startswith("TOTAL ")]
     m = re.search(r"skip\s+(\d+)", total[0]) if total else None
-    SKIP_BASE = 35   # M2-AN 把基线从 26 抬到 35（P116–P124 九条判据挂在 MD/MM 两屏上）
+    # M2-AP：26 → 35（M2-AN 的 P116–P124 九条）→ 38（本段 P125a–c 三条）。
+    # 基线每抬一次就是「新增判据真的接进了三态协议」的证据——没接进来的判据在无 chrome 时
+    # 会变 [FAIL] 而不是 [SKIP]，那时这里会先红（S1 同时验 rc=3 与 FAIL=0）。
+    SKIP_BASE = 38
     s1 = (rc == 3 and len(skips) == SKIP_BASE and not fails
           and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"

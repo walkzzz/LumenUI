@@ -61,7 +61,7 @@ function clipRectOf(b, byId) {
   return r;
 }
 
-function kindStats(cv, boxes) {
+function kindStats(cv, boxes, region) {
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
   const d = ctx.getImageData(0, 0, W, H).data;
@@ -474,7 +474,14 @@ function kindStats(cv, boxes) {
   });
 
   const whole = inkIn({ x: 0, y: 0, w: W / sc, h: H / sc, clip: '' }, 0, 0, W / sc, H / sc);
-  return { W: W, H: H, sc: sc, n: boxes.length, screenInk: whole.r,
+  // M2-AP：指定纵向条带（逻辑坐标）上的墨占比。虚拟盒只用来借 rectOf 的求交，
+  // 所以它的 y/h 就是条带本身、clip 为空——否则会被祖先裁剪再算一次。
+  let regionInk = null;
+  if (region && region.y1 > region.y0) {
+    const vb = { x: 0, y: region.y0, w: W / sc, h: region.y1 - region.y0, clip: '' };
+    regionInk = +inkIn(vb, 0, region.y0, W / sc, region.y1).r.toFixed(4);
+  }
+  return { W: W, H: H, sc: sc, n: boxes.length, screenInk: whole.r, regionInk: regionInk,
            screenAvg: avgIn(0, 0, W / sc, H / sc), per: per };
 }
 """
@@ -494,6 +501,11 @@ const CHART_SPECS = %s;
 // M2-AN：两种源语言的样本各一份（`null` = 这一屏不采）。
 const MD_SRC = %s;
 const MM_SRC = %s;
+// M2-AP：滚动屏。每条 {name, state, tag, region}——拿语料的源 + 状态串走 lumen_dispatch，
+// 得到的就是**带偏移的盒表**（偏移已折算进 y / vis / clip，见规格卡 D1）；
+// `region` 让观测器额外报一条「指定纵向条带上的墨占比」，那是唯一能证明
+// 「绘制层真的按 vis 裁掉了滚出部分」的读数（`cov` 只是盒∩clip 的算术，不是证据）。
+const SCROLL_SPECS = %s;
 (function () {
   const corpus = JSON.parse(window.lumen_corpus());
   const screens = corpus.map((c) => ({
@@ -523,13 +535,24 @@ const MM_SRC = %s;
     const gr = JSON.parse(window.lumen_mermaid(MM_SRC));
     screens.push({ tag: 'MM', screen: 'MM mermaid', boxes: gr.boxes });
   }
+  // M2-AP：与 CHART / MD / MM 完全同构——拿到 boxes 就 push 一屏，后面的采集代码一行不用改。
+  // `x=y=-9` 落在任何盒之外，动作不触发（handled=false），只走「状态 → clamp → apply_scroll」。
+  for (const sc of SCROLL_SPECS) {
+    const cd = corpus.find((c) => c.name === sc.name);
+    if (!cd || typeof window.lumen_dispatch !== 'function') continue;
+    const dr = JSON.parse(window.lumen_dispatch(cd.source, sc.state || '', -9, -9));
+    screens.push({
+      tag: sc.tag, screen: 'SCROLL ' + sc.name + ' ' + (sc.state || '(none)'),
+      boxes: dr.boxes, region: sc.region || null,
+    });
+  }
   window.LumenCanvas.mount(screens, 'grid', 'kind_stats');
   const cvs = document.querySelectorAll('#grid canvas');
   const out = { ok: true, screens: {} };
   for (let i = 0; i < screens.length; i++) {
     const cv = cvs[i];
     if (!cv) { out.ok = false; out.why = 'canvas 数量不足：' + cvs.length + '/' + screens.length; break; }
-    try { out.screens[screens[i].tag] = kindStats(cv, screens[i].boxes); }
+    try { out.screens[screens[i].tag] = kindStats(cv, screens[i].boxes, screens[i].region); }
     catch (e) { out.ok = false; out.why = 'kindStats 失败 @' + screens[i].tag + '：' + e; break; }
   }
   document.getElementById('px').textContent = JSON.stringify(out);
@@ -585,7 +608,7 @@ def _norm_specs(chart_spec):
     return [s for s in chart_spec if s]
 
 
-def _build_html(kinds=None, chart_spec=None, rich=None):
+def _build_html(kinds=None, chart_spec=None, rich=None, scroll_spec=None):
     rich = rich or {}
     return HTML % (
         json.dumps(kinds or KINDS, ensure_ascii=False),
@@ -593,15 +616,18 @@ def _build_html(kinds=None, chart_spec=None, rich=None):
         json.dumps(_norm_specs(chart_spec), ensure_ascii=False),
         json.dumps(rich.get("md"), ensure_ascii=False),
         json.dumps(rich.get("mm"), ensure_ascii=False),
+        json.dumps(scroll_spec or [], ensure_ascii=False),
     )
 
 
-def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None):
+def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spec=None):
     """返回 {ok, screens:{name:{W,H,sc,screenInk,screenAvg,per:[…]}}, why, unmeasurable}。
 
     `kinds` 允许调用方换采样面（M2-AH 要看 Text/Button）；缺省仍是 `KINDS`，
     所以 P90–P97 的样本集不受影响。
     `chart_spec` 接受 str 或 list（M2-AM）：str 单屏、list 多屏。
+    `scroll_spec`（M2-AP）：[{name, state, tag, region}]，把语料源 + 状态串交给
+    `lumen_dispatch` 得到**带偏移的盒表**再画——偏移不改语料、不改契约（规格卡 D4）。
     """
     chrome = canvas_px._chrome()
     if not chrome:
@@ -613,7 +639,7 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None):
     try:
         os.makedirs(os.path.dirname(PROBE), exist_ok=True)
         with open(PROBE, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_build_html(kinds, chart_spec, rich))
+            f.write(_build_html(kinds, chart_spec, rich, scroll_spec))
     except Exception as e:
         return {"ok": False, "why": "探针页写不出来：" + repr(e), "screens": {}}
 
@@ -647,15 +673,23 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None):
     except Exception as e:
         return {"ok": False, "why": "统计 JSON 解析失败：" + repr(e), "screens": {}}
     obj.setdefault("screens", {})
+    # M2-AP：滚动屏是**独立样本面**，从 `screens` 拆到 `scroll`。
+    # 为什么必须拆：既有判据（M2-AG 的「ListTile 单行 21 盒」、M2-AH 的「43 个 label」）
+    # 是**按 kind 遍历全部屏**的——多挂 3 屏等于改了它们的样本集，
+    # 「新增一条判据」悄悄变成「改掉一批老判据的输入」（B4，实测 4 条老判据当场变红）。
+    scroll_tags = {s.get("tag") for s in (scroll_spec or []) if s.get("tag")}
+    obj["scroll"] = {k: obj["screens"].pop(k) for k in list(obj["screens"]) if k in scroll_tags}
     # M2-AM：底线从「11 屏」抬到「11 屏 + 图表屏数」。
     # 原来的 `< 11` 是宽松底线（12 语料少一屏也过）——单图表时它被 13 屏盖住，
     # 多图表时「少一屏」就会被它放过。期望值必须跟着样本数走。
-    want = 11 + len(_norm_specs(chart_spec)) + (1 if (rich or {}).get("md") else 0) + (1 if (rich or {}).get("mm") else 0)
-    if len(obj["screens"]) < want:
+    want = (11 + len(_norm_specs(chart_spec)) + (1 if (rich or {}).get("md") else 0)
+            + (1 if (rich or {}).get("mm") else 0) + len(scroll_tags))
+    got = len(obj["screens"]) + len(obj["scroll"])
+    if got < want:
         why = obj.get("why") or ""
-        return {"ok": False, "why": "缺屏：只拿到 %d/%d%s" % (len(obj["screens"]), want,
+        return {"ok": False, "why": "缺屏：只拿到 %d/%d%s" % (got, want,
                                                           ("；" + why) if why else ""),
-                "screens": obj["screens"]}
+                "screens": obj["screens"], "scroll": obj["scroll"]}
     return obj
 
 

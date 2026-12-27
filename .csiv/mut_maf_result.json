@@ -1,0 +1,38 @@
+[
+ {
+  "id": "MAF-1",
+  "verdict": "CAUGHT",
+  "desc": "T1 恒真：post-release 躺着也能绿",
+  "ctx": "样本A（含 post-release）"
+ },
+ {
+  "id": "MAF-2",
+  "verdict": "CAUGHT",
+  "desc": "T2 恒真：别名混进台账也能绿",
+  "ctx": "样本B（found_phase=pre）"
+ },
+ {
+  "id": "MAF-3",
+  "verdict": "CAUGHT",
+  "desc": "T3 容差放到 1.0：两套口径随便差",
+  "ctx": "样本C（metrics e=0.05 vs 台账 0）"
+ },
+ {
+  "id": "MAF-4",
+  "verdict": "CAUGHT",
+  "desc": "T5 只数条数：新缺口冒充老缺口",
+  "ctx": "样本D（19 条但 1 条在起点后）"
+ },
+ {
+  "id": "MAF-5",
+  "verdict": "CAUGHT",
+  "desc": "fix 允许反向：把开发期缺陷改写成线上事故",
+  "ctx": "反向 pre→post（该条本就是 pre）"
+ },
+ {
+  "id": "MAF-6",
+  "verdict": "CAUGHT",
+  "desc": "fix 不核证据：留痕变成自说自话",
+  "ctx": "证据串不在 detail"
+ }
+]

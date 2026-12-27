@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AF（D76 收口）：把唯一一条误标 post-release 的 #88 纠正为 pre-release（fix_phase 单向 + 留痕）；新增第 10 道 check_phase（T1–T5）；e 由 0.0093 归 0 是纠错而非质量变化；MoonBit 0 行变更，c 承继；p=1.0 取自 gate 十道全绿"
+}

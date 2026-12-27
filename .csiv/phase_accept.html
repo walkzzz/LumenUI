@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1500px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;color:#475569}
+</style></head><body>
+<h1>M2-AF 验收：发现阶段只认显式字段（D76 收口）</h1>
+<p class="sub">API 1.31.0（不升版，零库改动）· 盒字段 31 · 规则 49 · 新增第 10 道 <code>check_phase</code> 5 项
+· 受限纠错 <code>fix_phase</code> 单向 + 留痕</p>
+<section><div class="lab">① 修复前：T1 红，点名 #88（_maf_pre.jsonl：当前 127 条台账中把 #88 退回 post-release）</div><div class="cmd">LUMEN_ISSUES=_maf_pre.jsonl LUMEN_METRICS=_maf_pre_metrics.json python tools\check_phase.py  →  rc=3</div><pre>[FAIL] T1 未上线则 post-release=0（实 1 条：#88(major, stage=VERIFY, M2-S 用删功能补覆盖率：named_ink 删掉 primary)）
+[PASS] T2 found_phase 取值只有 pre/post-release（非法 0 条）
+[PASS] T3 台账复算 e=0.0093 与 metrics 末条 e=0.0093 一致（±1e-4）
+[PASS] T4 可判覆盖 108/127=0.8504（≥0.80 则 e 必须有值，&lt;0.80 则必须为 null）
+[PASS] T5 未标 19 条 = 登记 19、起点后新增缺字段 0 条（应 0）
+TOTAL 5 项，红 1，skip 0；pre=107 post=1 unphased=19</pre></section>
+<section><div class="lab">② 修复后：真跑 T1–T5 全绿（真台账 + 真 metrics）</div><div class="cmd">python tools\check_phase.py  →  rc=0</div><pre>[PASS] T1 未上线则 post-release=0（实 0 条：无）
+[PASS] T2 found_phase 取值只有 pre/post-release（非法 0 条）
+[PASS] T3 台账复算 e=0.0 与 metrics 末条 e=0.0 一致（±1e-4）
+[PASS] T4 可判覆盖 108/127=0.8504（≥0.80 则 e 必须有值，&lt;0.80 则必须为 null）
+[PASS] T5 未标 19 条 = 登记 19、起点后新增缺字段 0 条（应 0）
+TOTAL 5 项，红 0，skip 0；pre=108 post=0 unphased=19</pre></section>
+<section><div class="lab">③ 纠错留痕：原值没被抹掉（.csiv/issues.jsonl 的 #88）</div><div class="cmd">python -c &quot;print(json.dumps({found_phase, phase_fix}))&quot;</div><pre>{
+ &quot;found_phase&quot;: &quot;pre-release&quot;,
+ &quot;phase_fix&quot;: {
+  &quot;from&quot;: &quot;post-release&quot;,
+  &quot;to&quot;: &quot;pre-release&quot;,
+  &quot;why&quot;: &quot;项目从未发布（无 release tag、准出判据无上线记录）；该缺陷在 M2-U 收官后的自查中由本项目自己发现，属开发期（stage=VERIFY）&quot;,
+  &quot;evidence&quot;: &quot;M2-U 收官后在 API 1.23.0 上重跑全量审计&quot;,
+  &quot;at&quot;: &quot;2026-12-27T02:57:52Z&quot;
+ }
+}</pre></section>
+<section><div class="lab">④ 度量前后（.csiv/metrics.json 末两条）</div><div class="cmd">python scripts/度量.py … --derive-e --write</div><pre>修复前    2026-12-27T02:48:12Z   e=0.0093  H=0.3488  healthy
+修复后    2026-12-27T02:58:04Z   e=0.0     H=0.3617  healthy
+差值：e -0.0093（唯一动因 = 纠正 1 条错标）；H +0.0129
+H 跨 D76 前后不可直接比较 —— 上升来自错标消除，不来自质量变好</pre></section>
+<footer>19 条历史缺口<b>一条未填</b>：处置是锁死（T5：19 条 + 起点 2026-12-27T03:00:00Z），不是抹平。
+变异 <code>mut_maf</code> 6/6 CAUGHT（MAF-1 T1 恒真 … MAF-6 fix 不核证据）·
+gate 十道全绿 <b>TOTAL 10 道，红 0，skip 0</b></footer>
+</body></html>

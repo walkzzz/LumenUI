@@ -1,4 +1,4 @@
-"""Lumen 全套门禁（M2-H 新增，M2-J 加到七道，M2-L 加构建，M2-AE 加 skip 三态）。
+"""Lumen 全套门禁（M2-H 新增，M2-J 加到七道，M2-L 加构建，M2-AE 加 skip 三态，M2-AF 加到十道）。
 
 为什么要有这个入口：本段的真事故之一就是「改完实现忘了抬基线」——`moon test` 已经 110，
 `tools/check_tests.py` 里还写着 108，单看 `moon test` 全绿就会误判门禁全绿。
@@ -14,6 +14,7 @@
   6. check_ledger.py    台账派生视图不许比真相源少字段
   7. check_paint.py     绘制层两侧同表（像素级：Canvas 与 Pillow 的禁用色必须一致）
   8. check_skip.py      skip 协议自检（M2-AE：不可测与失败必须分得开）
+  9. check_phase.py     发现阶段自检（M2-AF：`e` 的全部输入是一个字符串字段，它得有人看着）
 
 三态（M2-AE）：`ok` / `fail` / `skip`。`skip` 表示「这一次没能观测」——
 它既不算绿也不算红。存在 `skip` 时整体仍退 3（不能因为看不见就当没事），
@@ -105,6 +106,7 @@ def main():
         ("check_ledger", [sys.executable, "tools/check_ledger.py"], ROOT),
         ("check_paint", [sys.executable, "tools/check_paint.py"], ROOT),
         ("check_skip", [sys.executable, "tools/check_skip.py"], ROOT),
+        ("check_phase", [sys.executable, "tools/check_phase.py"], ROOT),
     ]
     sts = []
     st, rc = build_js_artifact()

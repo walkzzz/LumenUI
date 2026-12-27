@@ -1,15 +1,15 @@
 {
-  "task_id": "M2AK",
+  "task_id": "M2AL",
   "level": "M",
   "project": "D:\\forMoonbit365\\LumenUI",
-  "finished_at": "2026-12-27T07:40:31Z",
+  "finished_at": "2026-12-27T08:05:36Z",
   "counts": {
     "blocker": 0,
     "major": 3,
-    "minor": 6,
+    "minor": 7,
     "nit": 0
   },
-  "total": 9,
+  "total": 10,
   "closed": 126,
   "closed_counts": {
     "blocker": 0,
@@ -17,7 +17,7 @@
     "minor": 64,
     "nit": 4
   },
-  "total_all": 135,
+  "total_all": 136,
   "blocking": true,
   "issues": [
     {
@@ -1623,6 +1623,16 @@
       "found_phase": "pre-release",
       "at": "2026-12-27T07:29:32Z",
       "detail": "# D94 后半：canvas 侧 ScrollView 仍无像素判据（M2-AK 收窄后的残余）\n\n**阶段**：M2-AK 收口（pre-release）\n**严重度**：minor\n**来源**：D94 的分层收窄——M2-AK 关掉了 TextField 那一半（P108/P109），ScrollView 这一半的前提还没就位。\n\n## 已经做掉的部分（不再是缺口）\n\nM2-AK 用 `tools/canvas_kind.py` 的同一趟采集，给 TextField 5 个样本上了两条判据：\n\n| 判据 | 内容 | 实测 |\n| :--- | :--- | ---: |\n| P108 | `inkWi ≤ adv+2` 且 `≥ 0.85·adv`（占位符按 advance 画；反向要求 `inkW ≥ w-2` 证明边框贴边） | inkWi÷adv 0.916–1.000，5/5 |\n| P109 | 边框闭合（左右竖边 `edge ≥ 0.3`）+ 灰占位符 `dark ∈ [140,220]` vs 墨真值 `dark ≤ 100` | edge 0.5/0.5，dark 164.7 vs 26.7 |\n\n`.csiv/mut_mak.py` 注入 7 种改法（不画框 / 不画字 / 灰改墨 / 墨改灰 / 放大 / 缩小 / 合法位移），\n前 6 例按预期红、第 7 例（合法几何变更）不误红。\n\n## 剩下的 ScrollView（2 个样本），卡在哪\n\n`10_feed` 的两个 ScrollView，`scroll` 偏移在真语料里**恒为 0**（`tools/audit_kind.py` 实测）。\n偏移为 0 时它画出来的就是普通容器，像素上与 Column 无从区分——判「它是 ScrollView」\n等于判「它是容器」，那不是判据。\n\n## 补齐条件（两条都要就位）\n\n1. 语料里需要有 **偏移非 0** 的 ScrollView（例如 `10_feed` 追加一屏 `scrolled:120`）；\n2. `lumen_render` 的盒表要带 **`scroll` 字段**（当前 32 字段里没有它）。\n\n两条都是契约变更（`apiVersion` 要升、盒字段 32 → 33、`renderShape.boxes` 与 `lumen-schema.json`\n两侧同步），所以不在 M2-AK 里顺手做。\n\n## 判据一旦可做，形状是这样的（先写下来，避免下次重新想）\n\n「内容整体上移 N 像素」：取视口盒内的像素，与同一屏的 `scroll: 0` 版本逐行比对，\n第 k 行（k < N）等于未滚动版本的第 k+N 行；视口下沿应露出下一项的上边缘。\n两条都成立才算「滚了」，且**只靠像素**，不读 `scroll` 字段本身（读数不能当判据）。\n\n## 为什么记成缺陷而不是「不做」\n\nD90 的教训：缺口混在一起就会一直被读成「一大批没做」。D94 把四个 kind 拆开之后，\nText 与 Button 在 M2-AH 做掉了、TextField 在 M2-AK 做掉了，剩这一个的**前提**与其他不同\n（要造语料 + 改契约），所以它有资格单独占一条，而不是继续挂在 D94 里。\n"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "图表的「抽稀 + 像素」这一格无人完整覆盖：缺省 spec 是 8 个两字标签（槽 38、标签宽 20）→ step=1，P114 只验证了「一个都不抽」的平凡情形；step>1 的抽稀只有盒层证据（check_api 39f 的 12 点 spec）",
+      "target": "tools/check_paint.py+check_api.mjs",
+      "found_at": "2026-12-27T08:03:42Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-27T08:03:42Z",
+      "detail": "# 图表的「抽稀 + 像素」这一格，两层判据各覆盖一半\n\n**阶段**：M2-AL 收口（pre-release）\n**严重度**：minor\n**target**：`tools/check_paint.py` + `tools/check_api.mjs`\n\n## 现象\n\n抽稀（`step = ceil(最宽标签 / 槽宽)`）是图表语义编译里唯一一个**会改变元素数量**的规则。\n它现在有两层证据，但没有一层是完整的：\n\n| 层 | 判据 | 覆盖 | 缺什么 |\n| :--- | :--- | :--- | :--- |\n| 盒层 | `check_api` 39f（12 点 spec、3 字标签 → `step=2`、盒数 `ceil(12/2)=6`） | 抽稀的**算术** | 不管屏幕 |\n| 像素层 | `check_paint` P113（区间不相交 + 溢出）、P114（步长一致、盒数 = `ceil(n/step)`） | 屏幕上不重叠 | 缺省 spec 是 8 个两字标签（槽 38、标签宽 20）→ **`step=1`**，抽稀分支根本没被走到 |\n\n也就是说：**P114 在缺省样本下验证的是 `step=1` 的平凡情形**，即「一个都不抽」。\n`step>1` 时屏幕上会真的少画标签，而这件事目前只有盒层证据。\n\n## 为什么不在 M2-AL 里修掉\n\n修法有两条，都要动契约或语料：\n\n1. 让 `CHART_SPEC` 变成 12 点 / 3 字标签（`step=2`）——那么 P110–P114 的全部读数（柱高表、网格间距、\n   `vmax`）都要重测重写，等于把本段已固化的 5 条判据的证据全部换成另一份；\n2. 采集两屏图表（`step=1` 与 `step=2`）——`canvas_kind` 的 `chart_spec` 目前是单值，\n   改多值要动采集页生成（`_build_html`）与 `collect()` 的签名。\n\n两条都不是「顺手」，且当前缺口**有盒层兜底**（错了一定会被 39f 抓到算术层）。\n按 D90 的纪律：缺口写清楚，比塞进本段做半个更强。\n\n## 触发条件（revisit-if）\n\n以下任一成立时重开：\n\n- `check_paint` 的图表样本改成 `step>1`（12 点或 3 字标签）；\n- `canvas_kind.collect()` 的 `chart_spec` 支持多屏；\n- 12 屏语料里出现真实图表屏（届时样本不再是合成的 spec）。\n\n## 记录\n\n- 发现于 M2-AL 的变异表：DAL-4（标签字号 10→14）第一轮 **MISS**，查下去先补了 `bleedOf`；\n  补完之后才看清「抽稀在缺省样本下不可达」这件事与 DAL-4 不是同一个缺口。\n- `.csiv/mut_mal.py` 的 LIM-1 是这条的简写版。\n"
     }
   ]
 }

@@ -34,7 +34,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "r_dan",
@@ -68,7 +70,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "dan_on",
@@ -102,7 +106,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "dan_off",
@@ -136,7 +142,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "r_pri",
@@ -170,7 +178,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pri_on",
@@ -204,7 +214,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pri_off",
@@ -238,7 +250,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "cb_on",
@@ -272,7 +286,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "cb_off",
@@ -306,7 +322,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "sw_on",
@@ -340,7 +358,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "sw_off",
@@ -374,7 +394,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pg_0",
@@ -408,7 +430,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pg_40",
@@ -442,7 +466,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pg_100",
@@ -476,7 +502,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pg_danger",
@@ -510,7 +538,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pg_warn",
@@ -544,7 +574,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pg_neutral",
@@ -578,7 +610,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "bd_def",
@@ -612,7 +646,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "bd_pri",
@@ -646,7 +682,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "sl_0",
@@ -680,7 +718,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "sl_50",
@@ -714,7 +754,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "sl_100",
@@ -748,7 +790,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "sl_snap",
@@ -782,7 +826,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "r_odd",
@@ -816,7 +862,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pg_odd",
@@ -850,7 +898,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "lt_two",
@@ -884,7 +934,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "lt_one",
@@ -918,7 +970,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "tx_red",
@@ -952,7 +1006,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "tx_plain",
@@ -986,7 +1042,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "tx_bold",
@@ -1020,7 +1078,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "im_full",
@@ -1054,7 +1114,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "im_cont",
@@ -1088,7 +1150,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "im_sq0",
@@ -1122,7 +1186,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "im_sq128",
@@ -1156,7 +1222,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   }
  ]
 }

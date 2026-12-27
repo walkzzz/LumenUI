@@ -34,7 +34,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "zbar",
@@ -68,7 +70,9 @@
    "elev": -1,
    "tabs": 32,
    "tab": 0,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   }
  ]
 }

@@ -34,7 +34,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "a_load",
@@ -68,7 +70,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": true
+   "ld": true,
+   "role": "",
+   "val": 0
   },
   {
    "id": "b_both",
@@ -102,7 +106,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": true
+   "ld": true,
+   "role": "",
+   "val": 0
   },
   {
    "id": "c_norm",
@@ -136,7 +142,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   }
  ]
 }

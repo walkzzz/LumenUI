@@ -1,0 +1,115 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1560px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AL 验收：让图表也有一条能被证伪的编译链</h1>
+<p class="sub">学自 flint-chart（README / 演示站 / arXiv 2607.20775）· 链路改为
+<code>语义 → 盒表 → 像素 → 判据</code>（终点前移到盒表，ADR-008）· API <b>1.33.0</b>（34 字段 / 9 导出 / 9 错误码）·
+<code>check_paint</code> 109 → <b>114</b> 项 · <code>skip</code> 基线 20 → <b>25</b> ·
+<code>check_api</code> 256 → <b>268</b> · <code>moon test</code> 305 → <b>318</b> ·
+台账 136 条 / 126 闭 / 10 开</p>
+<section><div class="lab">① 图表屏的真读数：每个视觉元素都是一个盒（32 个）</div><div class="cmd">python .csiv\_probe_al.py  →  .csiv/_probe_al.json（SPEC 与 check_paint 的 CHART_SPEC 逐字一致）</div><pre>id         role     val    x    y    w    h   inkH    bot    avg  bl  br
+c_plot     plot     100   44   26  304  164      -      -  239.7   -   -
+c_grid_0   gridY      0   44  190  304    1      -      -   26.7   -   -
+c_ly_0     labelY     0   28  184   10   12      -      -  232.3   -   -
+c_grid_1   gridY      0   44  158  304    1      -      -    185   -   -
+c_ly_1     labelY     0   18  152   20   12      -      -  234.3   -   -
+c_grid_2   gridY      0   44  125  304    1      -      -    216   -   -
+c_ly_2     labelY     0   18  119   20   12      -      -  231.3   -   -
+c_grid_3   gridY      0   44   92  304    1      -      -  231.7   -   -
+c_ly_3     labelY     0   18   86   20   12      -      -    230   -   -
+c_grid_4   gridY      0   44   59  304    1      -      -  231.7   -   -
+c_ly_4     labelY     0   18   53   20   12      -      -  230.7   -   -
+c_grid_5   gridY      0   44   26  304    1      -      -  231.7   -   -
+c_ly_5     labelY     0    8   20   30   12      -      -    237   -   -
+c_axisY    axisY      0   44   26    1  164      -      -      -   -   -
+c_axisX    axisX      0   44  190  304    1      -      -   26.7   -   -
+c_bar_0    bar       12   52  171   22   19     20  190.5  123.7   -   -
+c_bar_1    bar       31   90  140   22   50     51  190.5  123.7   -   -
+c_bar_2    bar       28  128  145   22   45     46  190.5  123.7   -   -
+c_bar_3    bar       45  166  117   22   73     74  190.5  123.7   -   -
+c_bar_4    bar       52  204  105   22   85     86  190.5  123.7   -   -
+c_bar_5    bar       38  242  128   22   62     63  190.5  123.7   -   -
+c_bar_6    bar        0  280  190   22    0      1  190.5      -   -   -
+c_bar_7    bar       20  318  158   22   32     33  190.5  123.7   -   -
+c_lx_0     labelX     0   53  194   20   12      -      -  231.7   0   0
+c_lx_1     labelX     0   91  194   20   12      -      -  227.3   0   0
+c_lx_2     labelX     0  129  194   20   12      -      -    227   0   0
+c_lx_3     labelX     0  167  194   20   12      -      -    224   0   0
+c_lx_4     labelX     0  205  194   20   12      -      -  226.3   0   0
+c_lx_5     labelX     0  243  194   20   12      -      -    223   0   0
+c_lx_6     labelX     0  281  194   20   12      -      -    232   0   0
+c_lx_7     labelX     0  319  194   20   12      -      -  223.3   0   0
+c_title    title      0    8    4  340   16      -      -  229.7   -   -
+
+32 盒 = 1 plot + 6 gridY + 6 labelY + 2 axis + 8 bar + 8 labelX + 1 title。
+inkH 恒 = h + 1（柱顶行 + 柱底行 + 抗锯齿）；bar_6 的 val=0 → h=0、inkH=1（扫到轴）。
+bot 全部 190.5（plot 底 = 26 + 164 = 190）——零基线在像素上是同一个数。
+avg：柱 123.7 / 网格 231.7（差 108）；grid_0 的 26.7 是被同 y 的 INK 横轴盖住，不是缺陷。</pre></section>
+<section><div class="lab">② 五条判据（真跑 check_paint；盒层算术另有 check_api 39a–39l 独立复核）</div><div class="cmd">python tools\check_paint.py  →  rc=0</div><pre>[PASS] M2-AL 柱高服从数据（像素 inkH≈h 差 0 条、盒 h/plotH≈val/vmax 差 0 条、亮度层次差 0 条；plot 304×164 vmax=100；柱 8（h [19, 50, 45, 73, 85, 62, 0, 32] / inkH [20, 51, 46, 74, 86, 63, 1, 33]）；柱均亮 [124, 124, 124, 124, 124, 124, 0, 124] / 网格均亮 [27, 185, 216, 232, 232, 232]；比例差最大 0）
+[PASS] M2-AL 零基线（横轴覆盖 1 ≥0.9；柱脚偏离 plot 底 0 条）
+[PASS] M2-AL 刻度等距（gridY 6 条、间距 [32, 33] 对 plotH/5=32、偏离 0 种）
+[PASS] M2-AL 标签不重叠（8 个，区间相交 0 对、出盒 0 个、溢出 0 个；最大标签宽 20）
+[PASS] M2-AL 抽稀步长与规则一致（步长 1、盒数 8 期望 8、槽宽×步长 38 ≥ 标签宽 20）
+TOTAL 114 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异 mut_mal：改绘制端 6 例（5 红 + 1 合法圆角变更不误红）+ LIM 3 条</div><div class="cmd">python .csiv\mut_mal.py</div><pre>SUMMARY {&quot;cases&quot;:6,&quot;ok&quot;:6,&quot;mismatch&quot;:0,&quot;limits&quot;:3}
+
+DAL-1  OK        p110=FAIL p111=FAIL p112=PASS p113=PASS p114=PASS  rc=3  期望 P110→FAIL
+       柱顶抬高 20%（高度与盒 h 脱钩）
+DAL-2  OK        p110=FAIL p111=FAIL p112=PASS p113=PASS p114=PASS  rc=3  期望 P111→FAIL
+       柱脚整体下移 6px（越出 plot 底）
+DAL-3  OK        p110=FAIL p111=FAIL p112=FAIL p113=PASS p114=PASS  rc=3  期望 P112→FAIL
+       网格 y 量化到 8px（间距 33 → 32/40 交替）
+DAL-4  OK        p110=PASS p111=PASS p112=PASS p113=FAIL p114=PASS  rc=3  期望 P113→FAIL
+       横轴标签字号 10 → 14（墨宽超出盒宽）
+DAL-5  OK        p110=FAIL p111=PASS p112=PASS p113=PASS p114=PASS  rc=3  期望 P110→FAIL
+       柱色 PRIMARY → MUTED（与网格同色）
+DAL-6  OK        p110=PASS p111=PASS p112=PASS p113=PASS p114=PASS  rc=0  期望 P110→PASS,P111→PASS,P112→PASS,P113→PASS,P114→PASS
+       柱圆角 2 → 0（合法变更，应仍绿）
+
+LIM-1  LIMIT   缺省 spec 是 8 个两字标签 → 槽 38、标签宽 20 → step=1
+        P110–P114 的缺省样本走不到抽稀分支（step&gt;1）：P114 在缺省 spec 下只验证了 step=1 的平凡情形
+        抽稀正确性的非平凡证据在 check_api 39f（12 点 spec、step=2、盒数 ceil(n/step)）——两层各覆盖一段，但「抽稀 + 像素」这一格目前谁都不管
+LIM-2  LIMIT   绘制端只有一个 y 来源（盒表的 y）
+        网格「画到别处」只能靠改算式（DAL-3 的量化）；换成「按索引偏移」在绘制端根本不可达
+        可信基三行：P112 承诺「同一份盒表画出来的网格等距」，不承诺「别的实现也会等距」
+LIM-3  LIMIT   barSpan 的基准色取「柱盒上方 4px 同一列」
+        柱顶抬高超过 4px（DAL-1）时基准点落进柱体，读数从「墨高」退化成「与柱色不同的高」（实测 inkH 从 50 掉到 2.5）。判据仍红——抓得到，但读数不再等于柱高
+        这是「观测器基准点必须落在被测物之外」这条通用前提的具体失效方式；DAL-1 同时红 P110+P111 就是这个退化造成的连带，不是两条判据串味</pre></section>
+<section><div class="lab">④ gate 十道全绿（check_paint 114 项 / skip 基线 20 → 25 / check_api 268 / moon test 318）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ────╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 318 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 114 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=116 post=0 unphased=19
+TOTAL 10 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+flint 的链路在后端语法处<strong>交棒</strong>：语义编译成 Vega-Lite 之类，之后「对不对」只剩肉眼。
+它换到的是表达力与互操作，代价是没有可判对象。本项目把终点前移一格到<strong>盒表</strong>——
+交换条件是几何必须自己算完（零基线、nice 上界、槽等分、抽稀步长），
+收益是每一根柱都是一个矩形：盒里有 <code>h</code>、屏幕上有 <code>inkH</code>，两条互不抄袭的路径互相反证。
+<br>两层判据缺一层就有一种假绿：只判盒层，「编译器对、绘制端错」全绿；只判像素层，「编译器算错、绘制端照着错」也全绿。
+所以 <code>check_api</code> §39 与 P110–P114 是同一件事的两面。
+<br>本段自己踩的两个 MISS 值得记：DAL-4（标签字号放大）与 DAL-5（柱改成网格同色）第一轮都没被抓住——
+<code>spanOf</code> 只在盒内量所以「出盒」不存在；只比「墨与底色的差」所以「柱没有颜色层次」也测不到。
+两条都补在<strong>观测端</strong>（新增 <code>bleedOf</code> 与 <code>avg</code> 亮度层次），没有改变异去凑绿——
+<strong>判据太松不能靠换用例解决</strong>。
+</footer>
+</body></html>

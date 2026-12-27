@@ -40,7 +40,11 @@ PROBE = os.path.join(ROOT, ".csiv", "_kind_probe.html")
 # 解法不是给它写一套新采样，而是给 `spanOf` 多一个「横向内缩」档——边框贴边，内缩 5 逻辑像素后
 # 中间带里只剩字。所以仍旧复用这一趟采集，并同时报**两档**（`inkW` 不内缩 / `inkWi` 内缩 5），
 # 前者用来证明「不内缩时量到的是边框」，后者才是字的宽度。两档都是读数，判据只在后者上立。
-KINDS = ["Image", "ListTile", "Divider", "Dialog", "ScrollView", "Text", "Button", "TextField"]
+# M2-AL 加入 Chart：图表八类元素（plot/axis/gridY/bar/label/title）的采样区与其它盒完全同构，
+# 所以仍旧复用这一趟采集，按 `role` 取不同读数（柱量纵向跨度、标签量横向跨度、轴量覆盖率）。
+# 图表屏不是 12 屏语料的一部分——它由 `collect(chart_spec=…)` 单独注入一屏 `CHART`，
+# 因为语料是 Lumen 源、图表是数据 spec，两者走不同入口（见规格卡 D1）。
+KINDS = ["Image", "ListTile", "Divider", "Dialog", "ScrollView", "Text", "Button", "TextField", "Chart"]
 
 JS = r"""
 function clipRectOf(b, byId) {
@@ -205,6 +209,58 @@ function kindStats(cv, boxes) {
     return n.map((v, i) => (v ? +(hit[i] / v).toFixed(3) : null));
   };
 
+  // M2-AL：一根柱的**墨迹纵向跨度**（柱顶到柱底，逻辑像素）。
+  //
+  // 为什么不复用 `spanOf`：它量横向跨度，对一根竖柱恒等于柱宽——柱高这个量在横向没有信息。
+  // 为什么不取「盒内众数」当底色：柱盒内部几乎全是柱色，众数会把**墨**认成**底**，量出来恒为 0。
+  // 基准色取「柱盒上方 4px、同一列」——那是 plot 的白底，与柱分离，且不抄绘制端的颜色常量
+  // （观测器不持有被观测者的私有常量：抄了它，颜色一改判据就得跟着改）。
+  // 横向只取中线一列：柱是 2 圆角矩形，左右两端有圆角；中线没有。
+  // 纵向**不内缩**：柱顶与柱底正是要量的边界。
+  const barSpan = (b) => {
+    const r = rectOf(b);
+    const cx = Math.round((r.x0 + r.x1) / 2 * sc);
+    if (cx < 0 || cx >= W) return { inkH: null, top: null, bot: null };
+    const yRef = Math.max(0, Math.round((r.y0 - 4) * sc));
+    const base = at(cx, yRef);
+    const y0 = Math.max(0, Math.round((r.y0 - 2) * sc));
+    const y1 = Math.min(H - 1, Math.round((r.y1 + 2) * sc));
+    let top = -1, bot = -1;
+    for (let y = y0; y <= y1; y++) {
+      if (dist30(at(cx, y), base) > 60) {
+        if (top < 0) top = y;
+        bot = y;
+      }
+    }
+    if (top < 0) return { inkH: 0, top: null, bot: null };
+    return {
+      inkH: +((bot - top + 1) / sc).toFixed(2),
+      top: +(top / sc).toFixed(2),
+      bot: +(bot / sc).toFixed(2),
+    };
+  };
+
+  // M2-AL：标签墨迹**溢出了自己的盒**没有——左右各向外看 k 逻辑像素，数非底色像素。
+  // 底色取盒内众数（标签盒内绝大多数像素是底，字只占小半），所以不抄绘制端的任何颜色。
+  const bleedOf = (b, k) => {
+    const r = rectOf(b);
+    const base = modeOf(b);
+    const hh = r.y1 - r.y0;
+    const py0 = Math.max(0, Math.round((r.y0 + hh * 0.2) * sc));
+    const py1 = Math.min(H, Math.round((r.y0 + hh * 0.8) * sc));
+    const x0 = Math.round(r.x0 * sc), x1 = Math.round(r.x1 * sc), kk = Math.round(k * sc);
+    const cnt = (a, z) => {
+      let n = 0;
+      for (let y = py0; y < py1; y++) {
+        for (let x = Math.max(0, a); x < Math.min(W, z); x++) {
+          if (dist30(at(x, y), base) > 60) n++;
+        }
+      }
+      return n;
+    };
+    return { bl: cnt(x0 - kk, x0), br: cnt(x1, x1 + kk) };
+  };
+
   const per = [];
   boxes.forEach((b) => {
     if (KINDS.indexOf(b.kind) < 0) return;
@@ -220,7 +276,10 @@ function kindStats(cv, boxes) {
       return +(ctx.measureText(lab).width / sc).toFixed(2);
     };
     const o = {
-      id: b.id, kind: b.kind, w: b.w, h: b.h, vis: !!b.vis, clip: b.clip || '',
+      // M2-AL：`x`/`y` 是纯加法——图表的判据要在**逻辑坐标**上比较位置
+      // （柱脚是否贴轴、标签区间是否相交、网格间距是否等距），
+      // 而此前每个 kind 的可判量都是「盒内占比」，位置从来不参与。既有判据不读这两列。
+      id: b.id, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, vis: !!b.vis, clip: b.clip || '',
       radius: b.radius, fit: b.fit, sub: b.sub, tr: b.tr, sec: !!b.sec,
       label: b.label || '', size: b.size || 14,
       cov: cover(b),
@@ -266,6 +325,44 @@ function kindStats(cv, boxes) {
       o.edgeL = inkIn(b, r.x0, ym0, r.x0 + 1, ym1).r;
       o.edgeR = inkIn(b, r.x1 - 1, ym0, r.x1, ym1).r;
     }
+    if (b.kind === 'Chart') {
+      // M2-AL：八类元素按 role 取各自可判的量。`role`/`val` 直接来自盒表（第 33/34 字段），
+      // 观测器**不重算**语义值——重算就等于把编译器抄了一份，两份必然漂。
+      o.role = b.role || '';
+      o.val = b.val || 0;
+      // `avg`：盒内平均亮度。**不抄绘制端的颜色常量**，只报「这一格有多深」——
+      // 「柱必须比网格深」是层次关系，不是某个色值（DAL-5 的实测缺口就出在这里：
+      //  原判据只比「与底色的差」，柱改成与网格同色的浅灰后 inkH 仍然对，全绿）。
+      // 细盒（网格/轴，h < 3）取整盒：中间带对 1px 高的盒取整后是空区，avg 会变 NaN。
+      const thin = (r.y1 - r.y0) < 3;
+      const _av = avgIn(r.x0 + 1, thin ? r.y0 : r.y0 + (r.y1 - r.y0) * 0.2,
+                        r.x1 - 1, thin ? r.y1 : r.y0 + (r.y1 - r.y0) * 0.8);
+      o.avg = _av ? +((_av[0] + _av[1] + _av[2]) / 3).toFixed(1) : null;
+      if (b.role === 'bar') {
+        const s = barSpan(b);
+        o.inkH = s.inkH;
+        o.top = s.top;
+        o.bot = s.bot;
+      }
+      if (b.role === 'labelX' || b.role === 'labelY') {
+        o.inkWi = spanOf(b, 1);
+      }
+      if (b.role === 'labelX') {
+        // 溢出：`spanOf` 只在盒内量，字画大了被盒边裁掉，读出来恒 ≤ w ——「出盒」在盒内的
+        // 采样面上根本不存在（DAL-4 实测：字号 10→14 仍全绿）。所以从盒左右各向外看 6，
+        // 底色取盒内众数，中途出现非底色即墨溢出。6 是实测空隙的一半（槽 38 − 盒 20 = 18/2 = 9）。
+        o.bl = bleedOf(b, 6).bl;
+        o.br = bleedOf(b, 6).br;
+      }
+      if (b.role === 'axisX') {
+        // 零基线：横轴盒内墨迹覆盖率（1px 高的深色线，整条应是墨）
+        o.inkAxis = inkIn(b, r.x0, r.y0, r.x1, r.y1).r;
+      }
+      if (b.role === 'gridY') {
+        // 网格线也是 1px 高：覆盖率用来区分「画了」与「画在别处」
+        o.inkGrid = inkIn(b, r.x0, r.y0, r.x1, r.y1).r;
+      }
+    }
     per.push(o);
   });
 
@@ -284,12 +381,19 @@ canvas{outline:1px solid #eee}</style></head><body>
 <script>
 const KINDS = %s;
 %s
+const CHART_SPEC = %s;
 (function () {
   const corpus = JSON.parse(window.lumen_corpus());
   const screens = corpus.map((c) => ({
     tag: c.name, screen: 'KIND ' + c.name,
     boxes: JSON.parse(window.lumen_render(c.source)).boxes,
   }));
+  if (CHART_SPEC && typeof window.lumen_chart === 'function') {
+    // M2-AL：图表屏不在 12 屏语料里（语料是 Lumen 源），单独注入一屏 `CHART`。
+    // 盒表与 lumen_render 的盒**逐字段同构**，所以后面那条「按 canvas 数量对屏」的老代码不用改。
+    const cr = JSON.parse(window.lumen_chart(CHART_SPEC));
+    screens.push({ tag: 'CHART', screen: 'CHART chart', boxes: cr.boxes });
+  }
   window.LumenCanvas.mount(screens, 'grid', 'kind_stats');
   const cvs = document.querySelectorAll('#grid canvas');
   const out = { ok: true, screens: {} };
@@ -305,11 +409,15 @@ const KINDS = %s;
 """
 
 
-def _build_html(kinds=None):
-    return HTML % (json.dumps(kinds or KINDS, ensure_ascii=False), JS)
+def _build_html(kinds=None, chart_spec=None):
+    return HTML % (
+        json.dumps(kinds or KINDS, ensure_ascii=False),
+        JS,
+        json.dumps(chart_spec, ensure_ascii=False) if chart_spec else "null",
+    )
 
 
-def collect(timeout_ms=30000, kinds=None):
+def collect(timeout_ms=30000, kinds=None, chart_spec=None):
     """返回 {ok, screens:{name:{W,H,sc,screenInk,screenAvg,per:[…]}}, why, unmeasurable}。
 
     `kinds` 允许调用方换采样面（M2-AH 要看 Text/Button）；缺省仍是 `KINDS`，
@@ -325,7 +433,7 @@ def collect(timeout_ms=30000, kinds=None):
     try:
         os.makedirs(os.path.dirname(PROBE), exist_ok=True)
         with open(PROBE, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_build_html(kinds))
+            f.write(_build_html(kinds, chart_spec))
     except Exception as e:
         return {"ok": False, "why": "探针页写不出来：" + repr(e), "screens": {}}
 

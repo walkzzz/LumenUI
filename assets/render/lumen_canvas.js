@@ -306,6 +306,40 @@
         text(ctx, label, x + 12 * S, y + (h - 14 * S) / 2, Math.min(b.size || 16, 20), b.ph ? '#9ca3af' : INK);
         return;
       }
+      case 'Chart': {
+        // M2-AL：图表八类元素共用一个 kind，按 `role`（盒表第 33 字段）落笔。
+        // 为什么不是八个 kind：它们的几何、裁剪、采集全一样，差异只有「怎么画」——
+        // 八个 kind 会让 KINDS / schema 枚举 / dispatch 的 kind 判断各多八条，换来的只是这里的分支。
+        // 颜色不是随便挑的，判据靠**亮度分层**区分它们：
+        //   MUTED #e5e7eb（网格，最浅） / MUTED_INK #6b7280（标签，中） / INK #111827（轴与标题，最深）
+        // 一旦网格和柱同色，「哪里是柱」就不可判了 —— 变异 DAK-5 专门试这个。
+        const role = b.role || '';
+        if (role === 'plot') {
+          ctx.fillStyle = WHITE; ctx.fillRect(x, y, w, h); return;
+        }
+        if (role === 'gridY') {
+          ctx.fillStyle = MUTED; ctx.fillRect(x, y, w, Math.max(1, h)); return;
+        }
+        if (role === 'axisY' || role === 'axisX') {
+          ctx.fillStyle = INK; ctx.fillRect(x, y, Math.max(1, w), Math.max(1, h)); return;
+        }
+        if (role === 'bar') {
+          // 0 值不画，但盒仍在：P110 要能分辨「这根是 0」与「这里少一根」——
+          // 只画非零柱时，两种情况的像素都是空白，而盒表里一个有盒一个没有。
+          if (h <= 0) return;
+          rr(ctx, x, y, w, h, 2 * S, PRIMARY); return;
+        }
+        if (role === 'labelX') {
+          text(ctx, label, x + w / 2, y, 10, MUTED_INK, 'center'); return;
+        }
+        if (role === 'labelY') {
+          text(ctx, label, x + w, y, 10, MUTED_INK, 'right'); return;
+        }
+        if (role === 'title') {
+          text(ctx, label, x, y, 13, INK, 'left', 600); return;
+        }
+        return;
+      }
       default:
         rr(ctx, x, y, w, h, 6 * S, MUTED);
     }

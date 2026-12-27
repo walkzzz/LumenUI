@@ -37,7 +37,16 @@
 /// 为什么 `ld` 不随 state 变：`loading` 是**页面数据**，不是交互结果——`UiState` 里没有对应段，
 /// 也没有 `setloading:` 动作（要关掉得新增动词 + 一轮契约，本版不做）。这与 `en` 是**关键差别**：
 /// `en` 会被 `disabled` 段覆盖，`ld` 没有。
-const API_VERSION : String = "1.32.0"
+/// 1.33.0（M2-AL）：**图表**以独立入口进来，不以 DSL 组件进来。
+/// 新导出 `lumen_chart(spec) -> {version, boxes, diags}`，产物是与 `lumen_render` **逐字段相同**的
+/// 34 字段盒表（`kind` 恒 `"Chart"`，第 33/34 字段 `role`/`val`）。三件事：
+///   1. 盒字段 32 → 34（纯加法：`role` 在 12 屏真语料上恒空串、`val` 恒 0，旧宿主不会错位）；
+///   2. `Chart` **不是** DSL kind——`schema/lumen-schema.json` 的 `components` 里没有它，
+///      页面写 `Chart { … }` 仍被拒；`check_api` 断言这件事，否则「图表」会悄悄长成第二个组件体系；
+///   3. 新错误码 `E4`（8 → 9）：spec 不合法就**整份拒**（`boxes: []`），不画半张图——
+///      半张图的柱高比例仍然成立，像素判据会全绿（规格卡 §D3 的反面）。
+/// `dispatchRules` 仍 49：图表的盒不进 dispatch 链（没有 handler、没有 `on_tap`）。
+const API_VERSION : String = "1.33.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -174,6 +183,19 @@ pub fn lumen_input(source : String, state : String, target : String, text : Stri
   ",\"target\":\"" + jesc(d.target) + "\",\"text\":\"" + jesc(d.text) +
   "\",\"state\":\"" + jesc(d.state) + "\",\"boxes\":" +
   @lib.layout_json(d.boxes) + "}"
+}
+
+/// 图表语义编译（M2-AL）：spec 文本 → `{version, boxes, diags}`。
+///
+/// 与 `lumen_render` 的差别只在**来源**：那个从页面文本推盒，这个从数据 spec 推盒。
+/// 产物形状**逐字段相同**（34 字段），所以像素观测器（`tools/canvas_kind.py`）与判据链
+/// （`tools/check_paint.py`）不需要为图表再造一套——这是「编译终点定在盒表」的全部收益。
+///
+/// 诊断非空时 `boxes` 恒 `[]`：不画半张图（理由见 `chart.mbt` 的 `chart_boxes` 注释）。
+pub fn lumen_chart(spec : String) -> String {
+  let (boxes, diags) = @lib.chart_boxes(spec)
+  "{\"version\":\"" + API_VERSION + "\",\"boxes\":" + @lib.layout_json(boxes) +
+  ",\"diags\":" + diags_json(diags) + "}"
 }
 
 /// 内置 11 屏语料原文，宿主页面不必重复抄用例。

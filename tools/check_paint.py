@@ -140,7 +140,7 @@ def main():
         print("[FAIL] P0 api 副本落后于构建产物：src=" + _p0sig(_p0d.get("src"))
               + " / dst=" + _p0sig(_p0d.get("dst")) + "（" + str(_p0d.get("why") or "") + "）"
               + "——修法：python tools/sync_api.py --apply")
-        print("TOTAL 107 项 未执行（P0 前置红），红 1，skip 0")
+        print("TOTAL 114 项 未执行（P0 前置红），红 1，skip 0")
         return 3
     else:
         print("[SKIP] P0 api 副本新鲜度未判定：缺构建产物"
@@ -1153,6 +1153,17 @@ def main():
     # `cov < 0.9` 的样本**一律不判**。clip 之外没有像素，硬按盒矩形取样会读到邻居：
     # f5（半出视口，cov=0.583）的 row2 读出 0.029、f6（全出视口，cov=0）读出 None+假 row2。
     # 这是 D16「命中矩形要按 clip 求交」的同一件事，这次落在观测侧。
+    # M2-AL：图表屏的 spec。它**不进 12 屏语料**——语料是 Lumen 源，图表是数据 spec（规格卡 D1）。
+    # 8 个点里故意放一个 0（7 月）：`h=0 / inkH=0` 是判据要能分辨的「零」形态，
+    # 与「这一根没画」在盒层面不同、在像素层面相同——两者必须同时可判，所以样本里要有它。
+    CHART_SPEC = (
+        "chart {\n"
+        "  kind: Bar,\n"
+        '  title: "近 8 个月月活（万）",\n'
+        '  x: "1月,2月,3月,4月,5月,6月,7月,8月",\n'
+        '  y: "12,31,28,45,52,38,0,20",\n'
+        "}"
+    )
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
     if not _ckp.exists():
@@ -1163,7 +1174,7 @@ def main():
             _spec3 = _ilu3.spec_from_file_location("canvas_kind", _ckp)
             _mod3 = _ilu3.module_from_spec(_spec3)
             _spec3.loader.exec_module(_mod3)
-            CK = _mod3.collect()
+            CK = _mod3.collect(chart_spec=CHART_SPEC)
         except Exception as e:
             CK = {"ok": False, "why": ("canvas_kind 抛错：" + repr(e))[:160]}
 
@@ -1585,6 +1596,112 @@ def main():
         (f"M2-AD canvas 真语料零回归（09_tabs 三段中部蓝 {[s['midBlue'] for s in t09per]}，含选中环）", p89),
     ]
 
+    # ===== M2-AL：图表语义编译（P110–P114）=====
+    # 这一段判的不是「图画得好看」，而是**编译链每一段都能被单独证伪**（规格卡 §6）：
+    #   盒 → 数据   P110b：h/plotH == val/vmax（长度编码不说谎；零基线是它的前提）
+    #   像素 → 盒   P110a：inkH == h（画出来的就是盒里写的）
+    #   柱脚 → 轴   P111：每根柱的墨迹底 == plot 底（柱脚漂移时柱高仍可能对）
+    #   轴 → 线性   P112：6 条网格等距 ±1（等距是线性轴的唯一像素证据）
+    #   标签       P113 不重叠 + P114 抽稀步长 == 规则（盒层独立复核编译器的算术）
+    # 阈值来历（实测 `.csiv/_probe_al.json`）：h=19/50/45/73/85/62 → inkH 恒 +1
+    # （柱顶行与柱底行都被计入，且抗锯齿会多占 1 行），所以容差 1.5；
+    # 比例差实测最大 0.006（`floor` 量化上限 1/plotH ≈ 0.006），容差 0.02 留 3 倍余量。
+    ch = [p for t_ in ("CHART",) for p in ((ks.get(t_) or {}).get("per") or [])
+          if (p.get("cov") or 0) >= 0.9]
+    ch_plot = [p for p in ch if p.get("role") == "plot"]
+    ch_bars = [p for p in ch if p.get("role") == "bar"]
+    ch_grids = [p for p in ch if p.get("role") == "gridY"]
+    ch_lx = [p for p in ch if p.get("role") == "labelX"]
+    ch_axisx = [p for p in ch if p.get("role") == "axisX"]
+    AL_BARS = 8
+    al_vmax = ch_plot[0].get("val") if len(ch_plot) == 1 else None
+    al_plot_h = ch_plot[0]["h"] if len(ch_plot) == 1 else 0
+    al_plot_w = ch_plot[0]["w"] if len(ch_plot) == 1 else 0
+    al_base = (ch_plot[0]["y"] + ch_plot[0]["h"]) if len(ch_plot) == 1 else None
+    al_h_bad = []
+    al_r_bad = []
+    for p in ch_bars:
+        if p.get("inkH") is None:
+            al_h_bad.append((p["id"], "no-ink"))
+            continue
+        if abs(p["inkH"] - p["h"]) > 1.5:
+            al_h_bad.append((p["id"], round(p["inkH"] - p["h"], 2)))
+        if al_vmax and al_plot_h:
+            want = (p.get("val") or 0) / al_vmax
+            got = p["h"] / al_plot_h
+            if abs(got - want) > 0.02:
+                al_r_bad.append((p["id"], round(got - want, 3)))
+    # 亮度层次（DAL-5 实测出来的缺口）：非零柱必须明显比网格深。
+    # 原判据只比「墨迹与底色的差」，把柱改成与网格同色的浅灰后 inkH 仍然对、全绿——
+    # 于是「哪里是柱」在图上已不可辨，判据却说没问题。这里比的是**两个观测面的平均亮度**，
+    # 不抄绘制端的色常量（抄了等于把被观测者的私有常量搬进观测器）。
+    # 参考亮度取网格里**最亮**的那条：底边那条网格与横轴同 y，被后画的 INK 轴覆盖
+    # （绘制端顺序 gc 网格 → 轴 → 柱，轴在最上，几何上是对的）。取 min 会把它当成
+    # 「网格色 = 27」的深色，于是正常情形里 124 的柱也判异常——实测就是这么红的。
+    al_grid_avg = [p.get("avg") for p in ch_grids if p.get("avg") is not None]
+    al_lum_bad = [(p["id"], p.get("avg")) for p in ch_bars
+                  if (p.get("h") or 0) > 0
+                  and (p.get("avg") is None
+                       or (al_grid_avg and p["avg"] > max(al_grid_avg) - 20))]
+    p110 = (len(ch_bars) == AL_BARS and len(ch_plot) == 1
+            and not al_h_bad and not al_r_bad and not al_lum_bad)
+    al_axis_ink = ch_axisx[0].get("inkAxis") if len(ch_axisx) == 1 else None
+    al_foot = [(p["id"], round((p.get("bot") or 0) - al_base, 2)) for p in ch_bars
+               if (p.get("h") or 0) > 0 and al_base is not None
+               and abs((p.get("bot") or 0) - al_base) > 1.5]
+    p111 = (al_axis_ink is not None and al_axis_ink >= 0.9
+            and al_base is not None and not al_foot)
+    al_gys = sorted([p["y"] for p in ch_grids])
+    al_gaps = sorted(set([al_gys[i + 1] - al_gys[i] for i in range(len(al_gys) - 1)])) \
+        if len(al_gys) > 1 else []
+    al_g_want = al_plot_h // 5 if al_plot_h else 0
+    al_g_bad = [d for d in al_gaps if not (al_g_want - 1 <= d <= al_g_want + 1)]
+    al_grid_ink = [p.get("inkGrid") for p in ch_grids]
+    p112 = (len(ch_grids) == 6 and not al_g_bad
+            and bool(al_grid_ink) and all((v or 0) >= 0.9 for v in al_grid_ink))
+    al_lx_sorted = sorted(ch_lx, key=lambda p: p["x"])
+    al_overlap = [(a["id"], b["id"]) for a, b in zip(al_lx_sorted, al_lx_sorted[1:])
+                  if a["x"] + a["w"] > b["x"]]
+    al_out = [p["id"] for p in ch_lx
+              if p.get("inkWi") is not None and p["inkWi"] > p["w"] + 2]
+    # 溢出（DAL-4 的缺口）：`inkWi` 只在盒内量，字号放大后被盒边裁掉，读出来恒 ≤ w。
+    # 所以另看盒左右各 6 逻辑像素里有没有非底色像素——「墨画出了自己的盒」这件事
+    # 只在盒外才有采样面。左右分开报，好区分「一边溢出」与「整体居中放大」。
+    al_bleed = [(p["id"], p.get("bl"), p.get("br")) for p in ch_lx
+                if (p.get("bl") or 0) > 0 or (p.get("br") or 0) > 0]
+    p113 = (bool(ch_lx) and not al_overlap and not al_out and not al_bleed)
+    al_ids = []
+    for p in ch_lx:
+        try:
+            al_ids.append(int(p["id"].rsplit("_", 1)[-1]))
+        except Exception:
+            pass
+    al_ids = sorted(al_ids)
+    al_step = (al_ids[1] - al_ids[0]) if len(al_ids) > 1 else 1
+    al_even = all(al_ids[i + 1] - al_ids[i] == al_step for i in range(len(al_ids) - 1))
+    al_expect = (AL_BARS + al_step - 1) // al_step if al_step > 0 else 0
+    al_slot = (al_plot_w // AL_BARS) if al_plot_w else 0
+    al_lw = max([p["w"] for p in ch_lx] or [0])
+    al_step_ok = al_slot * al_step >= al_lw
+    p114 = (bool(al_ids) and al_ids[0] == 0 and al_even and len(ch_lx) == al_expect
+            and al_step_ok)
+    al_note = (f"plot {al_plot_w}×{al_plot_h} vmax={al_vmax}；柱 {len(ch_bars)}"
+               f"（h {[p['h'] for p in ch_bars]} / inkH {[p.get('inkH') for p in ch_bars]}）；"
+               f"柱均亮 {[round(p.get('avg') or 0) for p in ch_bars]} / 网格均亮 "
+               f"{[round(v) if v is not None else None for v in al_grid_avg]}；"
+               f"比例差最大 {max([abs(x) for _, x in al_r_bad] or [0])}")
+    checks += [
+        (f"M2-AL 柱高服从数据（像素 inkH≈h 差 {len(al_h_bad)} 条、盒 h/plotH≈val/vmax 差 {len(al_r_bad)} 条、"
+         f"亮度层次差 {len(al_lum_bad)} 条；{al_note}）", p110),
+        (f"M2-AL 零基线（横轴覆盖 {al_axis_ink} ≥0.9；柱脚偏离 plot 底 {len(al_foot)} 条）", p111),
+        (f"M2-AL 刻度等距（gridY {len(ch_grids)} 条、间距 {al_gaps} 对 plotH/5={al_g_want}、"
+         f"偏离 {len(al_g_bad)} 种）", p112),
+        (f"M2-AL 标签不重叠（{len(ch_lx)} 个，区间相交 {len(al_overlap)} 对、出盒 {len(al_out)} 个、"
+         f"溢出 {len(al_bleed)} 个；最大标签宽 {al_lw}）", p113),
+        (f"M2-AL 抽稀步长与规则一致（步长 {al_step}、盒数 {len(ch_lx)} 期望 {al_expect}、"
+         f"槽宽×步长 {al_slot * al_step} ≥ 标签宽 {al_lw}）", p114),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -1593,12 +1710,13 @@ def main():
         return (bool(cpx_why) and n.startswith("M2-AD ")) or \
                (bool(ck_why) and (n.startswith("M2-AG ") or n.startswith("M2-AH ")
                                   or n.startswith("M2-AK ")
+                                  or n.startswith("M2-AL ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
-            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AI canvas ")) else cpx_why
+            _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AL（图表语义编译，flint 思想落到盒表）：Box 加 role/val（32→34 字段）、新增 chart.mbt（nice_ceil / 零基线 / 5 等分刻度 / 槽等分抽稀 / E4 五种整份拒）、lumen_chart 导出（契约 1.33.0、9 导出、9 错误码）；check_paint 109→114（+P110 柱高服从数据含亮度层次 / +P111 零基线 / +P112 刻度等距 / +P113 标签不重叠含溢出 / +P114 抽稀步长），skip 基线 20→25；check_api 256→268（+§39 的 39a–39l：盒层算术独立复核、Chart 不进 DSL、12 屏语料 role 全空 val 全 0 即纯加法）；moon test 305→318（+13 个图表 test）；变异改绘制端 6 例 6/6（5 红 + 1 合法圆角变更不误红）+ LIM-3（第一轮 DAL-4/DAL-5 两条 MISS，补在观测端：新增 bleedOf 与 avg 亮度层次，不用改变异凑绿）；gate 十道全绿（check_paint 114 红 0 skip 0、check_skip 5 含 S1 [SKIP]=25、check_api 268、moon test 318）；p=1.0 取自 gate 十道全绿，c=1.0 承继（新增的编译分支逐条有盒层+像素层两层判据覆盖），tau 承继（本轮无修复时长样本）"
+}

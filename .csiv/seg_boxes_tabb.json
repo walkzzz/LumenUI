@@ -34,7 +34,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "tabs",
@@ -68,7 +70,9 @@
    "elev": -1,
    "tabs": 3,
    "tab": 0,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "tab_a",
@@ -102,7 +106,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "tab_b",
@@ -136,7 +142,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "tab_c",
@@ -170,7 +178,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "panel_b",
@@ -204,7 +214,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pa_b",
@@ -238,7 +250,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "b1",
@@ -272,7 +286,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   }
  ]
 }

@@ -130,6 +130,27 @@ pub struct Box {
   ///
   /// **不随 state 变**（与 `en` 不同）：见 `loading_of` 的注释与规格卡 §2 决断 3。
   ld : Bool
+  /// M2-AL：图表元素角色（`plot|axisY|axisX|gridY|bar|labelX|labelY|title`）。
+  /// **非 `Chart` 恒空串**——空串不在域内，所以能当哨兵（E89）。
+  ///
+  /// 为什么用「一个 kind + 一个 role」而不是八个新 kind：`Chart` 的八类元素共享同一趟采集、
+  /// 同一套 `cov`/`rectOf`，判据只按 role 分桶；八个 kind 会让 `KINDS`、schema 枚举、
+  /// `dispatch` 的 kind 判断各多八条，而它们的行为差异只有「怎么落笔」。
+  ///
+  /// **只由 `lumen_chart` 产生**：DSL 侧没有 `Chart` 这个 kind（`check_api` 断言它仍不在
+  /// `schema/lumen-schema.json` 的 `components` 里），所以这一列在 12 屏真语料上恒为空串。
+  role : String
+  /// M2-AL：图表元素的**语义值**（整数，单位由 spec 的 `title` 交代）。
+  /// **按 role 定值**，不是「一个字段一个含义」：
+  ///   - `bar` → 这根柱代表的数（判据用它反算「柱高该是多少」）；
+  ///   - `plot` → 数值轴的上界 `vmax`（判据用它做分母；`plot` 没有别的语义值）；
+  ///   - 其余 role → `0`（轴上没有「值」这个东西，填 0 而不是猜）。
+  ///
+  /// 为什么不是千分比（像 `prog`）：`prog` 是**比例**，它的分母在绘制层不知道；
+  /// 这里反过来——**原始值**必须留在盒上，否则「柱高是否服从数据」就只能靠绘制层自己
+  /// 再算一遍比例，而两侧各算一次就必然漂（E72 的教训）。
+  /// 非 `Chart` 恒 `0`（与 `role` 空串同时出现）。
+  val : Int
 }
 
 ///|
@@ -1042,6 +1063,8 @@ fn emit(
     tone: tone_of(node),
     en: enabled_of(node),
     ld: loading_of(node),
+    role: "",
+    val: 0,
     on: on_of(node),
     prog: prog_of(node),
     frac: frac_of(node),
@@ -1264,6 +1287,8 @@ fn emit(
           tone: "",
           en: true,
           ld: false,
+          role: "",
+          val: 0,
           on: false,
           prog: 0,
           frac: 0,
@@ -1406,6 +1431,13 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       b.tab.to_string() +
       ",\"ld\":" +
       (if b.ld { "true" } else { "false" }) +
+      // M2-AL：第 33/34 字段。`role` 空串 = 不是图表元素（12 屏真语料上恒空）；
+      // `val` 按 role 定值（见 struct 上的注释），非图表恒 0。
+      // 插在 `ld` 之后而不是更靠前：字段顺序是契约（快照逐字节），改中间等于改写全部盒表。
+      ",\"role\":\"" +
+      esc(b.role) +
+      "\",\"val\":" +
+      b.val.to_string() +
       "}"
   }
   s + "]"
@@ -1576,6 +1608,8 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       tone: b.tone,
       en: b.en,
       ld: b.ld,
+      role: b.role,
+      val: b.val,
       on,
       prog: b.prog,
       frac: b.frac,
@@ -1631,6 +1665,8 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       tone: b.tone,
       en,
       ld: b.ld,
+      role: b.role,
+      val: b.val,
       on: b.on,
       prog: b.prog,
       frac: b.frac,
@@ -1709,6 +1745,8 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
     tone: b.tone,
     en: b.en,
     ld: b.ld,
+    role: b.role,
+    val: b.val,
     on: b.on,
     prog: b.prog,
     frac: b.frac,

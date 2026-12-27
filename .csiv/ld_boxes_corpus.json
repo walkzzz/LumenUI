@@ -34,7 +34,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "title",
@@ -68,7 +70,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "pay",
@@ -102,7 +106,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": true
+   "ld": true,
+   "role": "",
+   "val": 0
   },
   {
    "id": "cancel",
@@ -136,7 +142,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   },
   {
    "id": "note",
@@ -170,7 +178,9 @@
    "elev": -1,
    "tabs": -1,
    "tab": -1,
-   "ld": false
+   "ld": false,
+   "role": "",
+   "val": 0
   }
  ]
 }

@@ -43,8 +43,8 @@ const lastField = () => ctrFields[ctrFields.length - 1];
 // 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
 // 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
 vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
-const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input } = globalThis;
-const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input };
+const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart } = globalThis;
+const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart };
 const missing = Object.entries(need).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
 if (missing.length) {
   console.log(`FAIL 缺导出函数：${missing.join(', ')}（检查 moon.pkg 的 exports 或 format）`);
@@ -2848,10 +2848,13 @@ const yRej = (src) => JSON.parse(lumen_check(src)).diags;
 // 33a 契约里 `elev` 是第 29 个、且 `mask` 在它前面（顺序不是审美：`shapeOk` 按序列判等）
 //     M2-Z 起 `tabs`/`tab` 接在 `elev` 之后成为第 30/31，这条判据伸到链尾（不钉「最后一个是 elev」，
 //     否则每加一个字段都得改一次——那正是 E91「判据不许钉全局计数」的同类问题）。
+//     M2-AL：链尾再伸两格（`role`/`val`，第 33/34）。仍然只钉**相对顺序**与**当前末尾**，
+//     不钉「一共多少个」以外的绝对值——`ctrFields.length` 与契约同源，不是硬写的数。
 fieldBefore('mask', 'elev') && fieldBefore('elev', 'tabs') && fieldBefore('tabs', 'tab') &&
-  fieldBefore('tab', 'ld') && fieldBefore('mask', 'tabs') && lastField() === 'ld' &&
-  ctrFields.length === 32
-  ? ok(`33a elev/tabs/tab/ld 顺序正确（共 ${ctrFields.length} 字段，elev 第 29、tabs 第 30、tab 第 31、ld 第 32）`)
+  fieldBefore('tab', 'ld') && fieldBefore('ld', 'role') && fieldBefore('role', 'val') &&
+  fieldBefore('mask', 'tabs') && lastField() === 'val' &&
+  ctrFields.length === 34
+  ? ok(`33a elev/tabs/tab/ld/role/val 顺序正确（共 ${ctrFields.length} 字段，elev 第 29、tabs 第 30、tab 第 31、ld 第 32、role 第 33、val 第 34）`)
   : bad(`33a 字段位置不对：last=${lastField()} n=${ctrFields.length}`);
 
 // 33b `elev` 三态可分：`-1` = 没写、`0` = 显式贴平、`12` = 浮起
@@ -3259,11 +3262,13 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
 
   // 35i `Box` 字段数：E86 的硬账——段是节点，节点自有 `label`/`sel`，
   //     所以「让 Tabs 有段」这条需求**没有**换来一个新字段。
-  //     M2-AI 的 `ld` 是另一件事（`Button.loading` 确实需要一个盒字段），
-  //     字段数因此从 31 到 32，且只加这一个、只加在末尾。
+  //     M2-AI 的 `ld` 是另一件事（`Button.loading` 确实需要一个盒字段），字段数 31 → 32；
+  //     M2-AL 的 `role`/`val` 是第三件（图表元素要能被采集侧按 role 分桶、被判据按 val 反算），
+  //     字段数 32 → 34。**每一次加字段都要在这里显式承认一次**——这是 E86 的账本，
+  //     不是随口报数：字段数悄悄变了而这条没红，E86 就退化成一句口号。
   const keys = Object.keys(bar3);
-  (keys.length === 32 && keys[keys.length - 1] === 'ld')
-    ? ok('35i Tabs 容器化不吃新字段（Box 32 字段，末位 ld 是 M2-AI 的，E86）')
+  (keys.length === 34 && keys[keys.length - 2] === 'role' && keys[keys.length - 1] === 'val')
+    ? ok('35i Tabs 容器化不吃新字段（Box 34 字段，末两位 role/val 是 M2-AL 的，E86）')
     : bad(`35i 字段数变了：${keys.length} → ${keys.join(',')}`);
 
   // 35j 段的位置只认子盒：`Box.tabs` 是段数（子数优先），`Box.tab` 是 active 解析值
@@ -3557,6 +3562,142 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     ? ok(`38a 两面同一份代码（assets 副本 == _build 产物：${sig38(d38.src)}）`)
     : bad(`38a 两面不同源：status=${st38} src=${sig38(d38.src)} dst=${sig38(d38.dst)}`
         + `（修法：python tools/sync_api.py --apply）`);
+}
+
+// ===== 39) M2-AL：`lumen_chart` 语义编译（图表进盒表）=====
+//
+// flint-chart 的思想落到这里：作者只声明「哪个字段是类别、哪个是数量」，
+// 零基线 / nice 上界 / 5 等分刻度 / 柱宽 / 标签抽稀全部由编译器推（规格卡 §4 R1–R8）。
+//
+// 本段与 `check_paint` 的 P110–P114 是**两层**，缺一层就有一种假绿：
+//   本段在**盒层**判算术（`h = floor(plotH·val/vmax)`、vmax 是 nice 值、网格等距、抽稀步长）；
+//   P110–P114 在**像素层**判同源（画出来的 == 盒里写的）。
+// 只判盒层：「编译器对、绘制端错」全绿；只判像素层：「编译器算错、绘制端照着错」全绿。
+{
+  const CH = (s) => JSON.parse(lumen_chart(s));
+  const SPEC = [
+    'chart {',
+    '  kind: Bar,',
+    '  title: "月活",',
+    '  x: "1月,2月,3月,4月,5月,6月,7月,8月",',
+    '  y: "12,31,28,45,52,38,0,20",',
+    '}',
+  ].join('\n');
+  const o = CH(SPEC);
+  const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+
+  // 39a 版本与契约同源（这条是「改了形状没升版本」的通用护栏，每个新导出都要有）
+  (typeof lumen_chart === 'function' && o.version === ctr.apiVersion)
+    ? ok(`39a lumen_chart 在且版本一致：${o.version} == 契约 ${ctr.apiVersion}`)
+    : bad(`39a lumen_chart 版本不对：${o && o.version} vs ${ctr.apiVersion}`);
+
+  const plot = o.boxes.find((b) => b.role === 'plot');
+  const bars = o.boxes.filter((b) => b.role === 'bar');
+  const grids = o.boxes.filter((b) => b.role === 'gridY');
+  const lx = o.boxes.filter((b) => b.role === 'labelX');
+  const ly = o.boxes.filter((b) => b.role === 'labelY');
+  const axX = o.boxes.filter((b) => b.role === 'axisX');
+  const axY = o.boxes.filter((b) => b.role === 'axisY');
+
+  // 39b 盒数与 kind：8 柱 → 1 plot + 6 gridY + 6 labelY + 1 axisY + 1 axisX + 8 bar + 8 labelX + 1 title = 32
+  const allChart = o.boxes.every((b) => b.kind === 'Chart');
+  (o.diags.length === 0 && o.boxes.length === 32 && allChart
+   && bars.length === 8 && grids.length === 6 && lx.length === 8 && ly.length === 6
+   && axX.length === 1 && axY.length === 1)
+    ? ok('39b 8 柱 → 32 盒（plot 1 / gridY 6 / labelY 6 / axis 2 / bar 8 / labelX 8 / title 1）')
+    : bad(`39b 盒结构不对：n=${o.boxes.length} diags=${JSON.stringify(o.diags)}`
+        + ` bars=${bars.length} grids=${grids.length} lx=${lx.length} ly=${ly.length}`);
+
+  // 39c R2：`vmax = min{1,2,5}×10^k ≥ max(y)`（max=52 → 100）
+  (plot && plot.val === 100)
+    ? ok('39c nice 上界：max(y)=52 → vmax=100（plot.val）')
+    : bad(`39c vmax 不对：${plot && plot.val}（期望 100）`);
+
+  // 39d R5：柱高 = floor(plotH·val/vmax) 且柱底恒 = plot 底（零基线）
+  const base = plot ? plot.y + plot.h : -1;
+  const hBad = bars.filter((b) => b.h !== Math.floor(plot.h * b.val / plot.val)
+                                  || b.y + b.h !== base);
+  const hDetail = bars.map((b) => `${b.val}:${b.h}`).join(' ');
+  (hBad.length === 0 && bars.some((b) => b.val === 0 && b.h === 0))
+    ? ok(`39d 柱高服从数据且柱底贴轴（${hDetail}；0 值仍产盒）`)
+    : bad(`39d 柱高/柱底不对：${hBad.map((b) => b.id + ':' + b.h + '@' + (b.y + b.h)).join(',')}`
+        + ` 期望底=${base}`);
+
+  // 39e R3：6 条网格等距（逐点 floor 的量化误差 ±1），首末对齐 plot 底/顶
+  const gys = grids.map((b) => b.y).sort((a, b) => a - b);
+  const gw = plot ? Math.floor(plot.h / 5) : 0;
+  const gGaps = gys.slice(1).map((y, i) => y - gys[i]);
+  // 注意方向：`gys` 是升序（y 越小越靠上），所以首项是 plot 顶、末项是 plot 底。
+  const gOk = gGaps.every((d) => Math.abs(d - gw) <= 1)
+    && gys[0] === plot.y && gys[gys.length - 1] === base;
+  (grids.length === 6 && gOk)
+    ? ok(`39e 6 条网格等距 ±1（间距 ${gGaps.join('/')} vs plotH/5=${gw}，首末贴底/顶）`)
+    : bad(`39e 网格不对：n=${grids.length} gaps=${gGaps.join('/')} want=${gw}`);
+
+  // 39f R6：抽稀步长一致、盒数 = ceil(n/step)、首索引 0，且 槽宽×步长 ≥ 最大标签宽
+  const idx = lx.map((b) => parseInt(b.id.split('_').pop(), 10)).sort((a, b) => a - b);
+  const step = idx.length > 1 ? idx[1] - idx[0] : 1;
+  const even = idx.every((v, i) => i === 0 || v - idx[i - 1] === step);
+  const slot = plot ? Math.floor(plot.w / bars.length) : 0;
+  const lwMax = Math.max(...lx.map((b) => b.w), 0);
+  (idx[0] === 0 && even && lx.length === Math.ceil(8 / step) && slot * step >= lwMax)
+    ? ok(`39f 抽稀步长 ${step}：盒数 ${lx.length} = ceil(8/${step})，槽宽×步长 ${slot * step} ≥ 标签宽 ${lwMax}`)
+    : bad(`39f 抽稀不对：idx=${idx.join(',')} step=${step} n=${lx.length}`);
+
+  // 39g R6 的不重叠：labelX 的 x 区间两两不相交（盒层证据；像素层由 P113 复核）
+  const srt = [...lx].sort((a, b) => a.x - b.x);
+  const ov = srt.slice(1).filter((b, i) => srt[i].x + srt[i].w > b.x);
+  (ov.length === 0 && lx.length > 0)
+    ? ok(`39g ${lx.length} 个标签两两不相交（最大宽 ${lwMax}）`)
+    : bad(`39g 标签重叠 ${ov.length} 对：${ov.map((b) => b.id).join(',')}`);
+
+  // 39h E4：五种非法 spec 整份拒（boxes 为空、code == E4）——**不画半张图**
+  const badSpecs = {
+    '缺 y': 'chart { x: "a,b", }',
+    '长度不等': 'chart { x: "a,b,c", y: "1,2", }',
+    '非整数': 'chart { x: "a,b", y: "1,x", }',
+    'kind 非 Bar': 'chart { kind: Line, x: "a,b", y: "1,2", }',
+    '空数据': 'chart { x: "", y: "", }',
+  };
+  const e4miss = Object.entries(badSpecs).filter(([, s]) => {
+    const r = CH(s);
+    return !(r.boxes.length === 0 && r.diags.length === 1 && r.diags[0].code === 'E4');
+  }).map(([k]) => k);
+  (e4miss.length === 0)
+    ? ok('39h 五种非法 spec 全部整份拒（boxes=[] + E4）：不画半张图')
+    : bad(`39h 这些非法 spec 没被整份拒：${e4miss.join('、')}`);
+
+  // 39i `Chart` 不是 DSL kind：页面里写不出来（E1c），否则图表会悄悄长成第二个组件体系
+  const dr = JSON.parse(lumen_render('Column { id: "root" }\nChart { id: "c", parent_id: "root" }'));
+  (dr.mounted === 1 && dr.rejected === 1 && dr.diags.some((d) => d.code === 'E1c'))
+    ? ok('39i Chart 仍不在 DSL：页面写 Chart 被 E1c 拒（图表不是第二个组件体系）')
+    : bad(`39i Chart 进了 DSL？mounted=${dr.mounted} rejected=${dr.rejected}`
+        + ` diags=${JSON.stringify(dr.diags)}`);
+
+  // 39j 盒字段 34 个，末两位 role/val（E86 的账本，与 35i 同一个口径）
+  const ck = Object.keys(o.boxes[0]);
+  (ck.length === 34 && ck[ck.length - 2] === 'role' && ck[ck.length - 1] === 'val')
+    ? ok('39j 图表盒仍有 34 字段（末两位 role/val）')
+    : bad(`39j 字段数变了：${ck.length} → ${ck.join(',')}`);
+
+  // 39k 纯加法：12 屏真语料的 role 全空、val 全 0（否则旧宿主的盒表被污染）
+  let dirty = [];
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    for (const b of r.boxes) {
+      if (b.role !== '' || b.val !== 0) dirty.push(`${c.name}:${b.id}`);
+    }
+  }
+  (dirty.length === 0)
+    ? ok('39k 纯加法：12 屏语料 role 全空、val 全 0（旧宿主盒表逐字节不变）')
+    : bad(`39k 语料被污染：${dirty.slice(0, 5).join(',')}`);
+
+  // 39l 图表不受 state 影响：`lumen_chart` 没有 state 入参、盒表里也没有 handler 字段
+  //     （dispatch 链看不到它——图表不可点这条在契约里是 `dispatchRules` 仍 49）
+  const noHandler = o.boxes.every((b) => !Object.prototype.hasOwnProperty.call(b, 'handler'));
+  (noHandler && ctr.dispatchRules.length === 49)
+    ? ok(`39l 图表不可点：盒里无 handler、dispatchRules 仍 ${ctr.dispatchRules.length} 条`)
+    : bad(`39l 图表进了交互链：handler=${!noHandler} rules=${ctr.dispatchRules.length}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

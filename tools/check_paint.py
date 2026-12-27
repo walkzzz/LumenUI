@@ -1112,7 +1112,117 @@ def main():
         all(s["midBlue"] > 20 for s in t09per) and \
         any(s["selN"] >= 30 for s in t09per if s.get("sel"))
 
+    # ===== M2-AG：canvas 侧逐 kind 真像素判据（P90–P97）=====
+    # D90：P84–P89 只覆盖 Tabs 一个 kind。真语料（`audit_kind.py`：11 屏 97 盒 13 个 kind）里，
+    # Image 5 / ListTile 18 / Divider 5 / Dialog+mask 1 在 Pillow 侧都有像素判据，canvas 侧一条都没有。
+    # 「Pillow 画对了」不等于「canvas 画对了」——这正是 D87 的形状，只是换了个 kind。
+    #
+    # 采样前置（本段实测出来的）：每个盒带 `cov` = 有效采样面积 / 盒面积，
+    # `cov < 0.9` 的样本**一律不判**。clip 之外没有像素，硬按盒矩形取样会读到邻居：
+    # f5（半出视口，cov=0.583）的 row2 读出 0.029、f6（全出视口，cov=0）读出 None+假 row2。
+    # 这是 D16「命中矩形要按 clip 求交」的同一件事，这次落在观测侧。
+    CK = {"ok": False, "why": "未加载"}
+    _ckp = ROOT / "tools" / "canvas_kind.py"
+    if not _ckp.exists():
+        CK["why"] = "tools/canvas_kind.py 不存在"
+    else:
+        try:
+            import importlib.util as _ilu3
+            _spec3 = _ilu3.spec_from_file_location("canvas_kind", _ckp)
+            _mod3 = _ilu3.module_from_spec(_spec3)
+            _spec3.loader.exec_module(_mod3)
+            CK = _mod3.collect()
+        except Exception as e:
+            CK = {"ok": False, "why": ("canvas_kind 抛错：" + repr(e))[:160]}
+
+    ks = CK.get("screens") or {}
+
+    def kper(tag, kind=None):
+        return [p for p in ((ks.get(tag) or {}).get("per") or [])
+                if (kind is None or p["kind"] == kind) and (p.get("cov") or 0) >= 0.9]
+
+    def kcorners(p):
+        return [p.get(k) for k in ("tl", "tr", "bl", "br")]
+
+    def klum(c):
+        return (c[0] + c[1] + c[2]) / 3.0 if c else None
+
+    ALL_K = {t: kper(t) for t in ks}
+    imgs = [(t, p) for t in ks for p in ALL_K[t] if p["kind"] == "Image"]
+    # 无遮罩的屏：05_dialog 的遮罩会改底色，那里「下半行有没有字」不可判（样本不适用，不是判据弱）
+    clean = [t for t in ks if not any(p["kind"] == "Dialog" for p in (ks[t].get("per") or []))]
+    tiles = [p for t in clean for p in ALL_K[t] if p["kind"] == "ListTile"]
+    subs = [p for p in tiles if p.get("sub")]
+    nosub = [p for p in tiles if not p.get("sub")]
+    divs = [p for t in ks for p in ALL_K[t] if p["kind"] == "Divider"]
+    dlg = kper("05_dialog", "Dialog")
+    MUTED_GRAY = (183, 187, 195)
+
+    # P90 圆角真的裁掉了角：r=48 四角 ≤0.02；反向 r=-1（没写 radius）四角 ≥0.25
+    sharp = [p for _, p in imgs if (p.get("radius") if p.get("radius") is not None else -1) == -1]
+    r48 = [p for _, p in imgs if p.get("radius") == 48]
+    p90 = bool(CK.get("ok")) and len(imgs) == 5 and len(sharp) == 2 and len(r48) == 1 \
+        and all(max(kcorners(p)) <= 0.02 for p in r48) \
+        and all(min(kcorners(p)) >= 0.25 for p in sharp)
+
+    # P91 圆角越大角越空（单调）：按 radius 升序的四角均值必须单调不增，且首尾差 ≥0.25
+    seq = sorted([((p.get("radius") if p.get("radius") is not None else -1),
+                   round(sum(kcorners(p)) / 4.0, 3)) for _, p in imgs])
+    mono = bool(seq) and all(seq[i][1] >= seq[i + 1][1] - 1e-9 for i in range(len(seq) - 1))
+    p91 = bool(CK.get("ok")) and len(seq) == 5 and mono and seq[0][1] - seq[-1][1] >= 0.25
+
+    # P92 图像本体在（占位块铺满、中心是 MUTED 灰，不是白）：center ≥0.95 且 centerAvg ≈ MUTED ±20
+    p92 = bool(CK.get("ok")) and len(imgs) == 5 and all(
+        (p.get("center") or 0) >= 0.95 and p.get("centerAvg")
+        and all(abs(a - b) <= 20 for a, b in zip(p["centerAvg"], MUTED_GRAY))
+        for _, p in imgs)
+
+    # P93 Divider 真画线（整盒即线色，ink=1）；反向：同屏 ListTile 只该有字，ink ≤0.15
+    p93 = bool(CK.get("ok")) and len(divs) == 5 \
+        and all((p.get("ink") or 0) >= 0.95 for p in divs) \
+        and all((p.get("ink") or 0) <= 0.15 for p in tiles)
+
+    # P94 遮罩压暗整屏（盒外明显变暗）；反向：其余 10 屏整屏平均是浅色
+    p94 = bool(CK.get("ok")) and len(dlg) == 1 \
+        and klum(dlg[0].get("outerAvg")) is not None and klum(dlg[0]["outerAvg"]) <= 180 \
+        and all(klum((ks[t] or {}).get("screenAvg")) is not None
+                and klum(ks[t]["screenAvg"]) >= 230 for t in ks if t != "05_dialog")
+
+    # P95 遮罩之下对话框本身是亮的（内 − 外 亮度差 ≥60）
+    p95 = bool(CK.get("ok")) and len(dlg) == 1 \
+        and klum(dlg[0].get("innerAvg")) is not None and klum(dlg[0].get("outerAvg")) is not None \
+        and klum(dlg[0]["innerAvg"]) - klum(dlg[0]["outerAvg"]) >= 60
+
+    # P96 有 sub 的 ListTile 真画出第二行（row2 ≥0.005），且主行仍在（row1 ≥0.03）
+    p96 = bool(CK.get("ok")) and len(subs) == 5 \
+        and all((p.get("row1") or 0) >= 0.03 and (p.get("row2") or 0) >= 0.005 for p in subs)
+
+    # P97 无 sub 的 ListTile 只有一行（row2 <0.003 且 row1 ≥0.02）——反向守卫，防「多画一行」
+    p97 = bool(CK.get("ok")) and len(nosub) == 9 \
+        and all(p.get("row2") is not None and p["row2"] < 0.003 and (p.get("row1") or 0) >= 0.02
+                for p in nosub)
+
     cpx_why = "" if CPX.get("ok") else str(CPX.get("why") or "未知")[:90]
+    ck_why = "" if CK.get("ok") else str(CK.get("why") or "未知")[:90]
+
+    checks += [
+        (f"M2-AG Image 圆角裁角（r=48 四角 {[kcorners(p) for p in r48]} ≤0.02；"
+         f"反向 r=-1 四角 ≥0.25：{[kcorners(p) for p in sharp]}）", p90),
+        (f"M2-AG Image 圆角单调（radius→角均值 {seq}，须单调不增且首尾差 ≥0.25）", p91),
+        (f"M2-AG Image 本体铺满（5 处 center={[(t, p.get('center')) for t, p in imgs]} ≥0.95、"
+         f"中心色 ≈MUTED{MUTED_GRAY}）", p92),
+        (f"M2-AG Divider 画成线（5 处 ink={[p.get('ink') for p in divs]} ≥0.95；"
+         f"反向 ListTile ink ≤0.15：max={max([p.get('ink') or 0 for p in tiles] or [0])}）", p93),
+        (f"M2-AG 遮罩压暗盒外（05_dialog 盒外亮度 "
+         f"{round(klum(dlg[0]['outerAvg']), 1) if len(dlg) == 1 and dlg[0].get('outerAvg') else '—'} ≤180；"
+         f"反向其余 10 屏整屏亮度 ≥230）", p94),
+        (f"M2-AG 遮罩下对话框仍亮（内 − 外 ≥60："
+         f"{round(klum(dlg[0]['innerAvg']) - klum(dlg[0]['outerAvg']), 1) if len(dlg) == 1 and dlg[0].get('innerAvg') and dlg[0].get('outerAvg') else '—'}）", p95),
+        (f"M2-AG ListTile 两行（有 sub {len(subs)} 盒 row2 "
+         f"{[p.get('row2') for p in subs]} ≥0.005、row1 ≥0.03）", p96),
+        (f"M2-AG ListTile 单行（无 sub {len(nosub)} 盒 row2 "
+         f"{[p.get('row2') for p in nosub]} <0.003、row1 ≥0.02）", p97),
+    ]
     # M2-AE：判据名固定成「读数占位为空」的形态，原因只在 [SKIP] 行出现一次。
     # （M2-AD 时把 `or cpx_why` 塞进名字里，红行是点名的；但 skip 时同一句话会出现两遍。）
     checks += [
@@ -1130,14 +1240,15 @@ def main():
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
-    # 现在唯一的不可测源是 canvas 像素采集（`cpx_why` 非空），影响 P84–P89 六条。
+    # 现在两个不可测源：canvas 像素采集（M2-AD 的 8 档 Tabs）与 canvas 逐 kind 采集（M2-AG）。
     def is_skipped(n):
-        return bool(cpx_why) and n.startswith("M2-AD ")
+        return (bool(cpx_why) and n.startswith("M2-AD ")) or \
+               (bool(ck_why) and n.startswith("M2-AG "))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
     for n, ok in checks:
         if is_skipped(n):
-            print(f"[SKIP] {n}（{cpx_why}）")
+            print(f"[SKIP] {n}（{ck_why if n.startswith('M2-AG ') else cpx_why}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")
     skip_n = sum(1 for n, _ in checks if is_skipped(n))

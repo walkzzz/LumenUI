@@ -1,0 +1,65 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1500px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:11.6px/1.62 Consolas,"Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;color:#475569}
+</style></head><body>
+<h1>M2-AG 验收：canvas 逐 kind 真像素判据（D90 首批收口）</h1>
+<p class="sub">API 1.31.0（不升版，零库改动）· 盒字段 31 · 规则 49 · 真语料 13 个 kind · 本轮补 4 类
+· <code>check_paint</code> 89 → <b>97</b> 项 · <code>check_skip</code> 不可测基线 6 → <b>14</b></p>
+<section><div class="lab">① check_paint：P90–P97 八条全 PASS（89 → 97 项，红 0，skip 0）</div><div class="cmd">python tools\check_paint.py  →  rc=0</div><pre>[PASS] M2-AG Image 圆角裁角（r=48 四角 [[0, 0, 0, 0]] ≤0.02；反向 r=-1 四角 ≥0.25：[[0.34, 0.34, 0.33, 0.33], [0.34, 0.34, 0.33, 0.33]]）
+[PASS] M2-AG Image 圆角单调（radius→角均值 [(-1, 0.335), (-1, 0.335), (12, 0.165), (16, 0.01), (48, 0.0)]，须单调不增且首尾差 ≥0.25）
+[PASS] M2-AG Image 本体铺满（5 处 center=[(&#x27;01_login&#x27;, 1), (&#x27;02_product_list&#x27;, 1), (&#x27;03_detail&#x27;, 1), (&#x27;06_empty&#x27;, 1), (&#x27;08_profile&#x27;, 1)] ≥0.95、中心色 ≈MUTED(183, 187, 195)）
+[PASS] M2-AG Divider 画成线（5 处 ink=[1, 1, 1, 1, 1] ≥0.95；反向 ListTile ink ≤0.15：max=0.051）
+[PASS] M2-AG 遮罩压暗盒外（05_dialog 盒外亮度 152.3 ≤180；反向其余 10 屏整屏亮度 ≥230）
+[PASS] M2-AG 遮罩下对话框仍亮（内 − 外 ≥60：72.3）
+[PASS] M2-AG ListTile 两行（有 sub 5 盒 row2 [0.01, 0.008, 0.007, 0.011, 0.009] ≥0.005、row1 ≥0.03）
+[PASS] M2-AG ListTile 单行（无 sub 9 盒 row2 [0, 0, 0, 0, 0, 0, 0, 0, 0] &lt;0.003、row1 ≥0.02）
+TOTAL 97 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">② 采样前置：cov 决定「这个像素是否属于这个盒」（tools/canvas_kind.py 真读数）</div><div class="cmd">python tools\canvas_kind.py  →  ok=True</div><pre>10_feed 的 6 个 ListTile（盒高 48，视口 220，第 6 行起在视口外）
+
+盒    cov      row2      判据是否纳入
+f1    1        0          纳入
+f2    1        0          纳入
+f3    1        0          纳入
+f4    1        0          纳入
+f5    0.583    0.029      &lt;&lt; 挡掉
+f6    0        None       &lt;&lt; 挡掉
+
+按盒矩形直接取样（第一版 exp_kind.py）读到的 f6.row2 = 0.037 —— 那是画布底部
+别的盒的像素；cov 求交后 f5=0.583、f6=0.000 自动落选，判据样本 9 盒恒定。</pre></section>
+<section><div class="lab">③ 变异 mut_mag：8/8 CAUGHT（MAG-1..6 打实现，MAG-7/8 打观测工具本身）</div><div class="cmd">python .csiv\mut_mag.py</div><pre>8/8 CAUGHT
+
+MAG-1   CAUGHT    canvas：Image 圆角拉直（r 声明了但没照画）
+MAG-2   CAUGHT    canvas：Image 占位块不铺（只剩 IMG 字）
+MAG-3   CAUGHT    canvas：Divider 不画（盒在、线没了）
+MAG-4   CAUGHT    canvas：遮罩不铺（mask:true 只分趟不压暗）
+MAG-5   CAUGHT    canvas：副行不画（sub 有值也单行）
+MAG-6   CAUGHT    canvas：无 sub 也当下半行（主行掉到第二行位）
+MAG-7   CAUGHT    采集：cov 恒 1（视口外的盒也纳入判据）
+MAG-8   CAUGHT    采集：centerAvg 恒白（中心色这一维失效）</pre></section>
+<section><div class="lab">④ gate 十道全绿：判据变多，道数不变（P90–P97 属 check_paint）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 301 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（11 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 97 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=109 post=0 unphased=19
+TOTAL 10 道，红 0，skip 0（全绿）</pre></section>
+<footer>D90 的原话「30 个 kind」是错的：<code>audit_kind.py</code> 实测真语料只有 <b>13 个 kind</b>，
+其中 <code>ProgressBar/Slider/Card/Checkbox/Switch/Badge</code> 零样本。本段只补「Pillow 有、canvas 一条都没有」的四类；
+残余 <code>Text/Button/TextField/ScrollView</code> 转 <b>D93</b> 并写明各自前提。
+判据条条成对（正向 + 反向），阈值全部取实测，余量最小的记在案（07_error 233 对 230）。</footer>
+</body></html>

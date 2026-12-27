@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AG（D90 收口）：check_paint 89→97（新增 P90–P97，canvas 侧 Image/ListTile/Divider/Dialog-mask 八个像素判据），变异 8/8 CAUGHT（含 2 条打观测工具本身）；check_skip 基线 6→14；MoonBit 0 行变更，c 承继；p=1.0 取自 gate 十道全绿（97 项 红 0 skip 0）"
+}

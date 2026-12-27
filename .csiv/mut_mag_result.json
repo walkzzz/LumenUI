@@ -1,0 +1,55 @@
+{
+ "total": 8,
+ "caught": 8,
+ "unclear": 0,
+ "rows": [
+  {
+   "id": "MAG-1",
+   "verdict": "CAUGHT",
+   "detail": "M2-AG Image 圆角裁角（r=48 四角 [[1, 1, 1, 1]] ≤0.02；反向 r=-1 四角 ≥0.25：[[1, 1,  | M2-AG Image 圆角单调（radius→角均值 [(-1, 1.0), (-1, 1.0), (12, 1.0), (16, 1.0)",
+   "desc": "canvas：Image 圆角拉直（r 声明了但没照画）"
+  },
+  {
+   "id": "MAG-2",
+   "verdict": "CAUGHT",
+   "detail": "M2-AG Image 圆角裁角（r=48 四角 [[0, 0, 0, 0]] ≤0.02；反向 r=-1 四角 ≥0.25：[[0, 0,  | M2-AG Image 圆角单调（radius→角均值 [(-1, 0.0), (-1, 0.0), (12, 0.0), (16, 0.0)",
+   "desc": "canvas：Image 占位块不铺（只剩 IMG 字）"
+  },
+  {
+   "id": "MAG-3",
+   "verdict": "CAUGHT",
+   "detail": "M2-AG Divider 画成线（5 处 ink=[0, 0, 0, 0, 0] ≥0.95；反向 ListTile ink ≤0.15：m",
+   "desc": "canvas：Divider 不画（盒在、线没了）"
+  },
+  {
+   "id": "MAG-4",
+   "verdict": "CAUGHT",
+   "detail": "M2-AG 遮罩压暗盒外（05_dialog 盒外亮度 255.0 ≤180；反向其余 10 屏整屏亮度 ≥230） | M2-AG 遮罩下对话框仍亮（内 − 外 ≥60：-30.3）",
+   "desc": "canvas：遮罩不铺（mask:true 只分趟不压暗）"
+  },
+  {
+   "id": "MAG-5",
+   "verdict": "CAUGHT",
+   "detail": "M2-AG ListTile 两行（有 sub 5 盒 row2 [0, 0, 0, 0, 0] ≥0.005、row1 ≥0.03）",
+   "desc": "canvas：副行不画（sub 有值也单行）"
+  },
+  {
+   "id": "MAG-6",
+   "verdict": "CAUGHT",
+   "detail": "M2-AG ListTile 单行（无 sub 9 盒 row2 [0.043, 0.055, 0.062, 0.036, 0.074, 0.",
+   "desc": "canvas：无 sub 也当下半行（主行掉到第二行位）"
+  },
+  {
+   "id": "MAG-7",
+   "verdict": "CAUGHT",
+   "detail": "M2-AG ListTile 单行（无 sub 11 盒 row2 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.029, No",
+   "desc": "采集：cov 恒 1（视口外的盒也纳入判据）"
+  },
+  {
+   "id": "MAG-8",
+   "verdict": "CAUGHT",
+   "detail": "M2-AG Image 本体铺满（5 处 center=[('01_login', 1), ('02_product_list', 1), (",
+   "desc": "采集：centerAvg 恒白（中心色这一维失效）"
+  }
+ ]
+}

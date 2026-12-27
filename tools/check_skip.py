@@ -57,10 +57,12 @@ def main():
     fails = [ln for ln in out.splitlines() if ln.startswith("[FAIL]")]
     total = [ln for ln in out.splitlines() if ln.startswith("TOTAL ")]
     m = re.search(r"skip\s+(\d+)", total[0]) if total else None
-    # M2-AP：26 → 35（M2-AN 的 P116–P124 九条）→ 38（本段 P125a–c 三条）。
+    # M2-AP：26 → 35（M2-AN 的 P116–P124 九条）→ 38（本段 P125a–c 三条）→ 42（M2-AQ 四条）。
     # 基线每抬一次就是「新增判据真的接进了三态协议」的证据——没接进来的判据在无 chrome 时
     # 会变 [FAIL] 而不是 [SKIP]，那时这里会先红（S1 同时验 rc=3 与 FAIL=0）。
-    SKIP_BASE = 38
+    # P127 也计入：它的**判读**只用 Pillow（不需要 chrome 像素），但盒表是 canvas 采集的副产物，
+    # 无 chrome 时拿不到盒表 → 同样只能 skip。所以是 42 而不是 41。
+    SKIP_BASE = 42
     s1 = (rc == 3 and len(skips) == SKIP_BASE and not fails
           and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"

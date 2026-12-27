@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AQ（嵌套滚动的多层裁剪，契约零变化仍 1.34.0）：零新导出/字段/语料、只加测试文件 m2aq_wbtest.mbt——两个绘制后端各补一刀（lumen_canvas.js clipRectOf 与 paint_layout.py clip_rect 改沿 parent 链逐层 max/min 求交），判据各判一次：moon test 337→341（S10 复合偏移 / S11 外层钳位 / S12 逐层 vis / S13 回顶等价）、check_api 284→289（§42 a-e）、check_paint 127→131（P126a 两屏 band(0..12) 零墨 0/0 且 NEST_OFF 同带反向 0.033 / P126b t3 的 12..24=0.0342 与 0..12=0 / P126c scroll=inner:28 / P127 Pillow 后端同盒表 0.0 与 0.0274）、check_skip 基线 38→42；变异 mut_aq 6/6（canvas 单层回退、求交写成求并、整层不裁、Pillow 单层回退、两条等价路径须全绿）；gate 十一道全绿，kb 476→485 块；台账 155→160 条（5 条偏差：B2 state 60/60 把墨推出可视区、B3 P126d 恒 0 假判据撤掉并记 LIM-3、B4 AQ-4 前两版变异 MISS、B5 红项匹配与 skip 基线、B1 反向证据取在空白带），入库即全闭；设计过程 45→46；p=1.0 取自 gate 十一道全绿，c=1.0 承继（无契约变更），tau 承继（本段 5 条偏差同日闭合、不构成新时长样本）"
+}

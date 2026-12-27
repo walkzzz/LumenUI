@@ -508,14 +508,32 @@ def paint_tabs_overlay(img, boxes, b, W, H):
 
 
 def clip_rect(boxes, b):
-    """M2-B：裁到最近滚动祖先的视口矩形。返回像素矩形 (x0,y0,x1,y1)。"""
+    """M2-B / M2-AQ：裁到**所有**滚动祖先视口的交集。返回像素矩形 (x0,y0,x1,y1)。
+
+    `b.clip` 是最近滚动祖先；更外层的视口沿 `parent` 链上溯补上。单层版本（M2-B）在嵌套滚动下
+    会少裁外层：滚出外层视口、仍与内层视口相交的那段会被画出去（M2-AQ 起点实测 0.0175 的带墨）。
+    轴对齐矩形的交集仍是矩形，所以合成一个矩形交给调用方一次裁。
+    """
     cid = b.get("clip") or ""
     if not cid:
         return None
-    for a in boxes:
-        if a["id"] == cid:
-            return (a["x"] * SCALE, a["y"] * SCALE, (a["x"] + a["w"]) * SCALE, (a["y"] + a["h"]) * SCALE)
-    return None
+    idx = {a["id"]: a for a in boxes}
+    a0 = idx.get(cid)
+    if not a0:
+        return None
+    x0, y0 = a0["x"], a0["y"]
+    x1, y1 = a0["x"] + a0["w"], a0["y"] + a0["h"]
+    cur = idx.get(a0.get("parent") or "")
+    guard = 0
+    while cur is not None and guard < 512:
+        if cur.get("kind") == "ScrollView":
+            x0 = max(x0, cur["x"])
+            y0 = max(y0, cur["y"])
+            x1 = min(x1, cur["x"] + cur["w"])
+            y1 = min(y1, cur["y"] + cur["h"])
+        cur = idx.get(cur.get("parent") or "")
+        guard += 1
+    return (x0 * SCALE, y0 * SCALE, x1 * SCALE, y1 * SCALE)
 
 
 def mask_split(boxes):

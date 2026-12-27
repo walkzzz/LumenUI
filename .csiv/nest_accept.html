@@ -1,0 +1,96 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AQ 验收：E115 的 LIM-1 要的不是新字段，是两个后端各补一刀、再各判一次</h1>
+<p class="sub">契约零变化：仍 <b>1.34.0</b> · 盒 <b>34</b> 字段 · 导出 <b>11</b> · 错误码 <b>10</b> · 语料 <b>12</b> 屏·
+本段做：<code>lumen_canvas.js</code> 与 <code>paint_layout.py</code> 的裁剪改成沿 <code>parent</code> 链逐层求交 +
+四层判据（<code>check_api</code> <b>289</b> / <code>moon test</code> <b>341</b> / <code>check_paint</code> <b>131</b> / skip <b>42</b>）·
+变异 <b>6/6</b> · E116</p>
+<section><div class="lab">① 盒层六状态真读数：复合偏移相加 / 钳位各算各的 / vis 逐层判——盒表这三件事原本就是对的</div><div class="cmd">node .csiv\_probe_nest.mjs（vm 加载 assets/render/lumen_api.js，调 lumen_dispatch(src, state, -9, -9)）</div><pre>$ node .csiv/_probe_nest.mjs   →  rc=0
+
+off                    state=&quot;&quot;                           outer@12 h220 inner@12 h80 t1@12[inner] t2@60[inner] t3@108(x)[inner] o1@92[outer] o2@140[outer]
+outerOnly              state=scroll=outer:60              outer@12 h220 inner@-48 h80 t1@-48(x)[inner] t2@0[inner] t3@48(x)[inner] o1@32[outer] o2@80[outer]
+innerOnly              state=scroll=inner:48              outer@12 h220 inner@12 h80 t1@-36(x)[inner] t2@12[inner] t3@60[inner] o1@92[outer] o2@140[outer]
+both                   state=scroll=outer:60,inner:48     outer@12 h220 inner@-48 h80 t1@-96(x)[inner] t2@-48(x)[inner] t3@0[inner] o1@32[outer] o2@80[outer]
+clampOuter             state=scroll=outer:148             outer@12 h220 inner@-136 h80 t1@-136(x)[inner] t2@-88(x)[inner] t3@-40(x)[inner] o1@-56(x)[outer] o2@-8[outer]
+clampInner             state=scroll=inner:64              outer@12 h220 inner@12 h80 t1@-52(x)[inner] t2@-4[inner] t3@44[inner] o1@92[outer] o2@140[outer]
+zeroBoth               state=&quot;&quot;                           outer@12 h220 inner@12 h80 t1@12[inner] t2@60[inner] t3@108(x)[inner] o1@92[outer] o2@140[outer]
+--- 复合偏移：innerOnly 与 outerOnly 与 both 的 t3 位置 ---
+t3 off= 108  outerOnly= 48  innerOnly= 60  both= 0  期望 60+48 = 0
+--- 钳位：outer max / inner max ---
+outer 999 → 12 -136  state= scroll=outer:148
+inner 999 → 12 -52  state= scroll=inner:64
+--- clip 是否只有一层 ---
+t1 clip=&quot;inner&quot; vis=false y=-96..-48
+t2 clip=&quot;inner&quot; vis=false y=-48..0
+t3 clip=&quot;inner&quot; vis=true y=0..48
+o1 clip=&quot;outer&quot; vis=true y=32..80
+--- 逐层 vis：t2 在 inner 视口内但在 outer 视口上沿之外吗 ---
+inner 视口 y=-48..32  outer 视口 y=12..232  t2 y=-48..0 vis=false</pre></section>
+<section><div class="lab">② 两层判据真跑：盒层 §42 a–e（复合偏移 / 钳位独立 / 逐层 vis / clip 单值 / 回顶等价）+ 像素层 P126 a–c + P127（两个后端各判一次）</div><div class="cmd">node tools\check_api.mjs  →  rc=0     python tools\check_paint.py  →  rc=0</div><pre>$ node tools/check_api.mjs  →  rc=0
+PASS 42a 复合偏移相加：t3 108 → outer48 / inner60 / both0（−108 精确相加）；容器 outer 恒 12、inner 只被外层带
+PASS 42b 钳位独立：outer:999 → scroll=outer:148、inner:999 → scroll=inner:64；两层同超限 → scroll=outer:148,inner:64（t1 = 12−148−64 = -200）
+PASS 42c 逐层 vis：both 时 t2（−48..0）在内层视口内但整体落在外层视口之上 → false；t3 true、o1 true；off 时 t3 false
+PASS 42d clip 仍为单值最内层：inner 的子盒→inner、outer 的子盒→outer、inner 自身→outer、outer→空（外层由 parent 链推，不加第二字段）
+PASS 42e 回顶（scroll=outer:0,inner:0）与空状态逐盒相同，state 回显空
+RESULT OK
+
+$ python tools/check_paint.py  →  rc=0
+[PASS] M2-AQ 外层视口之上零墨（both 0 / outerOnly 0 ≤0.001；无偏移 12..60 带 0.033 ≥0.01）
+[PASS] M2-AQ 裁在该停处、该画的仍画（t3 的 12..24 0.0342 ≥0.01、0..12 0 ≤0.001；无偏移同相对位置 0.0463 ≥0.01）
+[PASS] M2-AQ 单层内滚不恒零（innerOnly 的 0..12 0 ≤0.001、12..60 带 0.033 ≥0.01）
+[PASS] M2-AQ Pillow 后端同裁（0..12 0.0 ≤0.001、12..32 0.02736111111111111 ≥0.01）
+TOTAL 131 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异 mut_aq：六例——AQ-1/3/4 打 canvas 三种退化、AQ-2 只红 P127（证明判据能单点指认坏的是哪个后端）、AQ-5/6 两条等价路径必须全绿</div><div class="cmd">python .csiv\mut_aq.py  →  每例备份/改/跑两层判据/还原，末尾 restore-check 双绿</div><pre>SUMMARY cases=6 ok=6
+
+AQ-1   OK   期望 paint=外层视口之上零墨,裁在该停处 → 实测 paint=3 red=M2-AQ 外层视口之上零墨（both 0.024 / outerOnly 0.024 ≤0.001；无偏移 12..60 带 0.033 ≥0.01） | M2-AQ 裁在该停处、该画的仍画（t3 的 12..24 0.0342 ≥0.01、0..12 0.026 ≤0.001；无偏移同相对位置 0.0463 ≥0.01）
+       回退到单层裁剪：t3 的 0..12 溢出到外层视口之上
+AQ-3   OK   期望 paint=外层视口之上零墨 → 实测 paint=3 red=M2-AQ 外层视口之上零墨（both 0.024 / outerOnly 0.024 ≤0.001；无偏移 12..60 带 0.033 ≥0.01） | M2-AQ 裁在该停处、该画的仍画（t3 的 12..24 0.0342 ≥0.01、0..12 0.026 ≤0.001；无偏移同相对位置 0.0463 ≥0.01）
+       把交集写成并集：裁剪区反而变大
+AQ-4   OK   期望 paint=外层视口之上零墨,裁在该停处 → 实测 paint=3 red=M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 37；墨迹超声明 1 条；声明虚高(&lt;0.70) 0 条；声明&lt;advC 0 / &lt;advP 0 条） | M2-AP 滚出视口的不画（上沿带上墨 0.048 ≤0.001；无偏移同带 0.033 ≥0.02；f1 覆盖 1→0）
+       裁剪整层消失：内外两刀都没了
+AQ-6   OK   期望 paint=（合法，必须全绿） → 实测 paint=0 red=-
+       clip 链与 parent 链在本样本上等价（inner.clip=outer、outer.clip=空）
+AQ-2   OK   期望 paint=Pillow 后端同裁 → 实测 paint=3 red=M2-AQ Pillow 后端同裁（0..12 0.0023148148148148147 ≤0.001、12..32 0.02736111111111111 ≥0.01）
+       Pillow 回退单层：canvas 三项仍绿、唯 P127 红
+AQ-5   OK   期望 paint=（合法，必须全绿） → 实测 paint=0 red=-
+       Pillow 侧 clip 链与 parent 链等价（inner.clip=outer、outer.clip=空）</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约零变化仍 1.34.0；moon test 341、check_api 289、check_paint 131、skip 基线 42）</div><div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 341 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 131 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=136 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：<code>scroll=outer:60,inner:48</code> 时 t3 落在 0..48，盒表说它 <code>vis=true</code>、<code>clip="inner"</code>，
+观测器也逐层求交——但两个绘制后端都只裁 <code>b.clip</code> 那一层，于是 0..12 被画到外层视口<b>之上</b>的 root padding 区
+（band(0..12) 实测 <b>0.0175</b>，无偏移 0.0000）。修的是两个后端，判据就必须两个后端各判一次：只判 canvas 的话，
+<code>paint_layout.py</code> 保持单层裁剪也照样全绿。
+<br>三条口径（都写进了 E116）：<strong>同一规则落在 N 份实现里，判据就要有 N 份</strong>（AQ-2 只红 P127）；
+<strong>「该停」与「该画」两侧都要有读数</strong>（只判前者时整屏空白也全绿）；
+<strong>恒值读数是假判据</strong>——「内层视口下沿」试了 <code>inner:22/24/28/32</code> 四档，92..96 恒 0
+（墨带只 4px 高、下方被同 x 的 o1 覆盖），Pillow 侧同理（0.0035 vs canvas 0.039），两条都撤掉、记 LIM-3，
+而不是留着凑数。<strong>变异 MISS 先问「变异真的改变了输出吗」</strong>：AQ-4 前两版都 MISS，第三版「整层不裁」才红三条。
+一句话：<strong>一份缺陷修在两个后端上，判据就必须两个后端各判一次</strong>。
+</footer>
+</body></html>

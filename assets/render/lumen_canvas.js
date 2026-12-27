@@ -546,10 +546,30 @@
   // 裁剪要拿祖先的矩形，而 drawBox 只有一个盒——用 findClip 在盒表上查。
   // 盒表是数组且父在前（布局核按 depth 先序发），所以「按需查」比预先建索引便宜。
   let CLIP_INDEX = null;
+  // M2-AQ：裁剪是**一层一层**的。嵌套滚动（ScrollView 套 ScrollView）时 `b.clip` 只记最近那一层，
+  // 外层视口要靠 parent 链上溯补上——盒表的 `vis` 与观测器（tools/canvas_kind.py）一直是逐层判的，
+  // 绘制端只裁一层，于是「滚出外层视口、仍与内层视口相交」的那段被画到了外层视口之外
+  // （起点实测：`.csiv/_probe_nest_px.py` 的 band(0..12) 在 `scroll=outer:60,inner:48` 下 0.0175，无偏移 0.0000）。
+  // 轴对齐矩形的交集仍是矩形，所以合成一个 rect 只 clip 一次（不引入嵌套 save/restore）。
   function clipRectOf(b) {
     if (!CLIP_INDEX) return null;
     const a = CLIP_INDEX.get(b.clip);
-    return a ? [a.x * S, a.y * S, a.w * S, a.h * S] : null;
+    if (!a) return null;
+    let x0 = a.x, y0 = a.y, x1 = a.x + a.w, y1 = a.y + a.h;
+    let cur = a.parent ? CLIP_INDEX.get(a.parent) : null;
+    let guard = 0;
+    while (cur && guard++ < 512) {
+      if (cur.kind === 'ScrollView') {
+        if (cur.x > x0) x0 = cur.x;
+        if (cur.y > y0) y0 = cur.y;
+        if (cur.x + cur.w < x1) x1 = cur.x + cur.w;
+        if (cur.y + cur.h < y1) y1 = cur.y + cur.h;
+      }
+      cur = cur.parent ? CLIP_INDEX.get(cur.parent) : null;
+    }
+    // 空交集 = 这块内容在某一层视口里完全不可见：宽高给 0，浏览器自然一个像素都不画
+    if (x1 <= x0 || y1 <= y0) return [x0 * S, y0 * S, 0, 0];
+    return [x0 * S, y0 * S, (x1 - x0) * S, (y1 - y0) * S];
   }
   function drawClipped(ctx, b) {
     const r = clipRectOf(b);

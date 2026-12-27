@@ -2996,3 +2996,26 @@ Rules 是生成物、每条带 source；知识库分策展层（讲为什么）�
 
 复现：`python ../..\tools\check_paint.py`（P125 三条）｜`node ../../tools/check_api.mjs`（§41）
 ｜`python ../../.csiv/mut_map.py`（6/6）。
+
+### M2-AQ
+
+嵌套滚动的多层裁剪（收 E115 的 LIM-1）。**契约零变化、语料零变化**——缺陷不在盒表，在两个绘制后端。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | `m2aq_wbtest.mbt` | S10 复合偏移相加（108 → 48/60/0，容器不动）/ S11 钳位独立（148 / 64，t1 = −200）/ S12 逐层 vis（both 时 t2 false、off 时 t3 false）/ S13 clip 单值最内层 + `0,0` ≡ 空表 |
+| 盒 | `tools/check_api.mjs` §42 | 42a 复合偏移 / 42b 钳位独立（同超限回显 `outer:148,inner:64`）/ 42c 逐层 vis / 42d clip 单值 / 42e 回顶等价 |
+| 像素 | `tools/canvas_kind.py`（`collect(nest_spec=…)`）+ `check_paint.py` P126/P127 | a 外层视口之上零墨 / b 两侧都取（12..24 = 0.0342、0..12 = 0、对照 0.0463）/ c 单层内滚不恒零 / P127 Pillow 同裁 |
+
+三条要记住的：
+
+1. **`clip` 只记最近一层是对的，缺的那层沿 `parent` 上溯**。两个后端都改成逐层求交；
+   轴对齐矩形的交集仍是矩形，所以仍然只 `clip()` 一次（不引入嵌套 save/restore）。
+2. **两个后端各判一次**。只判 canvas 时 `paint_layout.py` 保持单层也全绿——
+   那不是「判据通过」，是「判据没看那边」。AQ-2 专门证明这条：它只红 P127。
+3. **恒值读数是假判据**。「内层视口下沿」在现有样本里不可测（ListTile 墨带只 4px 高、
+   下方被同 x 的 o1 覆盖），试 `inner:22/24/28/32` 四档都是 0，撤掉并记 LIM-3；
+   Pillow 侧同理（墨密度 0.0035）。留着就是「看着有两层、实际只咬一层」。
+
+复现：`python ../../tools/check_paint.py`（P126/P127 四条）｜`node ../../tools/check_api.mjs`（§42）
+｜`python ../../.csiv/mut_aq.py`（6/6）。

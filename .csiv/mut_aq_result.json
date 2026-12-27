@@ -1,0 +1,96 @@
+{
+ "total": 6,
+ "pass": 6,
+ "cases": [
+  {
+   "id": "AQ-1",
+   "ok": true,
+   "apiCode": 0,
+   "paintCode": 3,
+   "apiReds": [],
+   "paintReds": [
+    "M2-AQ 外层视口之上零墨（both 0.024 / outerOnly 0.024 ≤0.001；无偏移 12..60 带 0.033 ≥0.01）",
+    "M2-AQ 裁在该停处、该画的仍画（t3 的 12..24 0.0342 ≥0.01、0..12 0.026 ≤0.001；无偏移同相对位置 0.0463 ≥0.01）"
+   ],
+   "paintSkips": 0,
+   "expectPaint": [
+    "外层视口之上零墨",
+    "裁在该停处"
+   ],
+   "why": "回退到单层裁剪：t3 的 0..12 溢出到外层视口之上"
+  },
+  {
+   "id": "AQ-3",
+   "ok": true,
+   "apiCode": 0,
+   "paintCode": 3,
+   "apiReds": [],
+   "paintReds": [
+    "M2-AQ 外层视口之上零墨（both 0.024 / outerOnly 0.024 ≤0.001；无偏移 12..60 带 0.033 ≥0.01）",
+    "M2-AQ 裁在该停处、该画的仍画（t3 的 12..24 0.0342 ≥0.01、0..12 0.026 ≤0.001；无偏移同相对位置 0.0463 ≥0.01）"
+   ],
+   "paintSkips": 0,
+   "expectPaint": [
+    "外层视口之上零墨"
+   ],
+   "why": "把交集写成并集：裁剪区反而变大"
+  },
+  {
+   "id": "AQ-4",
+   "ok": true,
+   "apiCode": 0,
+   "paintCode": 3,
+   "apiReds": [],
+   "paintReds": [
+    "M2-AH 墨迹不超声明（inkW ≤ tw+2：样本 37；墨迹超声明 1 条；声明虚高(<0.70) 0 条；声明<advC 0 / <advP 0 条）",
+    "M2-AP 滚出视口的不画（上沿带上墨 0.048 ≤0.001；无偏移同带 0.033 ≥0.02；f1 覆盖 1→0）",
+    "M2-AQ 外层视口之上零墨（both 0.024 / outerOnly 0.024 ≤0.001；无偏移 12..60 带 0.033 ≥0.01）",
+    "M2-AQ 裁在该停处、该画的仍画（t3 的 12..24 0.0342 ≥0.01、0..12 0.026 ≤0.001；无偏移同相对位置 0.0463 ≥0.01）",
+    "M2-AQ 单层内滚不恒零（innerOnly 的 0..12 0.011 ≤0.001、12..60 带 0.033 ≥0.01）"
+   ],
+   "paintSkips": 0,
+   "expectPaint": [
+    "外层视口之上零墨",
+    "裁在该停处"
+   ],
+   "why": "裁剪整层消失：内外两刀都没了"
+  },
+  {
+   "id": "AQ-6",
+   "ok": true,
+   "apiCode": 0,
+   "paintCode": 0,
+   "apiReds": [],
+   "paintReds": [],
+   "paintSkips": 0,
+   "expectPaint": [],
+   "why": "clip 链与 parent 链在本样本上等价（inner.clip=outer、outer.clip=空）"
+  },
+  {
+   "id": "AQ-2",
+   "ok": true,
+   "apiCode": 0,
+   "paintCode": 3,
+   "apiReds": [],
+   "paintReds": [
+    "M2-AQ Pillow 后端同裁（0..12 0.0023148148148148147 ≤0.001、12..32 0.02736111111111111 ≥0.01）"
+   ],
+   "paintSkips": 0,
+   "expectPaint": [
+    "Pillow 后端同裁"
+   ],
+   "why": "Pillow 回退单层：canvas 三项仍绿、唯 P127 红"
+  },
+  {
+   "id": "AQ-5",
+   "ok": true,
+   "apiCode": 0,
+   "paintCode": 0,
+   "apiReds": [],
+   "paintReds": [],
+   "paintSkips": 0,
+   "expectPaint": [],
+   "why": "Pillow 侧 clip 链与 parent 链等价（inner.clip=outer、outer.clip=空）"
+  }
+ ]
+}

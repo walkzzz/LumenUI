@@ -61,7 +61,7 @@ function clipRectOf(b, byId) {
   return r;
 }
 
-function kindStats(cv, boxes, region) {
+function kindStats(cv, boxes, region, regions, rawProbes) {
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
   const d = ctx.getImageData(0, 0, W, H).data;
@@ -481,7 +481,36 @@ function kindStats(cv, boxes, region) {
     const vb = { x: 0, y: region.y0, w: W / sc, h: region.y1 - region.y0, clip: '' };
     regionInk = +inkIn(vb, 0, region.y0, W / sc, region.y1).r.toFixed(4);
   }
+  // M2-AQ：多条纵向条带（每条 {y0,y1}）。嵌套裁剪要同时在「外层视口之上」与「该画的那一段」读数，
+  // 一条 `region` 不够。读数一律走整屏条带、不乘以任何盒，所以不受观测器自己的裁剪影响。
+  let regionInks = null;
+  if (regions && regions.length) {
+    regionInks = regions.map((rg) => {
+      const vb = { x: 0, y: rg.y0, w: W / sc, h: rg.y1 - rg.y0, clip: '' };
+      return +inkIn(vb, 0, rg.y0, W / sc, rg.y1).r.toFixed(4);
+    });
+  }
+  // M2-AQ：`rawProbes`=[{id,y0,y1}] —— **盒矩形 ∩ 子带**，但**不**∩ 祖先裁剪。
+  // 为什么不用 inkIn（它走 rectOf，会把祖先裁剪算进采样区）：观测器自己算裁剪，就没法判
+  // 「绘制层到底裁没裁」——它必然读到 0（E115 通则 3「cov 不是证据」的同一类假绿）。
+  const rawInk = (id, y0, y1) => {
+    const b = boxes.filter((x) => x.id === id)[0];
+    if (!b || y1 <= y0) return null;
+    const px0 = Math.max(0, Math.round(b.x * sc));
+    const px1 = Math.min(W, Math.round((b.x + b.w) * sc));
+    const py0 = Math.max(0, Math.round(y0 * sc));
+    const py1 = Math.min(H, Math.round(y1 * sc));
+    if (px1 <= px0 || py1 <= py0) return null;
+    let n = 0, k = 0;
+    for (let y = py0; y < py1; y++) for (let x = px0; x < px1; x++) { n++; if (isInk(at(x, y))) k++; }
+    return n ? +(k / n).toFixed(4) : null;
+  };
+  let probes = null;
+  if (rawProbes && rawProbes.length) {
+    probes = rawProbes.map((p) => ({ id: p.id, y0: p.y0, y1: p.y1, ink: rawInk(p.id, p.y0, p.y1) }));
+  }
   return { W: W, H: H, sc: sc, n: boxes.length, screenInk: whole.r, regionInk: regionInk,
+           regionInks: regionInks, probes: probes, boxes: boxes,
            screenAvg: avgIn(0, 0, W / sc, H / sc), per: per };
 }
 """
@@ -506,6 +535,10 @@ const MM_SRC = %s;
 // `region` 让观测器额外报一条「指定纵向条带上的墨占比」，那是唯一能证明
 // 「绘制层真的按 vis 裁掉了滚出部分」的读数（`cov` 只是盒∩clip 的算术，不是证据）。
 const SCROLL_SPECS = %s;
+// M2-AQ：嵌套滚动的样本。与 SCROLL 同构，但源文本**内联**（不进语料）——
+// 嵌套屏要两处状态同时给偏移，语料里没有这一屏，而加第 13 屏会让 127 项 paint 与 284 项 api 基线全漂。
+// 每条 {tag, source, state, regions:[{y0,y1}], rawProbes:[{id,y0,y1}]}。
+const NEST_SPECS = %s;
 (function () {
   const corpus = JSON.parse(window.lumen_corpus());
   const screens = corpus.map((c) => ({
@@ -546,13 +579,22 @@ const SCROLL_SPECS = %s;
       boxes: dr.boxes, region: sc.region || null,
     });
   }
+  // M2-AQ：与 SCROLL 完全同构——拿到 boxes 就 push 一屏；`regions`/`rawProbes` 随屏带下去。
+  for (const ns of NEST_SPECS) {
+    if (typeof window.lumen_dispatch !== 'function') continue;
+    const dr = JSON.parse(window.lumen_dispatch(ns.source, ns.state || '', -9, -9));
+    screens.push({
+      tag: ns.tag, screen: 'NEST ' + ns.tag + ' ' + (ns.state || '(none)'),
+      boxes: dr.boxes, regions: ns.regions || null, rawProbes: ns.rawProbes || null,
+    });
+  }
   window.LumenCanvas.mount(screens, 'grid', 'kind_stats');
   const cvs = document.querySelectorAll('#grid canvas');
   const out = { ok: true, screens: {} };
   for (let i = 0; i < screens.length; i++) {
     const cv = cvs[i];
     if (!cv) { out.ok = false; out.why = 'canvas 数量不足：' + cvs.length + '/' + screens.length; break; }
-    try { out.screens[screens[i].tag] = kindStats(cv, screens[i].boxes, screens[i].region); }
+    try { out.screens[screens[i].tag] = kindStats(cv, screens[i].boxes, screens[i].region, screens[i].regions, screens[i].rawProbes); }
     catch (e) { out.ok = false; out.why = 'kindStats 失败 @' + screens[i].tag + '：' + e; break; }
   }
   document.getElementById('px').textContent = JSON.stringify(out);
@@ -608,7 +650,7 @@ def _norm_specs(chart_spec):
     return [s for s in chart_spec if s]
 
 
-def _build_html(kinds=None, chart_spec=None, rich=None, scroll_spec=None):
+def _build_html(kinds=None, chart_spec=None, rich=None, scroll_spec=None, nest_spec=None):
     rich = rich or {}
     return HTML % (
         json.dumps(kinds or KINDS, ensure_ascii=False),
@@ -617,10 +659,12 @@ def _build_html(kinds=None, chart_spec=None, rich=None, scroll_spec=None):
         json.dumps(rich.get("md"), ensure_ascii=False),
         json.dumps(rich.get("mm"), ensure_ascii=False),
         json.dumps(scroll_spec or [], ensure_ascii=False),
+        json.dumps(nest_spec or [], ensure_ascii=False),
     )
 
 
-def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spec=None):
+def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spec=None,
+            nest_spec=None):
     """返回 {ok, screens:{name:{W,H,sc,screenInk,screenAvg,per:[…]}}, why, unmeasurable}。
 
     `kinds` 允许调用方换采样面（M2-AH 要看 Text/Button）；缺省仍是 `KINDS`，
@@ -628,6 +672,8 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spe
     `chart_spec` 接受 str 或 list（M2-AM）：str 单屏、list 多屏。
     `scroll_spec`（M2-AP）：[{name, state, tag, region}]，把语料源 + 状态串交给
     `lumen_dispatch` 得到**带偏移的盒表**再画——偏移不改语料、不改契约（规格卡 D4）。
+    `nest_spec`（M2-AQ）：[{tag, source, state, regions, rawProbes}]，源文本内联（不进语料）。
+    返回的面 `obj["nest"]` 与 `obj["scroll"]` 并列，同样是独立样本面（B4）。
     """
     chrome = canvas_px._chrome()
     if not chrome:
@@ -639,7 +685,7 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spe
     try:
         os.makedirs(os.path.dirname(PROBE), exist_ok=True)
         with open(PROBE, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_build_html(kinds, chart_spec, rich, scroll_spec))
+            f.write(_build_html(kinds, chart_spec, rich, scroll_spec, nest_spec))
     except Exception as e:
         return {"ok": False, "why": "探针页写不出来：" + repr(e), "screens": {}}
 
@@ -679,17 +725,20 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spe
     # 「新增一条判据」悄悄变成「改掉一批老判据的输入」（B4，实测 4 条老判据当场变红）。
     scroll_tags = {s.get("tag") for s in (scroll_spec or []) if s.get("tag")}
     obj["scroll"] = {k: obj["screens"].pop(k) for k in list(obj["screens"]) if k in scroll_tags}
+    # M2-AQ：嵌套屏同样是独立样本面 `nest`，理由与 scroll 一字不差（B4）。
+    nest_tags = {s.get("tag") for s in (nest_spec or []) if s.get("tag")}
+    obj["nest"] = {k: obj["screens"].pop(k) for k in list(obj["screens"]) if k in nest_tags}
     # M2-AM：底线从「11 屏」抬到「11 屏 + 图表屏数」。
     # 原来的 `< 11` 是宽松底线（12 语料少一屏也过）——单图表时它被 13 屏盖住，
     # 多图表时「少一屏」就会被它放过。期望值必须跟着样本数走。
     want = (11 + len(_norm_specs(chart_spec)) + (1 if (rich or {}).get("md") else 0)
-            + (1 if (rich or {}).get("mm") else 0) + len(scroll_tags))
-    got = len(obj["screens"]) + len(obj["scroll"])
+            + (1 if (rich or {}).get("mm") else 0) + len(scroll_tags) + len(nest_tags))
+    got = len(obj["screens"]) + len(obj["scroll"]) + len(obj["nest"])
     if got < want:
         why = obj.get("why") or ""
         return {"ok": False, "why": "缺屏：只拿到 %d/%d%s" % (got, want,
                                                           ("；" + why) if why else ""),
-                "screens": obj["screens"], "scroll": obj["scroll"]}
+                "screens": obj["screens"], "scroll": obj["scroll"], "nest": obj["nest"]}
     return obj
 
 

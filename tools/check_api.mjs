@@ -3916,6 +3916,79 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   }
 }
 
+// ===== §42 M2-AQ：嵌套滚动的多层裁剪（关 E115 LIM-1）=====
+//
+// 起点：§41 判的是「一层滚动，偏移能不能被观测到」。嵌套之后盒层（本段）与绘制层
+// （P126/P127）会**分别错**：盒表逐层求交、clip 只记最内层，而绘制后端若只裁最近一层，
+// 画面就会溢出到外层视口之上（实测 band(0..12)=0.0175）。
+// 所以 §41 的五条在这里**不够**——它们对 nested 样本全绿，画面仍然错。
+// 本段把「逐层」这件事在调用面上钉死；像素面由 P126a–c（canvas）与 P127（Pillow）各判一次。
+//
+// 样本内联（不进语料）：第 13 屏会让 284 项 api 与 131 项 paint 基线全漂。
+// 屏形：outer h=220（内容 = inner 80 + o1..o6 6×48 = 368，max 148），inner h=80（3×48=144，max 64）。
+{
+  const NEST = [
+    'Column { id: "root", spacing: 0, padding: 12 }',
+    'ScrollView { id: "outer", parent_id: "root", height: 220, padding: 0, direction: Vertical, scrollbar: Auto }',
+    'ScrollView { id: "inner", parent_id: "outer", height: 80, padding: 0, direction: Vertical, scrollbar: Auto }',
+    'ListTile { id: "t1", parent_id: "inner", title: "内层 1", trailing: ">" }',
+    'ListTile { id: "t2", parent_id: "inner", title: "内层 2", trailing: ">" }',
+    'ListTile { id: "t3", parent_id: "inner", title: "内层 3", trailing: ">" }',
+    'ListTile { id: "o1", parent_id: "outer", title: "外层 1", trailing: ">" }',
+    'ListTile { id: "o2", parent_id: "outer", title: "外层 2", trailing: ">" }',
+    'ListTile { id: "o3", parent_id: "outer", title: "外层 3", trailing: ">" }',
+    'ListTile { id: "o4", parent_id: "outer", title: "外层 4", trailing: ">" }',
+    'ListTile { id: "o5", parent_id: "outer", title: "外层 5", trailing: ">" }',
+    'ListTile { id: "o6", parent_id: "outer", title: "外层 6", trailing: ">" }',
+  ].join('\n');
+  const src = NEST;
+  const D = (st) => JSON.parse(lumen_dispatch(src, st, -9, -9));
+  const at = (r, id) => r.boxes.find((b) => b.id === id);
+  const off = D('');
+  const outerOnly = D('scroll=outer:60');
+  const innerOnly = D('scroll=inner:48');
+  const both = D('scroll=outer:60,inner:48');
+  const zero = D('scroll=outer:0,inner:0');
+  const cOuter = D('scroll=outer:999');
+  const cInner = D('scroll=inner:999');
+  const cBoth = D('scroll=outer:999,inner:999');
+
+  // 42a 复合偏移相加：内层盒吃所有滚动祖先偏移之和，容器自己不动
+  (at(off, 't3').y === 108 && at(outerOnly, 't3').y === 48
+    && at(innerOnly, 't3').y === 60 && at(both, 't3').y === 0
+    && at(both, 'outer').y === 12 && at(both, 'inner').y === -48
+    && at(off, 'inner').y === 12 && at(both, 'o1').y === 32)
+    ? ok(`42a 复合偏移相加：t3 108 → outer48 / inner60 / both${at(both, 't3').y}（−108 精确相加）；容器 outer 恒 12、inner 只被外层带`)
+    : bad(`42a 复合偏移不对：t3 ${at(off, 't3').y}/${at(outerOnly, 't3').y}/${at(innerOnly, 't3').y}/${at(both, 't3').y} outer ${at(both, 'outer').y} inner ${at(both, 'inner').y} o1 ${at(both, 'o1').y}`);
+
+  // 42b 钳位各算各的：每层 max 只看本层（999 分别钳到 148 / 64），两层同时超限各钳各的
+  const stOk = cOuter.state === 'scroll=outer:148' && cInner.state === 'scroll=inner:64';
+  const bothClamp = cBoth.state.indexOf('148') >= 0 && cBoth.state.indexOf('64') >= 0
+    && at(cBoth, 't1').y === -200;
+  (stOk && bothClamp)
+    ? ok(`42b 钳位独立：outer:999 → ${cOuter.state}、inner:999 → ${cInner.state}；两层同超限 → ${cBoth.state}（t1 = 12−148−64 = ${at(cBoth, 't1').y}）`)
+    : bad(`42b 钳位不对：${cOuter.state} / ${cInner.state} / ${cBoth.state} t1=${at(cBoth, 't1').y}`);
+
+  // 42c 逐层 vis：外层视口与内层视口**都是**条件（合取）
+  (at(both, 't1').vis === false && at(both, 't2').vis === false && at(both, 't3').vis === true
+    && at(both, 'o1').vis === true && at(off, 't1').vis === true && at(off, 't3').vis === false
+    && at(outerOnly, 't1').vis === false && at(outerOnly, 't2').vis === true)
+    ? ok('42c 逐层 vis：both 时 t2（−48..0）在内层视口内但整体落在外层视口之上 → false；t3 true、o1 true；off 时 t3 false')
+    : bad(`42c vis 不对：both t1=${at(both, 't1').vis} t2=${at(both, 't2').vis} t3=${at(both, 't3').vis} off t1=${at(off, 't1').vis} t3=${at(off, 't3').vis} outerOnly t1=${at(outerOnly, 't1').vis} t2=${at(outerOnly, 't2').vis}`);
+
+  // 42d clip 仍记最近滚动祖先（单值），外层靠 parent 链推
+  (['t1', 't2', 't3'].every((id) => at(both, id).clip === 'inner')
+    && ['o1', 'o2', 'o3', 'o4', 'o5', 'o6'].every((id) => at(both, id).clip === 'outer')
+    && at(both, 'inner').clip === 'outer' && at(both, 'outer').clip === '')
+    ? ok('42d clip 仍为单值最内层：inner 的子盒→inner、outer 的子盒→outer、inner 自身→outer、outer→空（外层由 parent 链推，不加第二字段）')
+    : bad(`42d clip 不对：t3=${JSON.stringify(at(both, 't3').clip)} o1=${JSON.stringify(at(both, 'o1').clip)} inner=${JSON.stringify(at(both, 'inner').clip)} outer=${JSON.stringify(at(both, 'outer').clip)}`);
+
+  // 42e 回顶等价（两层都给 0）与空状态逐盒相同
+  (JSON.stringify(zero.boxes) === JSON.stringify(off.boxes) && zero.state === '')
+    ? ok('42e 回顶（scroll=outer:0,inner:0）与空状态逐盒相同，state 回显空')
+    : bad(`42e 双层 0 与空状态不等价：state=${JSON.stringify(zero.state)} same=${JSON.stringify(zero.boxes) === JSON.stringify(off.boxes)}`);
+}
+
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);
 process.exit(fail === 0 ? 0 : 2);
 

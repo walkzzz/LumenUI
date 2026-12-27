@@ -1186,6 +1186,48 @@ def main():
         {"name": "10_feed", "state": "scroll=feed:68", "tag": "SCROLL", "region": {"y0": 0, "y1": 12}},
         {"name": "10_feed", "state": "scroll=feed:999", "tag": "SCROLL999"},
     ]
+    # M2-AQ：嵌套滚动的四条样本。源文本**内联**（不进语料）——加第 13 屏会让 127 项 paint
+    # 与 284 项 api 基线全漂，而这一段要的只是「两层视口同时有偏移」这一个形状。
+    # 屏形：outer h=220（内容 = inner 80 + o1..o6 6×48 = 368，max 148），
+    #       inner h=80（内容 = t1..t3 3×48 = 144，max 64）。
+    # `scroll=outer:60,inner:48` 时 t3 落在 108-60-48 = 0..48：与 inner 视口（-48..32）相交
+    # （vis=true），但盒顶那 0..12 在外层视口（12..232）**之上** —— 那 12px 就是本段的全部战场。
+    # 为什么刚好是 48 而不是 60：ListTile 的墨在自己盒顶 +4..+20（`_diag_q` 逐 4px 行实测：
+    # 16..32 有墨、0..12 与 32+ 空）。盒顶 0 时墨 4..20 正好跨在外层视口上沿 12 上——
+    # 选 60 会把整个墨段推到 0..8，全被裁掉，「12..32 该画的部分」就无从证明（本段第一次选 60 的读数）。
+    NEST_SRC = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "outer", parent_id: "root", height: 220, padding: 0, direction: Vertical, scrollbar: Auto }',
+        'ScrollView { id: "inner", parent_id: "outer", height: 80, padding: 0, direction: Vertical, scrollbar: Auto }',
+        'ListTile { id: "t1", parent_id: "inner", title: "内层 1", trailing: ">" }',
+        'ListTile { id: "t2", parent_id: "inner", title: "内层 2", trailing: ">" }',
+        'ListTile { id: "t3", parent_id: "inner", title: "内层 3", trailing: ">" }',
+        'ListTile { id: "o1", parent_id: "outer", title: "外层 1", trailing: ">" }',
+        'ListTile { id: "o2", parent_id: "outer", title: "外层 2", trailing: ">" }',
+        'ListTile { id: "o3", parent_id: "outer", title: "外层 3", trailing: ">" }',
+        'ListTile { id: "o4", parent_id: "outer", title: "外层 4", trailing: ">" }',
+        'ListTile { id: "o5", parent_id: "outer", title: "外层 5", trailing: ">" }',
+        'ListTile { id: "o6", parent_id: "outer", title: "外层 6", trailing: ">" }',
+    ])
+    NEST_SPECS = [
+        {"tag": "NEST", "source": NEST_SRC, "state": "scroll=outer:60,inner:48",
+         "regions": [{"y0": 0, "y1": 12}, {"y0": 12, "y1": 32}],
+         "rawProbes": [{"id": "t3", "y0": 0, "y1": 12}, {"id": "t3", "y0": 12, "y1": 24}]},
+        {"tag": "NEST_OUTER", "source": NEST_SRC, "state": "scroll=outer:60",
+         "regions": [{"y0": 0, "y1": 12}]},
+        {"tag": "NEST_OFF", "source": NEST_SRC, "state": "",
+         "regions": [{"y0": 12, "y1": 60}],
+         # 反向证据要取**可见**的 tile：无偏移时 t3（108..156）滚出 inner 视口（12..92）、根本不画，
+         # 拿它当对照会读到 0。t2 在 60..108 可见，墨段（盒顶 +4..+16）= 64..76，正是同相对位置。
+         "rawProbes": [{"id": "t2", "y0": 64, "y1": 76}]},
+        {"tag": "NEST_INNER", "source": NEST_SRC, "state": "scroll=inner:28",
+         "regions": [{"y0": 0, "y1": 12}, {"y0": 12, "y1": 60}]},
+        # 这一屏原本还想咬**内层视口下沿**（92）那一刀，实测做不到：ListTile 的墨带只有
+        # 盒顶 +4..+8（4px 高，「内层 3」三个字），而 92 以下的 o1（92..140）墨从 96 起、
+        # x 范围与 t3 完全重叠 —— 逐 2px 试了 inner:22/24/28/32 四档，92..96 恒 0。
+        # 恒 0 的判据就是假判据（E115 通则 3），所以撤掉，记为可信基 LIM-3（规格卡 §6）。
+        # 内层那一刀仍被 P126b 咬住：0..12 同时在内外两层视口之外，少任一层都会出现墨。
+    ]
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
     if not _ckp.exists():
@@ -1198,7 +1240,7 @@ def main():
             _spec3.loader.exec_module(_mod3)
             CK = _mod3.collect(chart_spec=[CHART_SPEC, CHART_SPEC2],
                     rich={"md": _mod3.MD_SAMPLE, "mm": _mod3.MM_SAMPLE},
-                    scroll_spec=SCROLL_SPECS)
+                    scroll_spec=SCROLL_SPECS, nest_spec=NEST_SPECS)
         except Exception as e:
             CK = {"ok": False, "why": ("canvas_kind 抛错：" + repr(e))[:160]}
 
@@ -1979,6 +2021,85 @@ def main():
     ap_cl_inks = [(k, round((v.get("ink") or -1), 4)) for k, v in sorted(ap_cl.items())]
     p125c = ap_present and ap_on_inks == ap_cl_inks and ap9.get("screenInk") == ap1.get("screenInk")
 
+    # ---- P126 嵌套裁剪（M2-AQ）：外层视口之上零墨 / 该画的仍画 / 单层内滚不恒零 ----
+    # 为什么非做不可：盒表 `vis` 是**逐层**判的（与每一层滚动祖先视口都相交），观测器的 rectOf 也逐层求交，
+    # 而两个绘制后端只裁 `b.clip` 这一层 —— `scroll=outer:60,inner:48` 时 t3（0..48）的 0..12
+    # 被画到外层视口之上（起点实测 band(0..12) = 0.0175，无偏移 0.0000）。
+    # 采样区**不能**走 rectOf：观测器自己裁了就永远读 0（E115 通则 3「cov 不是证据」的同一类）。
+    # 所以用 `rawProbes`（盒矩形 ∩ 子带，不 ∩ 裁剪）与整屏 band（`regions`）。
+    ns = CK.get("nest") or {}
+    n_both = ns.get("NEST") or {}
+    n_outer = ns.get("NEST_OUTER") or {}
+    n_off = ns.get("NEST_OFF") or {}
+    n_inner = ns.get("NEST_INNER") or {}
+    n_present = bool(n_both) and bool(n_outer) and bool(n_off) and bool(n_inner)
+
+    def rg(s, i, dflt=1.0):
+        v = s.get("regionInks") or []
+        return v[i] if i < len(v) else dflt
+
+    def probe(s, i):
+        v = s.get("probes") or []
+        return (v[i] or {}).get("ink") if i < len(v) else None
+
+    aq_top_both = rg(n_both, 0)
+    aq_top_outer = rg(n_outer, 0)
+    aq_ref_off = rg(n_off, 0)
+    aq_a = aq_top_both <= 0.001 and aq_top_outer <= 0.001 and (aq_ref_off or 0) >= 0.01
+
+    aq_mid = probe(n_both, 1)          # t3 的 12..24：该画的那一段（墨 12..20 在里面）
+    aq_top = probe(n_both, 0)          # t3 的 0..12：必须被外层裁掉（墨 4..12 若在就会读到）
+    aq_ref_low = probe(n_off, 0)       # 无偏移时的 t2 同相对位置（64..76）：本来有墨（反向证据）
+    aq_b = (aq_mid or 0) >= 0.01 and (aq_top is not None and aq_top <= 0.001) \
+           and (aq_ref_low or 0) >= 0.01
+
+    aq_c = rg(n_inner, 0) <= 0.001 and (rg(n_inner, 1, 0) or 0) >= 0.01
+
+    # P127：Pillow 后端对**同一份盒表**出图。两个后端都改了，判据就必须两个后端各判一次——
+    # 只判 canvas 的话，`tools/paint_layout.py` 保持单层裁剪也照样全绿（M2-AJ 到 M2-AK 反复踩的坑）。
+    def band_ink(img, y0, y1):
+        px2 = img.load()
+        w2, h2 = img.size
+        a2, b2 = max(0, int(y0 * 2)), min(h2, int(y1 * 2))
+        n2 = k2 = 0
+        for yy in range(a2, b2):
+            for xx in range(w2):
+                p2 = px2[xx, yy]
+                n2 += 1
+                if not (p2[0] > 244 and p2[1] > 244 and p2[2] > 244):
+                    k2 += 1
+        return (k2 / n2) if n2 else None
+
+    def pillow_bands(boxes, tag):
+        """同一份盒表交给 Pillow 后端出图，返回 {带: ink}。两个后端必须各判一次（D4）。"""
+        if not boxes:
+            return None
+        try:
+            bj = CSIV / ("_aq_pillow_%s.json" % tag)
+            bj.write_text(json.dumps({"screen": "M2-AQ %s (Pillow)" % tag, "nodes": len(boxes),
+                                      "boxes": boxes}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / ("_aq_pillow_%s.png" % tag)
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return None
+            im2 = Image.open(png).convert("RGB")
+            # 只取这两带，**故意**不取内层底边（92 上下）：Pillow 后端的 ListTile 墨带与 canvas 不同
+            # （实测 NEST_INNER 下 t3 的墨密度 0.0035，比 canvas 的 0.039 低一个数量级），
+            # 「该裁」的 92..100 在**未裁**的 Pillow 出图里也只有 0.0035 —— 拿它当判据就是恒绿。
+            # 内层那一刀由 P126d（canvas 侧）承担；Pillow 侧的内层判据记为可信基 LIM-3（规格卡 §6）。
+            return {(y0, y1): band_ink(im2, y0, y1) for (y0, y1) in
+                    [(0, 12), (12, 32)]}
+        except Exception:
+            return None
+
+    pl_both = pillow_bands(n_both.get("boxes"), "nest")
+    aq_pl_top = pl_both.get((0, 12)) if pl_both else None
+    aq_pl_mid = pl_both.get((12, 32)) if pl_both else None
+    aq_d = aq_pl_top is not None and aq_pl_top <= 0.001 and (aq_pl_mid or 0) >= 0.01
+
     checks += [
         ("M2-AN 标题分级（%d 级 %s、盒高-字号 %s、墨高 %s、最暗 %s；坏 %d）"
          % (len(hs), an_h_size, an_h_boxh, [p.get("vspan") for p in hs], an_h_dark,
@@ -2011,6 +2132,14 @@ def main():
             (ap_on.get("f6") or {}).get("ink")), p125b),
         ("M2-AP 钳位两态同画（999 与 68 逐盒 ink 相同=%s、整屏 %s↔%s）"
          % (ap_on_inks == ap_cl_inks, ap1.get("screenInk"), ap9.get("screenInk")), p125c),
+        ("M2-AQ 外层视口之上零墨（both %s / outerOnly %s ≤0.001；无偏移 12..60 带 %s ≥0.01）"
+         % (aq_top_both, aq_top_outer, aq_ref_off), n_present and aq_a),
+        ("M2-AQ 裁在该停处、该画的仍画（t3 的 12..24 %s ≥0.01、0..12 %s ≤0.001；无偏移同相对位置 %s ≥0.01）"
+         % (aq_mid, aq_top, aq_ref_low), n_present and aq_b),
+        ("M2-AQ 单层内滚不恒零（innerOnly 的 0..12 %s ≤0.001、12..60 带 %s ≥0.01）"
+         % (rg(n_inner, 0), rg(n_inner, 1, 0)), n_present and aq_c),
+        ("M2-AQ Pillow 后端同裁（0..12 %s ≤0.001、12..32 %s ≥0.01）"
+         % (aq_pl_top, aq_pl_mid), n_present and aq_d),
     ]
 
     # M2-AE：三态收尾。
@@ -2025,6 +2154,7 @@ def main():
                                   or n.startswith("M2-AM ")
                                   or n.startswith("M2-AN ")
                                   or n.startswith("M2-AP ")
+                                  or n.startswith("M2-AQ ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]

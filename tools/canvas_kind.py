@@ -544,9 +544,27 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
       }
     }
 
+    // M2-AX：溢出量 overPx —— 从盒下沿往下的**连续条色行**（逻辑像素，上限 24）。
+    // LIM-7：旧 `spill` 只看盒下 12 像素，溢出 16 时它读到 0.3333（和条盖满 12px 一样），
+    // 报不出「溢出多少」。这里从紧邻盒底那一行起数连续条色行，超过 12 也照数
+    // （上限 24 = BAR_MIN：去掉钳位后 barH 最大 24，vh≥0 时最大溢出不超过 24）；
+    // 遇第一行非条色就停，不会被下方兄弟 ScrollView 的条串味（BARSTYLE 的 gap 8 会截断）。
+    const overMax = Math.round(24 * sc);
+    let overRows = 0;
+    for (let y = by1; y < Math.min(H, by1 + overMax); y++) {
+      let rowBar = false;
+      for (let x = bx0; x < bx1; x++) {
+        if (isBar(at(x, y))) { rowBar = true; break; }
+      }
+      if (!rowBar) break;
+      overRows++;
+    }
+    const overPx = +(overRows / sc).toFixed(2);
+
     // 一律换回**逻辑坐标**（观测器的判据与调用方都按逻辑像素说话）：
     // 左缘用 floor、右缘用 ceil，读数保守（宁可报宽一格，也不让「差 1 像素」被 2x 采样吃掉）。
     bars[b.id] = {
+      overPx: overPx,
       spill: sn ? +(sk / sn).toFixed(4) : null,
       third: {
         n: tn,

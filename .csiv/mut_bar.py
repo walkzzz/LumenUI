@@ -130,8 +130,8 @@ case("BAR-4", PL,
 case("BAR-7", SCROLL,
      [("  if th > vh {\n    th = vh\n  }",
        "  // 变异 BAR-7：删掉「不超过视口」那一支（只抬到 24，不钳回 vh）")],
-     [], ["24 下限与视口上限都执行"],
-     "视口高 20 时条高 24：溢出 4 像素，只 spill 抓到", build=True)
+     [], ["24 下限与视口上限都执行", "溢出量可读"],
+     "视口高 20 时条高 24：溢出 4 像素，spill 0.1111 / overPx 4.00；BARTINY(vh=8) barH 24 → overPx 16.00（>12px 窗口），P130a 与 P138 都红", build=True)
 
 # BAR-8 绘制侧 rounded 宽度 6 → 4：与 thin 的差从 3 塌成 1 → P130b 红，P128d（Thin 更窄）仍绿。
 case("BAR-8", CANVAS,

@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AX（收 LIM-7 溢出量）：M2-AS 留的 `bars.spill` 是盒下沿 12px 窗口的条色占比，溢出超过 12 会饱和——BARMIN(vh=20，去钳位 barH=24) 溢出 4 → spill 0.1111；新样本 BARTINY(ScrollView height 8，去钳位 barH=24) 溢出 16 → spill 0.3333（4px 条宽/12px 带宽，与条盖满 12px 同值），只答有没有不答多少。给 canvas_kind.py 的 bars 加 overPx：从盒下沿紧邻下一行起逐逻辑行扫右侧 12px 带，连续条色行数/sc 为溢出量，遇第一行非条色即停（BARSTYLE 的 a 下方 gap 8 截断，不串味兄弟 b），上限 24 逻辑像素（BAR_MIN=24 且 vh≥0 → 去钳位最大 barH 24 → 溢出 <24，上限 24 覆盖全部可达溢出）；旧 spill 保留兼容 P130a。新样本 BARTINY 与判据 P138（标准态 BAR0/BARMIN/BARSTYLE a,b/BARTINY overPx 全 0，BARTINY barH 8），check_paint 144→145、SKIP_BASE 55→56。变异不增例数仍 14/14，BAR-7 期望扩为两条：同时红 P130a（spill 0.1111）与 P138（overPx BARMIN 4 / BARTINY 16，即 >12px 窗口也被完整报出）；restore-check 双绿。偏差 B1：旧 spill 不只是窗口短而是饱和（0.3333 与满覆盖同值），不改 spill 语义、新增 overPx。契约 1.35.0 零变化、库层零改动：check_api 297、moon test 346 逐值不变；gate 十一道全绿、kb 534→542、设计过程 60→63、台账 180 全闭；H 0.3761 healthy、d 4.05、loopValue 0.7333。"
+}

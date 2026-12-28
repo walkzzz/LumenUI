@@ -3149,3 +3149,17 @@ R1 拍板（ADR-009）：渲染边界定在盒表——MoonBit 核负责协议/�
 文档：设计概要 §5 ADR-009 + §11 边界 + §13AT；准出判据 E122；立项书补记；`docs/规格卡-M2-AW-render-boundary.md`。
 
 复现：`python ../../tools/gate.py`（11 道全绿）｜`python ../../tools/gen_agent.py --check`。
+
+### M2-AX
+
+收 LIM-7（`bars.spill` 只报有没有溢出、不报溢出多少）。`canvas_kind.py` 的 `bars` 新增 **`overPx`**：
+从盒下沿紧邻往下的连续条色行数（上限 24 = `BAR_MIN`，覆盖去掉钳位后的最大可能溢出），遇第一行非条色即停
+（不被下方兄弟 ScrollView 的条串味）。新样本 `BARTINY`（`ScrollView height: 8`，正常钳位 `barH=8`）。
+`check_paint` 144 → **145**（P138），`SKIP_BASE` 55 → **56**，`mut_bar` 仍 **14/14**（BAR-7 现在同时红 P130a 与 P138）。
+
+BAR-7（去钳位）实测：BARMIN 溢出 4 → `spill 0.1111` / `overPx 4.00`；BARTINY 溢出 16 → 旧 `spill`
+饱和到 `0.3333`（与盖满 12px 同值），`overPx 16.00`。契约零变化（1.35.0 / 37 字段）、库层零改动
+（`moon test` 346、`check_api` 297 逐值不变）。
+
+复现：`python ../../.csiv/_probe_ax.py`（BARMIN/BARTINY 几何与 `bars`）｜`python ../../tools/check_paint.py`（P138）
+｜`python ../../.csiv/mut_bar.py`（14/14）。

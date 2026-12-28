@@ -1277,6 +1277,12 @@ def main():
         'Column { id: "root", spacing: 0, padding: 12 }',
         'ScrollView { id: "bar", parent_id: "root", height: 20, padding: 0, direction: Vertical, scrollbar: Auto }',
     ] + ['Text { id: "m%d", parent_id: "bar", text: "行 %d", size: 14 }' % (i, i) for i in range(1, 21)])
+    # M2-AX：LIM-7 的溢出量样本。vh=8 时正常钳位 barH=8（无溢出）；去掉钳位（BAR-7）后 barH=24
+    # → 溢出 16 > 旧 spill 的 12px 窗口（spill 只能读到 0.3333，与「恰好盖满 12px」同值），overPx 读 16。
+    BAR_TINY_SRC = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "bar", parent_id: "root", height: 8, padding: 0, direction: Vertical, scrollbar: Auto }',
+    ] + ['Text { id: "t%d", parent_id: "bar", text: "行 %d", size: 14 }' % (i, i) for i in range(1, 21)])
     BAR_TILE_SRC = "\n".join([
         'Column { id: "root", spacing: 0, padding: 12 }',
         'ScrollView { id: "bar", parent_id: "root", height: 160, padding: 0, direction: Vertical, scrollbar: Auto }',
@@ -1300,6 +1306,8 @@ def main():
         # BARMIN：视口 h=20、内容 20×19=380、max=360 → thumb 算 2 → 抬 24 → **必须钳回 20**。
         # 一支不执行都能读到：不抬 → 条高 2；不钳 → 条 24 高、溢出视口 4 像素（`spill` 读数）。
         {"tag": "BARMIN", "source": BAR_MIN_SRC, "state": ""},
+        # M2-AX：LIM-7 溢出量样本（vh=8，正常钳位 barH=8；BAR-7 下 barH=24 → overPx 16 > 12px 窗口）。
+        {"tag": "BARTINY", "source": BAR_TINY_SRC, "state": ""},
         # BARSTYLE：同屏 a=Thin、b=Rounded（纵向堆叠，x/w 相同：12 / 336）。
         # 实测 `Row` 并排拿不到两条宽度（第一个吃满 336、第二个宽 0，`_probe_as2.mjs`），
         # 纵向堆叠反而更干净：右缘相同，左缘差就是宽度的差。
@@ -2309,6 +2317,13 @@ def main():
             and abs(ga.get("right") - 344) <= 2 and abs(gb.get("right") - 344) <= 2
             and abs((ga.get("right") - ga.get("left")) - 3) <= 1
             and abs((gb.get("right") - gb.get("left")) - 6) <= 1)
+    # M2-AX：LIM-7——溢出量读数 overPx（盒下沿连续条色行，最多 24 逻辑像素；正常态全 0）。
+    gtiny = ((ns.get("BARTINY") or {}).get("bars") or {}).get("bar") or {}
+    ax_a = (bool(g0) and bool(gmin) and bool(gtiny) and bool(ga) and bool(gb)
+            and g0.get("overPx") == 0 and gmin.get("overPx") == 0
+            and ga.get("overPx") == 0 and gb.get("overPx") == 0
+            and abs((gtiny.get("barH") or -1) - 8) <= 1
+            and gtiny.get("overPx") == 0)
 
     # M2-AT：带内第三色的两条读数（一个判分离、一个判「判据不是恒为 0」）。
     gti = ((ns.get("BARTILE") or {}).get("bars") or {}).get("bar") or {}
@@ -2411,6 +2426,9 @@ def main():
         (f"M2-AS 两种样式同屏各生效（右缘 thin {ga.get('right')} / rounded {gb.get('right')} 都 344；"
          f"宽 thin {None if ga.get('left') is None else round(ga.get('right') - ga.get('left'), 1)}、"
          f"rounded {None if gb.get('left') is None else round(gb.get('right') - gb.get('left'), 1)}，期望 3 / 6）", as_b),
+        (f"M2-AX 溢出量可读（overPx：BAR0 {g0.get('overPx')}、BARMIN {gmin.get('overPx')}、"
+         f"BARTINY barH {gtiny.get('barH')} / overPx {gtiny.get('overPx')}；标准态应全 0，"
+         f"BAR-7 下 BARMIN 4.00 / BARTINY 16.00）", ax_a),
         (f"M2-AT 带内第三色可识别且不污染条读数（BARTILE：third {ti.get('n')} 像素 "
          f"rgb {t_rgb}、y {ti.get('top')} 起（条底 {gti.get('bot')}）、共行 {ti.get('rowsBoth')}；"
          f"条 {gti.get('top')}..{gti.get('bot')} = barH {gti.get('barH')}）", at_a),
@@ -2465,6 +2483,7 @@ def main():
                                   or n.startswith("M2-AT ")
                                   or n.startswith("M2-AU ")
                                   or n.startswith("M2-AV ")
+                                  or n.startswith("M2-AX ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2472,7 +2491,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AV ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

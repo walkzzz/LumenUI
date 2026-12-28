@@ -1,0 +1,71 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AX 验收：收 LIM-7——<code>spill</code> 会饱和，<code>overPx</code> 报出溢出量</h1>
+<p class="sub">契约 <b>1.35.0 零变化</b> · 库层 <b>零改动</b>（<code>moon test</code> 346）·
+<code>check_paint</code> <b>144 → 145</b> · 变异 <b>14/14</b>（BAR-7 红 P130a+P138） · skip 基线 <b>55 → 56</b> · E123<br>
+本段做：<code>canvas_kind.bars</code> 新增 <code>overPx</code>（盒下沿连续条色行，上限 24 = BAR_MIN）+ 样本 <code>BARTINY</code>（vh=8）
++ 判据 P138；旧 <code>spill</code> 保留兼容。</p>
+<section><div class="lab">① 起点：旧 <code>spill</code> 在溢出 ≥12px 时饱和——BARMIN 溢出 4 读 0.1111，BARTINY 溢出 16 仍只读 0.3333（与盖满 12px 同值）</div>
+<div class="cmd">python .csiv\_probe_ax.py ｜ python .csiv\mut_bar.py --only BAR-7 → rc=0</div>
+<pre>$ python .csiv/_probe_ax.py   →  rc=0（正常钳位态）
+
+== BARMIN == ScrollView h=20  bars: overPx=0  spill=0  top=12 bot=32 barH=20
+== BARTINY == ScrollView h=8   bars: overPx=0  spill=0  top=12 bot=20 barH=8
+
+$ python .csiv/mut_bar.py --only BAR-7   →  PASS（去掉「不超过视口」那一支）
+
+BARMIN  vh=20 barH=24 溢出 4   spill=0.1111  overPx=4
+BARTINY vh=8  barH=24 溢出 16  spill=0.3333（饱和，== 4px 条宽 / 12px 带宽） overPx=16</pre></section>
+<section><div class="lab">② 判据 P138（标准态成对读）：BAR0 / BARMIN / BARSTYLE a,b / BARTINY 的 overPx 全 0，BARTINY barH 8</div>
+<div class="cmd">python tools\check_paint.py  →  rc=0（145 项）</div><pre>$ python tools/check_paint.py   →  rc=0（145 项）
+
+[PASS] M2-AX 溢出量可读（overPx：BAR0 0、BARMIN 0、BARTINY barH 8 / overPx 0；标准态应全 0，BAR-7 下 BARMIN 4.00 / BARTINY 16.00）
+TOTAL 145 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异十四例：不增例数，BAR-7 期望从 1 条扩到 2 条——同红 P130a（spill 0.1111）与 P138（overPx BARMIN 4 / BARTINY 16）</div>
+<div class="cmd">python .csiv\mut_bar.py  →  每例备份/改/（库侧 rebuild+sync）/跑两层判据/还原</div><pre>BAR-7  PASS  api=0 red=- | paint=3 skip=0 reds=
+  M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0.1111 ≤0.001）
+  M2-AX 溢出量可读（overPx：BAR0 0、BARMIN 4、BARTINY barH 24 / overPx 16；标准态应全 0，BAR-7 下 BARMIN 4.00 / BARTINY 16.00）
+
+（其余 13 例保持原样）
+RESULT 14/14
+restore-check: api=0 red=- | paint=0 skip=0 red=0</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 零变化 / 37 字段；check_paint 145、check_api 297、moon test 346、skip 基线 56）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 145 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=161 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+LIM-7（M2-AS 留下）：「<code>spill</code> 只看盒下沿以下 12 逻辑像素的条色占比」。本段实测它的真正坏法不是窗口短，而是<b>饱和</b>：
+BARMIN 溢出 4 → <b>0.1111</b>；新样本 <code>BARTINY</code>（<code>ScrollView height: 8</code>，去钳位后 barH=24）溢出 16 → 仍只读 <b>0.3333</b>
+（= 4px 条宽 / 12px 带宽），与「条恰好盖满 12px」逐字同值——只答有没有，答不了多少。
+<br><code>overPx</code> 口径：从盒下沿紧邻下一行起逐逻辑行看右侧 12px 带有无条色，<b>连续条色行数 / sc</b> 即溢出量；
+遇第一行非条色即停（<code>BARSTYLE</code> 的 a 下方 gap 8 就是兄弟 b 的条，不串味）；上限 <b>24 = BAR_MIN</b>——
+<code>BAR_MIN=24</code> 且 vh≥0，去掉钳位最大 barH=24 → 溢出 &lt;24，上限 24 覆盖全部可达溢出。
+<br>BAR-7 下 P138 读到 BARMIN <b>4</b>、BARTINY <b>16</b>（&gt;12px 窗口也完整报出）；旧 <code>spill</code> 原样保留（P130a 继续消费）。
+偏差 B1：旧 spill 会饱和，不改其语义、新增 <code>overPx</code>；准出判据 E123、规格卡 M2-AX、设计概要 §13AU。
+一句话：<strong>比率读数有饱和天花板；要报「溢出多少」，用从边界起连续的条色行数，不用占比。</strong>
+</footer>
+</body></html>

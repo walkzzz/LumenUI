@@ -145,14 +145,16 @@
    "apiReds": [],
    "paintCode": 3,
    "paintReds": [
-    "M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0.1111 ≤0.001）"
+    "M2-AS 24 下限与视口上限都执行（BARMIN 顶 12 / 底 32，视口高 20；视口下沿以下条色 0.1111 ≤0.001）",
+    "M2-AX 溢出量可读（overPx：BAR0 0、BARMIN 4、BARTINY barH 24 / overPx 16；标准态应全 0，BAR-7 下 BARMIN 4.00 / BARTINY 16.00）"
    ],
    "paintSkips": 0,
    "expectApi": [],
    "expectPaint": [
-    "24 下限与视口上限都执行"
+    "24 下限与视口上限都执行",
+    "溢出量可读"
    ],
-   "why": "视口高 20 时条高 24：溢出 4 像素，只 spill 抓到"
+   "why": "视口高 20 时条高 24：溢出 4 像素，spill 0.1111 / overPx 4.00；BARTINY(vh=8) barH 24 → overPx 16.00（>12px 窗口），P130a 与 P138 都红"
   },
   {
    "id": "BAR-8",

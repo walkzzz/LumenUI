@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AW（R1 拍板，ADR-009）：用户授权决断后把长期悬置的渲染边界定在盒表——MoonBit 核负责协议/校验/布局/视图状态/命中/事件并产出盒表（37 字段），像素绘制/字体与字形/图片解码/合成归宿主（Canvas 与 Pillow 为同一盒表契约的两个参考后端）；不自研 MoonBit 像素引擎为当前明确非目标；文字宽度继续用共享保守字宽表 char_adv.json（k=max(advC,advP)），宿主 measureText 仅作观测验证（D88 教训）；改边界需新 ADR 推翻 ADR-009。备选 A（MoonBit 自绘像素，生态无 UI 后端且与立项书 §4.3 冲突）、B（继续悬置，P7/P9 作用域与 M0 kill 条件无法一致解释）、C（measureText FFI 喂布局，D88 已证两字体栈分叉）均弃。落点：设计概要 §5 九 ADR + ADR-009、§11 渲染行改为 R1 已拍板并保留残余未验证、§13AT、§0.1、§14.1（57 份规格卡/E1–E122）；准出判据新增 E122 并补 P7/P9 口径提醒；立项书补记；README ### M2-AW；gen_agent --rebuild kb 526→534。契约 1.35.0 零变化、代码零改动：gate 十一道全绿、moon test 346、check_api 297、check_paint 144、check_skip 5、check_phase 5、check_agent 11（A9a 57 份/534 块、A9b 10/10）逐值不变；台账 180 全闭不变；设计过程 57→60；H 0.3761 不变、d 4.05、loopValue 0.7333。"
+}

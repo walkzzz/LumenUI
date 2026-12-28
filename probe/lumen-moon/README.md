@@ -3138,3 +3138,14 @@ Rules 是生成物、每条带 source；知识库分策展层（讲为什么）�
 
 复现：`python ../../.csiv/_probe_av.py`（canvas 两带 `rawProbes`）｜`python ../../.csiv/_probe_av2.py`
 （Pillow 同盒表两图对照）｜`python ../../tools/check_paint.py`（P136/P137）｜`python ../../.csiv/mut_bar.py`（14/14）。
+
+### M2-AW
+
+R1 拍板（ADR-009）：渲染边界定在盒表——MoonBit 核负责协议/校验/布局/视图状态/命中/事件并产出盒表，
+宿主负责像素绘制（Canvas 与 Pillow 为同一盒表契约的两个参考后端）；不自研 MoonBit 像素引擎；
+文字宽度用共享保守字宽表，`measureText` 仅作观测验证。**契约零变化**（1.35.0 / 37 字段）、
+**代码零改动**（`moon test` 346、`check_api` 297、`check_paint` 144 逐值不变）。
+
+文档：设计概要 §5 ADR-009 + §11 边界 + §13AT；准出判据 E122；立项书补记；`docs/规格卡-M2-AW-render-boundary.md`。
+
+复现：`python ../../tools/gate.py`（11 道全绿）｜`python ../../tools/gen_agent.py --check`。

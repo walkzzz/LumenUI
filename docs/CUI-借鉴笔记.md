@@ -38,19 +38,23 @@
 结论：**不能因为 CUI 有 Element 内核就把 Lumen 改成自渲染**（会推翻 ADR-009 与盒表契约）；
 可借的是**层序/语义投影/文本单位/性能证据纪律**这些与「盒表契约」不冲突的部分。
 
-## 三、本段采纳（M2-BA）
+## 三、已采纳（M2-BA / M2-BB）
 
 - **后置层随遮挡层**：`lumen_canvas.js` 的 `figure()` 与 `paint_layout.py` 的 `render()` 都把
   「Tabs 指示条 + 滚动条」按 `maskSplit` 的 outer/inner 分组绘制：
   `outer 盒+后置层 → 遮罩 → inner 盒+后置层`。
   遮罩下的指示条/滚动条被蒙灰，Dialog 内的保持原色。详见 `docs/规格卡-M2-BA-mask-overlay.md`。
+- **扩展字素簇的字数口径（M2-BB）**：`max_chars` 截断与 `secure` 掩码共用一个
+  `grapheme_clusters`（常用子集：组合音标/变体选择符/肤色修饰/键帽组合/ZWJ 序列/国旗对/CRLF），
+  一簇算一个字/一个点；同时修掉 `layout_json` 的 `esc` 按 UTF-16 码元切片丢失 emoji 的缺陷（B1）。
+  详见 `docs/规格卡-M2-BB-grapheme-clusters.md`。
 
 ## 四、未采纳、留给后续的候选（带触发条件）
 
 | 候选 | CUI 的出处 | 为什么本段不做 | 什么时候值得做 |
 | :--- | :--- | :--- | :--- |
 | 语义树投影（`lumen_semantics`） | `SemanticsNode` / `AccessibilityUpdate`，视觉树的有损投影 | 要新增导出 + 角色表 + 契约升版，牵动 11→12 导出、agent 规则与全套基线 | 需要无障碍/自动测试定位，且愿意做一轮契约变更时 |
-| 扩展字素簇的 `max_chars` / 掩码 | 文本层按扩展字素簇折行与截断 | 现有 E32 口径是「按码点」，改口径要新判据与一轮案例重算 | 出现组合字符/ZWJ 家族的截断事故，或做多行/富文本时 |
+| ~~扩展字素簇的 `max_chars` / 掩码~~ | **已由 M2-BB 采纳**（常用子集 `grapheme_clusters`；见 `docs/规格卡-M2-BB-grapheme-clusters.md`） | — | — |
 | 焦点与键盘路由 | Capture/Target/Bubble + 焦点片段 | 焦点是状态串新维度 + 新入口，属于一整段（设计概要 §13.1 记过的债） | 需要键盘可达性/输入框焦点环时 |
 | 分阶段依赖/增量重排 | Element 四阶段依赖、干净子树复用 | Lumen 的 `dispatch` 是纯函数接口，没有持久内核；先得定宿主会话契约 | 长列表/高频事件成为真实成本，且有可复现基准时 |
 | Lazy 虚拟化 | `LazyColumn` + 变高 Fenwick 索引 | 需要新布局模型与盒表「未物化」语义，牵动 12 屏基线 | 长列表真实出现（当前语料最长 10_feed 6 行） |

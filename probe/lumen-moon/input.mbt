@@ -64,7 +64,80 @@ fn unesc_val(s : String) -> String {
 }
 
 ///|
-/// 长度上限：按**码点**截。MoonBit 的 String 是 UTF-16，按码元截会把 emoji 切出半个代理对。
+/// 扩展字素簇的常用子集（M2-BB，借 CUI 文本硬化）：
+/// Extend/组合附加符、变体选择符、肤色修饰、键帽组合符、ZWJ 序列、区域指示符对、CRLF。
+/// 不是完整 UAX #29（没有完整 Unicode 属性表）：覆盖 emoji 组合与常见组合音标；
+/// 覆盖不到的码点仍按「每码点一簇」保守处理。
+fn is_grapheme_extend(cp : Int) -> Bool {
+  (cp >= 0x0300 && cp <= 0x036F) ||
+  (cp >= 0x0483 && cp <= 0x0489) ||
+  (cp >= 0x0591 && cp <= 0x05BD) || cp == 0x05BF ||
+  (cp >= 0x05C1 && cp <= 0x05C2) || (cp >= 0x05C4 && cp <= 0x05C5) || cp == 0x05C7 ||
+  (cp >= 0x0610 && cp <= 0x061A) || (cp >= 0x064B && cp <= 0x065F) || cp == 0x0670 ||
+  (cp >= 0x06D6 && cp <= 0x06DC) || (cp >= 0x06DF && cp <= 0x06E4) ||
+  (cp >= 0x06E7 && cp <= 0x06E8) || (cp >= 0x06EA && cp <= 0x06ED) ||
+  (cp >= 0x1AB0 && cp <= 0x1AFF) || (cp >= 0x1DC0 && cp <= 0x1DFF) ||
+  (cp >= 0x20D0 && cp <= 0x20FF) || (cp >= 0xFE20 && cp <= 0xFE2F) ||
+  (cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0100 && cp <= 0xE01EF) ||
+  (cp >= 0x1F3FB && cp <= 0x1F3FF)
+}
+
+///|
+fn is_regional_indicator(cp : Int) -> Bool {
+  cp >= 0x1F1E6 && cp <= 0x1F1FF
+}
+
+///|
+/// 把字符串按扩展字素簇切成数组。零宽连接符（U+200D）与它后面的码点并入当前簇
+/// （覆盖 emoji ZWJ 序列）；连续的 Regional Indicator 两个一组（国旗）；CRLF 算一簇。
+pub fn grapheme_clusters(s : String) -> Array[String] {
+  let cs : Array[Char] = []
+  for c in s.iter() {
+    cs.push(c)
+  }
+  let out : Array[String] = []
+  let n = cs.length()
+  let mut i = 0
+  while i < n {
+    let mut j = i + 1
+    if cs[i].to_int() == 13 && j < n && cs[j].to_int() == 10 {
+      j = j + 1
+    } else {
+      let mut ri = if is_regional_indicator(cs[i].to_int()) { 1 } else { 0 }
+      let mut after_zwj = false
+      let mut go = true
+      while j < n && go {
+        let cp = cs[j].to_int()
+        if after_zwj {
+          j = j + 1
+          after_zwj = false
+          ri = if is_regional_indicator(cp) { 1 } else { 0 }
+        } else if cp == 0x200D {
+          j = j + 1
+          after_zwj = true
+        } else if is_grapheme_extend(cp) {
+          j = j + 1
+        } else if is_regional_indicator(cp) && ri == 1 {
+          j = j + 1
+          ri = 2
+        } else {
+          go = false
+        }
+      }
+    }
+    let mut seg = ""
+    for k in i..<j {
+      seg = seg + cs[k].to_string()
+    }
+    out.push(seg)
+    i = j
+  }
+  out
+}
+
+///|
+/// 长度上限：按**扩展字素簇**截（M2-BB，取代 M2-C 的「按码点」：码点会把
+/// `e + U+0301`、国旗、肤色修饰、ZWJ 家庭 emoji 拆成多个「字」；单码点簇与旧行为完全一致）。
 /// max <= 0 表示不限（字段语义），超长才动。
 pub fn trunc_chars(s : String, max : Int) -> String {
   if max <= 0 {
@@ -73,14 +146,13 @@ pub fn trunc_chars(s : String, max : Int) -> String {
   if s.char_length().to_int() <= max {
     return s
   }
+  let clusters = grapheme_clusters(s)
+  if clusters.length() <= max {
+    return s
+  }
   let mut out = ""
-  let mut n = 0
-  for c in s.iter() {
-    if n >= max {
-      break
-    }
-    out = out + c.to_string()
-    n = n + 1
+  for i in 0..<max {
+    out = out + clusters[i]
   }
   out
 }

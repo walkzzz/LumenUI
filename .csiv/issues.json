@@ -2300,6 +2300,19 @@
       "status": "closed",
       "resolution": "BAR-19 锚点同步改到 paintGroup 函数体（语义不变），清 .csiv/_mut.lock 后全量 mut_bar 23/23、restore-check api=0 paint=0 skip=0；规则：重构被变异锚定的代码同一改动更新锚点；记入规格卡 §6 B2 与 E126 反面清单",
       "closed_at": "2026-12-28T10:09:13Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "layout_json 的 esc 按 UTF-16 码元切片，盒表 JSON 丢掉非 BMP 字符（家庭 emoji label 只剩 ZWJ）",
+      "target": "project",
+      "found_at": "2026-12-28T12:11:24Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-28T12:11:24Z",
+      "detail": "# M2-BB 偏差取证 B1：layout_json 的 esc 按 UTF-16 码元切片，盒表 JSON 丢失非 BMP 字符（emoji）\n\nM2-BB 的 `cmd/api/m2bb_wbtest.mbt` 第一次跑就红了：\n\n```\n[walkzzz/lumen-moon] test cmd/api/m2bb_wbtest.mbt:3 (\"M2BB max_chars 按扩展字素簇（API）\") failed:\ncmd/api/m2bb_wbtest.mbt:10:3-10:51@walkzzz/lumen-moon FAILED:\n`\"‍‍‍‍\" != \"👨‍👩‍👧‍👦👨‍👩‍👧‍👦\"`\nTotal tests: 351, passed: 350, failed: 1.\n```\n\n`state` 里是两个完整的家庭 emoji（`value=a:👨‍👩‍👧‍👦👨‍👩‍👧‍👦`），但盒表的 `label` 只剩 6 个 ZWJ\n（调试脚本 `_dbg_bb.py` 逐码点打印：`label_cps=200d,200d,200d,200d,200d,200d`）。\n根包 `S40`–`S42` 全绿——问题不在字素簇切分，而在**盒表 JSON 的字符串转义**。\n\n## 原因\n\n`probe/lumen-moon/layout.mbt` 的 `esc(s : String)` 原来是：\n\n```moonbit\nlet mut i = 0\nwhile i < s.length() {\n  let c = s[i]\n  ...\n  } else {\n    out = out + s[i:i + 1].to_owned()   // 按 UTF-16 码元切片\n  }\n  i = i + 1\n}\n```\n\nMoonBit 的 `String` 是 UTF-16；`s[i:i+1]` 对非 BMP 字符（emoji 是代理对）只切出半个代理对，\n拼进 JSON 后那个字符就丢了（只剩同簇里的 BMP 字符如 ZWJ）。\n`lumen_input` 的 `state` 走 `api.mbt` 的 `jesc`（`for c in s` 按码点遍历）所以是好的；\n盒表 JSON 走 `layout_json` → `esc`，于是 `label`/`sub`/`tr` 等字段里的 emoji 消失。\n12 屏语料只有 ASCII/中文（BMP），所以这个潜伏缺陷一直没暴露。\n\n## 修复\n\n`esc` 改为按码点遍历（与 `jesc`/`esc_val` 同口径）：\n\n```moonbit\nfn esc(s : String) -> String {\n  let mut out = \"\"\n  for c in s.iter() {\n    let n = c.to_int()\n    if n == 34 { out = out + \"\\\\\\\"\" }\n    else if n == 92 { out = out + \"\\\\\\\\\" }\n    else if n == 10 || n == 13 { out = out + \" \" }\n    else { out = out + c.to_string() }\n  }\n  out\n}\n```\n\n重跑：`moon build --target js --release` → `sync_api.py --apply` → `moon test` 全绿、\n`moon test -p walkzzz/lumen-moon/cmd/api` 全绿、`check_api` 的 11h/13d 与 `M2BB-1/2` 全绿。\n\n## 判读与处置\n\n- 这是**真缺陷**（任何带 emoji 的 `Text`/`Button`/`TextField` label 在盒表 JSON 里都会丢字），\n  由 M2-BB 的新用例以「state 对、label 错」的对照抓出；\n- 记入规格卡 §6 B1、E127 与台账（minor，当场关）；`S40–S42` + `M2BB-1/2` + `check_api` 11h/13d 钉住；\n- 同文件其它字符串循环（`first_quoted`/`rgb_ink`）只解析 ASCII 声明，未改；`jesc`/`esc_val` 已是码点遍历。\n",
+      "status": "closed",
+      "resolution": "esc 改为按码点遍历（for c in s.iter() + c.to_string()）；用例 S40–S42 + M2BB-1/2（label 与 state 同时断言）+ 门禁 check_api 11h/13d；阈值/契约口径不变（仍 1.36.0）；记入规格卡 §6 B1 与 E127 反面清单",
+      "closed_at": "2026-12-28T12:11:24Z"
     }
   ]
 }

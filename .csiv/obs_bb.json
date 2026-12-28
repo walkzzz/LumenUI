@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-BB（借 CUI 文本硬化，字数按扩展字素簇的常用子集）：input.mbt 新增 is_grapheme_extend / is_regional_indicator / grapheme_clusters（组合音标/变体选择符/肤色修饰/键帽组合/ZWJ 序列/国旗对/CRLF；覆盖不到仍按每码点一簇回退）；trunc_chars 与 layout.mbt 的 mask_cps 共用 grapheme_clusters 按簇计数；单码点簇与 1.35.0 逐字节相同。契约 1.35.0→1.36.0（只改 inputRules 的 max_chars/secure 口径；导出 11 / 37 字段 / 49 规则 / 10 错误码 / 12 屏语料不变）；api.mbt API_VERSION、check_api 40a 字面量同步。判据：根包 S40（切分）/S41（截断）/S42（掩码），cmd/api M2BB-1/2（label 与 state 同时断言），check_api 11h（11 家庭/组合→10 簇）/13d（secure 家庭×3→•••、e◌́×3→•••）。变异 mut_bb 4/4：BB-1 组合区间删（check_api 11h 红：组合×11 截成 5 簇）、BB-2 不认 ZWJ（check_api 11h 红）、BB-3 不配国旗对（moon test S40 红：2!=1）、BB-4 掩码退回按码点（check_api 13d 红：21/6 个点）；先跑 check_api 再 moon test 以证明 11h/13d 自己会红。偏差 B1 layout_json 的 esc 按 UTF-16 码元切片丢非 BMP 字符（家庭 emoji label 只剩 200d×6，state 正常）→ 改 for c in s.iter() 按码点转义后全绿（issue 186 关闭）。gate 十一道全绿；台账 185→186 全闭；设计过程 72→75；kb 566→574。"
+}

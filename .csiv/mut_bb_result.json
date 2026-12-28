@@ -1,0 +1,31 @@
+{
+ "total": 4,
+ "caught": 4,
+ "restore_ok": true,
+ "rows": [
+  {
+   "id": "BB-1 组合音标不并入",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 字素簇截断不对：fam=\"value=bio:👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍� comb=\"value=bio:ééééé\""
+  },
+  {
+   "id": "BB-2 不认 ZWJ",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 字素簇截断不对：fam=\"value=bio:👨‍👩‍👧‍👦👨‍👩\" comb=\"value=bio:éééééééééé\""
+  },
+  {
+   "id": "BB-3 不配国旗对",
+   "verdict": "CAUGHT",
+   "gate": "moon test",
+   "detail": "[walkzzz/lumen-moon] test m2bb_wbtest.mbt:4 (\"S40 扩展字素簇切分（组合/国旗/肤色/键帽/ZWJ/CRLF）\") failed: m2bb_wbtest.mbt:13:3-13:47@walkzzz/lumen-moon FAILED: `2 != 1`"
+  },
+  {
+   "id": "BB-4 掩码退回按码点",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 掩码按簇不对：[\"•••••••••••••••••••••\",\"••••••\",\"value=a:👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦\"]"
+  }
+ ]
+}

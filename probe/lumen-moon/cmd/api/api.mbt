@@ -46,7 +46,11 @@
 ///   3. 新错误码 `E4`（8 → 9）：spec 不合法就**整份拒**（`boxes: []`），不画半张图——
 ///      半张图的柱高比例仍然成立，像素判据会全绿（规格卡 §D3 的反面）。
 /// `dispatchRules` 仍 49：图表的盒不进 dispatch 链（没有 handler、没有 `on_tap`）。
-const API_VERSION : String = "1.35.0"
+/// 1.36.0（M2-BB）：**字数单位从「码点」升级为「扩展字素簇的常用子集」**（借 CUI 的文本硬化）。
+/// `max_chars` 与 `secure` 掩码都按簇计数：ZWJ 家庭 emoji / 肤色修饰 / 国旗对 / 组合音标 / CRLF 各算
+/// 1 个字，不再被拆成多个字/多个点；单码点簇逐字节不变，导出/盒字段/规则/错误码/12 屏语料全部不变
+/// （只改 input 的计数口径，所以升 minor 1.35.0 → 1.36.0）。
+const API_VERSION : String = "1.36.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

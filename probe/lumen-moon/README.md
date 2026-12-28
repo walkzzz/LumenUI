@@ -3223,3 +3223,29 @@ M2-W 的遮罩分成 outer/inner 两趟，但后置层仍最后画——遮罩�
 
 复现：`python ../../.csiv/_probe_ba.py`（修前/修后 5 点色）｜`python ../../tools/check_paint.py`（P142–P145）
 ｜`python ../../.csiv/mut_bar.py`（23/23）。
+
+### M2-BB
+
+字数按用户感知字符（扩展字素簇的常用子集，借 CUI 的文本硬化）。M2-C/M2-E 的 `max_chars` 与 `secure`
+掩码原按码点计数：家庭 emoji（7 码点）算 7 个字、国旗（2）算 2、`e+U+0301`（2）算 2，截断还会切在簇中间。
+新增 `grapheme_clusters`（组合附加符/变体选择符/肤色修饰/键帽组合/ZWJ 序列/国旗对/CRLF），
+`trunc_chars` 与 `mask_cps` 都按簇计数；**契约 1.35.0 → 1.36.0**（只改 input 计数口径；导出 11 /
+盒 37 字段 / 49 规则 / 10 错误码 / 12 屏语料不变）。顺带修掉 `layout_json` 的 `esc` 按 UTF-16 码元切片
+丢非 BMP 字符的缺陷（B1：state 对、盒表 label 只剩 `200d ×6`；改 `for c in s.iter()`）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | `input.mbt` `grapheme_clusters` / `trunc_chars`；`layout.mbt` `mask_cps` / `esc` | 簇切分一个真源；`char_length <= max` 快路径；单码点簇与 1.35.0 逐字节相同 |
+| 用例 | 根包 S40–S42；`cmd/api/m2bb_wbtest.mbt` M2BB-1/2 | 切分（组合/家庭/国旗/肤色/键帽/CRLF）、截断、掩码；API 跨边界 label+state |
+| 门禁 | `tools/check_api.mjs` 11h/13d；40a 契约版本 | 11 个家庭→10 个、11 个 `e+◌́`→10；`secure` 家庭×3→`•••`、e+◌́×3→`•••` |
+| 变异 | `.csiv/mut_bb.py` BB-1..4（4/4） | 组合区间删 / 不认 ZWJ / 不配国旗对 / 掩码退回按码点 |
+
+三条要记住的：
+
+1. **UI 的「字」是扩展字素簇，不是码点**：家庭 ZWJ、国旗、肤色、键帽、组合音标都算 1 个字；没有完整
+   Unicode 表就明说「常用子集」与「每码点一簇」回退，不假装完整 UAX #29。
+2. **截断与掩码共用一份切分**：两份各自数，必漂成「截 2 簇却掩 7 点」（BB-4 专打这一刀）。
+3. **非 BMP 穿过 JSON 要按码点遍历**：`esc` 按 UTF-16 码元切片会吃掉 emoji；新用例要同时看 state 与 label。
+
+复现：`moon test`（S40–S42）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BB-1/2）
+｜`node ../../tools/check_api.mjs`（11h/13d）｜`python ../../.csiv/mut_bb.py`（4/4）。

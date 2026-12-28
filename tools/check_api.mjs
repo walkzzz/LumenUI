@@ -380,6 +380,17 @@ for (const c of corpus) {
     ? ok(`上限按码点：12 个 emoji → 10 个（码元 ${wantTen.length * 2}，不是截到 5 个）`)
     : bad(`emoji 截断按码元做了：state=${JSON.stringify(cut.state)}`);
 
+  // 11h 扩展字素簇（M2-BB）：11 个家庭 emoji（每簇 7 码点）截到 10 个簇；
+  //     11 个 e+U+0301（每簇 2 码点）截到 10 个簇——按码点会切成半簇。
+  const fam = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+  const combChar = 'e\u0301';
+  const famCut = JSON.parse(lumen_input(form.source, '', 'bio', fam.repeat(11)));
+  const combCut = JSON.parse(lumen_input(form.source, '', 'bio', combChar.repeat(11)));
+  (famCut.handled === true && famCut.state === 'value=bio:' + fam.repeat(10) &&
+   combCut.handled === true && combCut.state === 'value=bio:' + combChar.repeat(10))
+    ? ok('上限按扩展字素簇：11 个家庭 emoji → 10 个（每簇 7 码点）；11 个 e+◌́ → 10 个')
+    : bad(`字素簇截断不对：fam=${JSON.stringify(famCut.state).slice(0, 120)} comb=${JSON.stringify(combCut.state).slice(0, 120)}`);
+
   // 11e 失败面：目标不是 TextField / 不存在 → handled=false 且 state 逐字节不变
   const seeded = 'value=bio:已有值';
   const notField = JSON.parse(lumen_input(form.source, seeded, 'root', 'zzz'));
@@ -489,6 +500,20 @@ for (const c of corpus) {
    ob.sec === false && o.state === 'value=a:abcd')
     ? ok('secure 只作用于声明它的框，且先截断（9 码点 + max_chars 4 → 4 个点）')
     : bad(`secure 作用域或截断顺序错：${JSON.stringify([oa && oa.label, oa && oa.sec, ob && ob.sec, o.state])}`);
+
+  // 13d 掩码按扩展字素簇（M2-BB）：家庭 emoji ×3（21 码点）→ 3 个点；e+U+0301 ×3 → 3 个点。
+  //      按码点会得 21 / 6 个点。
+  const secSrc = 'Column { id: "root" }\nTextField { id: "a", parent_id: "root", secure: true, max_chars: 10 }';
+  const famM = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+  const combM = 'e\u0301';
+  const fm = JSON.parse(lumen_input(secSrc, '', 'a', famM.repeat(3)));
+  const cm = JSON.parse(lumen_input(secSrc, '', 'a', combM.repeat(3)));
+  const fmb = fm.boxes.find((b) => b.id === 'a');
+  const cmb = cm.boxes.find((b) => b.id === 'a');
+  (fmb && fmb.label === '•••' && cmb && cmb.label === '•••' &&
+   fm.state === 'value=a:' + famM.repeat(3) && cm.handled === true)
+    ? ok('密码掩码按扩展字素簇：3 个家庭 emoji → 3 个点、3 个 e+◌́ → 3 个点（按码点会是 21 / 6 个点）')
+    : bad(`掩码按簇不对：${JSON.stringify([fmb && fmb.label, cmb && cmb.label, fm.state]).slice(0, 200)}`);
 }
 // 14) M2-F 显隐语义：show 不许「静默成功」——目标不存在要 false，被祖先挡住要连带显示
 {
@@ -3749,7 +3774,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
   (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
     && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
-    && ctr.apiVersion === '1.35.0')
+    && ctr.apiVersion === '1.36.0')
     ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
     : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
 

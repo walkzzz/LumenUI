@@ -831,11 +831,11 @@ fn field_text(fields : Array[(String, String)]) -> (String, Bool) {
 }
 
 ///|
-/// M2-E 掩码：一个码点一个 `•`（U+2022）。按码点而非 UTF-16 码元——
-/// emoji 在 `length()` 里算 2，会画出两倍的点（与 max_chars 的截断口径必须一致）。
+/// M2-E/M2-BB 掩码：一个**扩展字素簇**一个 `•`（U+2022）。
+/// 按码点会把 `e + U+0301`、国旗、肤色修饰、ZWJ 家庭 emoji 画成多个点（与 max_chars 的簇口径必须一致）。
 fn mask_cps(s : String) -> String {
   let mut out = ""
-  for _c in s.iter() {
+  for _c in grapheme_clusters(s) {
     out = out + "\u{2022}"
   }
   out
@@ -1392,19 +1392,19 @@ pub fn layout_screen(nodes : Array[Node]) -> Array[Box] {
 ///|
 fn esc(s : String) -> String {
   let mut out = ""
-  let mut i = 0
-  while i < s.length() {
-    let c = s[i]
-    if c == 34 {
+  // M2-BB：按**码点**遍历而不是按 UTF-16 码元切片——`s[i:i+1]` 会把非 BMP 字符
+  // （emoji 等代理对）切成两半，盒表 JSON 里那个字就没了（本段新测试暴露）。
+  for c in s.iter() {
+    let n = c.to_int()
+    if n == 34 {
       out = out + "\\\""
-    } else if c == 92 {
+    } else if n == 92 {
       out = out + "\\\\"
-    } else if c == 10 || c == 13 {
+    } else if n == 10 || n == 13 {
       out = out + " "
     } else {
-      out = out + s[i:i + 1].to_owned()
+      out = out + c.to_string()
     }
-    i = i + 1
   }
   out
 }

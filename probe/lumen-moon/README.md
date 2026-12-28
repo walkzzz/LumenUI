@@ -3115,3 +3115,26 @@ Rules 是生成物、每条带 source；知识库分策展层（讲为什么）�
 
 复现：`python ../../.csiv/_probe_au.py`（canvas 三条 `rawProbes`）｜`python ../../.csiv/_probe_au3.py`
 （Pillow 同盒表两图对照）｜`python ../../tools/check_paint.py`（P134/P135）｜`python ../../.csiv/mut_bar.py`（12/12）。
+
+### M2-AV
+
+收 M2-AU 新记的 LIM-9（外层视口下沿）。**契约零变化**（1.35.0 / 37 字段）、**库层零改动**（`moon test` 346）——
+产出同 M2-AU：一个新样本 `AV_DIRECT` 与两条判据。起点先读盒表：画布/Pillow 高取 `max(b.y + b.h)`（n20 底 392 → 784px），
+不是 root 高 144；136..148 距画布底 244 逻辑像素，LIM-9 的「画布底 8 像素」归因不成立。真正的 0 来自
+`NEST_LONG` 外层没有可见越界子盒（内层视口外 n* 全 `vis=false`，可见的 n1..n4 最远到 88）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | （无） | 逐层裁剪早就在 M2-AQ 实现完了；本段是补外层下沿的像素证据 |
+| 盒 | （无） | `AV_DIRECT`：outer 12..132；n7 126..145、`vis=true` 跨过 132；n8 145..164、`vis=false`；盒表底 392（H=784px） |
+| 像素 | `tools/check_paint.py` 的 `AV_DIRECT` + P136/P137 | canvas：内部 `16..28` **0.0316**、下沿 `136..148` **0**；Pillow：base 下沿 **0.0000**、清 `clip` 对照 **0.0148** |
+| 变异 | `.csiv/mut_bar.py` BAR-13 / BAR-14 | BAR-13 只放掉 outer 本层下界 → P136 红（下沿 **0.0068**），P134 仍绿；BAR-14 只放掉 Pillow 的 outer `n*` 裁剪 → P137 红（base 下沿 **0.0148**），P135 仍绿 |
+
+三条要记住的：
+
+1. **「不可判」先核实尺寸口径**。画布/Pillow 高取 `max(b.y+b.h)`，不是 root 高；说「距画布底 N 像素」前先打印 W/H。
+2. **外层下沿恒 0 先问有没有可见子盒跨过它**。`vis=false` 的盒不画，清 `clip` 也变不回来——与 E120 同族，这次卡在可见性。
+3. **两层下沿各配一条只放掉该层的单层变异**。BAR-13 只动 canvas、只红 P136；BAR-14 只动 Pillow、只红 P137。
+
+复现：`python ../../.csiv/_probe_av.py`（canvas 两带 `rawProbes`）｜`python ../../.csiv/_probe_av2.py`
+（Pillow 同盒表两图对照）｜`python ../../tools/check_paint.py`（P136/P137）｜`python ../../.csiv/mut_bar.py`（14/14）。

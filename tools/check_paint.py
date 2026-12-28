@@ -1220,6 +1220,15 @@ def main():
         'ScrollView { id: "inner", parent_id: "outer", height: 60, padding: 0, direction: Vertical }',
     ] + ['Text { id: "n%d", parent_id: "inner", text: "行 %d", size: 14 }' % (i, i)
          for i in range(1, 21)])
+    # M2-AV：外层视口下沿（收 LIM-9）。NEST_LONG 的 outer 下只有 inner，且内层视口外的 n* 全是
+    # vis=false，把 clip 全清也画不到 136..148 —— 那一带恒 0 不是画布底造成的。这里把 20 行 Text
+    # 直接挂在 outer 下：n7（126..145）与 outer 视口（12..132）部分相交、vis=true，正是该被
+    # outer 下沿裁掉一截的盒；盒表底随 n20 到 392，136..148 离画布底 244 像素。
+    AV_DIRECT_SRC = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "outer", parent_id: "root", height: 120, padding: 0, direction: Vertical }',
+    ] + ['Text { id: "n%d", parent_id: "outer", text: "行 %d", size: 14 }' % (i, i)
+         for i in range(1, 21)])
     NEST_SPECS = [
         {"tag": "NEST", "source": NEST_SRC, "state": "scroll=outer:60,inner:48",
          "regions": [{"y0": 0, "y1": 12}, {"y0": 12, "y1": 32}],
@@ -1243,6 +1252,11 @@ def main():
          "rawProbes": [{"id": "inner", "y0": 16, "y1": 28},      # 内层内部：该画
                        {"id": "inner", "y0": 76, "y1": 88},      # 内层下沿（72）以下：该裁
                        {"id": "outer", "y0": 136, "y1": 148}]},   # 外层下沿（132）以下（不作判据，见读数段）
+        # M2-AV：外层视口下沿（收 LIM-9）——直接挂在 outer 下的 20 行 Text；n7（126..145）
+        # 与视口（12..132）部分相交且 vis=true，下沿以下 136..148 在无裁剪时才有墨。
+        {"tag": "AV_DIRECT", "source": AV_DIRECT_SRC, "state": "",
+         "rawProbes": [{"id": "outer", "y0": 16, "y1": 28},      # 外层内部：该画
+                       {"id": "outer", "y0": 136, "y1": 148}]},   # 外层下沿（132）以下：该裁
     ]
     # M2-AR：滚动条四个样本（同一列 12 行 Text，视口 h=120、内容 228、max=108 → thumbH=63）。
     # 为什么用 Text 而不是 ListTile：ListTile 铺白底 + 尾随 `>`，右侧带不干净；Text 只有左侧字，
@@ -2215,6 +2229,44 @@ def main():
     au_e = au_pl_below is not None and au_pl_below <= 0.001 and (au_pl_in or 0) >= 0.01 \
         and (au_pl_below_one or 0) >= 0.01
 
+    # ---------- M2-AV：外层视口下沿（收 LIM-9） ----------
+    # 与 M2-AU 同构：canvas rawProbes 读「外层内部有墨 / 下沿以下零墨」两带配对；
+    # Pillow 侧用同一份盒表出两张图——原样（outer 裁住）vs 清掉 n* 的 clip（= outer 下沿不存在）。
+    av = ns.get("AV_DIRECT") or {}
+    av_present = bool(av)
+    av_in = probe(av, 0)
+    av_below = probe(av, 1)
+    av_d = (av_in or 0) >= 0.01 and av_below is not None and av_below <= 0.001
+
+    def av_pillow(boxes, tag, clear):
+        if not boxes:
+            return None
+        try:
+            bxs = [dict(b, clip="") if clear and str(b.get("id", "")).startswith("n") else b
+                   for b in boxes]
+            bj = CSIV / ("_av_pillow_%s.json" % tag)
+            bj.write_text(json.dumps({"screen": "M2-AV %s (Pillow)" % tag, "nodes": len(bxs),
+                                      "boxes": bxs}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / ("_av_pillow_%s.png" % tag)
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return None
+            im2 = Image.open(png).convert("RGB")
+            return {"in": band_ink(im2, 16, 28), "below": band_ink(im2, 136, 148)}
+        except Exception:
+            return None
+
+    av_pl = av_pillow(av.get("boxes"), "base", False)
+    av_pl_nc = av_pillow(av.get("boxes"), "noclip", True)
+    av_pl_in = av_pl.get("in") if av_pl else None
+    av_pl_below = av_pl.get("below") if av_pl else None
+    av_pl_below_nc = av_pl_nc.get("below") if av_pl_nc else None
+    av_e = av_pl_below is not None and av_pl_below <= 0.001 and (av_pl_in or 0) >= 0.01 \
+        and (av_pl_below_nc or 0) >= 0.01
+
     # ---------- M2-AR：滚动条 ----------
     # 读数来自 `kindStats` 的 `bars`（按**条色** (148,163,184)±6 扫每个 ScrollView 的右侧
     # 12 逻辑像素），不是按墨判——`10_feed` 的 ListTile 分隔线就在同一条带上（实测差 50px）。
@@ -2388,6 +2440,11 @@ def main():
         ("M2-AU Pillow 后端内层下沿同判（base 内部 %s ≥0.01、下沿 %s ≤0.001；"
          "单层裁剪对照 %s ≥0.01）" % (au_pl_in, au_pl_below, au_pl_below_one),
          n_present_long and au_e),
+        ("M2-AV 外层视口下沿裁住（AV_DIRECT：外层内部 16..28 %s ≥0.01、下沿 132 以下 136..148 %s "
+         "≤0.001；同盒表不裁时实测 0.0148）" % (av_in, av_below), av_present and av_d),
+        ("M2-AV Pillow 后端外层下沿同判（base 内部 %s ≥0.01、下沿 %s ≤0.001；"
+         "清 clip 对照 %s ≥0.01）" % (av_pl_in, av_pl_below, av_pl_below_nc),
+         av_present and av_e),
     ]
 
     # M2-AE：三态收尾。
@@ -2407,6 +2464,7 @@ def main():
                                   or n.startswith("M2-AS ")
                                   or n.startswith("M2-AT ")
                                   or n.startswith("M2-AU ")
+                                  or n.startswith("M2-AV ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2414,7 +2472,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

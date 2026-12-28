@@ -1,0 +1,83 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AV 验收：把「外层下沿不可判」的归因从画布底换成样本（收 LIM-9）</h1>
+<p class="sub">契约 <b>1.35.0 零变化</b> · 库层 <b>零改动</b>（<code>moon test</code> 346）·
+<code>check_paint</code> <b>142 → 144</b> · 变异 <b>12 → 14/14</b> · skip 基线 <b>53 → 55</b> · E121<br>
+本段做：新样本 <code>AV_DIRECT</code>（20 行 Text 直接挂 outer，n7 126..145 vis=true 跨过 132）+ 两条判据（P136/P137）
++ 两例单层变异（BAR-13/BAR-14）；LIM-9 原归因（画布底 8px）被实测证伪。</p>
+<section><div class="lab">① 起点：LIM-9 的「画布底 8 像素」归因不成立——画布/Pillow 高取盒表底 392（784px @2x），136..148 距底 244 逻辑像素</div>
+<div class="cmd">python .csiv\_probe_av.py ｜ _probe_av2.py  →  rc=0 / 0</div>
+<pre>$ python .csiv/_probe_av.py   →  rc=0（AV_DIRECT：20 行 Text 直接挂 outer 下）
+
+ok = True 
+== AV_DIRECT == boxes=22 W=720 H=784
+  probe outer  y  16..28  ink=0.0316
+  probe outer  y 136..148 ink=0
+  n7  Text x=12 y=126 w=336 h=19 vis=True  clip='outer'
+  n8  Text x=12 y=145 w=336 h=19 vis=False clip='outer'
+
+$ python .csiv/_probe_av2.py   →  rc=0（同一份盒表出两图：只清 n* 的 clip）
+
+base    size=(720, 784)  16..28=0.0300  136..148=0.0000
+noclip  size=(720, 784)  16..28=0.0300  136..148=0.0148</pre></section>
+<section><div class="lab">② 像素两条：P136（canvas，rawProbes 两带配对）与 P137（Pillow，base + 清 clip 反事实对照）</div>
+<div class="cmd">python tools\check_paint.py  →  rc=0（144 项）</div><pre>$ python tools/check_paint.py   →  rc=0（144 项）
+
+[PASS] M2-AV 外层视口下沿裁住（AV_DIRECT：外层内部 16..28 0.0316 ≥0.01、下沿 132 以下 136..148 0 ≤0.001；同盒表不裁时实测 0.0148）
+[PASS] M2-AV Pillow 后端外层下沿同判（base 内部 0.029976851851851852 ≥0.01、下沿 0.0 ≤0.001；清 clip 对照 0.014814814814814815 ≥0.01）
+TOTAL 144 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异十四例：BAR-13 只放掉 canvas 的 outer 下界 → 只红 P136（0.0068）；BAR-14 只放掉 Pillow 的 outer n* 裁剪 → 只红 P137（base 下沿 0.0148）</div>
+<div class="cmd">python .csiv\mut_bar.py  →  每例备份/改/（库侧 rebuild+sync）/跑两层判据/还原</div><pre>BAR-11 PASS  reds: M2-AH 墨迹不超声明（1 条）、M2-AU 内层下沿（0.0153）、M2-AV 外层下沿（0.0068）
+              ← 全层 y1=1e9 同源覆盖 inner 与 outer 两层下界
+BAR-12 PASS  reds: M2-AQ Pillow 同裁（0..12 0.0111）、M2-AU Pillow 内层（0.0238）、M2-AV Pillow 外层（0.0139）
+              ← 拿父层当最近裁剪：两层 Pillow 下沿一起红
+BAR-13 PASS  reds: M2-AV 外层视口下沿裁住（… 136..148 0.0068 ≤0.001 …）
+              ← canvas outer 本层不收下界；P134 绿
+BAR-14 PASS  reds: M2-AV Pillow 后端外层下沿同判（… 下沿 0.014814814814814815 ≤0.001 …）
+              ← Pillow outer n* 不裁；P135 绿
+
+RESULT 14/14
+restore-check: api=0 red=- | paint=0 skip=0 red=0</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 零变化 / 37 字段；check_paint 144、check_api 297、moon test 346、skip 基线 55）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 144 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=161 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：M2-AU 收 LIM-3 时留下 LIM-9——「外层下沿 <code>136..148</code> 离画布底只有 8 像素，裁住与画布截断同值」。
+M2-AV 先读回盒表：画布/Pillow 高取 <code>max(b.y + b.h)</code>（n20 底 392 → <b>784px @2x</b>），不是 root 高 144；
+136..148 距画布底 <b>244</b> 逻辑像素。那一带恒 0 的真因是 <b>NEST_LONG 的 outer 下只有 inner</b>，
+内层视口外 n* 全是 <code>vis=false</code>，可见的 n1..n4 最远到 88——清 clip 也画不到。
+<br>换 <code>AV_DIRECT</code>（20 行 Text 直接挂 outer，n7 126..145、vis=true、跨过 132）后：
+canvas 内部 16..28 = <b>0.0316</b>、下沿 136..148 = <b>0</b>；Pillow 同一盒表 base 下沿 <b>0.0000</b>、
+清 n* clip 对照 <b>0.0148</b>。两条判据 P136/P137 都成对读，P137 自带反事实图。
+<br>两例单层变异各只放掉一个后端的 outer 下界：BAR-13 只红 P136（0.0068）、BAR-14 只红 P137（base 0.0148）；
+旧 BAR-11/BAR-12 打共用那行时也连带红新判据（同源覆盖，不修）——每层各有只放掉它的变异。
+<br>B1：LIM-9 归因错不是代码缺陷，是「不可判」的归因错误——已记入规格卡 §6 B1、
+准出判据 E121 与台账（+1 条，180 全闭）。
+一句话：<strong>说「画布底 N 像素内不可判」之前先算 max(y+h)；说「清 clip 也能画到」之前先看 vis。</strong>
+</footer>
+</body></html>

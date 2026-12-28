@@ -179,6 +179,26 @@ case("BAR-12", PL,
      [], ["Pillow 后端内层下沿同判"],
      "Pillow 拿父层当最近裁剪：内层 72 那一刀被换成外层 132，P135 的 base 读到墨 0.0238；P127 同时红（0..12 0.0111）——两刀错位，一个判据只盯一刀")
 
+# ---- M2-AV：外层视口下沿（收 LIM-9）两后端各一钉 ----
+# BAR-13 只让 outer 这一层不受下界（a.id === 'outer' → y1 = 1e9）：
+# AV_DIRECT 的 n7（126..145）在 136..148 露出墨，P136 红；NEST_LONG 的 inner 不受影响（P134 绿）。
+case("BAR-13", CANVAS,
+     [("    let x0 = a.x, y0 = a.y, x1 = a.x + a.w, y1 = a.y + a.h;",
+       "    let x0 = a.x, y0 = a.y, x1 = a.x + a.w, "
+       "y1 = a.id === 'outer' ? 1e9 : a.y + a.h;   // 变异 BAR-13：outer 本层不收下界")],
+     [], ["外层视口下沿裁住"],
+     "canvas outer 本层不收下界：AV_DIRECT 的 n7 溢出 132，136..148 有墨；inner 那刀仍收")
+
+# BAR-14 Pillow 只看 outer 时把 clip 当不存在：AV_DIRECT 的 base 下沿出现墨，P137 红；
+# NEST_LONG 的 inner 不动（P135 绿）—— 两把下沿刀各自由一条单层变异钉住。
+case("BAR-14", PL,
+     [('    idx = {a["id"]: a for a in boxes}\n    a0 = idx.get(cid)\n    if not a0:\n        return None',
+       '    idx = {a["id"]: a for a in boxes}\n    a0 = idx.get(cid)\n    if not a0:\n        return None\n'
+       '    if a0.get("id") == "outer" and str(b.get("id", "")).startswith("n"):\n'
+       '        return None   # 变异 BAR-14：outer 那一刀不存在')],
+     [], ["Pillow 后端外层下沿同判"],
+     "Pillow outer 不裁：AV_DIRECT 的 base 136..148 有墨（0.0148），inner 的 P135 仍绿")
+
 ONLY = None
 for i, a in enumerate(sys.argv):
     if a == "--only" and i + 1 < len(sys.argv):

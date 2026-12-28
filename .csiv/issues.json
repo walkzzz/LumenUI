@@ -2313,6 +2313,19 @@
       "status": "closed",
       "resolution": "esc 改为按码点遍历（for c in s.iter() + c.to_string()）；用例 S40–S42 + M2BB-1/2（label 与 state 同时断言）+ 门禁 check_api 11h/13d；阈值/契约口径不变（仍 1.36.0）；记入规格卡 §6 B1 与 E127 反面清单",
       "closed_at": "2026-12-28T12:11:24Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "M2-BC 首跑 M2BC-1 期望手算错：parent=\"\" 节点数写成 3（实为 2）",
+      "target": "project",
+      "found_at": "2026-12-28T13:26:28Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-28T13:26:28Z",
+      "detail": "# M2-BC 偏差取证 B1：M2BC-1 期望手算错（parent=\"\" 的节点数写成 3，实为 2）\n\nM2-BC 首版实现 + 根包 S43–S46 全绿；`cmd/api/m2bc_wbtest.mbt` M2BC-1 首跑红在：\n\n```\ncmd/api/m2bc_wbtest.mbt:19 assert_true(count_of(js, \"\\\"parent\\\":\\\"\\\"\") == 3) FAILED\nTotal tests: 358, passed: 357, failed: 1.\n```\n\n## 原因\n\n样本 5 行：`root`（Column，结构容器，不进树）、`title`（Text，parent 折到 \"\"）、\n`tabs`（Tabs，parent 折到 \"\"）、`tab_a`/`tab_b`（Button，父是 Tabs → parent=\"tabs\"）。\n`parent=\"\"` 的节点只有 **2** 个（title、tabs），手算时把 root 也算进去了，写成 3。\n不是实现缺陷：把期望改成 2 后 `moon test` 358/358、`moon test -p cmd/api` 92/92 全绿，\n`node tools/check_api.mjs` 299→**311** PASS（§44a–44l 一次全绿，含 44c 的 parent 逐项断言）。\n\n## 处置\n\n- 规格卡 §6 记为 B1（minor，测试期望笔误，无产品代码改动）；\n- 用例期望 3→2；后续 `check_api` 44c/44j（parent 折链/无悬空）与 `mut_bc` BC-3 共同钉住 parent 折叠口径；\n- 记台账并当场关闭。\n",
+      "status": "closed",
+      "resolution": "用例期望 3→2 后 moon test 358/358、cmd/api 92/92 全绿；check_api §44c/44j 与 mut_bc BC-3 钉住 parent 折叠口径；门禁阈值不变，规格卡 §6 B1 记录",
+      "closed_at": "2026-12-28T13:26:28Z"
     }
   ]
 }

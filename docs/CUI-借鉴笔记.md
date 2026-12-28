@@ -32,13 +32,13 @@
 | 状态 | `State`/`ModelStore`/`Effect` 渐进式、进程内 | 状态串（`hidden/selected/scroll/value/checked/disabled/drag`），纯函数 `lumen_dispatch` |
 | 增量 | 持久 Element + 分阶段依赖 + 场景槽 | 当前每次 `dispatch` 全量重挂/重排/平移（§11 明确边界） |
 | 浮层/遮挡 | Overlay 栈 + Portal，绘制命令原子提交 | `Dialog.mask` 整屏两趟 + 后置层（M2-W/M2-AA/M2-BA） |
-| 无障碍 | `SemanticsNode` 投影 + Windows UIA | 尚无 |
+| 无障碍 | `SemanticsNode` 投影 + Windows UIA | `lumen_semantics(source, state)` 有损语义投影（M2-BC）；Windows UIA 归宿主/未做 |
 | 文本编辑 | 内置编辑态、选区、IME 锚点、扩展字素簇 | 单行输入整串在状态串；光标/选区/IME 归宿主 |
 
 结论：**不能因为 CUI 有 Element 内核就把 Lumen 改成自渲染**（会推翻 ADR-009 与盒表契约）；
 可借的是**层序/语义投影/文本单位/性能证据纪律**这些与「盒表契约」不冲突的部分。
 
-## 三、已采纳（M2-BA / M2-BB）
+## 三、已采纳（M2-BA / M2-BB / M2-BC）
 
 - **后置层随遮挡层**：`lumen_canvas.js` 的 `figure()` 与 `paint_layout.py` 的 `render()` 都把
   「Tabs 指示条 + 滚动条」按 `maskSplit` 的 outer/inner 分组绘制：
@@ -48,12 +48,18 @@
   `grapheme_clusters`（常用子集：组合音标/变体选择符/肤色修饰/键帽组合/ZWJ 序列/国旗对/CRLF），
   一簇算一个字/一个点；同时修掉 `layout_json` 的 `esc` 按 UTF-16 码元切片丢失 emoji 的缺陷（B1）。
   详见 `docs/规格卡-M2-BB-grapheme-clusters.md`。
+- **语义树有损投影（M2-BC）**：新增导出 `lumen_semantics(source, state)`，从同一 state 下与
+  `lumen_dispatch` 同一条流水线的盒表投影出 `{version, nodes:[{id,role,parent,label,value,x,y,w,h,
+  disabled,checked,selected,busy,actions}]}`（扁平数组、parent 折到最近入树祖先；
+  结构容器/Divider/滚出视口的不进树；secure 只取盒上掩码值、绝不读 state 明文；
+  actions 只列真能执行的）。契约 1.36.0 → **1.37.0**（导出 11 → 12），
+  详见 `docs/规格卡-M2-BC-semantics.md` 与 E128。CUI 的增量 `AccessibilityUpdate` / UIA 桥没有搬。
 
 ## 四、未采纳、留给后续的候选（带触发条件）
 
 | 候选 | CUI 的出处 | 为什么本段不做 | 什么时候值得做 |
 | :--- | :--- | :--- | :--- |
-| 语义树投影（`lumen_semantics`） | `SemanticsNode` / `AccessibilityUpdate`，视觉树的有损投影 | 要新增导出 + 角色表 + 契约升版，牵动 11→12 导出、agent 规则与全套基线 | 需要无障碍/自动测试定位，且愿意做一轮契约变更时 |
+| ~~语义树投影（`lumen_semantics`）~~ | **已由 M2-BC 采纳**（`lumen_semantics(source, state)`：盒表的有损投影，14 字段节点；见 `docs/规格卡-M2-BC-semantics.md`）；增量 `AccessibilityUpdate`/UIA 桥未做 | — | — |
 | ~~扩展字素簇的 `max_chars` / 掩码~~ | **已由 M2-BB 采纳**（常用子集 `grapheme_clusters`；见 `docs/规格卡-M2-BB-grapheme-clusters.md`） | — | — |
 | 焦点与键盘路由 | Capture/Target/Bubble + 焦点片段 | 焦点是状态串新维度 + 新入口，属于一整段（设计概要 §13.1 记过的债） | 需要键盘可达性/输入框焦点环时 |
 | 分阶段依赖/增量重排 | Element 四阶段依赖、干净子树复用 | Lumen 的 `dispatch` 是纯函数接口，没有持久内核；先得定宿主会话契约 | 长列表/高频事件成为真实成本，且有可复现基准时 |

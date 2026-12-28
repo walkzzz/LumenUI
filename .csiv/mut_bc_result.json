@@ -1,0 +1,37 @@
+{
+ "total": 5,
+ "caught": 5,
+ "restore_ok": true,
+ "rows": [
+  {
+   "id": "BC-1 tab 角色丢失",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 44b role/投影不对：n=21 wrong=tab_a,tab_b omittedOk=true"
+  },
+  {
+   "id": "BC-2 入树不看 vis",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 44h vis 过滤不对：f1=true f6=true 滚动后 f1=true f6=true visBad=1"
+  },
+  {
+   "id": "BC-3 parent 不折叠",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 44c parent 不对：wrong=title,img dangling=title,tabs,card,img,ic,bd,off,busy,dlg,dlg2"
+  },
+  {
+   "id": "BC-4 动作不看 !en || ld",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 44f actions 不对：wrong=off,busy flagOk=true"
+  },
+  {
+   "id": "BC-5 TextField 有值态 label 不清空",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 44d label/value 不对：pw"
+  }
+ ]
+}

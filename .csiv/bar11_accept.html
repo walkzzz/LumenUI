@@ -1,0 +1,105 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BC 验收：语义树投影（借 CUI 的 SemanticsNode，盒表的有损投影）</h1>
+<p class="sub">契约 <b>1.36.0 → 1.37.0</b>（导出 11 → <b>12</b>；盒 37 字段 / 49 规则 / 10 错误码 / 12 屏语料不变；+<code>semanticsShape</code> + 8 条 <code>semanticsRules</code>）·
+<code>moon test</code> <b>358</b>（+S43–S46、M2BC-1..3） · <code>cmd/api</code> <b>92</b> · <code>check_api</code> <b>311</b>（+§44 a–l） · 变异 <b>mut_bc 5/5</b> · E128<br>
+学习 CUI 0.9.5「语义树是视觉树的有损投影」：新增导出 <code>lumen_semantics(source, state)</code> → 14 字段扁平节点
+（<code>id,role,parent,label,value,x,y,w,h,disabled,checked,selected,busy,actions</code>）；
+与 dispatch 同一 state 流水线；结构容器/Divider/滚出视口不进树；parent 折最近入树祖先；secure 只取盒上掩码值（绝不读 state 明文）；
+actions 只列 <code>!en || ld</code> 之后真能执行的。</p>
+<section><div class="lab">① 起点：盒表 37 字段 → 语义树 14 字段（05_dialog：9 盒 → 6 语义节点；root/bg/acts 是匿名结构容器，被省略并折叠 parent）</div>
+<div class="cmd">node .csiv/_probe_bc.mjs（真产物 lumen_semantics）</div><pre>05_dialog 盒表（9 盒）
+id              kind       vis   label
+root            Stack      true
+bg              Column     true
+row1            ListTile   true  订单 #20261225
+row2            ListTile   true  已支付
+confirm         Dialog     true  确认删除？
+acts            Row        true
+cancel          Button     true  取消
+ok              Button     true  删除
+confirm__close  Close      true  ×
+
+语义树（6 节点）—— 有损投影：root/bg/acts 不进树；cancel/ok/confirm__close 折到 confirm
+id              role      parent   label         value  actions
+row1            listitem  ""       订单 #20261225 ""     []
+row2            listitem  ""       已支付         ""     []
+confirm         dialog    ""       确认删除？      ""     []
+cancel          button    confirm  取消          ""     [tap]
+ok              button    confirm  删除          ""     [tap]
+confirm__close  button    confirm  ×             ""     [tap]</pre></section>
+<section><div class="lab">② 有损规则可判：09_tabs 隐藏面板/切段换批 · 10_feed 滚出视口不进树 · 12 屏 102 盒 → 70 语义节点</div>
+<div class="cmd">node .csiv/_probe_bc.mjs（初态 = lumen_render 回的 state；滚动/切段 = 同口径 state）</div><pre>09_tabs 初态（hidden=panel_b,panel_c）7 节点：tabs:tablist tab_a:tab* tab_b:tab tab_c:tab pa_a:text a1:listitem a2:listitem
+  （panel_b/panel_c 缺席；root Column 与 panel_a 结构容器省略 → pa_a/a1 parent=""）
+09_tabs 点一段后：hidden=panel_b,panel_a;selected=tab_c → tabs:tablist tab_a:tab tab_b:tab tab_c:tab* pa_c:text c1:listitem
+
+10_feed 初态：f1,f2,f3,f4,f5,more,to_top（f6 vis=false 不在树）
+10_feed scroll=feed:68：f2,f3,f4,f5,f6,more,to_top（f1 滚出视口；ScrollView 自身是结构容器缺席）
+
+12 屏汇总：102 盒 → 70 语义节点
+  01_login:8 02_product_list:6 03_detail:6 04_settings:5 05_dialog:6 06_empty:4
+  07_error:3 08_profile:7 09_tabs:7 10_feed:7 11_form:7 12_loading:4
+  role 分布：img 5 / text 25 / textbox 5 / button 13 / listitem 17 / dialog 1 / tablist 1 / tab 3</pre></section>
+<section><div class="lab">③ secure 明文绝不进语义树（44e / M2BC-2）· actions 与 dispatch 同一条 !en || ld 门控（44f）</div>
+<div class="cmd">lumen_input 注入 topsecret9 → lumen_semantics；disabled=off / loading 混合屏</div><pre>secure：
+  state（明文在这里）: value=pw:topsecret9
+  语义节点: {"id":"pw","role":"textbox","parent":"","label":"","value":"••••••••••","...","actions":["input"]}
+  整串包含 "topsecret9"?  NO
+
+actions 门控（mix state: disabled=off）：
+  tabs  tablist  disabled=false busy=false selected=false actions=[]
+  t1    tab      disabled=false busy=false selected=true  actions=[select]
+  t2    tab      disabled=false busy=false selected=false actions=[select,tap]
+  off   button   disabled=true  busy=false selected=false actions=[]
+  busy  button   disabled=false busy=true  selected=false actions=[]</pre></section>
+<section><div class="lab">④ 变异五刀（mut_bc）：tab 角色丢 / 不看 vis / parent 不折叠 / 动作不看 !en||ld / TextField 两槽错位——先跑 check_api，证明 §44 自己会红</div>
+<div class="cmd">python .csiv\mut_bc.py  →  每例：改源 → moon build js+native → sync_api --apply → check_api / moon test / cmd api</div><pre>[CAUGHT] BC-1 tab 角色丢失            ← check_api: FAIL 44b role/投影不对：n=21 wrong=tab_a,tab_b omittedOk=true
+[CAUGHT] BC-2 入树不看 vis            ← check_api: FAIL 44h vis 过滤不对：f1=true f6=true 滚动后 f1=true f6=true visBad=1
+[CAUGHT] BC-3 parent 不折叠            ← check_api: FAIL 44c parent 不对：wrong=title,img dangling=title,tabs,card,img,ic,bd,off,busy,dlg,dlg2
+[CAUGHT] BC-4 动作不看 !en || ld       ← check_api: FAIL 44f actions 不对：wrong=off,busy flagOk=true
+[CAUGHT] BC-5 TextField 有值态 label 不清空  ← check_api: FAIL 44d label/value 不对：pw
+
+CAUGHT 5/5</pre></section>
+<section><div class="lab">⑤ gate 十一道全绿（契约 1.37.0；check_tests 358 / check_api 311 / check_paint 152 / check_skip 5 基线 63 / check_phase pre=168 / check_agent 11）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 358 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 152 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=168 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：1.36.0 的 11 个导出只到盒表与事件——可访问性要读的 role/label/value/bounds/actions 四瓣散落：
+role 只有 <code>kind</code>（Tabs 子 Button 无 tab 区分）、<code>label</code> 混装（TextField 占位/值靠 <code>ph</code> 分）、
+动作只在 nodes 声明里（E86）、parent 是夹着 Column/Row/Stack/ScrollView 的声明树。
+M2-BC 借 CUI 的 <code>SemanticsNode</code> 有损投影思想，新增 <code>semantics.mbt</code>（<code>SemNode</code> / <code>semantics_of</code> / <code>semantics_json</code>）
+与导出 <code>lumen_semantics(source, state)</code>：同一 state 走与 <code>lumen_dispatch</code> 同一趟流水线，
+17 类 role、结构容器/Divider 省略（容器 on_tap→group、Card 恒 group）、parent 折最近入树祖先、
+hidden/滚出视口不进树、TextField 两槽且 secure 只取盒上掩码值、actions 顺序 toggle→select→tap→input 且受 <code>!en || ld</code> 门控。
+<br>契约 1.36.0 → <b>1.37.0</b>（导出 11→12；盒 37 字段 / 49 规则 / 10 错误码 / 12 屏语料不变；新增 semanticsShape + 8 条 semanticsRules）；
+<code>api.mbt</code> API_VERSION、<code>moon.pkg</code> exports、<code>check_api</code> 40a 字面量/40b 12 导出同步；gen_agent 重建 rules 15 / kb 574→<b>582</b>。
+<br>偏差 B1：M2BC-1 首跑测试期望手算错（parent="" 节点数写成 3，实为 title/tabs 共 2）→ 改期望后 358/358、92/92、check_api 311 全绿；
+记台账 #187 当场关（186→187 全闭）。设计过程 75→78；度量 H 0.3746→<b>0.3747 healthy</b>、d 4.14→<b>4.13</b>、loopValue 0.7419→<b>0.7433</b>（187 闭 / 139 沉淀）。
+一句话：<strong>语义树是盒表的有损投影——同一 state 同一流水线的几何与状态位、可判的省略与 parent 折链、secure 只取盒上掩码值、动作只列真能执行的；新增导出 = 契约面变化。</strong>
+</footer>
+</body></html>

@@ -10,6 +10,7 @@
 ///   lumen_hittest(source, x, y) -> {hit, id, kind, depth, path:[...]}  （M1-C）
 ///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,blocked,state,boxes:[...]}（M1-D；M2-J 加 blocked）
 ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
+///   lumen_semantics(source, state) -> {version, nodes:[{id,role,parent,label,value,x,y,w,h,disabled,checked,selected,busy,actions}]}（M2-BC）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
 /// 1.28.0（M2-Z）：`boxes` 的第 30/31 字段 `tabs` / `tab`（`Tabs.count` / `Tabs.active`），
@@ -50,7 +51,13 @@
 /// `max_chars` 与 `secure` 掩码都按簇计数：ZWJ 家庭 emoji / 肤色修饰 / 国旗对 / 组合音标 / CRLF 各算
 /// 1 个字，不再被拆成多个字/多个点；单码点簇逐字节不变，导出/盒字段/规则/错误码/12 屏语料全部不变
 /// （只改 input 的计数口径，所以升 minor 1.35.0 → 1.36.0）。
-const API_VERSION : String = "1.36.0"
+/// 1.37.0（M2-BC）：**语义树投影**——新导出 `lumen_semantics(source, state)`（借 CUI 的 `SemanticsNode`）。
+/// 它是盒表的**有损投影**（不是第二套几何/状态/动作表）：只输出 vis=true 且 role 非空的盒，
+/// 子节点的 parent 折到最近入树祖先；role/label/value/bounds/disabled/checked/selected/busy/actions
+/// 全部从同一 state 下与 `lumen_dispatch` 同一趟流水线的盒表派生。**盒字段仍 37、`dispatchRules` 仍 49、
+/// 错误码仍 10、12 屏语料不变**；导出 11 → **12**（只加这一个）。为什么必须升 minor：新导出是新调用面，
+/// 旧宿主虽不受影响，但「契约说了哪些导出」变了。
+const API_VERSION : String = "1.37.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -224,6 +231,17 @@ pub fn lumen_mermaid(src : String) -> String {
   let (boxes, diags) = @lib.mm_boxes(src)
   "{\"version\":\"" + API_VERSION + "\",\"boxes\":" + @lib.layout_json(boxes) +
   ",\"diags\":" + diags_json(diags) + "}"
+}
+
+/// 语义树投影（M2-BC）：`source` 经同一趟 `check_file` 挂载，`state` 与 `lumen_dispatch`
+/// 同一口径（`parse_state`；空串 = 无状态段，要初态请传 `lumen_render` 回的 `state`）。
+/// 回 `{version, nodes:[{id,role,parent,label,value,x,y,w,h,disabled,checked,selected,busy,actions}]}`；
+/// `nodes` 按盒表顺序，是有损投影（纯结构容器/装饰不进树；vis=false 不进树）。
+/// 语法坏行不在这里报诊断——那是 `lumen_check` / `lumen_render` 的职责（单职责，不重复）。
+pub fn lumen_semantics(source : String, state : String) -> String {
+  let r = @lib.check_file(split_lines(source))
+  "{\"version\":\"" + API_VERSION + "\",\"nodes\":" +
+  @lib.semantics_json(r.nodes, state) + "}"
 }
 
 /// 内置 11 屏语料原文，宿主页面不必重复抄用例。

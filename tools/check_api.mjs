@@ -47,8 +47,8 @@ const lastField = () => ctrFields[ctrFields.length - 1];
 // 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
 // 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
 vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
-const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart, lumen_markdown, lumen_mermaid } = globalThis;
-const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart };
+const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart, lumen_markdown, lumen_mermaid, lumen_semantics } = globalThis;
+const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart, lumen_semantics };
 const missing = Object.entries(need).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
 if (missing.length) {
   console.log(`FAIL 缺导出函数：${missing.join(', ')}（检查 moon.pkg 的 exports 或 format）`);
@@ -3774,15 +3774,16 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
   (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
     && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
-    && ctr.apiVersion === '1.36.0')
+    && ctr.apiVersion === '1.37.0')
     ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
     : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
 
-  // 40b 契约 11 导出，且每个名字在实现上真的是函数（契约说了、实现没有 = 假文档）
+  // 40b 契约 12 导出，且每个名字在实现上真的是函数（契约说了、实现没有 = 假文档）
   const wantEx = ['lumen_version', 'lumen_render', 'lumen_layout', 'lumen_check', 'lumen_corpus',
-    'lumen_hittest', 'lumen_dispatch', 'lumen_input', 'lumen_chart', 'lumen_markdown', 'lumen_mermaid'];
-  (ctr.exports.length === 11 && wantEx.every((n) => ctr.exports.includes(n) && typeof globalThis[n] === 'function'))
-    ? ok('40b 契约 11 导出且全部在实现上可调（含 lumen_markdown / lumen_mermaid）')
+    'lumen_hittest', 'lumen_dispatch', 'lumen_input', 'lumen_chart', 'lumen_markdown', 'lumen_mermaid',
+    'lumen_semantics'];
+  (ctr.exports.length === 12 && wantEx.every((n) => ctr.exports.includes(n) && typeof globalThis[n] === 'function'))
+    ? ok('40b 契约 12 导出且全部在实现上可调（含 lumen_markdown / lumen_mermaid / lumen_semantics）')
     : bad(`40b 导出表不一致：${ctr.exports.join(',')}`);
 
   // 40c `Rich` 不是 DSL kind：页面里写不出来（E1c）。
@@ -4123,6 +4124,217 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   badBoxes.length === 0
     ? ok('43h 非 ScrollView 恒默认：10_feed 其余 9 盒的 bar="" barY=0 barH=0')
     : bad(`43h 有 ${badBoxes.length} 个非 ScrollView 盒带了滚动条：${JSON.stringify(badBoxes.slice(0, 2))}`);
+}
+
+// ===== 44) M2-BC：lumen_semantics 语义树投影（借 CUI 的 SemanticsNode）=====
+//
+// 语义树是盒表的有损投影，不是第二套几何/状态/动作表。本段钉四类：
+//   a. 新导出/形状与契约同源（12 导出，14 字段，8 条 semanticsRules）；
+//   b–d. 有损投影（结构容器/Divider 缺席）、parent 折到最近入树祖先、role/label/value 口径；
+//   e. secure 明文不进语义树（state 里是明文、语义树只有掩码点）；
+//   f. actions 与状态位同 dispatch 的 !en || ld 门控；g. 几何/状态位逐值等于同一 state 的 dispatch 盒；
+//   h–j. vis/隐藏过滤与 12 屏语料全覆盖（反向：每个 vis 且有固有 role 的盒不许漏）；
+//   k–l. 坏源/空源不崩、不新增盒字段/规则/错误码。
+{
+  const S = (src, st) => JSON.parse(lumen_semantics(src, st || ''));
+  const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+  const SEM_KEYS = ['id', 'role', 'parent', 'label', 'value', 'x', 'y', 'w', 'h',
+    'disabled', 'checked', 'selected', 'busy', 'actions'];
+  const ROLE_KINDS = new Set(['Text', 'Button', 'Close', 'Checkbox', 'Switch', 'Slider', 'TextField',
+    'Tabs', 'ListTile', 'Dialog', 'Card', 'Image', 'Avatar', 'Icon', 'Badge', 'ProgressBar', 'Toast']);
+  const SEM_SRC = [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Text { id: "title", parent_id: "root", text: "设置", size: 18, weight: 600 }',
+    'Tabs { id: "tabs", parent_id: "root" }',
+    'Button { id: "tab_a", parent_id: "tabs", label: "全部", variant: Ghost }',
+    'Button { id: "tab_b", parent_id: "tabs", label: "已付", variant: Ghost, on_tap: "hide:title" }',
+    'Card { id: "card", parent_id: "root", title: "账户", padding: 8 }',
+    'Checkbox { id: "cb", parent_id: "card", label: "同意", checked: true }',
+    'Switch { id: "sw", parent_id: "card", label: "通知", on: true }',
+    'Slider { id: "sl", parent_id: "card", min: 0, max: 100, value: 30 }',
+    'ProgressBar { id: "pb", parent_id: "card", value: 1, total: 3 }',
+    'TextField { id: "tf", parent_id: "card", placeholder: "邮箱", max_chars: 32 }',
+    'TextField { id: "pw", parent_id: "card", value: "hunter2", placeholder: "密码", secure: true, max_chars: 16 }',
+    'ListTile { id: "li", parent_id: "card", title: "个人资料", subtitle: "已登录", trailing: ">", on_tap: "hide:title" }',
+    'Image { id: "img", parent_id: "root", src: "asset://a.png", width: Px(40), height: Px(40) }',
+    'Icon { id: "ic", parent_id: "root", name: "star" }',
+    'Badge { id: "bd", parent_id: "root", text: "新" }',
+    'Divider { id: "dv", parent_id: "root" }',
+    'Button { id: "off", parent_id: "root", label: "禁用", enabled: false, on_tap: "hide:title" }',
+    'Button { id: "busy", parent_id: "root", label: "提交", loading: true, on_tap: "hide:title" }',
+    'Dialog { id: "dlg", parent_id: "root", title: "确认？", closable: true, on_close: "hide:dlg" }',
+    'Dialog { id: "dlg2", parent_id: "root", title: "只读", closable: true }',
+  ].join('\n');
+  const r0 = JSON.parse(lumen_render(SEM_SRC));
+  const s0 = S(SEM_SRC, r0.state);
+  const byId = (sem, id) => sem.nodes.find((n) => n.id === id);
+  const has = (sem, id) => sem.nodes.some((n) => n.id === id);
+
+  // 44a 版本/形状：14 字段键序固定、12 导出、8 条 semanticsRules
+  const keyOk = s0.nodes.length > 0 && s0.nodes.every((n) => {
+    const k = Object.keys(n);
+    return k.length === SEM_KEYS.length && k.every((e, i) => e === SEM_KEYS[i]);
+  });
+  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.37.0'
+   && ctr.exports.length === 12 && ctr.semanticsShape && (ctr.semanticsRules || []).length === 8 && keyOk)
+    ? ok(`44a lumen_semantics 版本/形状：${s0.version}，${SEM_KEYS.length} 字段键序固定，12 导出，8 条 semanticsRules`)
+    : bad(`44a 语义树形状不对：version=${s0.version} keys=${keyOk} exports=${ctr.exports.length} rules=${(ctr.semanticsRules || []).length}`);
+
+  // 44b 有损投影 + role 表：结构容器与 Divider 缺席；tab/card/checkbox 等逐项
+  const wantRoles = { title: 'text', img: 'img', ic: 'img', bd: 'status', card: 'group',
+    cb: 'checkbox', sw: 'switch', sl: 'slider', pb: 'progressbar', tabs: 'tablist',
+    tab_a: 'tab', tab_b: 'tab', tf: 'textbox', pw: 'textbox', li: 'listitem',
+    dlg: 'dialog', dlg2: 'dialog', off: 'button', busy: 'button' };
+  const wrongRole = Object.entries(wantRoles).filter(([id, r]) => (byId(s0, id) || {}).role !== r);
+  const omittedOk = !has(s0, 'root') && !has(s0, 'dv');
+  (omittedOk && wrongRole.length === 0 && s0.nodes.length === Object.keys(wantRoles).length + 2
+   && has(s0, 'dlg__close') && has(s0, 'dlg2__close'))
+    ? ok(`44b 有损投影与 role 表：${s0.nodes.length} 节点（root/Divider 缺席，19 role + 2 合成叉）`)
+    : bad(`44b role/投影不对：n=${s0.nodes.length} wrong=${wrongRole.map((x) => x[0]).join(',')} omittedOk=${omittedOk}`);
+
+  // 44c parent 折到最近入树祖先：不指向被省略的中间容器，也不许悬空
+  const pWant = [['tab_a', 'tabs'], ['tab_b', 'tabs'], ['title', ''], ['cb', 'card'],
+    ['pw', 'card'], ['li', 'card'], ['dlg__close', 'dlg'], ['dlg2__close', 'dlg2'], ['img', '']];
+  const pWrong = pWant.filter(([id, p]) => (byId(s0, id) || {}).parent !== p);
+  const semIds0 = new Set(s0.nodes.map((n) => n.id));
+  const dangling = s0.nodes.filter((n) => n.parent !== '' && !semIds0.has(n.parent));
+  (pWrong.length === 0 && dangling.length === 0)
+    ? ok('44c parent 折到最近入树祖先：tab_a→tabs、cb→card、dlg__close→dlg，无悬空 parent')
+    : bad(`44c parent 不对：wrong=${pWrong.map((x) => x[0]).join(',')} dangling=${dangling.map((n) => n.id).join(',')}`);
+
+  // 44d label/value 口径（含 secure 已在盒侧掩码、千分比原样、副标题/src）
+  const vWant = { title: ['设置', ''], tf: ['邮箱', ''], pw: ['', '•••••••'], pb: ['', '333'],
+    sl: ['', '300'], li: ['个人资料', '已登录'], img: ['', 'asset://a.png'], ic: ['star', ''] };
+  const vWrong = Object.entries(vWant).filter(([id, [l, v]]) => {
+    const n = byId(s0, id) || {};
+    return n.label !== l || n.value !== v;
+  });
+  (vWrong.length === 0)
+    ? ok('44d label/value：TextField 两槽、secure 掩码、pb=333/sl=300、li 副标题、img=src、icon=name')
+    : bad(`44d label/value 不对：${vWrong.map((x) => x[0]).join(',')}`);
+
+  // 44e secure 明文不进语义树（state 驱动：明文在 state 里，语义树只有掩码点）
+  const SEC = [
+    'Column { id: "root", padding: 12 }',
+    'TextField { id: "pw", parent_id: "root", placeholder: "密码", secure: true, max_chars: 32 }',
+  ].join('\n');
+  const rSec0 = JSON.parse(lumen_render(SEC));
+  const inSec = JSON.parse(lumen_input(SEC, rSec0.state, 'pw', 'topsecret9'));
+  const semSec = JSON.parse(lumen_semantics(SEC, inSec.state));
+  const pwNode = semSec.nodes.find((n) => n.id === 'pw');
+  (JSON.stringify(semSec).indexOf('topsecret9') < 0 && inSec.state.indexOf('topsecret9') >= 0
+   && pwNode && pwNode.value === '••••••••••' && pwNode.label === '')
+    ? ok('44e secure：state 明文 topsecret9 → 语义树 value=••••••••••（10 点），整串不含明文')
+    : bad(`44e secure 泄露或值不对：${JSON.stringify(pwNode)}`);
+
+  // 44f actions 与状态位：顺序固定、只列真能执行的（!en || ld 门控）
+  const acts = (id) => ((byId(s0, id) || {}).actions || null);
+  const aWant = [['tab_a', 'select'], ['tab_b', 'select,tap'], ['cb', 'toggle'], ['sw', 'toggle'],
+    ['li', 'tap'], ['tf', 'input'], ['pw', 'input'], ['sl', ''], ['off', ''], ['busy', ''], ['dlg', ''],
+    ['dlg__close', 'tap'], ['dlg2__close', ''], ['title', ''], ['card', '']];
+  const aWrong = aWant.filter(([id, w]) => (acts(id) || []).join(',') !== w);
+  const offN = byId(s0, 'off'), busyN = byId(s0, 'busy');
+  const cbN = byId(s0, 'cb'), swN = byId(s0, 'sw'), tabAN = byId(s0, 'tab_a');
+  const flagOk = offN && offN.disabled === true && offN.busy === false
+    && busyN && busyN.busy === true && busyN.disabled === false
+    && cbN && cbN.checked === true && swN && swN.checked === true
+    && tabAN && tabAN.selected === true;
+  (aWrong.length === 0 && flagOk)
+    ? ok('44f actions/状态位：tab_a=select、tab_b=select+tap、cb=toggle、tf=input、off/busy 空；disabled/busy/checked/selected 同步')
+    : bad(`44f actions 不对：wrong=${aWrong.map((x) => x[0]).join(',')} flagOk=${flagOk}`);
+
+  // 44g 几何/状态位逐值等于同一 state 下 dispatch 的盒（没有第二套几何）；反向不漏 vis 盒
+  const states = [r0.state, 'disabled=off;checked=cb;value=pw:abc', 'hidden=card;selected=tab_b', 'scroll=#'];
+  let mism = [];
+  let totalNodes = 0;
+  for (const st of states) {
+    const d = JSON.parse(lumen_dispatch(SEM_SRC, st, -9, -9));
+    const sem = S(SEM_SRC, st);
+    totalNodes += sem.nodes.length;
+    const bmap = new Map(d.boxes.map((b) => [b.id, b]));
+    const semIds = new Set(sem.nodes.map((n) => n.id));
+    for (const n of sem.nodes) {
+      const b = bmap.get(n.id);
+      if (!b) { mism.push(`${st}:${n.id}:无盒`); continue; }
+      if (!b.vis) mism.push(`${st}:${n.id}:不可见`);
+      if (n.x !== b.x || n.y !== b.y || n.w !== b.w || n.h !== b.h
+          || n.disabled !== !b.en || n.checked !== b.on || n.selected !== b.sel || n.busy !== b.ld) {
+        mism.push(`${st}:${n.id}:字段`);
+      }
+    }
+    for (const b of d.boxes) {
+      if (b.vis && ROLE_KINDS.has(b.kind) && !semIds.has(b.id)) mism.push(`${st}:漏:${b.id}`);
+    }
+  }
+  (mism.length === 0 && totalNodes > 0)
+    ? ok(`44g 几何/状态同源：4 个 state × 语义树全部节点与 lumen_dispatch 盒逐值相同（共 ${totalNodes} 节点·次）`)
+    : bad(`44g 同源失败：${mism.slice(0, 4).join(' / ')}`);
+
+  // 44h vis 过滤：滚出视口的行不进树，滚动后换一批；结构容器自身缺席
+  const feedSrc = corpus.find((c) => c.name === '10_feed').source;
+  const fr0 = JSON.parse(lumen_render(feedSrc));
+  const fsem0 = S(feedSrc, fr0.state);
+  const fsem1 = S(feedSrc, 'scroll=feed:68');
+  const visBad = fr0.boxes.filter((b) => !b.vis && has(fsem0, b.id));
+  (has(fsem0, 'f1') && !has(fsem0, 'f6') && !has(fsem1, 'f1') && has(fsem1, 'f6')
+   && visBad.length === 0 && !has(fsem0, 'feed'))
+    ? ok('44h vis 过滤：10_feed 初态 f1 在/f6 不在；scroll=feed:68 反转；feed 结构容器缺席')
+    : bad(`44h vis 过滤不对：f1=${has(fsem0, 'f1')} f6=${has(fsem0, 'f6')} 滚动后 f1=${has(fsem1, 'f1')} f6=${has(fsem1, 'f6')} visBad=${visBad.length}`);
+
+  // 44i hidden 面板过滤：09_tabs 初态隐藏 panel_b/c；去掉 hidden 段后回来
+  const tabsSrc = corpus.find((c) => c.name === '09_tabs').source;
+  const tr0 = JSON.parse(lumen_render(tabsSrc));
+  const tsem0 = S(tabsSrc, tr0.state);
+  const tsem1 = S(tabsSrc, 'hidden=');
+  (!has(tsem0, 'pa_b') && !has(tsem0, 'b1') && has(tsem0, 'pa_a')
+   && has(tsem1, 'pa_b') && has(tsem1, 'b1') && (byId(tsem0, 'tab_a') || {}).parent === 'tabs')
+    ? ok('44i hidden 过滤：09_tabs 初态 pa_b/b1 缺席、pa_a 在；hidden= 空时回来；tab_a→tabs')
+    : bad(`44i hidden 过滤不对：pa_b0=${has(tsem0, 'pa_b')} pa_b1=${has(tsem1, 'pa_b')} pa_a0=${has(tsem0, 'pa_a')}`);
+
+  // 44j 12 屏语料全覆盖：无悬空 parent、无不可见盒入树、无漏（vis 且有固有 role 的盒）、确定
+  let corpusProbs = [];
+  let corpusNodes = 0;
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    const js1 = lumen_semantics(c.source, r.state);
+    const js2 = lumen_semantics(c.source, r.state);
+    if (js1 !== js2) corpusProbs.push(`${c.name}:不确定`);
+    const sem = JSON.parse(js1);
+    corpusNodes += sem.nodes.length;
+    const bmap = new Map(r.boxes.map((b) => [b.id, b]));
+    const ids = new Set(sem.nodes.map((n) => n.id));
+    for (const n of sem.nodes) {
+      const b = bmap.get(n.id);
+      if (!b) { corpusProbs.push(`${c.name}:${n.id}无盒`); continue; }
+      if (!b.vis) corpusProbs.push(`${c.name}:${n.id}不可见`);
+      if (n.x !== b.x || n.y !== b.y || n.w !== b.w || n.h !== b.h) corpusProbs.push(`${c.name}:${n.id}几何`);
+      if (n.parent !== '' && !ids.has(n.parent)) corpusProbs.push(`${c.name}:${n.id}悬空`);
+    }
+    for (const b of r.boxes) {
+      if (b.vis && ROLE_KINDS.has(b.kind) && !ids.has(b.id)) corpusProbs.push(`${c.name}:漏${b.id}`);
+    }
+  }
+  (corpusProbs.length === 0 && corpusNodes > 0)
+    ? ok(`44j 12 屏语料全覆盖：${corpusNodes} 语义节点，无悬空 parent / 无不可见 / 无漏 / 两次逐字节相同`)
+    : bad(`44j 语料语义树问题：${corpusProbs.slice(0, 5).join(' / ')}`);
+
+  // 44k 空洞输入：空源/坏源 nodes=[]、只有 version/nodes（不重复报诊断）
+  const se = S('', '');
+  const sb = S('Frobnicate { id: "x" }', '');
+  const sm = S('Column { id: "root" }\nFrobnicate { id: "x", parent_id: "root" }', '');
+  (se.version === ctr.apiVersion && se.nodes.length === 0 && sb.nodes.length === 0
+   && sm.nodes.length === 0 && sm.version === ctr.apiVersion
+   && Object.keys(sb).sort().join(',') === 'nodes,version')
+    ? ok('44k 空源/坏源：nodes=[]、响应只有 version/nodes（诊断归 lumen_check/render）')
+    : bad(`44k 坏源不对：se=${se.nodes.length} sb=${sb.nodes.length} sm=${sm.nodes.length} keys=${Object.keys(sb).join(',')}`);
+
+  // 44l 语义树不借机改盒/规则/错误码：盒 37 字段、dispatchRules 49、导出 12、无 handler/diags 键
+  const semBoxKeys = Object.keys(r0.boxes[0]);
+  const noLeak = s0.nodes.every((n) => !('handler' in n) && !('kind' in n) && !('diags' in n));
+  (semBoxKeys.length === BOX_FIELD_COUNT && ctr.dispatchRules.length === 49
+   && ctr.exports.length === 12 && noLeak)
+    ? ok(`44l 纯加法：盒仍 ${semBoxKeys.length} 字段、dispatchRules 49、导出 12，语义节点不带 handler/kind/diags`)
+    : bad(`44l 夹带改动：fields=${semBoxKeys.length} rules=${ctr.dispatchRules.length} exports=${ctr.exports.length} noLeak=${noLeak}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

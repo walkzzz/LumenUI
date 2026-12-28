@@ -3249,3 +3249,33 @@ M2-W 的遮罩分成 outer/inner 两趟，但后置层仍最后画——遮罩�
 
 复现：`moon test`（S40–S42）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BB-1/2）
 ｜`node ../../tools/check_api.mjs`（11h/13d）｜`python ../../.csiv/mut_bb.py`（4/4）。
+### M2-BC
+
+语义树投影（借 CUI 0.9.5 的 `SemanticsNode` / 可访问性投影思想）。新增导出 `lumen_semantics(source, state)`，
+把同一 state 下与 `lumen_dispatch` 同一趟流水线算出的盒表**有损投影**成扁平语义节点数组
+`{version, nodes:[{id,role,parent,label,value,x,y,w,h,disabled,checked,selected,busy,actions}]}`：
+只输出 `vis=true` 且 role 非空的盒（结构容器/Divider 不进树，容器有 `on_tap` 时以 `group` 进树，Card 恒 `group`），
+`parent` 折到最近入树祖先；TextField 占位/有值拆两槽（secure 只取盒上掩码值，**绝不读 state 明文**）；
+`actions` 只列当前真能执行的（顺序固定 `toggle→select→tap→input`，与 dispatch 同一条 `!en || ld` 门控）。
+**契约 1.36.0 → 1.37.0**（导出 11 → 12；盒仍 37 字段、`dispatchRules` 仍 49、错误码仍 10、12 屏语料不变；
+新增 `semanticsShape` + 8 条 `semanticsRules`）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | `semantics.mbt` 新增 `SemNode` / `semantics_of` / `semantics_json` | 盒表 → 语义树有损投影；与 dispatch 同一 state 流水线 |
+| 导出 | `cmd/api/api.mbt` `lumen_semantics(source, state)` + `moon.pkg` exports（12） | `{version, nodes}`；坏行不报诊断（归 check/render） |
+| 用例 | 根包 S43–S46；`cmd/api/m2bc_wbtest.mbt` M2BC-1/2/3 | role 表/有损投影/vis 过滤/两槽与掩码/actions 门控；跨 JSON 边界 |
+| 门禁 | `tools/check_api.mjs` §44 a–l（299 → **311**）；40a 版本 `1.37.0`、40b 12 导出 | 44e secure 明文不进树；44g 几何/状态逐值等于 dispatch 盒；44j 12 屏全覆盖 |
+| 变异 | `.csiv/mut_bc.py` BC-1..5（5/5） | tab 角色丢失 / 不看 vis / parent 不折叠 / 动作不看 !en\|\|ld / TextField 两槽错位 |
+
+三条要记住的：
+
+1. **语义树是盒表的有损投影，不是第二份几何/动作表**：同一 state 走同一条流水线（44g 逐值比对
+   `lumen_dispatch` 的盒），动作只列 `!en || ld` 之后真能执行的（Slider 没有事件入口就不虚报）。
+2. **有损要明说且可判**：只输出 `vis=true` 且 role 非空的盒、parent 折到最近入树祖先；
+   secure 的 value 只取盒侧已掩码的 `•••`，state 里的明文一个字都不许进语义树（44e）。
+3. **新导出 = 契约面变化**：exports 11→12 必须升版并同步契约/api.mbt/moon.pkg/check_api 40a·40b/gen_agent；
+   盒字段/规则/错误码/12 屏语料保持纯加法（44l）。
+
+复现：`moon test`（S43–S46）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BC-1..3）
+｜`node ../../tools/check_api.mjs`（§44）｜`python ../../.csiv/mut_bc.py`（5/5）。

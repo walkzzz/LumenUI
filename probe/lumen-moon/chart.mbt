@@ -51,7 +51,7 @@ fn ch_unquote(s : String) -> String {
 fn ch_split(s : String) -> Array[String] {
   let out : Array[String] = []
   for p in s.split(",") {
-    let t = ch_trim(p.to_string())
+    let t = ch_trim(p.to_owned())
     if t.length() > 0 {
       out.push(t)
     }
@@ -81,7 +81,7 @@ fn ch_has_char(s : String, c : UInt16) -> Bool {
 fn ch_flat(spec : String) -> String {
   let mut out = ""
   for raw in spec.split("\n") {
-    let t = ch_trim(raw.to_string())
+    let t = ch_trim(raw.to_owned())
     if t.length() == 0 {
       continue
     }

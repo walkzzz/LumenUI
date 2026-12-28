@@ -14,7 +14,7 @@ fn m2f_center(src : String, hidden : Array[String], id : String) -> (Int, Int) {
   let lines : Array[String] = []
   for p in src.split("\n") {
     if p.length() > 0 {
-      lines.push(p.to_string())
+      lines.push(p.to_owned())
     }
   }
   let nodes = @lib.mount_nodes(lines)

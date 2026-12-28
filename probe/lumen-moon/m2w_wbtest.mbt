@@ -25,11 +25,6 @@ fn m2w_box(dialogExtra : String) -> Box {
 }
 
 ///|
-fn m2w_diags(dialogExtra : String) -> Array[Diag] {
-  check_file(m2w_src(dialogExtra)).diags
-}
-
-///|
 /// A114 起点红：`mask: true` 必须进盒（改前 `Box` 无此字段）。
 test "A114 mask true 进盒" {
   assert_true(m2w_box(", mask: true").mask)

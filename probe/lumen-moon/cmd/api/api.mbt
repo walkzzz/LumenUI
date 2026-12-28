@@ -75,7 +75,7 @@ fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
   for part in src.split("\n") {
     if part.length() > 0 {
-      out.push(part.to_string())
+      out.push(part.to_owned())
     }
   }
   out
@@ -119,6 +119,7 @@ fn diags_json(diags : Array[@lib.Diag]) -> String {
 }
 
 /// 版本号：宿主先问一次，比对 `schema/api-contract.json` 再决定是否使用。
+#export_name("lumen_version")
 pub fn lumen_version() -> String {
   API_VERSION
 }
@@ -126,6 +127,7 @@ pub fn lumen_version() -> String {
 /// 主调用：一次拿齐「几何 + 诊断 + 版本」，省掉宿主两次跨界。
 /// M1-C：只解析一趟——`check_file` 的结论里就带着挂上来的节点，
 /// 几何与诊断因此必然同源，不会再出现「诊断说 A、几何按 B 画」。
+#export_name("lumen_render")
 pub fn lumen_render(source : String) -> String {
   let r = @lib.check_file(split_lines(source))
   // M2-B：无状态调用也要过一遍 apply_scroll(=无偏移)，否则 vis/clip 不会算。
@@ -143,6 +145,7 @@ pub fn lumen_render(source : String) -> String {
 }
 
 /// 传一段 Lumen 源码（多行），返回盒表 JSON（只要几何的宿主用这个）。
+#export_name("lumen_layout")
 pub fn lumen_layout(source : String) -> String {
   let nodes = @lib.mount_nodes(split_lines(source))
   let st0 = @lib.init_state(nodes)
@@ -151,6 +154,7 @@ pub fn lumen_layout(source : String) -> String {
 }
 
 /// 传一段源码，返回语法闸门的判定（不布局）。
+#export_name("lumen_check")
 pub fn lumen_check(source : String) -> String {
   let r = @lib.check_file(split_lines(source))
   "{\"mounted\":" + r.mounted.to_string() + ",\"rejected\":" +
@@ -160,6 +164,7 @@ pub fn lumen_check(source : String) -> String {
 
 /// 命中测试（M1-C）：点在哪、命中最内层哪个盒、冒泡链是什么。
 /// 点空白如实回 `hit:false` —— 不返回「最近的盒」。
+#export_name("lumen_hittest")
 pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
   let r = @lib.check_file(split_lines(source))
   // 命中必须和渲染看同一份几何：过 apply_scroll，否则半行没有 clip，会压住下面的兄弟盒。
@@ -186,6 +191,7 @@ pub fn lumen_hittest(source : String, x : Int, y : Int) -> String {
 
 /// 事件执行器（M1-D）：点一下，回「谁处理了、执行了什么、状态变成什么、新几何是什么」。
 /// 宿主把上一条回包的 `state` 原样递回来即可连续点击；语法错误/未知动词一律 handled:false。
+#export_name("lumen_dispatch")
 pub fn lumen_dispatch(source : String, state : String, x : Int, y : Int) -> String {
   let r = @lib.check_file(split_lines(source))
   let d = @lib.dispatch(r.nodes, state, x, y)
@@ -199,6 +205,7 @@ pub fn lumen_dispatch(source : String, state : String, x : Int, y : Int) -> Stri
 
 /// 输入事件（M2-C）：`text` 是这次输入之后的整串，宿主负责光标与 IME。
 /// 目标不是 TextField、或 on_change 失败时 handled=false 且 state 与入参逐字节相同。
+#export_name("lumen_input")
 pub fn lumen_input(source : String, state : String, target : String, text : String) -> String {
   let r = @lib.check_file(split_lines(source))
   let d = @lib.input(r.nodes, state, target, text)
@@ -215,6 +222,7 @@ pub fn lumen_input(source : String, state : String, target : String, text : Stri
 /// （`tools/check_paint.py`）不需要为图表再造一套——这是「编译终点定在盒表」的全部收益。
 ///
 /// 诊断非空时 `boxes` 恒 `[]`：不画半张图（理由见 `chart.mbt` 的 `chart_boxes` 注释）。
+#export_name("lumen_chart")
 pub fn lumen_chart(spec : String) -> String {
   let (boxes, diags) = @lib.chart_boxes(spec)
   "{\"version\":\"" + API_VERSION + "\",\"boxes\":" + @lib.layout_json(boxes) +
@@ -229,6 +237,7 @@ pub fn lumen_chart(spec : String) -> String {
 ///
 /// 诊断非空时 `boxes` 恒 `[]`：不画半份文档（半份文档的几何全都仍然「对」，
 /// 判据会全绿——少了几段的文档在判据眼里是完美的）。
+#export_name("lumen_markdown")
 pub fn lumen_markdown(src : String) -> String {
   let (boxes, diags) = @lib.md_boxes(src)
   "{\"version\":\"" + API_VERSION + "\",\"boxes\":" + @lib.layout_json(boxes) +
@@ -239,6 +248,7 @@ pub fn lumen_markdown(src : String) -> String {
 ///
 /// 只做 TD。`graph LR` 整份拒（`E5`）：横向布局需要另一套「层沿 x、层内沿 y」的几何，
 /// 用坐标转置会让文字盒变成窄高的条，字被裁——那会是「看起来支持了」的假绿。
+#export_name("lumen_mermaid")
 pub fn lumen_mermaid(src : String) -> String {
   let (boxes, diags) = @lib.mm_boxes(src)
   "{\"version\":\"" + API_VERSION + "\",\"boxes\":" + @lib.layout_json(boxes) +
@@ -250,6 +260,7 @@ pub fn lumen_mermaid(src : String) -> String {
 /// 回 `{version, nodes:[{id,role,parent,label,value,x,y,w,h,disabled,checked,selected,busy,actions}]}`；
 /// `nodes` 按盒表顺序，是有损投影（纯结构容器/装饰不进树；vis=false 不进树）。
 /// 语法坏行不在这里报诊断——那是 `lumen_check` / `lumen_render` 的职责（单职责，不重复）。
+#export_name("lumen_semantics")
 pub fn lumen_semantics(source : String, state : String) -> String {
   let r = @lib.check_file(split_lines(source))
   "{\"version\":\"" + API_VERSION + "\",\"nodes\":" +
@@ -260,6 +271,7 @@ pub fn lumen_semantics(source : String, state : String) -> String {
 /// 焦点是状态串的 `focus=<id>` 段；可聚焦 == 语义 actions 非空（禁用/加载中/无动作的不在 Tab 顺序）。
 /// 响应 `{handled,key,focus,state,boxes}`；state 每次归一（无效焦点清掉，scroll 钳位），
 /// 焦点不改变几何（boxes 与同 state 的 render/dispatch 一致）。
+#export_name("lumen_key")
 pub fn lumen_key(source : String, state : String, key : String) -> String {
   let r = @lib.check_file(split_lines(source))
   let kr = @lib.key(r.nodes, state, key)
@@ -270,6 +282,7 @@ pub fn lumen_key(source : String, state : String, key : String) -> String {
 }
 
 /// 内置 11 屏语料原文，宿主页面不必重复抄用例。
+#export_name("lumen_corpus")
 pub fn lumen_corpus() -> String {
   let mut out = "["
   let mut first = true

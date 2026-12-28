@@ -238,6 +238,7 @@ pub fn check_line(
   known_ids : Array[String],
   known_kinds : Array[(String, String)],
 ) -> (Node?, Array[Diag]) {
+  let _ = known_kinds
   let (pl, d0) = parse_line(raw, ln)
   if d0.length() > 0 {
     return (None, d0)
@@ -258,10 +259,8 @@ pub fn check_line(
       }
       let mut id = ""
       let mut parent = ""
-      // M2-Z：E3 跨字段判定要用的两个值。**只有单字段校验通过才记**——
+      // M2-Z 的 E3 跨字段判定已整块下移到结构层（M2-AA）；逐行阶段不再记 count/active 值——
       // 否则 `active: 33` 会同时报 E1b（值域）与 E3（越界），一条坏值两个错。
-      let mut count_v : Int? = None
-      let mut active_v : Int? = None
       for pair in p.fields {
         let k = pair.0
         let rawv = pair.1
@@ -280,12 +279,7 @@ pub fn check_line(
             }
             match check_value(spec, rawv) {
               Some(m) => diags.push({ code: "E1b", line: ln, msg: m })
-              None =>
-                if p.kind == "Tabs" && k == "count" {
-                  count_v = to_int(rawv)
-                } else if p.kind == "Tabs" && k == "active" {
-                  active_v = to_int(rawv)
-                }
+              None => ()
             }
           }
         }

@@ -1,5 +1,4 @@
 import {
   "moonbitlang/parser" @parser,
-  "moonbitlang/core/debug" @debug,
   "moonbitlang/core/bench" @bench,
 }

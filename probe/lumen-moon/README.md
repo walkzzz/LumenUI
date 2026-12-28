@@ -101,7 +101,7 @@ node tools\check_api.mjs     # 必须 RESULT OK
 python tools\check_pages.py  # 必须 errors=0
 ```
 
-`cmd\api` 用 `pkgtype(kind: "foreign_library")` + `options(link: { "js": { "format": "iife", "exports": [...] } })`
+`cmd\api` 用 `pkgtype(kind: "foreign_library")` + 每个 `pub fn` 上的 `#export_name("lumen_…")`，`options(link: { "js": { "format": "iife" } })` 只留 iife 格式（`link.js.exports` 已废弃，会报 Warning [0027]）
 导出 `lumen_layout(source)` / `lumen_check(source)` / `lumen_corpus()`（iife 挂 `globalThis`，
 这样 `file://` 双击也能用；esm 会被 CORS 拦）。页面 `live.html` 改成真调用，
 `play.html` 是 playground：左源码右布局，改一行就能立刻看到几何变化。

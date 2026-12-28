@@ -42,7 +42,6 @@ test "A152 阴影不参与命中" {
   let with_elev = y_api_screen(", elevation: 12")
   let without = y_api_screen("")
   let lay_a = lumen_render(with_elev)
-  let lay_b = lumen_render(without)
   for id in ["c", "t", "root"] {
     let x = m2x_int(box_field(lay_a, id, "x")) + 2
     let y = m2x_int(box_field(lay_a, id, "y")) + 2

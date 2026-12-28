@@ -34,8 +34,8 @@ test "S43 语义 role 表（有损投影：结构容器与 Divider 不进树）"
     "",
   )
   // 纯结构容器（Column/Card 里的 Card 例外）与 Divider 不进树
-  assert_true(sem_find(rows, "root").is_none())
-  assert_true(sem_find(rows, "dv").is_none())
+  assert_true(sem_find(rows, "root") is None)
+  assert_true(sem_find(rows, "dv") is None)
   // role 表逐项
   assert_eq(sem_find(rows, "title").unwrap().role, "text")
   assert_eq(sem_find(rows, "img").unwrap().role, "img")
@@ -67,25 +67,25 @@ test "S44 有损父子链、visible:false 与滚动 vis 过滤" {
   // panel_a 是纯结构容器 → pa_a 与 a1 折到空父（root 也不进树）
   assert_eq(sem_find(rows, "pa_a").unwrap().parent, "")
   assert_eq(sem_find(rows, "a1").unwrap().parent, "")
-  assert_true(sem_find(rows, "panel_a").is_none())
+  assert_true(sem_find(rows, "panel_a") is None)
   // 初态 hidden=panel_b,panel_c → 被藏面板里的节点不在语义树里
-  assert_true(sem_find(rows, "pa_b").is_none())
-  assert_true(sem_find(rows, "b1").is_none())
-  assert_true(sem_find(rows, "pa_c").is_none())
+  assert_true(sem_find(rows, "pa_b") is None)
+  assert_true(sem_find(rows, "b1") is None)
+  assert_true(sem_find(rows, "pa_c") is None)
   // 无隐藏段时它们回来
   let rows2 = semantics_of(tabs_nodes, "hidden=")
-  assert_true(sem_find(rows2, "pa_b").is_some())
-  assert_true(sem_find(rows2, "b1").is_some())
+  assert_true(sem_find(rows2, "pa_b") is Some(_))
+  assert_true(sem_find(rows2, "b1") is Some(_))
   // 10_feed：滚出视口的行 vis=false，不进树；滚下去后换一批
   let feed_nodes = mount_nodes(corpus()[9].1)
   let s0 = semantics_of(feed_nodes, encode_state(init_state(feed_nodes)))
-  assert_true(sem_find(s0, "f1").is_some())
-  assert_true(sem_find(s0, "f6").is_none())
+  assert_true(sem_find(s0, "f1") is Some(_))
+  assert_true(sem_find(s0, "f6") is None)
   let s1 = semantics_of(feed_nodes, "scroll=feed:68")
-  assert_true(sem_find(s1, "f1").is_none())
-  assert_true(sem_find(s1, "f6").is_some())
+  assert_true(sem_find(s1, "f1") is None)
+  assert_true(sem_find(s1, "f6") is Some(_))
   // ScrollView 自身是纯结构容器，不进树
-  assert_true(sem_find(s1, "feed").is_none())
+  assert_true(sem_find(s1, "feed") is None)
 }
 
 ///|

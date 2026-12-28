@@ -154,7 +154,6 @@ test "S49 Tab/Shift+Tab：盒表顺序环绕、跳过不可聚焦；焦点不改
 ///|
 test "S50 Enter/Space 按 id 激活（与点中心同源、不走坐标）与 Close/TextField/未知键" {
   let nodes = m2bd_src()
-  let st0 = "disabled=off"
   // Button on_tap：Enter 与「点按钮中心」states/box 数逐项一致
   let s_go = "disabled=off;focus=go"
   let ae = key(nodes, s_go, "Enter")

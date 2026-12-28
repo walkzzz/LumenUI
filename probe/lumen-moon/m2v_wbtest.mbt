@@ -70,7 +70,7 @@ test "A109 Named 无引号被拒" {
 test "A110 盒里无声明名" {
   let js = layout_json(layout_screen(check_file(m2v_src(", color: Named(\"error\")")).nodes), )
   assert_true(js.contains("#dc2626"))
-  assert_true(not(js.contains("Named")))
+  assert_true(!js.contains("Named"))
 }
 
 ///|

@@ -21,7 +21,7 @@ fn in_list(xs : Array[String], s : String) -> Bool {
 fn split_list(v : String) -> Array[String] {
   let out : Array[String] = []
   for p in v.split(",") {
-    let s = p.to_string()
+    let s = p.to_owned()
     if s != "" && !in_list(out, s) {
       out.push(s)
     }
@@ -115,7 +115,7 @@ pub fn parse_state(state : String) -> UiState {
   let drag : Array[(String, Int)] = []
   let unknown : Array[String] = []
   for seg in state.split(";") {
-    let s = seg.to_string()
+    let s = seg.to_owned()
     if s != "" {
       match s.find("=") {
         None => ()
@@ -775,7 +775,7 @@ pub fn apply_action(
 ) -> (Bool, UiState) {
   let mut cur = st
   for part in action.split(";") {
-    let step = part.to_string()
+    let step = part.to_owned()
     if step != "" {
       let (ok, next) = apply_step(nodes, step, cur)
       if !ok {

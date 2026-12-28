@@ -58,7 +58,7 @@ test "A09 首屏 max_chars 生效：11 / 32" {
   let long_phone = lumen_input(src, "", "phone", "1380013800013")
   assert_true(count_of(long_phone, "\"state\":\"value=phone:13800138000\"") == 1)
   let mut pw = ""
-  for i in 0..<40 {
+  for _ in 0..<40 {
     pw = pw + "a"
   }
   let long_pwd = lumen_input(src, "", "pwd", pw)

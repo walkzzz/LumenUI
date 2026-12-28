@@ -21,7 +21,8 @@ M1-A 的目标只有一个：**给布局核装上导出符号**，让「一段 D
 | 2 | `link(js: { exports: [...] })` | [E4192] unexpected token exports |
 | 3 | `link(js: { "exports": [...] })` | [E4192] Unexpected key 'link' |
 | 4 | `options(link: { "js": { "exports": [...] } })` | **通过**（但警告：`link.js.exports` 已废弃，建议用 `#export_name`） |
-| 5 | `pkgtype(kind: "foreign_library")` + `options(link: {...})` | **通过且无废弃警告的替代路径**；本卡采用「foreign_library + options(link)」组合 |
+| 5 | `pkgtype(kind: "foreign_library")` + `options(link: {...})` | `pkgtype` 必需；只留 `options(link: { "js": { "format": "iife" } })` 时不报 Warning [0027] |
+| 6 | `pkgtype(kind: "foreign_library")` + 每函数 `#export_name("lumen_…")` + `options(link: { "js": { "format": "iife" } })` | **M2-BE 收尾起采用**：`moon build --release` 零警告；13 个导出仍挂 `globalThis.lumen_*`（`check_api` 40b 实测） |
 
 关键点：配置要包在 `options(...)` 里；`exports` 只能导出**本包内** `pub fn`
 （文档原话：依赖包的导出不会传到下游产物，要暴露就给依赖写一层包装函数）。
@@ -40,7 +41,7 @@ export function lumen_layout(source: MoonBit.String): MoonBit.String;  // [{"id"
 - `lumen_layout` 走 `mount_nodes(split_lines(src))` → `layout_screen` → `layout_json`，
   与 native 后端**同一套代码**，所以两端可比（不是两份实现互相对照）。
 - `split_lines` 是新增能力：此前 `mount_nodes` 只吃 `Array[String]`，JS 传进来的是整段文本。
-  实测 `String::split` 产出 `StringView`，要 `part.to_string()` 才能入 `Array[String]`（踩过）。
+  实测 `String::split` 产出 `StringView`，要 `part.to_owned()` 才能入 `Array[String]`（旧写法 `to_string()` 现报 Warning [0020]）。
 - `jesc` 自己写，不引 JSON 库：只处理 `" \ \n \r \t`，字符遍历用 `for c in s` 拿 `Char` 再 `c.to_int()`。
 
 ## 四、格式选型：esm 还是 iife（这条决定页面能不能双击打开）

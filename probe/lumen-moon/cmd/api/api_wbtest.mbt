@@ -213,7 +213,7 @@ fn center_of(src : String, id : String) -> (Int, Int) {
   let lines : Array[String] = []
   for p in src.split("\n") {
     if p.length() > 0 {
-      lines.push(p.to_string())
+      lines.push(p.to_owned())
     }
   }
   for b in @lib.layout_screen(@lib.mount_nodes(lines)) {

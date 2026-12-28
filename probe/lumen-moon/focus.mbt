@@ -26,7 +26,7 @@ pub struct KeyResult {
 pub fn parse_focus(state : String) -> String {
   let mut focus = ""
   for seg in state.split(";") {
-    let s = seg.to_string()
+    let s = seg.to_owned()
     match s.find("=") {
       None => ()
       Some(i) => {

@@ -58,11 +58,6 @@ fn m2u_cy(align : String) -> Int {
 }
 
 ///|
-fn m2u_cx(align : String) -> Int {
-  m2u_box(m2u_boxes(m2u_col(align)), "a").x
-}
-
-///|
 /// A98 `Row align: CenterRight` 的主轴必须把整排推到右侧：a.x 不可能是 0。
 /// 起点实测：`x=0`（与 `CenterLeft` 完全一样）——真断言红。
 test "A98 Row 主轴右对齐必须动 x" {

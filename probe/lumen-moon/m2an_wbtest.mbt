@@ -328,8 +328,8 @@ test "T12 边：三段结构 + 无箭头边画到顶" {
   assert_eq(ars.length(), 5)
   // 每条箭头：底 = 某节点顶；顶 = 某竖段底
   for a in ars {
-    var tgt = false
-    var src = false
+    let mut tgt = false
+    let mut src = false
     for n in ns {
       if n.y == a.y + a.h {
         tgt = true
@@ -350,7 +350,7 @@ test "T12 边：三段结构 + 无箭头边画到顶" {
   // 一个竖段会同时贴住它们——那样计数就变成 2（第一版就是这么读错的）。
   let mut toTop = 0
   for v in vs {
-    var hit = false
+    let mut hit = false
     for n in ns {
       if v.y + v.h == n.y {
         hit = true

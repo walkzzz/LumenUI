@@ -39,6 +39,7 @@ test "M2BE-2 fo 与焦点同源：移焦搬走、无效焦点不标、input 保�
   // Tab 两步：go → cb，fo 只在 cb
   let k1 = lumen_key(src, "disabled=off", "Tab")
   let k2 = lumen_key(src, "disabled=off;focus=go", "Tab")
+  assert_true(count_of(k1, "\"focus\":\"go\"") == 1)
   assert_true(count_of(k2, "\"focus\":\"cb\"") == 1)
   assert_eq(count_of(k2, "\"fo\":true"), 1)
   assert_true(count_of(k2, "\"barH\":0,\"fo\":true") == 1)

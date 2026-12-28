@@ -1,6 +1,6 @@
 {
- "total": 15,
- "pass": 15,
+ "total": 19,
+ "pass": 19,
  "cases": [
   {
    "id": "BAR-1",
@@ -308,6 +308,92 @@
     "浅色第三色可识别"
    ],
    "why": "距离容差 3 → 14：disabled 底 241/245/249 距白 14 被判成底，LIGHT third 从 ≥1000 塌回 ~158；分隔线 26 >14 仍第三故 P131/P132 绿"
+  },
+  {
+   "id": "BAR-16",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 2,
+   "apiReds": [
+    "35k"
+   ],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AZ canvas 指示条压在选中段上（像素：t09 sel=tab_a 896/896 px x 12..124、t09b sel=tab_b 896/896 px x 12..124；段外主色 0/896、y 50..52；基线仍在 1792 px）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [
+    "35k"
+   ],
+   "expectPaint": [
+    "指示条压在选中段上"
+   ],
+   "why": "指示条不跟 sel 走：t09b 的 896 个主色像素全落在 tab_a（段外），P140 红；t09 仍绿；35k 红"
+  },
+  {
+   "id": "BAR-17",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 2,
+   "apiReds": [
+    "35k"
+   ],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AZ canvas 指示条压在选中段上（像素：t09 sel=tab_a 2688/896 px x 12..348、t09b sel=tab_b 2688/896 px x 12..348；段外主色 1792/1792、y 50..52；基线仍在 0 px）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [
+    "35k"
+   ],
+   "expectPaint": [
+    "指示条压在选中段上"
+   ],
+   "why": "指示条铺满父盒：t09/t09b 段外主色各 1792 像素、indN 2688≠896 → P140 红；35k 红"
+  },
+  {
+   "id": "BAR-18",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 2,
+   "apiReds": [
+    "35l"
+   ],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AZ canvas 分隔线贴段边界（像素：2 条，x [124, 236]、覆盖 [0, 0]、盒顶以上 [0, 0]，期望 [124, 236] 全覆盖）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [
+    "35l"
+   ],
+   "expectPaint": [
+    "分隔线贴段边界"
+   ],
+   "why": "分隔线右移 2px：段边界列上没有 MUTED（frac 0）→ P141 红；35l 红（[252,476]）"
+  },
+  {
+   "id": "BAR-19",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AZ canvas 指示条压在选中段上（像素：t09 sel=tab_a 0/896 px x None..None、t09b sel=tab_b 0/896 px x None..None；段外主色 0/0、y None..None；基线仍在 2688 px）",
+    "M2-AZ canvas 分隔线贴段边界（像素：2 条，x [124, 236]、覆盖 [0, 0]、盒顶以上 [0, 0]，期望 [124, 236] 全覆盖）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "指示条压在选中段上",
+    "分隔线贴段边界"
+   ],
+   "why": "paintAll 顺序反了：记账 35k/35l 全绿（不经过 paintAll），真像素 indN 0 → P140/P141 红"
   }
  ]
 }

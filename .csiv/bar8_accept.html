@@ -1,0 +1,77 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AZ 验收：收 D79——Tabs 后置层的像素判据（记账证明调用，像素证明画面）</h1>
+<p class="sub">契约 <b>1.35.0 零变化</b> · 库层 <b>零改动</b>（<code>moon test</code> 346、<code>check_api</code> 297）·
+<code>check_paint</code> <b>146 → 148</b> · 变异 <b>19/19</b>（BAR-16..19 新增） · skip 基线 <b>57 → 59</b>（屏 9 → 10）· E125<br>
+本段做：<code>canvas_px.py</code> 同一趟 chrome 采集里加 <code>overlay</code> 读数（底部 2 逻辑像素带的指示条像素 +
+段边界竖带的 MUTED 覆盖率），用 <code>09_tabs</code> 与真 dispatch 点第二段后的 <code>t09b</code> 立 P140/P141。</p>
+<section><div class="lab">① 起点：只靠 35k/35l/35m 的<b>调用记账</b>（假 ctx 记 fillRect）；t09 的 active=0 选第一段，永远画第一段与正确实现逐像素相同，需要 t09b（同屏 dispatch 点 tab_b，sel=tab_b）</div>
+<div class="cmd">python .csiv\_probe_az.py  →  rc=0（overlay 读数，节选）</div>
+<pre>$ python .csiv/_probe_az.py
+
+== t09  W=720 H=422
+   {"barId": "tabs", "barX": 12, "barY": 12, "barW": 336, "barH": 40, "selId": "tab_a", "selX": 12, "selW": 112,
+    "indN": 896, "underSel": 896, "underOther": 0, "expect": 896, "bandMuted": 1792, "x0": 12, "x1": 124, "y0": 50, "y1": 52}
+   div {"id": "tab_b", "x": 124, "w": 112, "skipped": false, "n": 112, "tot": 112, "frac": 1, "above": 0}
+   div {"id": "tab_c", "x": 236, "w": 112, "skipped": false, "n": 112, "tot": 112, "frac": 1, "above": 0}
+== t09b W=720 H=294
+   {"barId": "tabs", "barX": 12, "barY": 12, "barW": 336, "barH": 40, "selId": "tab_b", "selX": 124, "selW": 112,
+    "indN": 896, "underSel": 896, "underOther": 0, "expect": 896, "bandMuted": 1792, "x0": 124, "x1": 236, "y0": 50, "y1": 52}
+   div {"id": "tab_b", "x": 124, "w": 112, "skipped": false, "n": 112, "tot": 112, "frac": 1, "above": 0}
+   div {"id": "tab_c", "x": 236, "w": 112, "skipped": false, "n": 112, "tot": 112, "frac": 1, "above": 0}</pre></section>
+<section><div class="lab">② 判据 P140/P141：指示条 = 选中段宽×带高（112×2×4 = 896），x/y 与盒边界逐值相等、段外主色 0；分隔线 112/112 覆盖、盒顶以上 0</div>
+<div class="cmd">python tools\check_paint.py  →  rc=0（148 项）</div><pre>$ python tools/check_paint.py   →  rc=0（148 项）
+
+[PASS] M2-AZ canvas 指示条压在选中段上（像素：t09 sel=tab_a 896/896 px x 12..124、t09b sel=tab_b 896/896 px x 124..236；段外主色 0/0、y 50..52；基线仍在 1792 px）
+[PASS] M2-AZ canvas 分隔线贴段边界（像素：2 条，x [124, 236]、覆盖 [1, 1]、盒顶以上 [0, 0]，期望 [124, 236] 全覆盖）
+TOTAL 148 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异十九例：BAR-16 永远第一段（t09 绿、t09b 段外 896）· BAR-17 铺满父盒（2688/896、段外 1792、基线 0）· BAR-18 分隔线右移 2px（frac 0）· <b>BAR-19 paintAll 顺序反了：35k/35l 全绿而 P140/P141 红</b></div>
+<div class="cmd">python .csiv\mut_bar.py  →  每例备份/改/跑两层判据/还原（19 例）</div><pre>BAR-16 PASS  api=2 red=35k | paint=3 skip=0 reds=M2-AZ canvas 指示条压在选中段上（… t09b sel=tab_b 896/896 px x 12..124；段外主色 0/896 …）
+BAR-17 PASS  api=2 red=35k | paint=3 skip=0 reds=M2-AZ canvas 指示条压在选中段上（… indN 2688/896 px x 12..348；段外主色 1792/1792 … 基线仍在 0 px）
+BAR-18 PASS  api=2 red=35l | paint=3 skip=0 reds=M2-AZ canvas 分隔线贴段边界（… 覆盖 [0, 0]、盒顶以上 [0, 0] …）
+BAR-19 PASS  api=0 red=-  | paint=3 skip=0 reds=M2-AZ canvas 指示条压在选中段上（… indN 0/896 px x None..None；…） | M2-AZ canvas 分隔线贴段边界（… 覆盖 [0, 0] …）
+
+RESULT 19/19
+restore-check: api=0 red=- | paint=0 skip=0 red=0</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 零变化 / 37 字段；check_paint 148、check_api 297、moon test 346、skip 基线 59、check_agent 11）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 148 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=164 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+D79（M2-AA 记下）：「canvas 侧 <code>overlayTabs</code> 没有任何像素判据：MUT-10/MUT-11 首轮双双 MISS」。
+M2-AA 补了 35k/35l/35m 三条<b>调用记账</b>（假 ctx 逐笔记 <code>fillRect</code>），但记账不是像素：
+<code>paintAll</code> 的调用顺序、后画的盒盖住它、色值常量，记账都看不见。
+本段在 <code>canvas_px.statsFor</code> 同一趟 chrome 采集里加 <code>overlay</code> 读数：指示条读底部 2 逻辑像素带里的
+PRIMARY 像素（<code>t09</code> 896/896 x 12..124、<code>t09b</code> 896/896 x 124..236、段外 0/0、基线 1792），
+分隔线读段边界 1 逻辑像素竖带（2 条 x [124,236]、<code>frac 1.0</code> 112/112、<code>above 0</code>）。
+<br><code>t09b</code> 是同一屏真 <code>lumen_dispatch</code> 点 <code>tab_b</code> 后的盒表（sel=tab_b），不加第 13 屏语料；
+没有它，<code>active=0</code> 选第一段，「永远画第一段」与正确实现逐像素相同（BAR-16 的 t09 仍绿）。
+四条变异：BAR-16 永远第一段、BAR-17 铺满父盒、BAR-18 分隔线右移 2px、<b>BAR-19 paintAll 顺序反了（API 全绿、像素红）</b>。
+B1：BAR-17 首版锚点用不存在的 <code>x</code> 致 ReferenceError（59 条 skip、check_api rc=1 无 FAIL），改 <code>b.x*S/b.w*S</code> 后 PASS。
+一句话：<strong>记账证明函数被调、参数对；像素证明那一笔最后还在画面上——段内与段外都要读，且要有两个选中态不同的样本。</strong>
+</footer>
+</body></html>

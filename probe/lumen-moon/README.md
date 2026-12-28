@@ -3175,3 +3175,24 @@ BAR-10 容差 3→30 红 P131/P132/P139）。契约零变化（1.35.0 / 37 字�
 
 复现：`python ../../.csiv/_probe_ay.py`（竖带颜色分布）｜`python ../../tools/check_paint.py`（P139）
 ｜`python ../../.csiv/mut_bar.py`（15/15）。
+
+### M2-AZ
+
+收 D79（canvas 侧 Tabs 后置层只有调用记账、没有像素判据）。**契约零变化**（1.35.0 / 37 字段 / 12 屏语料）、
+**库层零改动**（`moon test` 346）——产出是 `canvas_px.py` 新增的 `overlay` 读数（同一趟 chrome）与两条判据：
+`09_tabs` 原样（active=0 → sel=tab_a）与真 `lumen_dispatch` 点 `tab_b` 后的 `t09b`（sel=tab_b）。
+P140 读底部 2 逻辑像素带里的指示条：t09 **896/896** px x 12..124、t09b **896/896** px x 124..236、
+段外主色 0、y 50..52、基线 1792；P141 读段边界竖带：2 条分隔线 x `[124,236]`、`frac 1.0`（112/112）、`above 0`。
+`check_paint` 146 → **148**、`SKIP_BASE` 57 → **59**（S2 屏 9 → **10/10**）、`mut_bar` 15 → **19/19**：
+BAR-16 永远第一段（t09 绿、t09b 段外 896、35k 红）、BAR-17 铺满父盒（indN 2688/896、段外 1792、基线 0）、
+BAR-18 分隔线右移 2px（frac [0,0]、35l 红）、**BAR-19 `paintAll` 先后反了**（35k/35l 全绿而 P140/P141 红）。
+
+三条要记住的：
+
+1. **调用记账不是像素**。假 ctx 记 `fillRect` 只证明函数被调、参数对；`paintAll` 顺序、覆盖、色值只有真像素能抓。
+2. **判「跟着状态走」要有两个选中态不同的样本**。`09_tabs` 的 active=0 选第一段，永远画第一段的变异与正确实现
+   逐像素相同；`t09b` 用真 dispatch 点第二段，不加第 13 屏语料。
+3. **段内与段外同时读**。只判「有主色」会被铺满父盒骗过（underOther 0 才抓住它）；基线 bandMuted > 0 确认没被吞。
+
+复现：`python ../../.csiv/_probe_az.py`（overlay 读数）｜`python ../../tools/check_paint.py`（P140/P141）
+｜`python ../../.csiv/mut_bar.py`（19/19）。

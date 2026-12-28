@@ -48,6 +48,10 @@ function statsFor(cv, boxes) {
   const isInk = (p) => !(p[0] > 244 && p[1] > 244 && p[2] > 244);
   const isPrim = (p) => Math.abs(p[0] - 37) < 40 && Math.abs(p[1] - 99) < 40 && Math.abs(p[2] - 235) < 40;
   const isSel = (p) => Math.abs(p[0] - 79) < 40 && Math.abs(p[1] - 70) < 40 && Math.abs(p[2] - 229) < 40;
+  // M2-AZ：后置层（overlayTabs）两色的窄容差判定。fillRect 落在整数设备像素上，无抗锯齿，
+  // 所以 ±8 足够容下取整误差、又不会把抗锯齿的文字/边框混进来。
+  const isPrim8 = (p) => Math.abs(p[0] - 37) <= 8 && Math.abs(p[1] - 99) <= 8 && Math.abs(p[2] - 235) <= 8;
+  const isMuted8 = (p) => Math.abs(p[0] - 229) <= 8 && Math.abs(p[1] - 231) <= 8 && Math.abs(p[2] - 235) <= 8;
   const maxX = Math.max.apply(null, boxes.map((b) => b.x + b.w));
   const sc = W / Math.max(1, maxX);                              // S = 2（lumen_canvas 顶部常量），但不写死
   const bar = boxes.find((b) => b.kind === 'Tabs');
@@ -80,7 +84,60 @@ function statsFor(cv, boxes) {
       primN: prim, selN: sel, nonwhite: +(ink / Math.max(1, sn)).toFixed(3),
     };
   });
-  return { W: W, H: H, per: per };
+  // M2-AZ（收 D79）：Tabs 后置层（overlayTabs）的真像素读数——
+  // 1) 指示条：底部 2 逻辑像素带里 PRIMARY 像素的数量、横向范围、压在选中的那段上多少/段外多少；
+  // 2) 分隔线：每个段边界 (k.x, bar.y+8..bar.y+bar.h-4) 的 1 逻辑像素竖带里 MUTED 覆盖率，
+  //    以及顶部 0..8 带里有没有漏出去的 MUTED（线不该从盒顶就开始）。
+  let overlay = null;
+  if (bar && segs.length > 0) {
+    const sel = segs.filter((s) => s.sel)[0] || null;
+    const py0 = Math.max(0, Math.round((bar.y + bar.h - 2) * sc));
+    const py1 = Math.min(H, Math.round((bar.y + bar.h) * sc));
+    const bx0 = Math.max(0, Math.round(bar.x * sc));
+    const bx1 = Math.min(W, Math.round((bar.x + bar.w) * sc));
+    let indN = 0, underSel = 0, underOther = 0, ix0 = 1e9, ix1 = -1, iy0 = 1e9, iy1 = -1;
+    for (let y = py0; y < py1; y++) {
+      for (let x = bx0; x < bx1; x++) {
+        if (!isPrim8(at(x, y))) continue;
+        indN++;
+        if (sel && x >= Math.round(sel.x * sc) && x < Math.round((sel.x + sel.w) * sc)) underSel++;
+        else underOther++;
+        if (x < ix0) ix0 = x;
+        if (x > ix1) ix1 = x;
+        if (y < iy0) iy0 = y;
+        if (y > iy1) iy1 = y;
+      }
+    }
+    let bandMuted = 0;
+    for (let y = py0; y < py1; y++) for (let x = bx0; x < bx1; x++) if (isMuted8(at(x, y))) bandMuted++;
+    const divs = [];
+    const dy0 = Math.max(0, Math.round((bar.y + 8) * sc));
+    const dy1 = Math.min(H, Math.round((bar.y + bar.h - 4) * sc));
+    const ay0 = Math.max(0, Math.round(bar.y * sc));
+    const ay1 = Math.max(0, Math.round((bar.y + 8) * sc));
+    for (let i = 1; i < segs.length; i++) {
+      const k = segs[i];
+      const dx0 = Math.round(k.x * sc), dx1 = Math.round((k.x + 1) * sc);
+      let n = 0, tot = 0, above = 0;
+      for (let y = dy0; y < dy1; y++) for (let x = dx0; x < dx1; x++) { tot++; if (isMuted8(at(x, y))) n++; }
+      for (let y = ay0; y < ay1; y++) for (let x = dx0; x < dx1; x++) if (isMuted8(at(x, y))) above++;
+      divs.push({ id: k.id, x: k.x, w: k.w, skipped: k.w < 4, n: n, tot: tot,
+                  frac: tot ? +(n / tot).toFixed(3) : 0, above: above });
+    }
+    const selPxW = sel ? Math.round((sel.x + sel.w) * sc) - Math.round(sel.x * sc) : 0;
+    overlay = {
+      barId: bar.id, barX: bar.x, barY: bar.y, barW: bar.w, barH: bar.h,
+      selId: sel ? sel.id : null, selX: sel ? sel.x : null, selW: sel ? sel.w : null,
+      indN: indN, underSel: underSel, underOther: underOther,
+      expect: selPxW * (py1 - py0), bandMuted: bandMuted,
+      x0: ix1 < 0 ? null : +(ix0 / sc).toFixed(2),
+      x1: ix1 < 0 ? null : +((ix1 + 1) / sc).toFixed(2),
+      y0: iy1 < 0 ? null : +(iy0 / sc).toFixed(2),
+      y1: iy1 < 0 ? null : +((iy1 + 1) / sc).toFixed(2),
+      divs: divs,
+    };
+  }
+  return { W: W, H: H, per: per, overlay: overlay };
 }
 """
 
@@ -128,7 +185,18 @@ canvas{background:#fff;outline:1px solid #eee}</style></head><body>
   });
   const corpus = JSON.parse(window.lumen_corpus());
   const t9 = corpus.find((c) => c.name === '09_tabs');
-  if (t9) screens.push({ tag: 't09', screen: 'MAD t09', boxes: JSON.parse(window.lumen_render(t9.source)).boxes });
+  if (t9) {
+    const r9 = JSON.parse(window.lumen_render(t9.source));
+    screens.push({ tag: 't09', screen: 'MAD t09', boxes: r9.boxes });
+    // M2-AZ：t09 的 active=0（第一段选中，sel=tab_a），「指示条永远画第一段」在这屏上不可分辨。
+    // 用真交互点第二段（tab_b）拿 sel=tab_b 的盒表：真实屏、真实 dispatch，不造第 13 屏语料。
+    const b2 = r9.boxes.filter((b) => b.id === 'tab_b')[0];
+    if (b2 && typeof window.lumen_dispatch === 'function') {
+      const dr = JSON.parse(window.lumen_dispatch(t9.source, r9.state || '',
+        b2.x + Math.round(b2.w / 2), b2.y + Math.round(b2.h / 2)));
+      screens.push({ tag: 't09b', screen: 'MAD t09b', boxes: dr.boxes });
+    }
+  }
   window.LumenCanvas.mount(screens, 'grid', 'stats');
   const cvs = document.querySelectorAll('#grid canvas');
   const out = { ok: true, screens: {} };
@@ -195,6 +263,10 @@ def collect(timeout_ms=25000):
     miss = [t for t, _, _ in CASES if t not in obj["screens"]]
     if miss:
         return {"ok": False, "why": "缺屏：" + ",".join(miss), "screens": obj["screens"]}
+    # M2-AZ：t09b 是「点第二段后」的盒表；缺了它，指示条跟随 sel 就不可判（不是静默跳过）。
+    if "t09" in obj["screens"] and "t09b" not in obj["screens"]:
+        return {"ok": False, "why": "缺屏：t09b（点 tab_b 后没拿到盒表：dispatch 未选中或探针没跑完）",
+                "screens": obj["screens"]}
     return obj
 
 
@@ -205,6 +277,7 @@ if __name__ == "__main__":
                                "per": [{"id": p["id"], "w": p["w"], "sel": p["sel"],
                                         "mid": p["midBlue"], "glyph": p["glyphN"],
                                         "prim": p["primN"], "selN": p["selN"],
-                                        "nw": p["nonwhite"]} for p in s["per"][:3]]}
+                                        "nw": p["nonwhite"]} for p in s["per"][:3]],
+                               "overlay": s.get("overlay")}
                            for t, s in v.items()}) for k, v in res.items()},
                      ensure_ascii=False, indent=1))

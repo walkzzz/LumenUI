@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AZ（收 D79 canvas Tabs 后置层像素）：canvas_px.statsFor 新增 overlay 读数（底部 2 逻辑像素带 PRIMARY 像素计数/范围/段内外 + 段边界 1 逻辑像素竖带 MUTED 覆盖率/above）；样本 t09（真语料 09_tabs active=0 sel=tab_a）与 t09b（同屏 render 取 state 后 dispatch 点 tab_b 中心，sel=tab_b）；P140 期望 indN==expect（896）、underSel==indN、underOther==0、x==sel 段边界（12..124 / 124..236）、y 50..52、bandMuted>0、t09/t09b x0 不同；P141 期望 2 条 x[124,236] frac 1.0 above 0；check_paint 146→148、SKIP_BASE 57→59（S2 屏 10/10）；变异 mut_bar 15→19/19：BAR-16 永远第一段（35k + P140 只红 t09b，段外 896）、BAR-17 铺满父盒（35k + P140 indN 2688/896 段外 1792 基线 0）、BAR-18 分隔线右移 2px（35l + P141 frac 0）、BAR-19 paintAll 顺序反了（API 0 全绿，P140 indN 0 + P141 frac 0）；偏差 B1 BAR-17 首版锚点用不存在的 x 致 ReferenceError、59 条 skip、check_api rc=1 无 FAIL，改 b.x*S/b.w*S 后 PASS（issue 183 关闭）；契约 1.35.0 零变化、库层零改动（moon test 346、check_api 297 不变）；gate 十一道全绿；台账 183 全闭；设计过程 66→69；kb 550→558。"
+}

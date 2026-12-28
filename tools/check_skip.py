@@ -65,7 +65,8 @@ def main():
     # M2-AV：53 → 55（外层视口下沿 P136/P137 两条同样依赖 canvas 采集的盒表）。
     # M2-AX：55 → 56（溢出量 overPx 读自 canvas_kind 的 bars，同样依赖 chrome 采集）。
     # M2-AY：56 → 57（浅色第三色 P139 读自 canvas_kind.bars.third，同样依赖 chrome 采集）。
-    SKIP_BASE = 57
+    # M2-AZ：57 → 59（Tabs 后置层像素 P140/P141 读自 canvas_px.overlay，同样依赖 chrome 采集）。
+    SKIP_BASE = 59
     s1 = (rc == 3 and len(skips) == SKIP_BASE and not fails
           and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"
@@ -76,7 +77,7 @@ def main():
         cp = load(ROOT / "tools" / "canvas_px.py", "_cpx_probe")
         res = cp.collect()
         got = sorted((res.get("screens") or {}).keys())
-        want = sorted([t for t, _, _ in cp.CASES] + ["t09"])
+        want = sorted([t for t, _, _ in cp.CASES] + ["t09", "t09b"])
         s2 = bool(res.get("ok")) and got == want
         detail = f"S2 采集可用：ok={res.get('ok')}、屏 {len(got)}/{len(want)}" + \
                  ("" if s2 else f"、why={str(res.get('why'))[:60]}")

@@ -2261,6 +2261,19 @@
       "status": "closed",
       "resolution": "判据口径（skip>0 不得算通过）与既有门禁阈值不变；重跑 --only BAR-7 与全量均通过（15/15）；记入规格卡 §6 B3 与复盘；后续可把 skip>0 单列 UNCLEAR 的检查器改进",
       "closed_at": "2026-12-28T05:54:24Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "BAR-17 首版变异锚点引用 overlayTabs 有子分支不存在的 x（ReferenceError，59 条 canvas 判据 skip、check_api rc=1 无 FAIL）",
+      "target": "project",
+      "found_at": "2026-12-28T07:05:09Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-28T07:05:09Z",
+      "detail": "# M2-AZ 偏差取证 B1：BAR-17 首版变异锚点引用不存在的 `x`（浏览器 ReferenceError，59 条 canvas 判据全 skip）\n\nM2-AZ 新增四条变异（BAR-16..19）。第一次只跑新例：\n\n```\npython .csiv/mut_bar.py --only BAR-16,BAR-17,BAR-18,BAR-19\n\nBAR-16 PASS  api=2 red=35k | paint=3 skip=0 reds=M2-AZ canvas 指示条压在选中段上（… t09b … x 12..124；段外主色 0/896 …）\nBAR-17 MISS  api=1 red=- | paint=3 skip=59 reds=-\nBAR-18 PASS  api=2 red=35l | paint=3 skip=0 reds=M2-AZ canvas 分隔线贴段边界（… 覆盖 [0, 0] …）\nBAR-19 PASS  api=0 red=- | paint=3 skip=0 reds=…指示条… | …分隔线…\nRESULT 3/4\n```\n\n## 原因\n\nBAR-17 的第一版把指示条的 `fillRect(act.x * S, ..., act.w * S, ...)` 改成\n`fillRect(x, ..., w, ...)`，但 `overlayTabs` 的**有子分支**只定义了 `y / w / h`（`const y = b.y * S, w = b.w * S, h = b.h * S;`），\n`x` 只在「无子回落」的 `else` 分支里才定义。变异一落到有子 Tabs 上就抛 `ReferenceError`：\n\n- canvas 探针页整页没跑完 → `canvas_px.collect()` 返回 `ok=false`（缺屏）→ `check_paint` 的 59 条 chrome 依赖判据全部 `[SKIP]`（`paint=3 skip=59`，红 0）；\n- `check_api` 在 `zDraw` 里加载被变异的 `lumen_canvas.js` 也抛同错，进程 `rc=1` 但没有 `FAIL …` 行（`api=1 red=-`）。\n\n`mut_bar.py` 只认「期望红名是否出现」，所以把它记为 `MISS`。这不是观测侧抖动（M2-AY B3 的 `skip=51`），\n而是**变异自己写错了变量**：`skip=59` 只是症状，`api=1` 且无 FAIL 行才是线索。\n\n## 修复\n\nBAR-17 锚点改用盒对象上的字段：\n\n```python\n(\"          ctx.fillRect(act.x * S, y + h - 2 * S, act.w * S, 2 * S);\",\n \"          ctx.fillRect(b.x * S, y + h - 2 * S, b.w * S, 2 * S);   # 变异 BAR-17：指示条铺满父盒\")\n```\n\n重跑 `--only BAR-17`：\n\n```\nBAR-17 PASS  api=2 red=35k | paint=3 skip=0 reds=M2-AZ canvas 指示条压在选中段上（… indN 2688/896 px x 12..348；段外主色 1792/1792、y 50..52；基线仍在 0 px）\nRESULT 1/1\nrestore-check: api=0 red=- | paint=0 skip=0 red=0\n```\n\n全量 19 例随后通过（见 `mut_bar_result.json`）。\n\n## 判读与处置\n\n- 先 `--only` 验证新变异再跑全量：四条新例的首轮 3/4 就是 `--only` 抓到的，没让错误锚点进入全量基线；\n- **canvas 变异出现 `skip=59` 不一定是采集抖动**：先看 `api` 是不是 `rc=1` 且没有 `FAIL` 行——那是加载期 JS 抛错的形状；\n- 记入规格卡 §6 B1 与本条台账（minor，当场关闭）；`mut_bar` 的 `MISS` 未区分「变异自身崩」与「观测失败」仍是已记的债（M2-AY B3），本段不改其判读语义。\n",
+      "status": "closed",
+      "resolution": "BAR-17 锚点改为 b.x*S / b.w*S 后 --only 与全量 mut_bar 均通过（19/19）；规则：canvas 变异 skip=59 先看 api 是否 rc=1 无 FAIL，以区分变异自身引用错与采集抖动；门禁 P140 阈值不变（indN==expect、underOther==0）；记入规格卡 §6 B1 与准出判据 E125 反面清单",
+      "closed_at": "2026-12-28T07:05:09Z"
     }
   ]
 }

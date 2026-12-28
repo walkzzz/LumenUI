@@ -206,6 +206,38 @@ case("BAR-15", CKP,
      [], ["浅色第三色可识别"],
      "距离容差 3 → 14：disabled 底 241/245/249 距白 14 被判成底，LIGHT third 从 ≥1000 塌回 ~158；分隔线 26 >14 仍第三故 P131/P132 绿")
 
+# ---- M2-AZ：canvas 侧 Tabs 后置层（D79：记账 → 像素）四刀 ----
+# BAR-16 指示条永远画第一段（MUT-10 同型）：t09（active=0，sel=tab_a）仍绿，
+# t09b（dispatch 点 tab_b 后 sel=tab_b）指示条留在 tab_a → P140 红（underSel 0 / underOther 896）。
+# check_api 35k 也红（sel 段在 k1，假 ctx 记到 x=24 而不是 248）。
+case("BAR-16", CANVAS,
+     [("        const act = kids.filter(k => k.sel)[0];",
+       "        const act = kids[0];   // 变异 BAR-16：指示条永远画第一段")],
+     ["35k"], ["指示条压在选中段上"],
+     "指示条不跟 sel 走：t09b 的 896 个主色像素全落在 tab_a（段外），P140 红；t09 仍绿；35k 红")
+
+# BAR-17 指示条铺满父盒（MUT-11 同型）：段外主色 1792 像素、indN 2688≠896 → P140 红；35k 红（w=672≠224）。
+case("BAR-17", CANVAS,
+     [("          ctx.fillRect(act.x * S, y + h - 2 * S, act.w * S, 2 * S);",
+       "          ctx.fillRect(b.x * S, y + h - 2 * S, b.w * S, 2 * S);   // 变异 BAR-17：指示条铺满父盒")],
+     ["35k"], ["指示条压在选中段上"],
+     "指示条铺满父盒：t09/t09b 段外主色各 1792 像素、indN 2688≠896 → P140 红；35k 红")
+
+# BAR-18 分隔线右移 2 逻辑像素：P141 读的边界列（k.x）被段边框主色占了 → frac 0；35l 红（[252,476]≠[248,472]）。
+case("BAR-18", CANVAS,
+     [("          ctx.fillRect(k.x * S, y + 8 * S, S, h - 12 * S);",
+       "          ctx.fillRect((k.x + 2) * S, y + 8 * S, S, h - 12 * S);   // 变异 BAR-18：分隔线右移 2px")],
+     ["35l"], ["分隔线贴段边界"],
+     "分隔线右移 2px：段边界列上没有 MUTED（frac 0）→ P141 红；35l 红（[252,476]）")
+
+# BAR-19 绘制顺序反了：paintAll 先画后置层、再画盒。35k/35l 走的是 zDraw（drawBox 后直接调 overlayTabs），
+# 调用记账全绿；而真画面里 Tabs 的白底与基线把指示条/分隔线盖掉 → P140+P141 红。这一刀就是「记账不是像素」的正主。
+case("BAR-19", CANVAS,
+     [("    boxes.forEach(b => drawBox(ctx, b));\n    overlayTabs(ctx, boxes);\n    overlayBars(ctx, boxes);\n    CLIP_INDEX = null;",
+       "    overlayTabs(ctx, boxes);   // 变异 BAR-19：后置层在盒之前画（被 Tabs 白底盖住）\n    boxes.forEach(b => drawBox(ctx, b));\n    overlayBars(ctx, boxes);\n    CLIP_INDEX = null;")],
+     [], ["指示条压在选中段上", "分隔线贴段边界"],
+     "paintAll 顺序反了：记账 35k/35l 全绿（不经过 paintAll），真像素 indN 0 → P140/P141 红")
+
 ONLY = None
 for i, a in enumerate(sys.argv):
     if a == "--only" and i + 1 < len(sys.argv):

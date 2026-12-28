@@ -1144,6 +1144,37 @@ def main():
         all(s["midBlue"] > 20 for s in t09per) and \
         any(s["selN"] >= 30 for s in t09per if s.get("sel"))
 
+    # ===== M2-AZ：canvas 侧 Tabs 后置层（overlayTabs）的真像素判据（收 D79）=====
+    # D79：35k/35l/35m 只是**调用记账**（假 ctx 记 fillRect）；「记下来的坐标对不对、
+    # 最后画出来有没有被后画的盒盖住」只有真像素能证明。读两屏：
+    #   t09  = 真语料 09_tabs（active=0，sel=tab_a，第一段）
+    #   t09b = 同一屏真 dispatch 点 tab_b 后（sel=tab_b，第二段）—— 没有它，
+    #          「指示条永远画第一段」在这屏上不可分辨（起点实测）。
+    # 指示条读底部 2 逻辑像素带（y .. y+h-2..h）里的 PRIMARY 像素：数量 == 选中段宽×高、
+    # 全部落在 sel 段的 x 范围内、段外主色为 0、坐标 == 选中段盒边界；分隔线读段边界
+    # 1 逻辑像素竖带（y+8 .. h-4）里的 MUTED 覆盖率，且盒顶 0..8 带里没有漏出去的线。
+    ov0 = t09.get("overlay") or {}
+    ov1 = ((cps.get("t09b") or {}).get("overlay") or {})
+
+    def az_ind_ok(ov, sel_id):
+        return (ov.get("selId") == sel_id and (ov.get("expect") or 0) > 0
+                and ov.get("indN") == ov.get("expect")
+                and ov.get("underSel") == ov.get("indN") and ov.get("underOther") == 0
+                and ov.get("x0") == ov.get("selX")
+                and ov.get("x1") == (ov.get("selX") or 0) + (ov.get("selW") or 0)
+                and ov.get("y0") == (ov.get("barY") or 0) + (ov.get("barH") or 0) - 2
+                and ov.get("y1") == (ov.get("barY") or 0) + (ov.get("barH") or 0)
+                and (ov.get("bandMuted") or 0) > 0)
+
+    p140 = bool(CPX.get("ok")) and az_ind_ok(ov0, "tab_a") and az_ind_ok(ov1, "tab_b") \
+        and ov0.get("x0") != ov1.get("x0")
+    az_divs = ov0.get("divs") or []
+    p141 = (bool(CPX.get("ok")) and len(az_divs) == 2
+            and [d.get("x") for d in az_divs] == [124, 236]
+            and all(d.get("skipped") is False and d.get("frac") == 1.0
+                    and d.get("above") == 0 and d.get("n") == d.get("tot")
+                    for d in az_divs))
+
     # ===== M2-AG：canvas 侧逐 kind 真像素判据（P90–P97）=====
     # D90：P84–P89 只覆盖 Tabs 一个 kind。真语料（`audit_kind.py`：11 屏 97 盒 13 个 kind）里，
     # Image 5 / ListTile 18 / Divider 5 / Dialog+mask 1 在 Pillow 侧都有像素判据，canvas 侧一条都没有。
@@ -1759,6 +1790,17 @@ def main():
          f"{[s['selN'] for s in cseg('w96n16') if s.get('sel')]} < 30；反向：96/8 选中段 ≥ 30）", p87),
         (f"M2-AD 跨端逐档同构（8 档 × {{字, 标}}：{' '.join(p88_detail) if p88_detail else '未采集'}）", p88),
         (f"M2-AD canvas 真语料零回归（09_tabs 三段中部蓝 {[s['midBlue'] for s in t09per]}，含选中环）", p89),
+    ]
+
+    # M2-AZ：canvas 侧 Tabs 后置层真像素判据（收 D79：记账不是像素）
+    checks += [
+        (f"M2-AZ canvas 指示条压在选中段上（像素：t09 sel=tab_a {ov0.get('indN')}/{ov0.get('expect')} px "
+         f"x {ov0.get('x0')}..{ov0.get('x1')}、t09b sel=tab_b {ov1.get('indN')}/{ov1.get('expect')} px "
+         f"x {ov1.get('x0')}..{ov1.get('x1')}；段外主色 {ov0.get('underOther')}/{ov1.get('underOther')}、"
+         f"y {ov0.get('y0')}..{ov0.get('y1')}；基线仍在 {ov0.get('bandMuted')} px）", p140),
+        (f"M2-AZ canvas 分隔线贴段边界（像素：{len(az_divs)} 条，x {[d.get('x') for d in az_divs]}、"
+         f"覆盖 {[d.get('frac') for d in az_divs]}、盒顶以上 {[d.get('above') for d in az_divs]}，期望 [124, 236] 全覆盖）",
+         p141),
     ]
 
     # ===== M2-AL：图表语义编译（P110–P114）=====
@@ -2488,7 +2530,7 @@ def main():
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
     # 现在两个不可测源：canvas 像素采集（M2-AD 的 8 档 Tabs）与 canvas 逐 kind 采集（M2-AG）。
     def is_skipped(n):
-        return (bool(cpx_why) and n.startswith("M2-AD ")) or \
+        return (bool(cpx_why) and (n.startswith("M2-AD ") or n.startswith("M2-AZ "))) or \
                (bool(ck_why) and (n.startswith("M2-AG ") or n.startswith("M2-AH ")
                                   or n.startswith("M2-AK ")
                                   or n.startswith("M2-AL ")

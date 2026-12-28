@@ -190,6 +190,7 @@ fn ch_box(
     bar: "",
     barY: 0,
     barH: 0,
+    fo: false,
     ld: false,
     role,
     val,

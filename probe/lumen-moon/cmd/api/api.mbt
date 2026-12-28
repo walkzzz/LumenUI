@@ -65,7 +65,11 @@
 /// Close 读父 on_close，但不走坐标）；`lumen_semantics` 的节点加第 15 字段 `focused`（仅可聚焦节点
 /// 可为真）。**盒仍 37 字段 / `dispatchRules` 仍 49 / 错误码仍 10 / 12 屏语料不变**（焦点不改几何、
 /// 不改像素）；`renderShape.state` 文案升到 v7；新增 `keyShape` + `keyRules`。
-const API_VERSION : String = "1.38.0"
+/// 1.39.0（M2-BE）：**焦点环落地**——第 38 个盒字段 `fo`（Bool，末尾；仅焦点恰好落在可聚焦盒上
+/// 为 true，与语义树 `focused` 同口径；焦点不改几何）；`render`/`dispatch`/`input`/`key` 的盒表都标；
+/// 两个绘制后端画 2 逻辑像素 INK 内描边焦点环（盒/选中环之后、后置层之前，受同一 clip 链约束）。
+/// 导出仍 13、盒 37→**38** 字段、`dispatchRules` 49、错误码 10、12 屏语料不变。
+const API_VERSION : String = "1.39.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

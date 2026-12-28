@@ -67,7 +67,8 @@ def main():
     # M2-AY：56 → 57（浅色第三色 P139 读自 canvas_kind.bars.third，同样依赖 chrome 采集）。
     # M2-AZ：57 → 59（Tabs 后置层像素 P140/P141 读自 canvas_px.overlay，同样依赖 chrome 采集）。
     # M2-BA：59 → 63（遮罩下的后置层 P142–P145 读自 canvas_kind 的 MASKOV 样本，同样依赖 chrome）。
-    SKIP_BASE = 63
+    # M2-BE：63 → 65（焦点环 P146/P147 读自 canvas_kind 的 FOCUS 样本，同样依赖 chrome）。
+    SKIP_BASE = 65
     s1 = (rc == 3 and len(skips) == SKIP_BASE and not fails
           and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"

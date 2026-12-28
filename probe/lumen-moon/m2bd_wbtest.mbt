@@ -43,6 +43,18 @@ fn m2bd_focused(nodes : Array[Node], state : String) -> String {
 }
 
 ///|
+/// M2-BE：焦点环落地后 boxes 多了第 38 字段 fo；M2-BD 的「焦点不改几何」断言改比几何四量。
+fn m2bd_geom(boxes : Array[Box]) -> String {
+  let parts : Array[String] = []
+  for b in boxes {
+    parts.push(
+      b.id + ":" + b.x.to_string() + "," + b.y.to_string() + "," + b.w.to_string() + "," + b.h.to_string(),
+    )
+  }
+  parts.join("|")
+}
+
+///|
 fn m2bd_box_center(boxes : Array[Box], id : String) -> (Int, Int) {
   for b in boxes {
     if b.id == id {
@@ -118,8 +130,8 @@ test "S49 Tab/Shift+Tab：盒表顺序环绕、跳过不可聚焦；焦点不改
   assert_eq(ks.focus, "sw")
   // 焦点不改几何：任何一步的盒表与同 state 的 view_state 盒逐字节相同
   let (_, b0) = view_state(nodes, st0)
-  assert_eq(layout_json(kb.boxes), layout_json(b0))
-  assert_eq(layout_json(k2.boxes), layout_json(b0))
+  assert_eq(m2bd_geom(kb.boxes), m2bd_geom(b0))
+  assert_eq(m2bd_geom(k2.boxes), m2bd_geom(b0))
   // 无效焦点被归一清掉；Tab 从无效焦点起从第一个开始
   let ki = key(nodes, "disabled=off;focus=off", "Tab")
   assert_true(ki.handled)

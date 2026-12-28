@@ -39,7 +39,7 @@
 结论：**不能因为 CUI 有 Element 内核就把 Lumen 改成自渲染**（会推翻 ADR-009 与盒表契约）；
 可借的是**层序/语义投影/文本单位/性能证据纪律**这些与「盒表契约」不冲突的部分。
 
-## 三、已采纳（M2-BA / M2-BB / M2-BC / M2-BD）
+## 三、已采纳（M2-BA / M2-BB / M2-BC / M2-BD / M2-BE）
 
 - **后置层随遮挡层**：`lumen_canvas.js` 的 `figure()` 与 `paint_layout.py` 的 `render()` 都把
   「Tabs 指示条 + 滚动条」按 `maskSplit` 的 outer/inner 分组绘制：
@@ -60,7 +60,9 @@
   环绕移焦，Enter/Space 按焦点 id 激活（与 dispatch 同一套本体 toggle/select → on_change → on_tap，
   Close 读父 on_close，但不走坐标）；焦点不改几何；`lumen_semantics` 第 15 字段 `focused`。
   契约 1.37.0 → **1.38.0**（导出 12 → 13），详见 `docs/规格卡-M2-BD-focus-key.md` 与 E129。
-  CUI 的 Capture/Target/Bubble 三阶段传播、焦点陷阱/模态作用域没有搬（Lumen 没有声明式监听器树）。
+  M2-BE 补上**焦点环**（第 38 盒字段 `fo` + 两侧 2px INK 内描边，契约 1.39.0，见
+  `docs/规格卡-M2-BE-focus-ring.md` 与 E130）；CUI 的 Capture/Target/Bubble 三阶段传播、焦点陷阱/模态作用域
+  仍没有搬（Lumen 没有声明式监听器树）。
 
 ## 四、未采纳、留给后续的候选（带触发条件）
 

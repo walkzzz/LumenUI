@@ -1,0 +1,77 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BE 验收：焦点环落地（第 38 盒字段 fo + 两侧 2px INK 内描边）</h1>
+<p class="sub">契约 <b>1.38.0 → 1.39.0</b>（盒 37 → <b>38</b> 字段 `fo`；导出 13 / 49 规则 / 10 错误码 / 12 屏语料不变）·
+<code>moon test</code> <b>369</b>（+S51/S52、M2BE-1/2） · <code>cmd/api</code> <b>97</b> · <code>check_api</code> <b>327</b>（+§46 a–f） ·
+<code>check_paint</code> <b>154</b>（+P146/P147） · 变异 <b>mut_be 4/4</b> · E130<br>
+把 M2-BD 的焦点状态落到盒表与像素：末尾追加 <code>fo</code>（只标「可聚焦且等于 focus id」的盒，与语义树 <code>focused</code> 同口径）；
+<code>lumen_canvas.js</code> <code>drawFocus</code> 与 <code>paint_layout.py</code> <code>paint_focus</code> 同画 2 逻辑像素 INK(#111827) 内描边焦点环
+（盒/选中环之后、后置层之前，受同一 clip 链约束）；焦点不改几何。</p>
+<section><div class="lab">① 第 38 盒字段 fo：render 全 false；dispatch/input/key 的 fo 恰好一个且 == focus；无效焦点不虚报</div>
+<div class="cmd">node tools\check_api.mjs  →  §46a–f（327 PASS）</div><pre>PASS 46a 契约 1.39.0：盒 38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则
+PASS 46b fo 同源：render 全 false；dispatch/key 的 fo 恰好一个且 == focus；无效焦点（dead）不虚报
+PASS 46c 盒 fo 与语义 focused 同口径：7 个 state × 全部节点逐项相同
+PASS 46d 焦点不改几何/其他字段：同 state 有无焦点剥掉 fo 后盒表逐字节相同
+PASS 46e 两侧绘制同源：canvas drawFocus / Pillow paint_focus，2px INK 内描边，序在 Tabs/滚动条后置层之前
+PASS 46f 12 屏纯加法：102 盒 render 全 fo=false；12 屏 Tab 后恰好 1 个 fo 且 == focus</pre></section>
+<section><div class="lab">② 两侧焦点环像素判据 P146/P147（152 → 154）：FOCUS 样本 go(12,12,120,44) 带 focus=go · other(12,64,120,44)</div>
+<div class="cmd">python tools\check_paint.py  →  154 项 0 红；探针 ring_top(72,13) / ring_left(13,34) / inner(100,20) / other_top(72,65)</div><pre>[PASS] M2-BE canvas 焦点环（ring_top=[17, 24, 39] ring_left=[17, 24, 39] = INK，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 INK）
+[PASS] M2-BE Pillow 后端焦点环同判（ring_top=(17, 24, 39) ring_left=(17, 24, 39)，inner=(248, 250, 252) other_top=(248, 250, 252)）
+TOTAL 154 项，红 0，skip 0
+
+正向：环顶/环左 = INK（2 逻辑像素内描边四段矩形）；反向：内侧与未聚焦 other 顶边远离 INK（±40）
+内侧判「远离 INK」不判固定底色：canvas 白 255 / Pillow 页底 248 都是合法值（E87 两侧不同底色）
+check_skip SKIP_BASE 63 → 65（P146/P147 读自 canvas_kind 的 FOCUS 样本，依赖 chrome）</pre></section>
+<section><div class="lab">③ 变异四刀（mut_be）：canvas 不画 / Pillow 不画 / mark_focus 不标 fo / 所有盒都画环——先跑 check_paint 证明 P146/P147 自己会红</div>
+<div class="cmd">python .csiv\mut_be.py  →  每例：备份 → 改源 →（.mbt 才 rebuild js+native + sync）→ check_paint / check_api</div><pre>[CAUGHT] BE-1 canvas 不画焦点环      ← check_paint P146：ring_top/ring_left 变白（非 INK）
+[CAUGHT] BE-2 Pillow 不画焦点环      ← check_paint P147：P146 绿、Pillow ring_top 变 (248,250,252)
+[CAUGHT] BE-3 mark_focus 不标 fo     ← check_paint P146：盒源 fo 恒 false → canvas 环消失
+[CAUGHT] BE-4 所有盒都画环           ← check_paint P146：other_top 变成 INK（反向守卫红）
+
+CAUGHT 4/4</pre></section>
+<section><div class="lab">④ 契约 1.39.0 &amp; 纯加法：38 字段末位 fo；旧 37 字段键序与值不变；12 屏 102 盒 render 全 fo=false</div>
+<div class="cmd">schema/api-contract.json + check_api 40a/44a/45a/46a–f + 根包 S51/S52 + cmd/api M2BE-1/2</div><pre>契约 1.38.0 → 1.39.0：renderShape.boxes 模板 ...,bar,barY,barH,fo}；note 1.39.0 段；keyRules 第 7 条同步
+api.mbt API_VERSION = 1.39.0；BOX_FIELD_COUNT 37 → 38；33a/35i/39j/40d/45b/45i 同步
+S51 盒字段 fo：四入口唯一 fo==focus；Tab 搬 fo；无效焦点无 fo；JSON 收尾 barH:0,"fo":true
+S52 fo == 语义 focused（6 state 逐节点）；焦点只改 fo 不改几何（id/x/y/w/h/label/vis 逐项相同）
+M2BE-1/2：1.39.0；render fo:true 0 个；dispatch/key barH:0,"fo":true 唯一；input 保留 fo；空/坏源不崩</pre></section>
+<section><div class="lab">⑤ gate 十一道全绿（契约 1.39.0；check_tests 369 / check_api 327 / check_paint 154 / check_skip 5 基线 65 / check_phase pre=170 / check_agent 11）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 369 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 154 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=170 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：1.38.0 的盒表止于 barH（37 字段）、无焦点位；<code>lumen_key</code> 只回 focus 字符串；<code>lumen_canvas.js</code> 只有 drawSel（3px #4f46e5 选中环）、
+<code>paint_layout.py</code> 只有 draw_sel —— 画面看不见焦点。M2-BE 第 38 盒字段 <code>fo</code>（Bool，末尾追加；只标可聚焦且 == focus id 的盒，与语义 focused 同口径；
+无效/disabled/无动作焦点不虚报）；<code>layout.mbt</code> mark_focus 接入 dispatch/input/key；render 初态全 false；焦点不改几何。
+两后端同画 2 逻辑像素 INK(#111827) 内描边焦点环（canvas drawFocus 在 paintGroup 盒之后 overlay 之前；Pillow FOCUS_W=2/draw_focus/paint_focus 在 draw_sel 之后后置层之前），受同一 clip 链约束。
+<br>契约 1.38.0 → <b>1.39.0</b>（盒 37 → <b>38</b> 字段 fo；导出 13 / 规则 49 / 错误码 10 / 12 屏语料不变）；api.mbt API_VERSION、check_api BOX_FIELD_COUNT 38 与 40a/44a/45a/46 同步；
+gen_agent 重建 rules（boxFields 38 / apiVersion 1.39.0）/ kb 590→<b>598</b>。
+<br>偏差 B1：首版补丁在 check_paint 的 checks += 列表后多插一个 ]（列表提前闭合）→ 运行前审查删除，无测试跑红；记台账 #189 当场关（188→189 全闭）。设计过程 81→84。
+度量：由 度量.py 以 <code>.csiv/obs_be.json</code> 重算并写入 <code>.csiv/metrics.json</code>；csiv-runtime 复评由收尾脚本执行。
+一句话：<strong>焦点环是盒表第 38 字段 fo 加两侧同常量 2px INK 内描边——fo 与语义 focused 同口径、焦点不改几何、像素正反两向各判一次。</strong>
+</footer>
+</body></html>

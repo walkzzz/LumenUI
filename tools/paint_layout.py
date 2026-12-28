@@ -602,6 +602,39 @@ def paint_box(img, boxes, b, W, H, parent=None):
     return img
 
 
+FOCUS_W = 2  # M2-BE：焦点环宽（逻辑像素，内描边；两侧同名常量同值）
+
+
+def draw_focus(img, b):
+    """M2-BE：焦点环——2 逻辑像素 INK 内描边（与 canvas drawFocus 同常量、同四段矩形）。"""
+    d = ImageDraw.Draw(img)
+    x, y = b["x"] * SCALE, b["y"] * SCALE
+    w, h = b["w"] * SCALE, b["h"] * SCALE
+    t = FOCUS_W * SCALE
+    d.rectangle([x, y, x + w - 1, y + t - 1], fill=INK)
+    d.rectangle([x, y + h - t, x + w - 1, y + h - 1], fill=INK)
+    d.rectangle([x, y, x + t - 1, y + h - 1], fill=INK)
+    d.rectangle([x + w - t, y, x + w - 1, y + h - 1], fill=INK)
+
+
+def paint_focus(img, boxes, b, W, H):
+    """把焦点环画在盒之后（受同一 clip 链约束）；fo 不为 true 或不显示的盒不画。"""
+    if b.get("fo") is not True or b.get("vis") is False:
+        return img
+    cr = clip_rect(boxes, b)
+    if cr is None:
+        draw_focus(img, b)
+        return img
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_focus(layer, b)
+    x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
+    if x1 <= x0 or y1 <= y0:
+        return img
+    part = layer.crop((x0, y0, x1, y1))
+    img.paste(part, (x0, y0), part)
+    return img
+
+
 def paint_bar_overlay(img, boxes, b, W, H):
     """M2-AR：`ScrollView` 的滚动条——**视口的装饰**，在所有盒之后画。
 
@@ -668,6 +701,9 @@ def render(doc):
                 continue
             p = idx.get(b.get("parent") or "")
             draw_sel(d, b, under_tabs=bool(p and p.get("kind") == "Tabs"))
+        # M2-BE：焦点环（第 38 字段 fo）与 canvas paintGroup 同序：盒 + 选中环之后、后置层之前。
+        for b in group:
+            img = paint_focus(img, boxes, b, W, H)
         # M2-BA（借 CUI 的浮层层序）：后置层（Tabs 指示条 / 滚动条）随它所在的遮挡层画——
         # 遮罩下的后置层先于遮罩（与压着的盒一起被蒙灰），遮罩上的后置层才在遮罩之后。
         # 与 canvas 侧 paintGroup 同一规则（E87：两侧不许各写一份）。

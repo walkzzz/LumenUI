@@ -195,15 +195,16 @@ fn activate_id(
 /// 键盘入口（M2-BD）：`key` 认 `"Tab"` / `"Shift+Tab"` / `"Enter"` / `"Space"`，其余一律 handled=false。
 /// 响应 `{handled,key,focus,state,boxes}`：state 每次都归一（focus 段无效会被清掉；Tab/Enter 改焦点）。
 pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
-  let (st0, boxes0) = view_state(nodes, state)
+  let (st0, raw0) = view_state(nodes, state)
   let base_state = encode_state(st0)
-  let order = focus_order(nodes, boxes0)
+  let order = focus_order(nodes, raw0)
   let raw_focus = parse_focus(base_state)
   let cur = if focus_index(order, raw_focus) >= 0 {
     raw_focus
   } else {
     ""
   }
+  let boxes0 = mark_focus(nodes, raw0, cur)
   let normalized = with_focus(base_state, cur)
   if key == "Tab" || key == "Shift+Tab" {
     let n = order.length()
@@ -234,7 +235,7 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
       key,
       focus: nf,
       state: with_focus(normalized, nf),
-      boxes: boxes0,
+      boxes: mark_focus(nodes, raw0, nf),
     }
   }
   if key == "Enter" || key == "Space" {
@@ -262,7 +263,7 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
       key,
       focus: if keep { cur } else { "" },
       state: s_final,
-      boxes: bxn,
+      boxes: mark_focus(nodes, bxn, if keep { cur } else { "" }),
     }
   }
   {

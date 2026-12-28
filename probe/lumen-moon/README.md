@@ -3310,3 +3310,32 @@ M2-W 的遮罩分成 outer/inner 两趟，但后置层仍最后画——遮罩�
 
 复现：`moon test`（S47–S50）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BD-1..3）
 ｜`node ../../tools/check_api.mjs`（§45）｜`python ../../.csiv/mut_bd.py`（5/5）。
+### M2-BE
+
+焦点环落地（把 M2-BD 的焦点状态落到盒表与像素）。**契约 1.38.0 → 1.39.0**：`renderShape.boxes`
+37 → **38 字段**，末尾追加 `fo`（Bool，只有「可聚焦且等于 focus id」的盒为 true——与语义树 `focused`
+同口径，无效焦点不虚报）；`lumen_render`/`dispatch`/`input`/`key` 的盒表都标 `fo`；焦点不改几何
+（`x/y/w/h` 与旧 37 字段逐项不变）。**导出仍 13 / `dispatchRules` 仍 49 / 错误码仍 10 / 12 屏语料不变**。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | `layout.mbt` `Box.fo` + `layout_json` + `mark_focus`；`event/input/focus.mbt` 接入 | `fo` 只标可聚焦焦点（语义 actions 非空）；Tab 移焦搬走、Enter 保留/清空、无效焦点不虚报 |
+| 导出 | 无新导出（`render`/`dispatch`/`input`/`key` 的 boxes 多第 38 字段） | `render` 初态无焦点 → 全 false |
+| 绘制 | `lumen_canvas.js` `drawFocus` + `paintGroup`；`paint_layout.py` `FOCUS_W=2`/`draw_focus`/`paint_focus` + `render` | 2 逻辑像素 INK(#111827) 内描边四段矩形；盒与选中环之后、后置层之前；同一 clip 链 |
+| 用例 | 根包 S51/S52；`cmd/api/m2be_wbtest.mbt` M2BE-1/2 | fo 字段/四入口/语义 focused 同口径/只改 fo 不改几何 |
+| 门禁 | `tools/check_api.mjs` §46 a–f（321 → **327**）；`check_paint` P146/P147（152 → **154**）；`check_skip` 基线 63 → **65** | `FOCUS` 样本：环顶/环左=INK、内侧/未聚焦兄弟远离 INK（canvas + Pillow 各判一次） |
+| 变异 | `.csiv/mut_be.py` BE-1..4（4/4） | canvas 不画 / Pillow 不画 / mark_focus 不标 fo / 所有盒都画环 |
+
+三条要记住的：
+
+1. **`fo` 与语义 `focused` 只有一个口径**：可聚焦 == 语义 actions 非空；无效/disabled/无动作的 focus 一个都不标
+   （46b/46c）；两处各自解析 state 必漂。
+2. **`fo` 是纯追加且不改几何**：第 38 字段接在 `barH` 后面，同 state 有无焦点剥掉 fo 后盒表逐字节相同；
+   12 屏 render 102 盒全 false（46d/46f）。
+3. **焦点环两侧同常量同序，且必须带反向探针**：2px INK 内描边，盒/选中环之后、后置层之前；
+   只判「环色出现」会被「所有盒都画环」骗过（BE-4 专打 `other_top` 反向守卫）；内侧判「远离 INK」
+   不判固定底色（canvas 255 vs Pillow 248 都合法）。
+
+复现：`moon test`（S51/S52）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BE-1/2）
+｜`node ../../tools/check_api.mjs`（§46）｜`python ../../tools/check_paint.py`（P146/P147）
+｜`python ../../.csiv/mut_be.py`（4/4）。

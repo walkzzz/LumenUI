@@ -1385,7 +1385,25 @@ def main():
              {"name": "fg_bar", "x": 390, "y": 105},
          ]},
     ]
-    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS
+    # M2-BE：焦点环（第 38 字段 fo + 两侧 2px INK 内描边）。两个 Ghost Button 纵向：
+    # go(12,12,120,44) 带 focus=go → 环带 2 逻辑像素 INK；other(12,64,120,44) 无环。
+    # 探针：环顶/环左 = INK；内侧 (100,20) 非 INK；未聚焦 other 顶边 (72,65) 非 INK。
+    FOCUS_SRC = "\n".join([
+        'Column { id: "root", spacing: 8, padding: 12 }',
+        'Button { id: "go", parent_id: "root", label: "焦点", variant: Ghost, width: Px(120), height: Px(44), on_tap: "hide:tip" }',
+        'Button { id: "other", parent_id: "root", label: "别的", variant: Ghost, width: Px(120), height: Px(44) }',
+        'Text { id: "tip", parent_id: "root", text: "提示", size: 12 }',
+    ])
+    FOCUS_SPECS = [
+        {"tag": "FOCUS", "source": FOCUS_SRC, "state": "focus=go",
+         "pixProbes": [
+             {"name": "ring_top", "x": 72, "y": 13},
+             {"name": "ring_left", "x": 13, "y": 34},
+             {"name": "inner", "x": 100, "y": 20},
+             {"name": "other_top", "x": 72, "y": 65},
+         ]},
+    ]
+    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS
 
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
@@ -2486,6 +2504,49 @@ def main():
     p144 = bool(CK.get("ok")) and bool(mov_pix) and mov_ok(mov_pix, "bg_bar", "fg_bar", MOV_BAR_RGB, MOV_BAR_D, 40)
     p145 = bool(CK.get("ok")) and bool(mov_p) and mov_ok(mov_p, "bg_bar", "fg_bar", MOV_BAR_RGB, MOV_BAR_D, 40)
 
+    # ---------- M2-BE：焦点环（第 38 字段 fo；canvas 与 Pillow 同画 2px INK 内描边）----------
+    FOC_PTS = {"ring_top": (72, 13), "ring_left": (13, 34), "inner": (100, 20), "other_top": (72, 65)}
+    FOC_INK = INK  # (17, 24, 39)
+    foc = ns.get("FOCUS") or {}
+    foc_pix = foc.get("pix") or {}
+
+    def foc_pl(boxes):
+        """Pillow 用同一份 FOCUS 盒表出图，取同样的逻辑点中心色。"""
+        if not boxes:
+            return {}
+        try:
+            bj = CSIV / "_be_pillow.json"
+            bj.write_text(json.dumps({"screen": "M2-BE FOCUS (Pillow)", "nodes": len(boxes),
+                                      "boxes": boxes}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / "_be_pillow.png"
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return {}
+            im = Image.open(png).convert("RGB")
+            return {k: im.getpixel((x * 2 + 1, y * 2 + 1)) for k, (x, y) in FOC_PTS.items()}
+        except Exception:
+            return {}
+
+    foc_p = foc_pl(foc.get("boxes"))
+
+    def foc_near(c, want, tol=8):
+        return c is not None and len(c) == 3 and all(abs(c[i] - want[i]) <= tol for i in range(3))
+
+    def foc_ok(mp):
+        """环顶/环左 = INK；内侧与未聚焦 other 顶边都远离 INK（反向守卫：全盒画环会红）。"""
+        rt, rl = mp.get("ring_top"), mp.get("ring_left")
+        inn, ot = mp.get("inner"), mp.get("other_top")
+        if rt is None or rl is None or inn is None or ot is None:
+            return False
+        return (foc_near(tuple(rt), FOC_INK) and foc_near(tuple(rl), FOC_INK)
+                and not foc_near(tuple(inn), FOC_INK, 40) and not foc_near(tuple(ot), FOC_INK, 40))
+
+    p146 = bool(CK.get("ok")) and bool(foc_pix) and foc_ok(foc_pix)
+    p147 = bool(CK.get("ok")) and bool(foc_p) and foc_ok(foc_p)
+
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
         if not boxes:
@@ -2620,6 +2681,14 @@ def main():
         (f"M2-BA Pillow 后端遮罩下滚动条同判（bg {mov_p.get('bg_bar')} vs Dialog 内 {mov_p.get('fg_bar')}）", p145),
     ]
 
+    # M2-BE：焦点环（第 38 字段 fo；两侧各判一次，反向：内侧/未聚焦盒不得有环色）
+    checks += [
+        (f"M2-BE canvas 焦点环（ring_top={foc_pix.get('ring_top')} ring_left={foc_pix.get('ring_left')} = INK，"
+         f"inner={foc_pix.get('inner')} other_top={foc_pix.get('other_top')} 远离 INK）", p146),
+        (f"M2-BE Pillow 后端焦点环同判（ring_top={foc_p.get('ring_top')} ring_left={foc_p.get('ring_left')}，"
+         f"inner={foc_p.get('inner')} other_top={foc_p.get('other_top')}）", p147),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -2641,6 +2710,7 @@ def main():
                                   or n.startswith("M2-AX ")
                                   or n.startswith("M2-AY ")
                                   or n.startswith("M2-BA ")
+                                 or n.startswith("M2-BE ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2648,7 +2718,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

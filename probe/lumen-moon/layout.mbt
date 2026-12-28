@@ -168,6 +168,10 @@ pub struct Box {
   /// 语义：视口高占内容高的比例（`h²/content`），钳到 `[24, h]`——`24` 是可读下限，
   /// 不是审美：再短的条既读不出「还剩多少」，也在 2x 下不到 50 像素高。
   barH : Int
+  /// M2-BE：这个盒是不是当前焦点（第 38 字段）。只有焦点 id 恰好落在**可聚焦**盒上时为 true
+  /// （可聚焦 == 语义 actions 非空，与 `lumen_semantics` 的 `focused` 同口径；无效焦点不虚报）。
+  /// 焦点不改几何（E86）：x/y/w/h 与无焦点时逐值相同；绘制层只读它画 2px 内描边焦点环。
+  fo : Bool
 }
 
 ///|
@@ -1114,6 +1118,7 @@ fn emit(
     bar: bar_of(node),
     barY: 0,
     barH: 0,
+    fo: false,
     on: on_of(node),
     prog: prog_of(node),
     frac: frac_of(node),
@@ -1348,6 +1353,7 @@ fn emit(
           bar: "",
           barY: 0,
           barH: 0,
+          fo: false,
         })
       }
     }
@@ -1499,6 +1505,8 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       b.barY.to_string() +
       ",\"barH\":" +
       b.barH.to_string() +
+     ",\"fo\":" +
+     (if b.fo { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -1681,6 +1689,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       bar: b.bar,
       barY: b.barY,
       barH: b.barH,
+      fo: b.fo,
     })
   }
   out
@@ -1741,6 +1750,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       bar: b.bar,
       barY: b.barY,
       barH: b.barH,
+      fo: b.fo,
     })
   }
   out
@@ -1824,6 +1834,66 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       bar: b.bar,
       barY: b.barY,
       barH: b.barH,
+      fo: b.fo,
+    })
+  }
+  out
+}
+
+///|
+/// M2-BE：把焦点标到盒上（第 38 字段 `fo`）。
+/// 口径与语义树 `focused` 完全一致：只有 `focus` 恰好是可聚焦节点（semantics actions 非空）时，
+/// 该 id 的盒 fo=true；无效/已不可聚焦的焦点一个都不标。只改 `fo`，不改几何/其他字段。
+pub fn mark_focus(nodes : Array[Node], boxes : Array[Box], focus : String) -> Array[Box] {
+  let mut ok = false
+  if focus != "" {
+    for n in sem_from_boxes(nodes, boxes, "") {
+      if n.id == focus && n.actions.length() > 0 {
+        ok = true
+      }
+    }
+  }
+  let out : Array[Box] = []
+  for b in boxes {
+    out.push({
+      id: b.id,
+      kind: b.kind,
+      parent: b.parent,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      depth: b.depth,
+      label: b.label,
+      sub: b.sub,
+      tr: b.tr,
+      src: b.src,
+      fit: b.fit,
+      radius: b.radius,
+      size: b.size,
+      wt: b.wt,
+      ink: b.ink,
+      sel: b.sel,
+      vis: b.vis,
+      clip: b.clip,
+      ph: b.ph,
+      sec: b.sec,
+      tone: b.tone,
+      en: b.en,
+      on: b.on,
+      prog: b.prog,
+      frac: b.frac,
+      mask: b.mask,
+      elev: b.elev,
+      tabs: b.tabs,
+      tab: b.tab,
+      ld: b.ld,
+      role: b.role,
+      val: b.val,
+      bar: b.bar,
+      barY: b.barY,
+      barH: b.barH,
+      fo: ok && b.id == focus,
     })
   }
   out

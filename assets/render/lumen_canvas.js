@@ -473,6 +473,34 @@
     return !!(p && p.kind === 'Tabs');
   }
 
+  // M2-BE：焦点环（第 38 字段 fo）。2 逻辑像素内描边，色 = INK（与 Pillow 侧同值），
+  // 画完本组全部盒之后、后置层之前（与 Pillow render 的 draw_sel 后一趟同序）；
+  // 受 scroll clip 约束（clipRectOf 与绘制/命中同一真源）。
+  function drawFocus(ctx, b) {
+    if (b.fo !== true || b.vis === false) return;
+    const paint = () => {
+      const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S, t = 2 * S;
+      ctx.fillStyle = INK;
+      ctx.fillRect(x, y, w, t);
+      ctx.fillRect(x, y + h - t, w, t);
+      ctx.fillRect(x, y, t, h);
+      ctx.fillRect(x + w - t, y, t, h);
+    };
+    if (b.clip) {
+      const r = clipRectOf(b);
+      if (r) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(r[0], r[1], r[2], r[3]);
+        ctx.clip();
+        paint();
+        ctx.restore();
+        return;
+      }
+    }
+    paint();
+  }
+
   function drawBox(ctx, b) {
     // M2-B：滚出视口的不画（盒表里还在，是为了滚回来能复原）
     if (b.vis === false) return;
@@ -658,6 +686,7 @@
   // 不能「全部后置层一律最后画」——那会让遮罩下的一条指示条/滚动条绕过整屏遮罩。
   function paintGroup(ctx, boxes) {
     boxes.forEach(b => drawBox(ctx, b));
+    boxes.forEach(b => drawFocus(ctx, b));
     overlayTabs(ctx, boxes);
     overlayBars(ctx, boxes);
   }

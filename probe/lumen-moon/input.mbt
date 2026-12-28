@@ -393,7 +393,7 @@ pub fn input(nodes : Array[Node], state : String, target : String, text : String
     unknown: st.unknown,
         drag: st.drag,
   }
-  let boxes = mark_view(apply_scroll(base, next.scroll), next.selected, next.checked, next.disabled)
+  let boxes = mark_focus(nodes, mark_view(apply_scroll(base, next.scroll), next.selected, next.checked, next.disabled), parse_focus(encode_state(next)))
   {
     handled,
     target,

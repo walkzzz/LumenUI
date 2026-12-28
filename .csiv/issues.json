@@ -2339,6 +2339,19 @@
       "status": "closed",
       "resolution": "activate_id 改为从盒表取 kind/parent（只有字段查 nodes）后 S50/45g/M2BD-2 全绿；用例期望与门禁 check_api 45g、mut_bd BD-5 钉住 Close 读父 on_close 口径；阈值不变",
       "closed_at": "2026-12-28T14:16:49Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "M2-BE 首版补丁在 check_paint 的 checks += 列表后多插一个 ]（列表提前闭合；运行前审查修正）",
+      "target": "project",
+      "found_at": "2026-12-28T16:16:37Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-28T16:16:37Z",
+      "detail": "# M2-BE 偏差取证 B1：首版补丁在 check_paint 的 `checks += [...]` 列表后多插了一个 `]`\n\nM2-BE 改 `tools/check_paint.py` 追加 P146/P147 两条判据时，首版补丁把 M2-BE 的\n`checks += [...]` 块插在 M2-BA 的列表之后、原有闭合 `]` 之前，结果留下了**两个连续的 `]`**\n（M2-BA 列表提前闭合，M2-BE 块成为顶层语句/多余闭合，Python 语法结构错误）。\n\n## 发现与处置\n\n- 在运行 `check_paint.py` 之前的审查（读取 `rg -n -B3 -A12 M2-BE tools/check_paint.py` 输出）里\n  直接看到 `]` 连写两行；当场删掉多余的 `]`，**没有让语法错误进入运行**，无测试跑红。\n- 修正后 `python tools/check_paint.py` 154 项 0 红（P146 canvas：`ring_top/ring_left=[17,24,39]=INK`、\n  `inner/other_top=[255,255,255]`；P147 Pillow：`(17,24,39)` vs `(248,250,252)`）；\n  `check_skip` 的 `SKIP_BASE` 63 → 65 同步。\n- 规格卡 §6 记为 B1（minor，过程偏差）；规则：往 `checks += [...]` 列表追加要同时确认原有闭合 `]` 只留一个\n  （或用 Python 语法编译检查先过一遍）。判据 P146/P147 与 check_api §46e 源码审计钉住焦点环口径；\n  台账当场关闭。\n",
+      "status": "closed",
+      "resolution": "删掉多余 ] 后 check_paint 154 项 0 红；P146/P147 像素判据与 check_api §46e 源码审计门禁钉住两侧焦点环口径；check_skip 阈值 SKIP_BASE 63→65 同步；用例 S51/S52、M2BE-1/2 钉住 fo 口径",
+      "closed_at": "2026-12-28T16:16:37Z"
     }
   ]
 }

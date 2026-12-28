@@ -38,8 +38,8 @@ const shapeOk = (x) => {
 };
 // E86 的**账本**：盒字段数只在这里写一次。加一个字段 = 改这一个数 + 改契约，
 // 不再散落到 33a/35i/39j/40d 四处（漏一处就是「门禁红但代码对」，E91 录入的那类反例）。
-// 34 → 37（M2-AR：`bar` / `barY` / `barH`，滚动条）。
-const BOX_FIELD_COUNT = 37;
+// 34 → 37（M2-AR：`bar` / `barY` / `barH`，滚动条）→ 38（M2-BE：`fo`，焦点位）。
+const BOX_FIELD_COUNT = 38;
 // 字段相对顺序（只问「A 在 B 前面」，不问具体下标）
 const fieldBefore = (a, b) => ctrFields.indexOf(a) >= 0 && ctrFields.indexOf(a) < ctrFields.indexOf(b);
 const lastField = () => ctrFields[ctrFields.length - 1];
@@ -2881,7 +2881,9 @@ const yRej = (src) => JSON.parse(lumen_check(src)).diags;
 //     不钉「一共多少个」以外的绝对值——`ctrFields.length` 与契约同源，不是硬写的数。
 fieldBefore('mask', 'elev') && fieldBefore('elev', 'tabs') && fieldBefore('tabs', 'tab') &&
   fieldBefore('tab', 'ld') && fieldBefore('ld', 'role') && fieldBefore('role', 'val') &&
-  fieldBefore('mask', 'tabs') && lastField() === 'barH' &&
+  fieldBefore('mask', 'tabs') && lastField() === 'fo' &&
+  // M2-BE：第 38 字段 `fo` 接在 barH 之后（纯追加）。
+  fieldBefore('barH', 'fo') &&
   // M2-AR：链尾再伸三格（`bar`/`barY`/`barH`，第 35/36/37）。仍只钉**相对顺序**与**当前末尾**，
   // 数量取自账本常量（与契约同源），不在这里另写一个数。
   fieldBefore('val', 'bar') && fieldBefore('bar', 'barY') && fieldBefore('barY', 'barH') &&
@@ -3299,9 +3301,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   //     字段数 32 → 34。**每一次加字段都要在这里显式承认一次**——这是 E86 的账本，
   //     不是随口报数：字段数悄悄变了而这条没红，E86 就退化成一句口号。
   const keys = Object.keys(bar3);
-  // M2-AR：34 → 37（`bar`/`barY`/`barH`）。数取自账本常量，末位换成 `barH`。
-  (keys.length === BOX_FIELD_COUNT && keys[keys.length - 2] === 'barY' && keys[keys.length - 1] === 'barH')
-    ? ok(`35i Box ${keys.length} 字段（末三位 bar/barY/barH 是 M2-AR 的，E86 账本）`)
+  // M2-AR：34 → 37（bar/barY/barH）；M2-BE：→ 38（末位 fo）。数取自账本常量。
+  (keys.length === BOX_FIELD_COUNT && keys[keys.length - 2] === 'barH' && keys[keys.length - 1] === 'fo')
+    ? ok(`35i Box ${keys.length} 字段（末两位 barH/fo：M2-AR 滚动条 + M2-BE 焦点位，E86 账本）`)
     : bad(`35i 字段数变了：${keys.length} → ${keys.join(',')}`);
 
   // 35j 段的位置只认子盒：`Box.tabs` 是段数（子数优先），`Box.tab` 是 active 解析值
@@ -3709,8 +3711,8 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
 
   // 39j 盒字段 34 个，末两位 role/val（E86 的账本，与 35i 同一个口径）
   const ck = Object.keys(o.boxes[0]);
-  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 2] === 'barY' && ck[ck.length - 1] === 'barH')
-    ? ok(`39j 图表盒仍有 ${ck.length} 字段（末三位 bar/barY/barH）`)
+  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 2] === 'barH' && ck[ck.length - 1] === 'fo')
+    ? ok(`39j 图表盒仍有 ${ck.length} 字段（末两位 barH/fo）`)
     : bad(`39j 字段数变了：${ck.length} → ${ck.join(',')}`);
 
   // 39k 纯加法：12 屏真语料的 role 全空、val 全 0（否则旧宿主的盒表被污染）
@@ -3774,7 +3776,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
   (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
     && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
-    && ctr.apiVersion === '1.38.0')
+    && ctr.apiVersion === '1.39.0')
     ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
     : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
 
@@ -3796,9 +3798,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
 
   // 40d 盒仍是 34 字段、末两位 role/val（这是「纯加法」的账本：M2-AN 一个字段都没加）
   const ck = Object.keys(md.boxes[0]);
-  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 2] === 'barY' && ck[ck.length - 1] === 'barH'
-    && md.boxes.every((b) => b.val === 0 && b.bar === '' && b.barH === 0))
-    ? ok(`40d 富文本盒 ${ck.length} 字段（末三位 bar/barY/barH；M2-AR 的滚动条在 Rich 上恒空，val 恒 0）`)
+  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 2] === 'barH' && ck[ck.length - 1] === 'fo'
+    && md.boxes.every((b) => b.val === 0 && b.bar === '' && b.barH === 0 && b.fo === false))
+    ? ok(`40d 富文本盒 ${ck.length} 字段（末两位 barH/fo；滚动条在 Rich 上恒空、fo 恒 false，val 恒 0）`)
     : bad(`40d 字段数变了：${ck.length} → ${ck.join(',')}`);
 
   // 40e 块结构：11 行源 → 15 盒，role 计数逐项相等。
@@ -4175,7 +4177,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     const k = Object.keys(n);
     return k.length === SEM_KEYS.length && k.every((e, i) => e === SEM_KEYS[i]);
   });
-  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.38.0'
+  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.39.0'
    && ctr.exports.length === 13 && ctr.semanticsShape && (ctr.semanticsRules || []).length === 8 && keyOk)
     ? ok(`44a lumen_semantics 版本/形状：${s0.version}，${SEM_KEYS.length} 字段键序固定，13 导出，8 条 semanticsRules`)
     : bad(`44a 语义树形状不对：version=${s0.version} keys=${keyOk} exports=${ctr.exports.length} rules=${(ctr.semanticsRules || []).length}`);
@@ -4361,16 +4363,17 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   ].join('\n');
   const r0 = JSON.parse(lumen_render(SRC));
   const st0 = r0.state;
+  const noFo = (bs) => JSON.stringify(bs.map(({ fo, ...rest }) => rest));
   const ORDER = ['go', 'cb', 't1', 't2', 'name'];
   const k0 = K(SRC, st0, 'Tab');
   const respKeys = Object.keys(k0);
 
   // 45a 契约同源：版本/13 导出/8 条 keyRules/响应 5 字段键序
-  (ctr.apiVersion === '1.38.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
+  (ctr.apiVersion === '1.39.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
    && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 8 && ctr.keyShape
    && respKeys.join(',') === 'handled,key,focus,state,boxes'
    && typeof globalThis.lumen_key === 'function')
-    ? ok('45a lumen_key 契约同源：1.38.0 / 13 导出 / 8 条 keyRules / 响应 5 字段键序固定')
+    ? ok('45a lumen_key 契约同源：1.39.0 / 13 导出 / 8 条 keyRules / 响应 5 字段键序固定')
     : bad(`45a 契约/响应形状不对：ver=${ctr.apiVersion} ex=${ctr.exports.length} keys=${respKeys.join(',')} rules=${(ctr.keyRules || []).length}`);
 
   // 45b Tab 顺序 = 盒表顺序、环绕、Shift+Tab 反向；焦点不改几何
@@ -4382,7 +4385,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     if (!k.handled) geomOk = false;
     seq.push(k.focus);
     cur = k.state;
-    if (JSON.stringify(k.boxes) !== JSON.stringify(r0.boxes)) geomOk = false;
+    if (noFo(k.boxes) !== noFo(r0.boxes)) geomOk = false;
+    const foIds = k.boxes.filter((b) => b.fo).map((b) => b.id).join(',');
+    if (foIds !== k.focus) geomOk = false;
   }
   const wrap = K(SRC, cur, 'Tab');
   const back = K(SRC, st0, 'Shift+Tab');
@@ -4471,7 +4476,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     for (let i = 0; i < ord.length; i++) {
       const kk = K(c.source, stc, 'Tab');
       if (!kk.handled || kk.focus !== ord[i]) corpusBt.push(`${c.name}:${i}:${kk.focus}!=${ord[i]}`);
-      if (JSON.stringify(kk.boxes) !== JSON.stringify(r.boxes)) corpusBt.push(`${c.name}:${i}:geom`);
+      if (noFo(kk.boxes) !== noFo(r.boxes)) corpusBt.push(`${c.name}:${i}:geom`);
+      const foIds = kk.boxes.filter((b) => b.fo).map((b) => b.id).join(',');
+      if (foIds !== kk.focus) corpusBt.push(`${c.name}:${i}:fo=${foIds}`);
       stc = kk.state;
     }
     const kBack = K(c.source, stc, 'Tab');
@@ -4492,6 +4499,118 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
    && badSrc.handled === false && badSrc.boxes.length === 0)
     ? ok(`45j 纯加法：盒仍 ${boxK.length} 字段、dispatchRules 49；key 响应无 version/diags；空坏源不崩`)
     : bad(`45j 夹带改动：fields=${boxK.length} rules=${ctr.dispatchRules.length} keys=${Object.keys(k0).join(',')}`);
+}
+
+// ===== 46) M2-BE：焦点环落地（第 38 盒字段 fo + 两侧 2px INK 内描边）=====
+//
+// 口径：fo 只标「可聚焦且等于 focus id」的盒（与语义 focused 同口径，无效焦点不虚报）；
+// 焦点不改几何/其他字段；两绘制后端同画 2px INK 内描边，序在盒/选中环之后、后置层之前。
+{
+  const K = (src, st, k) => JSON.parse(lumen_key(src, st || '', k));
+  const D = (src, st) => JSON.parse(lumen_dispatch(src, st || '', -9, -9));
+  const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+  const SRC = [
+    'Column { id: "root", spacing: 6, padding: 12 }',
+    'Text { id: "title", parent_id: "root", text: "表单" }',
+    'Button { id: "go", parent_id: "root", label: "去", variant: Ghost, on_tap: "hide:hint" }',
+    'Button { id: "dead", parent_id: "root", label: "哑", variant: Ghost }',
+    'Checkbox { id: "cb", parent_id: "root", label: "同意" }',
+    'Tabs { id: "tabs", parent_id: "root" }',
+    'Button { id: "t1", parent_id: "tabs", label: "甲" }',
+    'Button { id: "t2", parent_id: "tabs", label: "乙" }',
+    'TextField { id: "name", parent_id: "root", placeholder: "姓名" }',
+    'Text { id: "hint", parent_id: "root", text: "提示" }',
+  ].join('\n');
+  const r0 = JSON.parse(lumen_render(SRC));
+  const st0 = r0.state;
+  const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
+  const boxKeys = Object.keys(r0.boxes[0]);
+
+  // 46a 契约/字段：1.39.0、38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则
+  (ctr.apiVersion === '1.39.0' && ctr.apiVersion === v && boxKeys.length === 38
+   && boxKeys[boxKeys.length - 2] === 'barH' && boxKeys[boxKeys.length - 1] === 'fo'
+   && ctr.renderShape.boxes.includes('bar,barY,barH,fo}')
+   && ctr.exports.length === 13 && ctr.dispatchRules.length === 49)
+    ? ok('46a 契约 1.39.0：盒 38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则')
+    : bad(`46a 契约/字段不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-2)} ex=${ctr.exports.length}`);
+
+  // 46b render 全 false / dispatch / key 焦点 fo 唯一；无效焦点（dead）不虚报
+  const dGo = D(SRC, 'focus=go');
+  const dBad = D(SRC, 'focus=dead');
+  const k1 = K(SRC, st0, 'Tab');
+  const k2 = K(SRC, 'focus=go', 'Tab');
+  const k3 = K(SRC, 'focus=dead', 'Enter');
+  const k4 = K(SRC, 'focus=cb', 'Enter');
+  (r0.boxes.every((b) => b.fo === false) && foIds(dGo.boxes) === 'go'
+   && foIds(dBad.boxes) === '' && k1.focus === 'go' && foIds(k1.boxes) === 'go'
+   && k2.focus === 'cb' && foIds(k2.boxes) === 'cb'
+   && k3.focus === '' && foIds(k3.boxes) === ''
+   && k4.focus === 'cb' && foIds(k4.boxes) === 'cb' && k4.state.includes('checked=cb'))
+    ? ok('46b fo 同源：render 全 false；dispatch/key 的 fo 恰好一个且 == focus；无效焦点（dead）不虚报')
+    : bad(`46b fo 不对：r0=${foIds(r0.boxes)} go=${foIds(dGo.boxes)} dead=${foIds(dBad.boxes)} k1=${k1.focus}/${foIds(k1.boxes)} k2=${k2.focus}/${foIds(k2.boxes)} k3=${k3.focus}/${foIds(k3.boxes)}`);
+
+  // 46c fo == 语义 focused（7 个 state 逐节点）
+  const states = [st0, 'focus=go', 'focus=cb', 'focus=t1', 'focus=name', 'focus=dead', 'focus=ghost'];
+  const mism = [];
+  for (const st of states) {
+    const sem = JSON.parse(lumen_semantics(SRC, st));
+    const d = D(SRC, st);
+    const bmap = new Map(d.boxes.map((b) => [b.id, b]));
+    for (const n of sem.nodes) {
+      const b = bmap.get(n.id);
+      if (!b || n.focused !== (b.fo === true)) mism.push(`${st}:${n.id}`);
+    }
+    if (sem.nodes.filter((n) => n.focused).length !== d.boxes.filter((b) => b.fo === true).length) mism.push(`${st}:count`);
+  }
+  (mism.length === 0)
+    ? ok('46c 盒 fo 与语义 focused 同口径：7 个 state × 全部节点逐项相同')
+    : bad(`46c fo/focused 不一致：${mism.slice(0, 4).join(' / ')}`);
+
+  // 46d 焦点只改 fo 不改其他字段
+  const strip = (bs) => JSON.stringify(bs.map(({ fo, ...rest }) => rest));
+  const noFoc = D(SRC, st0).boxes;
+  const withFoc = D(SRC, 'focus=cb').boxes;
+  (strip(noFoc) === strip(withFoc) && noFoc.length === withFoc.length)
+    ? ok('46d 焦点不改几何/其他字段：同 state 有无焦点剥掉 fo 后盒表逐字节相同')
+    : bad('46d 焦点改了别的字段');
+
+  // 46e 两绘制后端源码同源：drawFocus/paint_focus + INK + 2px + 序在 overlay/后置层之前
+  const cvs = readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8');
+  const pl = readFileSync(join(root, 'tools', 'paint_layout.py'), 'utf8');
+  const cOk = cvs.includes('function drawFocus') && cvs.includes('if (b.fo !== true || b.vis === false) return;')
+    && cvs.includes('const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S, t = 2 * S;')
+    && cvs.includes('ctx.fillStyle = INK;')
+    && /boxes\.forEach\(b => drawFocus\(ctx, b\)\);\s*overlayTabs/.test(cvs);
+  const pOk = pl.includes('FOCUS_W = 2') && pl.includes('def paint_focus')
+    && pl.includes('b.get("fo") is not True') && pl.includes('draw_focus(layer, b)')
+    && /paint_focus\(img, boxes, b, W, H\)[\s\S]{0,400}# M2-BA/.test(pl);
+  (cOk && pOk)
+    ? ok('46e 两侧绘制同源：canvas drawFocus / Pillow paint_focus，2px INK 内描边，序在 Tabs/滚动条后置层之前')
+    : bad(`46e 绘制同源不对：canvas=${cOk} pillow=${pOk}`);
+
+  // 46f 12 屏：render 102 盒全 fo=false；Tab 每步唯一 fo==focus
+  const badF = [];
+  let nfCount = 0;
+  let nb = 0;
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    for (const b of r.boxes) {
+      nb += 1;
+      if (b.fo !== false) badF.push(`${c.name}:${b.id}:render`);
+      if (!Object.prototype.hasOwnProperty.call(b, 'fo')) badF.push(`${c.name}:${b.id}:无fo`);
+    }
+    const sem = JSON.parse(lumen_semantics(c.source, r.state));
+    const ord = sem.nodes.filter((n) => n.actions.length > 0).map((n) => n.id);
+    if (!ord.length) continue;
+    const kk = K(c.source, r.state, 'Tab');
+    if (kk.focus !== ord[0] || kk.boxes.filter((b) => b.fo === true).map((b) => b.id).join(',') !== kk.focus) {
+      badF.push(`${c.name}:tab`);
+    }
+    nfCount += 1;
+  }
+  (badF.length === 0 && nb === 102 && nfCount >= 8)
+    ? ok(`46f 12 屏纯加法：${nb} 盒 render 全 fo=false；${nfCount} 屏 Tab 后恰好 1 个 fo 且 == focus`)
+    : bad(`46f 语料 fo 问题：${badF.slice(0, 4).join(' / ')}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

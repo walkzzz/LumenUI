@@ -2274,6 +2274,32 @@
       "status": "closed",
       "resolution": "BAR-17 锚点改为 b.x*S / b.w*S 后 --only 与全量 mut_bar 均通过（19/19）；规则：canvas 变异 skip=59 先看 api 是否 rc=1 无 FAIL，以区分变异自身引用错与采集抖动；门禁 P140 阈值不变（indN==expect、underOther==0）；记入规格卡 §6 B1 与准出判据 E125 反面清单",
       "closed_at": "2026-12-28T07:05:09Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "M2-BA 首版判据块放错作用域（mov_pix/mov_p 未赋值先引用）：check_paint UnboundLocalError rc=1、check_skip S1 红",
+      "target": "project",
+      "found_at": "2026-12-28T10:09:13Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-28T10:09:13Z",
+      "detail": "# M2-BA 偏差取证 B1：M2-BA 判据块放错作用域（UnboundLocalError，check_paint rc=1 / check_skip S1 红）\n\nM2-BA 首版把 P142–P145 的 `checks += [...]` 块插在 M2-AZ 检查块之后（`check_paint.py` 的 `main` 前段），\n但 `mov_pix` / `mov_p` / `p142..p145` 是在约 600 行之后（`M2-BA` 计算段）才赋值。Python 局部变量按执行顺序,\n第一次跑 `python tools/check_paint.py`：\n\n```\nTraceback (most recent call last):\n  File \"D:\\forMoonbit365\\LumenUI\\tools\\check_paint.py\", line 2662, in <module>\n    sys.exit(main())\n  File \"...tools/check_paint.py\", line 1837, in main\n    (f\"M2-BA 遮罩下的 Tabs 指示条被蒙灰（canvas：bg {mov_pix.get('bg_ind')} ...\nUnboundLocalError: cannot access local variable 'mov_pix' where it is not associated with a value\n```\n\n`check_skip.py` 同步红：\n\n```\n[FAIL] S1 强制不可测：rc=1、[SKIP]=0、[FAIL]=0、skip=缺\nTOTAL 5 项，红 1，skip 0\n```\n\n## 原因\n\n判据的「计算段」（`mov_pix`、`mov_p`、`p142`–`p145`）与「汇总段」（`checks += [...]`）在同一函数里顺序执行；\n汇总段被插在计算段之前，名字尚未绑定。不是判据逻辑错、不是渲染错、也不是 chrome 采集错（`CK.ok` 仍为 True）。\n\n## 修复\n\n把 `checks += [...]` 块移到 `main` 的末尾（所有计算完成之后、`# M2-AE：三态收尾` 之前）。\n重跑：\n\n```\npython tools/check_paint.py\n[PASS] M2-BA 遮罩下的 Tabs 指示条被蒙灰（canvas：bg [28, 65, 147] vs Dialog 内 [37, 99, 235]，期望 [28, 65, 147] / [37, 99, 235]；背景对照 [134, 138, 147]）\n[PASS] M2-BA Pillow 后端遮罩下指示条同判（bg (28, 65, 146) vs Dialog 内 (37, 99, 235)；背景对照 (147, 151, 157)）\n[PASS] M2-BA 遮罩下的滚动条被蒙灰（canvas：bg [89, 100, 119] vs Dialog 内 [148, 163, 184]，期望 [89, 100, 119] / [148, 163, 184]）\n[PASS] M2-BA Pillow 后端遮罩下滚动条同判（bg (89, 100, 118) vs Dialog 内 (148, 163, 184)）\nTOTAL 152 项，红 0，skip 0；…\n\npython tools/check_skip.py\n[PASS] S1 强制不可测：rc=3、[SKIP]=63、[FAIL]=0、skip=63\nTOTAL 5 项，红 0，skip 0\n```\n\n## 判读与处置\n\n- 判据的「计算段」与「汇总段」必须分开：先算完（`mov_pix`/`mov_p`/`p142..p145`），再 `checks +=`；\n- 新判据跑一次 `check_paint` 就能发现这类作用域错（`UnboundLocalError` 不是判据红，而是 rc=1 崩溃）；\n- 记入规格卡 §6 B1 与台账 minor，当场关闭；`mut_bar --only BAR-20..23` 4/4、全量 23/23 通过。\n",
+      "status": "closed",
+      "resolution": "判据计算段与汇总段分开（先算 mov_pix/mov_p/p142..p145，再 checks +=）；门禁 check_paint 152 项红 0 skip 0、check_skip 5/5 基线 63；阈值（bg±6 / fg±6 / 通道差 ≥60、≥40）不变；记入规格卡 §6 B1 与 E126 反面清单",
+      "closed_at": "2026-12-28T10:09:13Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "M2-BA 重构 paintAll 后旧变异 BAR-19 锚点失效：全量 mut_bar assert 中断、残留 _mut.lock",
+      "target": "project",
+      "found_at": "2026-12-28T10:09:13Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-28T10:09:13Z",
+      "detail": "# M2-BA 偏差取证 B2：paintAll 重构后旧变异 BAR-19 锚点失效（assert 中断全量、残留 _mut.lock）\n\nM2-BA 把 canvas 的 `paintAll` 重构成 `paintGroup(ctx, boxes)`（drawBox 全部 → overlayTabs → overlayBars），\n`paintAll` 本身只剩 `CLIP_INDEX = ...; paintGroup(ctx, boxes); CLIP_INDEX = null;`。\n但旧变异 BAR-19 的锚点还指向重构前 `paintAll` 里的四行内联顺序：\n\n```python\n(\"    boxes.forEach(b => drawBox(ctx, b));\\n    overlayTabs(ctx, boxes);\\n    overlayBars(ctx, boxes);\\n    CLIP_INDEX = null;\", ...)\n```\n\n第一次全量 `python .csiv/mut_bar.py`：BAR-1..BAR-18 全部 PASS（其中 BAR-1/3/4 因改滚动条几何会连带让新\nM2-BA 滚动条判据红，属预期；`okpaint` 只要求期望红名出现），到 BAR-19 时：\n\n```\nTraceback (most recent call last):\n  File \"D:\\forMoonbit365\\LumenUI\\.csiv\\mut_bar.py\", line 348, in <module>\n    assert t.count(old) == 1, c[\"id\"] + \" 锚点不唯一/不在：\" + old[:60]\nAssertionError: BAR-19 锚点不唯一/不在：    boxes.forEach(b => drawBox(ctx, b));\n    overlayTabs(ctx\nexit=1\n```\n\n脚本在 `for c in CASES` 循环里直接 `assert` 崩掉：每例的 `finally` 已把被改文件还原，但脚本末尾的\n`os.remove(LOCK)` 没执行，`.csiv/_mut.lock` 残留（下次运行会报「另一个 mut_bar 正在跑」而 ABORT）。\n\n## 修复\n\n1. BAR-19 锚点改到 `paintGroup` 的函数体（语义仍是「后置层在盒之前画，被白底盖住」，但锚在重构后的代码上）：\n\n```python\ncase(\"BAR-19\", CANVAS,\n     [(\"  function paintGroup(ctx, boxes) {\\n    boxes.forEach(b => drawBox(ctx, b));\\n\"\n       \"    overlayTabs(ctx, boxes);\\n    overlayBars(ctx, boxes);\\n  }\",\n       \"  function paintGroup(ctx, boxes) {\\n    overlayTabs(ctx, boxes);   // 变异 BAR-19：后置层在盒之前画\\n\"\n       \"    overlayBars(ctx, boxes);\\n    boxes.forEach(b => drawBox(ctx, b));\\n  }\")], ...)\n```\n\n2. 删掉残留的 `.csiv/_mut.lock`（脚本按 pid 存活判定，崩溃后残留需手工清），重跑全量：\n\n```\nRESULT 23/23\nrestore-check: api=0 red=- | paint=0 skip=0 red=0\n```\n\n## 判读与处置\n\n- **重构被变异锚定的代码时，同一改动里要更新变异锚点**（`paintAll` 被 M2-BA 重构 → BAR-19 必须同步改锚）；\n  否则全量检验在 BAR-19 处中断、后面四例跑不到。\n- 变异脚本的 `assert` 会让 `finally` 还原文件但不会走到末尾的锁清理——异常退出后要清 `.csiv/_mut.lock`。\n- 记入规格卡 §6 B2 与台账（minor，当场关）；全量 23/23 与 restore-check 双绿是处置证据。\n",
+      "status": "closed",
+      "resolution": "BAR-19 锚点同步改到 paintGroup 函数体（语义不变），清 .csiv/_mut.lock 后全量 mut_bar 23/23、restore-check api=0 paint=0 skip=0；规则：重构被变异锚定的代码同一改动更新锚点；记入规格卡 §6 B2 与 E126 反面清单",
+      "closed_at": "2026-12-28T10:09:13Z"
     }
   ]
 }

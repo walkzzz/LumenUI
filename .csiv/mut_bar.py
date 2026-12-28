@@ -233,10 +233,79 @@ case("BAR-18", CANVAS,
 # BAR-19 绘制顺序反了：paintAll 先画后置层、再画盒。35k/35l 走的是 zDraw（drawBox 后直接调 overlayTabs），
 # 调用记账全绿；而真画面里 Tabs 的白底与基线把指示条/分隔线盖掉 → P140+P141 红。这一刀就是「记账不是像素」的正主。
 case("BAR-19", CANVAS,
-     [("    boxes.forEach(b => drawBox(ctx, b));\n    overlayTabs(ctx, boxes);\n    overlayBars(ctx, boxes);\n    CLIP_INDEX = null;",
-       "    overlayTabs(ctx, boxes);   // 变异 BAR-19：后置层在盒之前画（被 Tabs 白底盖住）\n    boxes.forEach(b => drawBox(ctx, b));\n    overlayBars(ctx, boxes);\n    CLIP_INDEX = null;")],
+     [("  function paintGroup(ctx, boxes) {\n    boxes.forEach(b => drawBox(ctx, b));\n    overlayTabs(ctx, boxes);\n    overlayBars(ctx, boxes);\n  }",
+       "  function paintGroup(ctx, boxes) {\n    overlayTabs(ctx, boxes);   // 变异 BAR-19：后置层在盒之前画（被 Tabs 白底盖住）\n    overlayBars(ctx, boxes);\n    boxes.forEach(b => drawBox(ctx, b));\n  }")],
      [], ["指示条压在选中段上", "分隔线贴段边界"],
      "paintAll 顺序反了：记账 35k/35l 全绿（不经过 paintAll），真像素 indN 0 → P140/P141 红")
+
+# ---- M2-BA：遮罩下的后置层（借 CUI 的浮层层序）四刀 ----
+# BAR-20 canvas：Tabs 后置层绕过遮罩（outer 的指示条改到整屏最后一次重画）——
+# MASKOV 的 bg_ind 从蒙灰 (28,65,147) 变回纯主色 (37,99,235) → P142 红；滚动条仍随层（P144 绿）、Pillow 全绿。
+case("BAR-20", CANVAS,
+     [("      paintGroup(ctx, split.outer);\n"
+       "      // 同屏多个遮罩只铺一次、不叠 alpha（规格卡 §3.4）：两次 blend 得 0.70，\n"
+       "      // 而「叠几层」在契约里还没定义，先定成一层，两个后端才不会各算各的。\n"
+       "      ctx.fillStyle = MASK_FILL;\n"
+       "      ctx.fillRect(0, 0, cv.width, cv.height);\n"
+       "      paintGroup(ctx, split.inner);",
+       "      split.outer.forEach(b => drawBox(ctx, b));\n"
+       "      overlayBars(ctx, split.outer);   // 变异 BAR-20：Tabs 指示条绕过遮罩\n"
+       "      ctx.fillStyle = MASK_FILL;\n"
+       "      ctx.fillRect(0, 0, cv.width, cv.height);\n"
+       "      paintGroup(ctx, split.inner);\n"
+       "      overlayTabs(ctx, boxes);")],
+     [], ["遮罩下的 Tabs 指示条被蒙灰"],
+     "canvas Tabs 后置层绕过遮罩：MASKOV bg_ind 回到纯主色，P142 红；Bar 仍随层、Pillow 仍绿")
+
+# BAR-21 canvas：滚动条绕过遮罩（Tabs 仍随层）→ bg_bar 回到纯条色 → P144 红。
+case("BAR-21", CANVAS,
+     [("      paintGroup(ctx, split.outer);\n"
+       "      // 同屏多个遮罩只铺一次、不叠 alpha（规格卡 §3.4）：两次 blend 得 0.70，\n"
+       "      // 而「叠几层」在契约里还没定义，先定成一层，两个后端才不会各算各的。\n"
+       "      ctx.fillStyle = MASK_FILL;\n"
+       "      ctx.fillRect(0, 0, cv.width, cv.height);\n"
+       "      paintGroup(ctx, split.inner);",
+       "      split.outer.forEach(b => drawBox(ctx, b));\n"
+       "      overlayTabs(ctx, split.outer);   // 变异 BAR-21：滚动条绕过遮罩\n"
+       "      ctx.fillStyle = MASK_FILL;\n"
+       "      ctx.fillRect(0, 0, cv.width, cv.height);\n"
+       "      split.inner.forEach(b => drawBox(ctx, b));\n"
+       "      overlayTabs(ctx, split.inner);\n"
+       "      overlayBars(ctx, boxes);")],
+     [], ["遮罩下的滚动条被蒙灰"],
+     "canvas 滚动条绕过遮罩：MASKOV bg_bar 回到纯条色，P144 红；Tabs 仍随层、Pillow 仍绿")
+
+# BAR-22 Pillow：Tabs 后置层改到所有组之后统一画（绕过遮罩）→ 只有 P143 红。
+case("BAR-22", PL,
+     [("        for b in group:\n"
+       "            if b.get(\"kind\") == \"Tabs\" and b.get(\"vis\") is not False:\n"
+       "                img = paint_tabs_overlay(img, boxes, b, W, H)",
+       "        # 变异 BAR-22：组内不画 Tabs 后置层，改到所有组之后统一画（绕过遮罩）"),
+      ("    if hidden:\n"
+       "        print(f\"    （{hidden} 个盒 vis=false，未绘制）\")",
+       "    for b in boxes:\n"
+       "        if b.get(\"kind\") == \"Tabs\" and b.get(\"vis\") is not False:\n"
+       "            img = paint_tabs_overlay(img, boxes, b, W, H)\n"
+       "    if hidden:\n"
+       "        print(f\"    （{hidden} 个盒 vis=false，未绘制）\")")],
+     [], ["Pillow 后端遮罩下指示条同判"],
+     "Pillow Tabs 后置层绕过遮罩：bg_ind 回到纯主色，P143 红；Pillow 滚动条仍随层、canvas 仍绿")
+
+# BAR-23 Pillow：滚动条改到所有组之后统一画 → 只有 P145 红。
+case("BAR-23", PL,
+     [("        for b in group:\n"
+       "            if b.get(\"kind\") == \"ScrollView\" and b.get(\"vis\") is not False:\n"
+       "                img = paint_bar_overlay(img, boxes, b, W, H)",
+       "        # 变异 BAR-23：组内不画滚动条，改到所有组之后统一画（绕过遮罩）"),
+      ("    if hidden:\n"
+       "        print(f\"    （{hidden} 个盒 vis=false，未绘制）\")",
+       "    for b in boxes:\n"
+       "        if b.get(\"kind\") == \"ScrollView\" and b.get(\"vis\") is not False:\n"
+       "            img = paint_bar_overlay(img, boxes, b, W, H)\n"
+       "    if hidden:\n"
+       "        print(f\"    （{hidden} 个盒 vis=false，未绘制）\")")],
+     [], ["Pillow 后端遮罩下滚动条同判"],
+     "Pillow 滚动条绕过遮罩：bg_bar 回到纯条色，P145 红；Pillow Tabs 仍随层、canvas 仍绿")
 
 ONLY = None
 for i, a in enumerate(sys.argv):

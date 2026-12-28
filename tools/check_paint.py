@@ -1356,7 +1356,36 @@ def main():
         # M2-AY：LIM-8 浅色第三色样本（disabled Button 底 241/245/249，state 必须带 disabled=b1）。
         {"tag": "LIGHT", "source": LIGHT_SRC, "state": "disabled=b1"},
     ]
-    NEST_SPECS = NEST_SPECS + BAR_SPECS
+    # M2-BA（借 CUI 的浮层层序）：遮罩下的后置层必须被蒙灰、遮罩上的保持原色。
+    # 同一份声明里同时有：遮罩下（Dialog 外、整屏遮罩内）的背景 Tabs 指示条与 ScrollView 滚动条，
+    # 以及 Dialog 内（遮罩之上）的 Tabs 指示条与滚动条。root 宽 520 > Dialog max_width 320，
+    # 于是背景左右各有一块可见区（不在 Dialog 矩形里、但在遮罩里）。像素点按逻辑坐标取。
+    MASKOV_SRC = "\n".join([
+        'Stack { id: "root", padding: 0, width: Px(520) }',
+        'Column { id: "bg", parent_id: "root", spacing: 0, padding: 12 }',
+        'Tabs { id: "tabs_bg", parent_id: "bg", active: 0 }',
+        'Button { id: "ta", parent_id: "tabs_bg", label: "全部", variant: Ghost }',
+        'Button { id: "tb", parent_id: "tabs_bg", label: "已付", variant: Ghost }',
+        'ScrollView { id: "feed", parent_id: "bg", height: 120, padding: 0, direction: Vertical, scrollbar: Auto }',
+    ] + ['Text { id: "r%d", parent_id: "feed", text: "行 %d", size: 14 }' % (i, i) for i in range(1, 9)] + [
+        'Dialog { id: "dlg", parent_id: "root", title: "确认", mask: true }',
+        'Column { id: "dbody", parent_id: "dlg" }',
+        'Tabs { id: "tabs_in", parent_id: "dbody", active: 0 }',
+        'Button { id: "ia", parent_id: "tabs_in", label: "甲", variant: Ghost }',
+        'Button { id: "ib", parent_id: "tabs_in", label: "乙", variant: Ghost }',
+        'ScrollView { id: "dscroll", parent_id: "dbody", height: 60, padding: 0, direction: Vertical, scrollbar: Auto }',
+    ] + ['Text { id: "q%d", parent_id: "dscroll", text: "内 %d", size: 14 }' % (i, i) for i in range(1, 9)])
+    MASKOV_SPECS = [
+        {"tag": "MASKOV", "source": MASKOV_SRC, "state": "",
+         "pixProbes": [
+             {"name": "bg_ind", "x": 50, "y": 51},
+             {"name": "bg_base", "x": 450, "y": 51},
+             {"name": "bg_bar", "x": 502, "y": 80},
+             {"name": "fg_ind", "x": 200, "y": 96},
+             {"name": "fg_bar", "x": 390, "y": 105},
+         ]},
+    ]
+    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS
 
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
@@ -2402,6 +2431,61 @@ def main():
     ay_a = (bool(lti) and (lti.get("n") or 0) >= 1000
             and len(lt_rgb) == 3 and lti.get("top") is not None)
 
+    # ---------- M2-BA：遮罩下的后置层（借 CUI 的浮层层序）----------
+    # 同一份 MASKOV 盒表两侧各取 5 个逻辑点：遮罩下的 Tabs 指示条/滚动条必须被蒙灰，
+    # Dialog 内（遮罩之上）的保持原色；`bg_base` 是既有遮罩下的基线色，作对照读数。
+    MOV_PTS = {"bg_ind": (50, 51), "bg_base": (450, 51), "bg_bar": (502, 80),
+               "fg_ind": (200, 96), "fg_bar": (390, 105)}
+    MOV_BAR_RGB = (148, 163, 184)
+
+    def mov_dim(rgb):
+        """遮罩 alpha 0.45、INK=(17,24,39)：out = rgb*0.55 + INK*0.45（两侧同一公式）。"""
+        return tuple(int(round(rgb[i] * 0.55 + INK[i] * 0.45)) for i in range(3))
+
+    MOV_PRIMARY_D = mov_dim(PRIMARY)
+    MOV_BAR_D = mov_dim(MOV_BAR_RGB)
+
+    def mov_near(c, want, tol=6):
+        return c is not None and len(c) == 3 and all(abs(c[i] - want[i]) <= tol for i in range(3))
+
+    mov = ns.get("MASKOV") or {}
+    mov_pix = mov.get("pix") or {}
+
+    def mov_pl(boxes):
+        """Pillow 用**同一份** MASKOV 盒表出图，取同样的逻辑点中心色。"""
+        if not boxes:
+            return {}
+        try:
+            bj = CSIV / "_ba_pillow.json"
+            bj.write_text(json.dumps({"screen": "M2-BA MASKOV (Pillow)", "nodes": len(boxes),
+                                      "boxes": boxes}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / "_ba_pillow.png"
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return {}
+            im = Image.open(png).convert("RGB")
+            return {k: im.getpixel((x * 2 + 1, y * 2 + 1)) for k, (x, y) in MOV_PTS.items()}
+        except Exception:
+            return {}
+
+    mov_p = mov_pl(mov.get("boxes"))
+
+    def mov_ok(mp, bg_key, fg_key, pure, dim, min_gap):
+        bg = mp.get(bg_key)
+        fg = mp.get(fg_key)
+        if bg is None or fg is None:
+            return False
+        return (mov_near(tuple(bg), dim, 6) and mov_near(tuple(fg), pure, 6)
+                and max(abs(bg[i] - fg[i]) for i in range(3)) >= min_gap)
+
+    p142 = bool(CK.get("ok")) and bool(mov_pix) and mov_ok(mov_pix, "bg_ind", "fg_ind", PRIMARY, MOV_PRIMARY_D, 60)
+    p143 = bool(CK.get("ok")) and bool(mov_p) and mov_ok(mov_p, "bg_ind", "fg_ind", PRIMARY, MOV_PRIMARY_D, 60)
+    p144 = bool(CK.get("ok")) and bool(mov_pix) and mov_ok(mov_pix, "bg_bar", "fg_bar", MOV_BAR_RGB, MOV_BAR_D, 40)
+    p145 = bool(CK.get("ok")) and bool(mov_p) and mov_ok(mov_p, "bg_bar", "fg_bar", MOV_BAR_RGB, MOV_BAR_D, 40)
+
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
         if not boxes:
@@ -2525,6 +2609,17 @@ def main():
          av_present and av_e),
     ]
 
+    # M2-BA：遮罩下的后置层（借 CUI 的浮层层序；两侧各判一次）
+    checks += [
+        (f"M2-BA 遮罩下的 Tabs 指示条被蒙灰（canvas：bg {mov_pix.get('bg_ind')} vs Dialog 内 {mov_pix.get('fg_ind')}，"
+         f"期望 {list(MOV_PRIMARY_D)} / {list(PRIMARY)}；背景对照 {mov_pix.get('bg_base')}）", p142),
+        (f"M2-BA Pillow 后端遮罩下指示条同判（bg {mov_p.get('bg_ind')} vs Dialog 内 {mov_p.get('fg_ind')}；"
+         f"背景对照 {mov_p.get('bg_base')}）", p143),
+        (f"M2-BA 遮罩下的滚动条被蒙灰（canvas：bg {mov_pix.get('bg_bar')} vs Dialog 内 {mov_pix.get('fg_bar')}，"
+         f"期望 {list(MOV_BAR_D)} / {list(MOV_BAR_RGB)}）", p144),
+        (f"M2-BA Pillow 后端遮罩下滚动条同判（bg {mov_p.get('bg_bar')} vs Dialog 内 {mov_p.get('fg_bar')}）", p145),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -2545,6 +2640,7 @@ def main():
                                   or n.startswith("M2-AV ")
                                   or n.startswith("M2-AX ")
                                   or n.startswith("M2-AY ")
+                                  or n.startswith("M2-BA ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2552,7 +2648,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

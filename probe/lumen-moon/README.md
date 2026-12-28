@@ -3196,3 +3196,30 @@ BAR-18 分隔线右移 2px（frac [0,0]、35l 红）、**BAR-19 `paintAll` 先�
 
 复现：`python ../../.csiv/_probe_az.py`（overlay 读数）｜`python ../../tools/check_paint.py`（P140/P141）
 ｜`python ../../.csiv/mut_bar.py`（19/19）。
+
+### M2-BA
+
+遮罩下的后置层（借 CUI 的浮层层序）：M2-AA/M2-AR 的 Tabs 指示条与滚动条原来在「全部盒之后统一画一次」，
+M2-W 的遮罩分成 outer/inner 两趟，但后置层仍最后画——遮罩下的后置层绕过了遮罩（M2-AA §7 已知代价）。
+读了 gitcode `CangjieArts/CUI`（CUI 0.9.5，`docs/cui-architecture-deep-dive.md` 等）后的借鉴笔记见
+`../../docs/CUI-借鉴笔记.md`；本段只采纳「后置层属于所在遮挡层」这一条，Element 增量/语义树/焦点/Lazy/令牌不搬。
+**契约零变化**（1.35.0 / 37 字段 / 12 屏语料）、**库层零改动**（`moon test` 346）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 绘制 | `assets/render/lumen_canvas.js` `paintGroup` + `tools/paint_layout.py` 组内后置层循环 | `outer 盒+后置层 → 遮罩 → inner 盒+后置层`；`maskSplit` 与遮罩参数一行不改，无遮罩屏像素不变 |
+| 观测 | `tools/canvas_kind.py` `pixProbes` | 逻辑像素块中心点色（`floor(x*sc+sc/2)`）；同一份 `MASKOV.boxes` 两侧出图，Pillow 取 `(x*2+1,y*2+1)` |
+| 像素 | `check_paint.py` P142–P145（148 → **152**） | 指示条 canvas bg [28,65,147] / fg [37,99,235]；Pillow bg (28,65,146) / fg (37,99,235)；滚动条 canvas bg [89,100,119] / fg [148,163,184]；Pillow bg (89,100,118) / fg (148,163,184) |
+| 变异 | `.csiv/mut_bar.py` BAR-20..23（19 → **23/23**） | BAR-20/21 canvas Tabs/滚动条绕过遮罩、BAR-22/23 Pillow Tabs/滚动条绕过遮罩，每条只红对应一条判据 |
+
+三条要记住的：
+
+1. **后置层不是全局最后一步**：它属于所在的遮挡层——外层的后置层必须先于遮罩，内层后置层才在遮罩之后；
+   「一律最后画」会绕过任何分层效果（遮罩/裁剪/alpha）。
+2. **颜色判据不能用 ink 比率**：纯主色与蒙灰主色的非白占比都是 1；`pixProbes` 取点色，且判据要同时看
+   「遮罩下被蒙灰」与「遮罩上保持原色」两端，并用通道差 ≥60/40 证明两者可分辨。
+3. **新样本放 `nest` 独立面**：`MASKOV` 不进 12 屏语料，否则按全屏遍历的老判据（P94/P98/P101）会被改输入；
+   独立面让新判据只消费自己的样本。
+
+复现：`python ../../.csiv/_probe_ba.py`（修前/修后 5 点色）｜`python ../../tools/check_paint.py`（P142–P145）
+｜`python ../../.csiv/mut_bar.py`（23/23）。

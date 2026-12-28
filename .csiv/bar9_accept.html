@@ -1,0 +1,81 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BA 验收：遮罩下的后置层（借 CUI 的浮层层序：一律最后画 → 随所在遮挡层）</h1>
+<p class="sub">契约 <b>1.35.0 零变化</b> · 库层 <b>零改动</b>（<code>moon test</code> 346、<code>check_api</code> 297）·
+<code>check_paint</code> <b>148 → 152</b> · 变异 <b>23/23</b>（BAR-20..23 新增） · skip 基线 <b>59 → 63</b> · E126<br>
+学习 <code>gitcode.com/CangjieArts/CUI</code>（CUI 0.9.5）的架构文档后（笔记 <code>docs/CUI-借鉴笔记.md</code>），
+本段只采纳「浮层/后置内容随所属遮挡层」的层序思想：canvas <code>paintGroup</code> 与 Pillow 组内后置层循环改为
+<code>outer 盒+后置层 → 遮罩 → inner 盒+后置层</code>。</p>
+<section><div class="lab">① 起点实测：修前遮罩下的 <code>bg_ind</code>/<code>bg_bar</code> 是纯主色/纯条色（绕过遮罩）；遮罩本身没错（背景对照已暗）</div>
+<div class="cmd">python .csiv\_probe_ba.py  →  rc=0（MASKOV 的 5 个逻辑点，两侧）</div>
+<pre>$ python .csiv/_probe_ba.py
+
+  tabs_bg  x=12 y=12 w=496 h=40
+  feed     x=12 y=52 w=496 h=120 bar=auto barY=0 barH=95
+  dlg      x=100 y=3 w=320 h=178
+  tabs_in  x=124 y=57 w=272 h=40
+  dscroll  x=124 y=97 w=272 h=60 bar=auto barY=0 barH=24
+probe    pillow             canvas
+bg_ind   (28, 65, 146)      [28, 65, 147]      ← 修前 (37,99,235) / [37,99,235]
+bg_base  (147, 151, 157)    [134, 138, 147]
+bg_bar   (89, 100, 118)     [89, 100, 119]     ← 修前 (148,163,184) / [148,163,184]
+fg_ind   (37, 99, 235)      [37, 99, 235]
+fg_bar   (148, 163, 184)    [148, 163, 184]</pre></section>
+<section><div class="lab">② 判据 P142–P145：遮罩下的指示条/滚动条被蒙灰到 <code>pure×0.55+INK×0.45</code>，Dialog 内的保持原色；两个后端各判一次</div>
+<div class="cmd">python tools\check_paint.py  →  rc=0（152 项）</div><pre>$ python tools/check_paint.py   →  rc=0（152 项）
+
+[PASS] M2-BA 遮罩下的 Tabs 指示条被蒙灰（canvas：bg [28, 65, 147] vs Dialog 内 [37, 99, 235]，期望 [28, 65, 147] / [37, 99, 235]；背景对照 [134, 138, 147]）
+[PASS] M2-BA Pillow 后端遮罩下指示条同判（bg (28, 65, 146) vs Dialog 内 (37, 99, 235)；背景对照 (147, 151, 157)）
+[PASS] M2-BA 遮罩下的滚动条被蒙灰（canvas：bg [89, 100, 119] vs Dialog 内 [148, 163, 184]，期望 [89, 100, 119] / [148, 163, 184]）
+[PASS] M2-BA Pillow 后端遮罩下滚动条同判（bg (89, 100, 118) vs Dialog 内 (148, 163, 184)）
+TOTAL 152 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异二十三例：BAR-20/21 canvas Tabs/滚动条绕过遮罩、BAR-22/23 Pillow 同型——每条只红对应一条判据</div>
+<div class="cmd">python .csiv\mut_bar.py  →  BAR-20..23 新增；全量 23 例</div><pre>BAR-20 PASS  api=0 red=- | paint=3 skip=0 reds=M2-BA 遮罩下的 Tabs 指示条被蒙灰（canvas：bg [37, 99, 235] vs Dialog 内 [37, 99, 235]，期望 [28, 65, 147] / [37, 99, 235]；背景对照 [134, 138, 147]）
+BAR-21 PASS  api=0 red=- | paint=3 skip=0 reds=M2-BA 遮罩下的滚动条被蒙灰（canvas：bg [148, 163, 184] vs Dialog 内 [148, 163, 184]，期望 [89, 100, 119] / [148, 163, 184]）
+BAR-22 PASS  api=0 red=- | paint=3 skip=0 reds=M2-BA Pillow 后端遮罩下指示条同判（bg (37, 99, 235) vs Dialog 内 (37, 99, 235)；背景对照 (147, 151, 157)）
+BAR-23 PASS  api=0 red=- | paint=3 skip=0 reds=M2-BA Pillow 后端遮罩下滚动条同判（bg (148, 163, 184) vs Dialog 内 (148, 163, 184)）
+
+RESULT 23/23
+restore-check: api=0 red=- | paint=0 skip=0 red=0</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 零变化 / 37 字段；check_paint 152、check_api 297、moon test 346、skip 基线 63、check_agent 11）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 152 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=166 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+M2-AA/M2-AR 的 Tabs 指示条/滚动条原来是「全部盒之后统一画一次」的后置层；M2-W 的遮罩分 outer/inner 两趟，
+但后置层仍最后画 —— 遮罩下的后置层绕过了整屏遮罩（M2-AA §7 已知代价，滚动条同型）。
+读了 CUI（苍翠 0.9.5）的 README 与 <code>docs/cui-architecture-deep-dive.md</code> 后记录 <code>docs/CUI-借鉴笔记.md</code>：
+采纳「浮层/后置内容随所属遮挡层」这一条；Element 增量内核/语义树/焦点/Lazy/设计令牌未采纳（ADR-009 盒表边界或独立大段，附触发条件）。
+<br>修复：canvas <code>paintGroup</code>（drawBox 全部→overlayTabs→overlayBars）与 Pillow 组内后置层循环 →
+<code>outer 盒+后置层 → 遮罩 → inner 盒+后置层</code>；<code>maskSplit</code>/遮罩参数/无遮罩屏像素不变；库层零改动。
+观测：<code>canvas_kind.kindStats</code> 加 <code>pixProbes</code>（逻辑块中心色）；<code>MASKOV</code> 进 <code>nest_spec</code> 独立面（不进 12 屏语料），
+root 宽 520 &gt; Dialog max_width 320 留左右可见带。判据 bg ≈ pure×0.55+INK×0.45（±6）、fg ≈ pure（±6）、差 ≥60/40。
+<br>偏差 B1（判据块放错作用域致 UnboundLocalError，check_paint rc=1、check_skip S1 红）与 B2（<code>paintAll</code> 重构后旧变异 BAR-19 锚点失效、
+全量 assert 中断并残留 <code>_mut.lock</code>）均记台账并关闭。
+一句话：<strong>后置层不是全局最后一步——它属于所在的遮挡层；「遮罩下被蒙灰、遮罩上保原色」两端都要判、两侧都要判。</strong>
+</footer>
+</body></html>

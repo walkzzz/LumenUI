@@ -668,19 +668,15 @@ def render(doc):
                 continue
             p = idx.get(b.get("parent") or "")
             draw_sel(d, b, under_tabs=bool(p and p.get("kind") == "Tabs"))
-    # M2-AA：Tabs 的竖线与指示条在**所有盒之后**统一画一次（与 canvas 侧
-    # `overlayTabs(ctx, boxes)` 同一条规则：每屏一次、全量、内部自行裁 vis）。
-    # 不为「对话框里的 Tabs」造第二种画法——没有样本的分支不许存在。
-    for b in boxes:
-        if b.get("kind") != "Tabs" or b.get("vis") is False:
-            continue
-        img = paint_tabs_overlay(img, boxes, b, W, H)
-    # M2-AR：滚动条同样「每屏一次、全量、自行裁 vis」，且排在 Tabs 之后（它压内容，也压指示条
-    # 那一层的语义位置——两者从不重叠，排序只为把「谁最后」钉成一条规则）。
-    for b in boxes:
-        if b.get("kind") != "ScrollView" or b.get("vis") is False:
-            continue
-        img = paint_bar_overlay(img, boxes, b, W, H)
+        # M2-BA（借 CUI 的浮层层序）：后置层（Tabs 指示条 / 滚动条）随它所在的遮挡层画——
+        # 遮罩下的后置层先于遮罩（与压着的盒一起被蒙灰），遮罩上的后置层才在遮罩之后。
+        # 与 canvas 侧 paintGroup 同一规则（E87：两侧不许各写一份）。
+        for b in group:
+            if b.get("kind") == "Tabs" and b.get("vis") is not False:
+                img = paint_tabs_overlay(img, boxes, b, W, H)
+        for b in group:
+            if b.get("kind") == "ScrollView" and b.get("vis") is not False:
+                img = paint_bar_overlay(img, boxes, b, W, H)
     if hidden:
         print(f"    （{hidden} 个盒 vis=false，未绘制）")
     return img

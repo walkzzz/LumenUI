@@ -1,6 +1,6 @@
 {
- "total": 19,
- "pass": 19,
+ "total": 23,
+ "pass": 23,
  "cases": [
   {
    "id": "BAR-1",
@@ -18,7 +18,9 @@
     "M2-AR 条随偏移移动（canvas：BAR0 顶 12、BARMAX 顶 108，差 96 ≥40；期望 12 / 69）",
     "M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 36）、共行 0；条 12..36 = barH 24）",
     "M2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）",
-    "M2-AR Pillow 同盒表同判（顶 12.0 / 108.0；左 340.0 / 右 344.0）"
+    "M2-AR Pillow 同盒表同判（顶 12.0 / 108.0；左 340.0 / 右 344.0）",
+    "M2-BA 遮罩下的滚动条被蒙灰（canvas：bg [148, 151, 158] vs Dialog 内 [148, 163, 184]，期望 [89, 100, 119] / [148, 163, 184]）",
+    "M2-BA Pillow 后端遮罩下滚动条同判（bg (144, 148, 156) vs Dialog 内 (148, 163, 184)）"
    ],
    "paintSkips": 0,
    "expectApi": [
@@ -107,7 +109,8 @@
     "M2-AS 24 下限与视口上限都执行（BARMIN 顶 None / 底 None，视口高 20；视口下沿以下条色 0 ≤0.001）",
     "M2-AS 两种样式同屏各生效（右缘 thin None / rounded None 都 344；宽 thin None、rounded None，期望 3 / 6）",
     "M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 None）、共行 0；条 None..None = barH 50）",
-    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）"
+    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）",
+    "M2-BA 遮罩下的滚动条被蒙灰（canvas：bg [148, 151, 158] vs Dialog 内 [255, 255, 255]，期望 [89, 100, 119] / [148, 163, 184]）"
    ],
    "paintSkips": 0,
    "expectApi": [],
@@ -127,7 +130,8 @@
    "apiReds": [],
    "paintCode": 3,
    "paintReds": [
-    "M2-AR Pillow 同盒表同判（顶 None / None；左 None / 右 None）"
+    "M2-AR Pillow 同盒表同判（顶 None / None；左 None / 右 None）",
+    "M2-BA Pillow 后端遮罩下滚动条同判（bg (144, 148, 156) vs Dialog 内 (255, 255, 255)）"
    ],
    "paintSkips": 0,
    "expectApi": [],
@@ -385,7 +389,11 @@
    "paintCode": 3,
    "paintReds": [
     "M2-AZ canvas 指示条压在选中段上（像素：t09 sel=tab_a 0/896 px x None..None、t09b sel=tab_b 0/896 px x None..None；段外主色 0/0、y None..None；基线仍在 2688 px）",
-    "M2-AZ canvas 分隔线贴段边界（像素：2 条，x [124, 236]、覆盖 [0, 0]、盒顶以上 [0, 0]，期望 [124, 236] 全覆盖）"
+    "M2-AZ canvas 分隔线贴段边界（像素：2 条，x [124, 236]、覆盖 [0, 0]、盒顶以上 [0, 0]，期望 [124, 236] 全覆盖）",
+    "M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 None）、共行 0；条 None..None = barH 50）",
+    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 192 像素 rgb [229, 231, 235]、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）",
+    "M2-BA 遮罩下的 Tabs 指示条被蒙灰（canvas：bg [134, 138, 147] vs Dialog 内 [229, 231, 235]，期望 [28, 65, 147] / [37, 99, 235]；背景对照 [134, 138, 147]）",
+    "M2-BA 遮罩下的滚动条被蒙灰（canvas：bg [89, 100, 119] vs Dialog 内 [255, 255, 255]，期望 [89, 100, 119] / [148, 163, 184]）"
    ],
    "paintSkips": 0,
    "expectApi": [],
@@ -394,6 +402,78 @@
     "分隔线贴段边界"
    ],
    "why": "paintAll 顺序反了：记账 35k/35l 全绿（不经过 paintAll），真像素 indN 0 → P140/P141 红"
+  },
+  {
+   "id": "BAR-20",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-BA 遮罩下的 Tabs 指示条被蒙灰（canvas：bg [37, 99, 235] vs Dialog 内 [37, 99, 235]，期望 [28, 65, 147] / [37, 99, 235]；背景对照 [134, 138, 147]）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "遮罩下的 Tabs 指示条被蒙灰"
+   ],
+   "why": "canvas Tabs 后置层绕过遮罩：MASKOV bg_ind 回到纯主色，P142 红；Bar 仍随层、Pillow 仍绿"
+  },
+  {
+   "id": "BAR-21",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-BA 遮罩下的滚动条被蒙灰（canvas：bg [148, 163, 184] vs Dialog 内 [148, 163, 184]，期望 [89, 100, 119] / [148, 163, 184]）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "遮罩下的滚动条被蒙灰"
+   ],
+   "why": "canvas 滚动条绕过遮罩：MASKOV bg_bar 回到纯条色，P144 红；Tabs 仍随层、Pillow 仍绿"
+  },
+  {
+   "id": "BAR-22",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-BA Pillow 后端遮罩下指示条同判（bg (37, 99, 235) vs Dialog 内 (37, 99, 235)；背景对照 (147, 151, 157)）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "Pillow 后端遮罩下指示条同判"
+   ],
+   "why": "Pillow Tabs 后置层绕过遮罩：bg_ind 回到纯主色，P143 红；Pillow 滚动条仍随层、canvas 仍绿"
+  },
+  {
+   "id": "BAR-23",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-BA Pillow 后端遮罩下滚动条同判（bg (148, 163, 184) vs Dialog 内 (148, 163, 184)）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "Pillow 后端遮罩下滚动条同判"
+   ],
+   "why": "Pillow 滚动条绕过遮罩：bg_bar 回到纯条色，P145 红；Pillow Tabs 仍随层、canvas 仍绿"
   }
  ]
 }

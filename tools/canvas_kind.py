@@ -61,7 +61,7 @@ function clipRectOf(b, byId) {
   return r;
 }
 
-function kindStats(cv, boxes, region, regions, rawProbes) {
+function kindStats(cv, boxes, region, regions, rawProbes, pixProbes) {
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
   const d = ctx.getImageData(0, 0, W, H).data;
@@ -625,8 +625,19 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
   if (rawProbes && rawProbes.length) {
     probes = rawProbes.map((p) => ({ id: p.id, y0: p.y0, y1: p.y1, ink: rawInk(p.id, p.y0, p.y1) }));
   }
+  // M2-BA：`pixProbes`=[{name,x,y}] —— 按**逻辑坐标**取一个像素块的中心色。
+  // 颜色判据（如「蒙灰后的主色」）用 ink 比率分不出来；点取在块中心，2x 采样下不会落到边界上。
+  let pix = null;
+  if (pixProbes && pixProbes.length) {
+    pix = {};
+    for (const pp of pixProbes) {
+      const px = Math.max(0, Math.min(W - 1, Math.floor(pp.x * sc + sc / 2)));
+      const py = Math.max(0, Math.min(H - 1, Math.floor(pp.y * sc + sc / 2)));
+      pix[pp.name] = at(px, py);
+    }
+  }
   return { W: W, H: H, sc: sc, n: boxes.length, screenInk: whole.r, regionInk: regionInk,
-           regionInks: regionInks, probes: probes, boxes: boxes, bars: bars,
+           regionInks: regionInks, probes: probes, boxes: boxes, bars: bars, pix: pix,
            screenAvg: avgIn(0, 0, W / sc, H / sc), per: per };
 }
 """
@@ -702,6 +713,7 @@ const NEST_SPECS = %s;
     screens.push({
       tag: ns.tag, screen: 'NEST ' + ns.tag + ' ' + (ns.state || '(none)'),
       boxes: dr.boxes, regions: ns.regions || null, rawProbes: ns.rawProbes || null,
+      pixProbes: ns.pixProbes || null,
     });
   }
   window.LumenCanvas.mount(screens, 'grid', 'kind_stats');
@@ -710,7 +722,7 @@ const NEST_SPECS = %s;
   for (let i = 0; i < screens.length; i++) {
     const cv = cvs[i];
     if (!cv) { out.ok = false; out.why = 'canvas 数量不足：' + cvs.length + '/' + screens.length; break; }
-    try { out.screens[screens[i].tag] = kindStats(cv, screens[i].boxes, screens[i].region, screens[i].regions, screens[i].rawProbes); }
+    try { out.screens[screens[i].tag] = kindStats(cv, screens[i].boxes, screens[i].region, screens[i].regions, screens[i].rawProbes, screens[i].pixProbes); }
     catch (e) { out.ok = false; out.why = 'kindStats 失败 @' + screens[i].tag + '：' + e; break; }
   }
   document.getElementById('px').textContent = JSON.stringify(out);

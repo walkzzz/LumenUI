@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-BA（借 CUI 浮层层序，修遮罩下的后置层）：canvas figure() 的 paintGroup（drawBox 全部→overlayTabs→overlayBars）与 Pillow render() 的组内后置层循环改成随 maskSplit 的 outer/inner 组绘制——outer 盒+后置层 → 遮罩(MASK_FILL rgba(17,24,39,0.45)) → inner 盒+后置层；maskSplit/遮罩参数/无遮罩屏像素不变，库层零改动、契约 1.35.0 零变化（check_api 297、moon test 346）。观测：canvas_kind.kindStats 加第 6 参 pixProbes=[{name,x,y}] 按逻辑块中心 floor(x*sc+sc/2) 取点色；新样本 MASKOV（root 520×184 > Dialog max_width 320，背景 Tabs/ScrollView 在左右留边可见、Dialog 内也有 Tabs/ScrollView，进 nest_spec 独立面不进 12 屏语料）。修前两侧 bg_ind 纯主色 (37,99,235)、bg_bar 纯条色 (148,163,184)；修后 P142/P143 指示条 canvas bg [28,65,147] fg [37,99,235]、Pillow bg (28,65,146) fg (37,99,235)（差 88≥60）；P144/P145 滚动条 canvas bg [89,100,119] fg [148,163,184]、Pillow bg (89,100,118) fg (148,163,184)（差 66≥40），bg≈pure*0.55+INK*0.45 ±6、fg≈pure ±6。check_paint 148→152、SKIP_BASE 59→63。变异 mut_bar 19→23/23：BAR-20 canvas Tabs 绕过遮罩（仅 P142 红）、BAR-21 canvas 滚动条绕过（仅 P144 红）、BAR-22 Pillow Tabs 绕过（仅 P143 红）、BAR-23 Pillow 滚动条绕过（仅 P145 红）。偏差 B1 判据块放错作用域（mov_pix 未赋值先引用）UnboundLocalError → check_paint rc=1、check_skip S1 红；移到 checks 末尾后 152 项全绿（issue 184 关闭）；B2 paintAll 重构为 paintGroup 后旧变异 BAR-19 锚点失效（assert 中断全量、残留 _mut.lock），改锚到 paintGroup 函数体、清锁后全量 23/23（issue 185 关闭）。借鉴笔记 docs/CUI-借鉴笔记.md（CUI 0.9.5 的浮层层序；Element 增量/语义树/焦点/Lazy/令牌未采纳）。gate 十一道全绿；台账 183→185 全闭；设计过程 69→72；kb 558→566。"
+}

@@ -653,11 +653,18 @@
   // 「对每个盒调一次 drawBox」——Tabs 的竖线/指示条必须压在全部盒之上。
   // 把这层顺序藏进 `paintAll`，宿主就没有「漏调 overlayTabs」这条路可走
   // （本项目栽过十三次「闸门认、链路不认」，最典型的就是靠调用方自觉）。
-  function paintAll(ctx, boxes) {
-    CLIP_INDEX = new Map(boxes.map(b => [b.id, b]));
+  // M2-BA（借 CUI 的浮层层序）：后置层（Tabs 指示条 / 滚动条）**随它所在的遮挡层**画。
+  // 遮罩下的后置层先于遮罩 → 与它压着的盒一起被蒙灰；遮罩上的后置层照原样在上面。
+  // 不能「全部后置层一律最后画」——那会让遮罩下的一条指示条/滚动条绕过整屏遮罩。
+  function paintGroup(ctx, boxes) {
     boxes.forEach(b => drawBox(ctx, b));
     overlayTabs(ctx, boxes);
     overlayBars(ctx, boxes);
+  }
+
+  function paintAll(ctx, boxes) {
+    CLIP_INDEX = new Map(boxes.map(b => [b.id, b]));
+    paintGroup(ctx, boxes);
     CLIP_INDEX = null;
   }
 
@@ -675,17 +682,12 @@
     if (!split) {
       paintAll(ctx, boxes);
     } else {
-      split.outer.forEach(b => drawBox(ctx, b));
-      // 同屏多个遮罩只铺一次、不叠 alpha（规格卡 §3.4）：两次 blend 会得到 0.70，
+      paintGroup(ctx, split.outer);
+      // 同屏多个遮罩只铺一次、不叠 alpha（规格卡 §3.4）：两次 blend 得 0.70，
       // 而「叠几层」在契约里还没定义，先定成一层，两个后端才不会各算各的。
       ctx.fillStyle = MASK_FILL;
       ctx.fillRect(0, 0, cv.width, cv.height);
-      split.inner.forEach(b => drawBox(ctx, b));
-      // 指示条一律最后画，**含遮罩之上的那一层**：同一张图只有一条规则才证明得了。
-      // 已知代价：对话框里的 Tabs 指示条不会被遮罩的 alpha 蒙灰（1px 级、无样本）。
-      // 这一条写进了规格卡 §7「本轮不做」——不为没有样本的分支造第二种画法。
-      overlayTabs(ctx, boxes);
-      overlayBars(ctx, boxes);
+      paintGroup(ctx, split.inner);
     }
     CLIP_INDEX = null;
     const vis = boxes.filter(b => b.vis === false).length;

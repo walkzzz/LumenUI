@@ -1,0 +1,6 @@
+{
+ "p": 1.0,
+ "c": 1.0,
+ "tau": 0.5622,
+ "note": "M2-AY（收 LIM-8 浅色第三色）：bars 底判定从固定亮度三通道≥240 改为按已知色距离——isBar=cdist(p,BAR_RGB)≤6；isNear=cdist(p,BG_RGB=(255,255,255))≤3（BG_RGB 来自 Canvas mount/figure 的 #ffffff）；其余为第三色。起点 _probe_ay.py：现有 12 屏+BARTILE 竖带 near240=0（BARTILE third 96、10_feed 144 不变）；新样本 LIGHT（ScrollView height 120 内 Button enabled:false width 336 + 6 行 Text，state disabled=b1）竖带 1198 个非白≥240 中 1188 是 disabled 底 241/245/249，旧 isNear 整块漏读、只剩边框/AA 158 像素；新口径 LIGHT third=1356 像素、rgb [237,242,247]、y12 起、共行44.5。判据 P139（third.n≥1000、rgb、top），check_paint 145→146、SKIP_BASE 56→57。变异 mut_bar 14→15/15：BAR-15 新增（容差 3→14，LIGHT third 159，只红 P139，分隔线距白26仍绿）；BAR-10 改锚点（容差 3→30，BARTILE/10_feed third 0、LIGHT 141，红 P131/P132/P139）；BAR-9 改锚点（cdist≤90 红 P131/P132）。偏差 B1 旧 isNear 漏 1188 像素（issue 181 关闭）；B2 LIGHT 空 state 是蓝底需 disabled=b1（口径非缺陷）；B3 首次全量 mut_bar 一次 BAR-7 canvas 采集 skip=51 被记 MISS、重跑 --only 与全量 15/15 通过（issue 182 关闭，不改判读）。契约 1.35.0 零变化、库层零改动：check_api 297、moon test 346 逐值不变；gate 十一道全绿；台账 182 全闭；设计过程 63→66；kb 542→550。"
+}

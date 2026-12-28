@@ -1,6 +1,6 @@
 {
- "total": 14,
- "pass": 14,
+ "total": 15,
+ "pass": 15,
  "cases": [
   {
    "id": "BAR-1",
@@ -192,7 +192,7 @@
     "带内第三色可识别且不污染条读数",
     "第三色与条共行的情形真实存在"
    ],
-   "why": "容差放到 ±90：分隔线 229/231/235 全落进条色，third 塌成 0"
+   "why": "距离容差 6 → 90：分隔线 229/231/235 与条色差 (81,68,51) 全落进条色，third 塌成 0"
   },
   {
    "id": "BAR-10",
@@ -204,7 +204,8 @@
    "paintCode": 3,
    "paintReds": [
     "M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 0 像素 rgb []、y None 起（条底 62）、共行 0；条 12..62 = barH 50）",
-    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 0 像素 rgb None、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）"
+    "M2-AT 第三色与条共行的情形真实存在（10_feed：third 0 像素 rgb None、共行 0 —— 与 BARTILE 的 0 对照，判据不是恒为 0）",
+    "M2-AY 浅色第三色可识别（LIGHT 禁用底 241/245/249：third 141 像素 rgb [205, 215, 226]、y 12 起、共行 44.5；旧 isNear≥240 会把 1188 像素漏读）"
    ],
    "paintSkips": 0,
    "expectApi": [],
@@ -212,7 +213,7 @@
     "带内第三色可识别且不污染条读数",
     "第三色与条共行的情形真实存在"
    ],
-   "why": "近白阈值降到 200：分隔线 229 被判成底色，third 塌成 0"
+   "why": "距离容差 3 → 30：分隔线 229 距白 max(26,24,20)=26 被判成底色，BARTILE/10_feed 的 third 塌成 0"
   },
   {
    "id": "BAR-11",
@@ -289,6 +290,24 @@
     "Pillow 后端外层下沿同判"
    ],
    "why": "Pillow outer 不裁：AV_DIRECT 的 base 136..148 有墨（0.0148），inner 的 P135 仍绿"
+  },
+  {
+   "id": "BAR-15",
+   "ok": true,
+   "build": true,
+   "buildLog": "",
+   "apiCode": 0,
+   "apiReds": [],
+   "paintCode": 3,
+   "paintReds": [
+    "M2-AY 浅色第三色可识别（LIGHT 禁用底 241/245/249：third 159 像素 rgb [208, 217, 228]、y 12 起、共行 44.5；旧 isNear≥240 会把 1188 像素漏读）"
+   ],
+   "paintSkips": 0,
+   "expectApi": [],
+   "expectPaint": [
+    "浅色第三色可识别"
+   ],
+   "why": "距离容差 3 → 14：disabled 底 241/245/249 距白 14 被判成底，LIGHT third 从 ≥1000 塌回 ~158；分隔线 26 >14 仍第三故 P131/P132 绿"
   }
  ]
 }

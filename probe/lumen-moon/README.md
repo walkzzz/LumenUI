@@ -3163,3 +3163,15 @@ BAR-7（去钳位）实测：BARMIN 溢出 4 → `spill 0.1111` / `overPx 4.00`�
 
 复现：`python ../../.csiv/_probe_ax.py`（BARMIN/BARTINY 几何与 `bars`）｜`python ../../tools/check_paint.py`（P138）
 ｜`python ../../.csiv/mut_bar.py`（14/14）。
+
+### M2-AY
+
+收 LIM-8（近白阈值 240 与底色余量 8）。`canvas_kind.py` 的 `bars` 分类改为**按已知色的距离**：
+与条色 `(148,163,184)` 距离 ≤6 判条，与画布纯白底 `(255,255,255)` 距离 ≤3 判底（`BG_RGB` 来自 Canvas 填 `#ffffff`），
+其余全是第三色。新样本 `LIGHT`（`ScrollView` 内 `Button enabled:false width:336`，状态 `disabled=b1`）的
+disabled 底 `241,245,249` 在旧 `isNear(≥240)` 下漏 1188 像素，新口径读到 third **1356** 像素（rgb `[237,242,247]`）。
+`check_paint` 145 → **146**（P139），`SKIP_BASE` 56 → **57**，`mut_bar` 14 → **15/15**（BAR-15 容差 3→14 只红 P139；
+BAR-10 容差 3→30 红 P131/P132/P139）。契约零变化（1.35.0 / 37 字段）、库层零改动（`moon test` 346、`check_api` 297 逐值不变）。
+
+复现：`python ../../.csiv/_probe_ay.py`（竖带颜色分布）｜`python ../../tools/check_paint.py`（P139）
+｜`python ../../.csiv/mut_bar.py`（15/15）。

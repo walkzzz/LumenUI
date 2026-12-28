@@ -488,8 +488,14 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
   // 所以这里的口径是「读值」而不是「读大概」（E79 的同类纪律）。
   // 扫的范围是壳内右侧 12 逻辑像素（条最宽 6 + 右边距 4 = 10，留 2 像素抗锯齿余量）。
   const BAR_RGB = [148, 163, 184];
-  const isBar = (p) => Math.abs(p[0] - BAR_RGB[0]) <= 6
-    && Math.abs(p[1] - BAR_RGB[1]) <= 6 && Math.abs(p[2] - BAR_RGB[2]) <= 6;
+  // M2-AY：按已知色的距离分类，不用固定亮度阈值（LIM-8：旧 isNear 是「三通道都 ≥240」，
+  // 它把 241/245/249 的 disabled Button 底也当底，距离底色上限只剩 8 的余量。）
+  // 画布页底是纯白（LumenCanvas 的 mount/figure 填 '#ffffff'）：与白距离 ≤3 判底，
+  // 与条色距离 ≤6 判条，其余都是第三色。
+  const BG_RGB = [255, 255, 255];
+  const BAND_BG_TOL = 3;
+  const cdist = (p, c) => Math.max(Math.abs(p[0] - c[0]), Math.abs(p[1] - c[1]), Math.abs(p[2] - c[2]));
+  const isBar = (p) => cdist(p, BAR_RGB) <= 6;
   const bars = {};
   for (const b of boxes) {
     if (b.kind !== 'ScrollView') continue;
@@ -504,7 +510,7 @@ function kindStats(cv, boxes, region, regions, rawProbes) {
     // 现在按**行**分类：一行里有条色 → barRow；有条色之外的非底像素 → thirdRow；两者都有 → bothRow。
     // 抗锯齿会在条的边缘那一两行造出中间色，所以 bothRow 允许很小（≤2 逻辑行），
     // 而 thirdRow 是实体（分隔线一般有 5 行以上）。
-    const isNear = (p) => p[0] >= 240 && p[1] >= 240 && p[2] >= 240;
+    const isNear = (p) => cdist(p, BG_RGB) <= BAND_BG_TOL;
     let n = 0, k = 0, top = null, bot = null, left = null, right = null;
     let rowsBar = 0, rowsThird = 0, rowsBoth = 0;
     let tn = 0, tr = 0, tg = 0, tb = 0, ttop = null, tbot = null;

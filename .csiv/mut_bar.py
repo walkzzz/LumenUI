@@ -144,20 +144,18 @@ case("BAR-8", CANVAS,
 # BAR-9 观测器把「第三色」当条色（容差 ±6 → ±90）：分隔线 (229,231,235) 与条色差 (81,68,51)
 # 全部落进容差，于是 third 塌成 0、条的 bot 被拉到分隔线底边。
 case("BAR-9", CKP,
-     [("  const isBar = (p) => Math.abs(p[0] - BAR_RGB[0]) <= 6\n"
-       "    && Math.abs(p[1] - BAR_RGB[1]) <= 6 && Math.abs(p[2] - BAR_RGB[2]) <= 6;",
-       "  const isBar = (p) => Math.abs(p[0] - BAR_RGB[0]) <= 90   // 变异 BAR-9：把分隔线当条色\n"
-       "    && Math.abs(p[1] - BAR_RGB[1]) <= 90 && Math.abs(p[2] - BAR_RGB[2]) <= 90;")],
+     [("  const isBar = (p) => cdist(p, BAR_RGB) <= 6;",
+       "  const isBar = (p) => cdist(p, BAR_RGB) <= 90;   // 变异 BAR-9：把分隔线当条色")],
      [], ["带内第三色可识别且不污染条读数", "第三色与条共行的情形真实存在"],
-     "容差放到 ±90：分隔线 229/231/235 全落进条色，third 塌成 0")
+     "距离容差 6 → 90：分隔线 229/231/235 与条色差 (81,68,51) 全落进条色，third 塌成 0")
 
-# BAR-10 观测器把「第三色」当底色（近白阈值 240 → 200）：分隔线 229 ≥ 200 被判成底，
-# 第三色被自己的观测器吃掉 —— 这一类假绿正是 LIM-6 要防的。
+# BAR-10 观测器把「第三色」当底色（M2-AY 改按已知色距离：底色容差 3 → 30）：分隔线 229 距白 26 被判成底，
+# 第三色被自己的观测器吃掉 —— 这一类假绿正是 LIM-6/LIM-8 要防的。
 case("BAR-10", CKP,
-     [("    const isNear = (p) => p[0] >= 240 && p[1] >= 240 && p[2] >= 240;",
-       "    const isNear = (p) => p[0] >= 200 && p[1] >= 200 && p[2] >= 200;   // 变异 BAR-10：把分隔线当底色")],
+     [("    const isNear = (p) => cdist(p, BG_RGB) <= BAND_BG_TOL;",
+       "    const isNear = (p) => cdist(p, BG_RGB) <= 30;   // 变异 BAR-10：距离容差放到 30（分隔线 229 距白 26 被判成底）")],
      [], ["带内第三色可识别且不污染条读数", "第三色与条共行的情形真实存在"],
-     "近白阈值降到 200：分隔线 229 被判成底色，third 塌成 0")
+     "距离容差 3 → 30：分隔线 229 距白 max(26,24,20)=26 被判成底色，BARTILE/10_feed 的 third 塌成 0")
 
 # ---- M2-AU：内层视口下沿（LIM-3）两后端各一钉 ----
 # BAR-11 canvas 的本层矩形不再收下界（`y1 = a.y + a.h` → `1e9`）：
@@ -198,6 +196,15 @@ case("BAR-14", PL,
        '        return None   # 变异 BAR-14：outer 那一刀不存在')],
      [], ["Pillow 后端外层下沿同判"],
      "Pillow outer 不裁：AV_DIRECT 的 base 136..148 有墨（0.0148），inner 的 P135 仍绿")
+
+# ---- M2-AY：LIM-8 浅色第三色（241/245/249）两方向各一刀 ----
+# BAR-15 容差 3 → 14：disabled 底 (241,245,249) 距白 max(14,10,6)=14 被判成底 → LIGHT 的 third 塌回旧值（~158），
+# 分隔线 229 距白 26 > 14 仍为第三 → BARTILE/10_feed 判据仍绿（只红 P139）。
+case("BAR-15", CKP,
+     [("    const isNear = (p) => cdist(p, BG_RGB) <= BAND_BG_TOL;",
+       "    const isNear = (p) => cdist(p, BG_RGB) <= 14;   // 变异 BAR-15：容差放到 14（浅色第三色 241 被判成底）")],
+     [], ["浅色第三色可识别"],
+     "距离容差 3 → 14：disabled 底 241/245/249 距白 14 被判成底，LIGHT third 从 ≥1000 塌回 ~158；分隔线 26 >14 仍第三故 P131/P132 绿")
 
 ONLY = None
 for i, a in enumerate(sys.argv):

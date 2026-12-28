@@ -1,0 +1,72 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 16px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.72 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-AY 验收：收 LIM-8——按已知色距离分第三色，浅色不再被判成底</h1>
+<p class="sub">契约 <b>1.35.0 零变化</b> · 库层 <b>零改动</b>（<code>moon test</code> 346）·
+<code>check_paint</code> <b>145 → 146</b> · 变异 <b>15/15</b>（BAR-15 新增、BAR-10 改锚点） · skip 基线 <b>56 → 57</b> · E124<br>
+本段做：<code>bars</code> 底判定从固定亮度「三通道 ≥240」改为按已知色距离（条色 ±6 / 画布纯白 ≤3），
+新增 <code>LIGHT</code> 样本（disabled Button 底 241/245/249）与 P139。</p>
+<section><div class="lab">① 起点：旧 <code>isNear(≥240)</code> 把 <code>LIGHT</code> 竖带 1198 个非白 ≥240 像素里的 1188 个 disabled 底整块当底色，只剩边框/AA 158 像素算第三色</div>
+<div class="cmd">python .csiv\_probe_ay.py  →  rc=0（竖带颜色分布）</div>
+<pre>$ python .csiv/_probe_ay.py
+
+04_settings root   white=11328 near240=0    lt240=240   top=[229,231,235×192, 203,213,225×48]
+10_feed     feed   white=7728  near240=0    lt240=144   top=[229,231,235×144]
+BARTILE     bar    white=6784  near240=0    lt240=96    top=[229,231,235×96]
+LIGHT       bar    white=2948  near240=1198 lt240=158   top=[241,245,249×1188, 203,213,225×116]</pre></section>
+<section><div class="lab">② 判据 P139：LIGHT 的 third 从 ~158 涨到 1356 像素；旧语料 BARTILE 96 / 10_feed 144 逐字不变</div>
+<div class="cmd">python tools\check_paint.py  →  rc=0（146 项）</div><pre>$ python tools/check_paint.py   →  rc=0（146 项）
+
+[PASS] M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 96 像素 rgb [229, 231, 235]、y 75 起（条底 62）、共行 0；条 12..62 = barH 50）
+[PASS] M2-AT 第三色与条共行的情形真实存在（10_feed：third 144 像素 rgb [229, 231, 235]、共行 3 —— 与 BARTILE 的 0 对照，判据不是恒为 0）
+[PASS] M2-AY 浅色第三色可识别（LIGHT 禁用底 241/245/249：third 1356 像素 rgb [237, 242, 247]、y 12 起、共行 44.5；旧 isNear≥240 会把 1188 像素漏读）
+TOTAL 146 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)</pre></section>
+<section><div class="lab">③ 变异十五例：BAR-15 容差 3→14 只红 P139（LIGHT third 159，分隔线距白26仍绿）；BAR-10 容差 3→30 红 P131/P132/P139（BARTILE/10_feed third 0）</div>
+<div class="cmd">python .csiv\mut_bar.py  →  每例备份/改/（库侧 rebuild+sync）/跑两层判据/还原</div><pre>BAR-10 PASS  reds:
+  M2-AT 带内第三色可识别且不污染条读数（BARTILE：third 0 像素 rgb []、…）
+  M2-AT 第三色与条共行的情形真实存在（10_feed：third 0 像素 …）
+  M2-AY 浅色第三色可识别（LIGHT … third 141 像素 rgb [205, 215, 226] …）
+BAR-15 PASS  reds:
+  M2-AY 浅色第三色可识别（LIGHT … third 159 像素 rgb [208, 217, 228] …）
+
+RESULT 15/15
+restore-check: api=0 red=- | paint=0 skip=0 red=0</pre></section>
+<section><div class="lab">④ gate 十一道全绿（契约 1.35.0 零变化 / 37 字段；check_paint 146、check_api 297、moon test 346、skip 基线 57）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 346 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 146 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=163 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+LIM-8（M2-AT 留下）：「<code>third</code> 的底色判定用固定阈值三通道 ≥240，与 248 浅底只差 8；若出现 245 左右浅灰边会被判成底色读不到」。
+本段用 disabled Button 的底 <code>#f1f5f9 = (241,245,249)</code> 把这条限制做成样本 <code>LIGHT</code>（<code>ScrollView height:120</code> 内
+<code>Button enabled:false width:336</code> + 6 行 Text，state <code>disabled=b1</code>）：竖带 1198 个非白 ≥240 像素里 1188 个是 disabled 底，
+旧 <code>isNear(≥240)</code> 整块当底、只剩边框/AA 158 像素；现有 12 屏 + BARTILE 竖带 <code>near240=0</code>，所以收紧底线不动 P131/P132。
+<br>新口径：<code>isBar = cdist(p,BAR_RGB) ≤ 6</code>；<code>isNear = cdist(p,BG_RGB=(255,255,255)) ≤ 3</code>（Canvas 填 <code>#ffffff</code> 的同源常量）；其余全是第三色。
+<code>LIGHT third</code> <b>1356</b> 像素、rgb <b>[237,242,247]</b>、y 12 起、共行 44.5；BAR-15 容差 3→14 只红 P139（third 159，分隔线距白 26 仍第三），
+BAR-10 容差 3→30 红 P131/P132/P139（BARTILE/10_feed third 0、LIGHT 141）；BAR-9 改锚点 cdist ≤90 红 P131/P132。
+<br>偏差 B1（阈值漏读 1188 像素）与 B3（一次全量 mut_bar 中 BAR-7 采集 skip=51 被记 MISS，重跑 15/15 通过）均记台账并关闭。
+一句话：<strong>固定亮度阈值会把「底色」和「很浅的非底色」压成同一类；有已知色时按距离分类，阈值松紧要双侧变异。</strong>
+</footer>
+</body></html>

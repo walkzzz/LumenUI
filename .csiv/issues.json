@@ -2235,6 +2235,32 @@
       "status": "closed",
       "resolution": "记入规格卡 M2-AV §1/§6 与准出判据 E121；新增 AV_DIRECT 样本 + P136/P137 两条判据 + 变异 BAR-13/BAR-14，check_paint 142→144、check_skip 基线 53→55；归因修正已落到门禁与准出判据阈值",
       "closed_at": "2026-12-28T03:28:30Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "旧 isNear 固定阈值（三通道 ≥240）把 disabled Button 底 (241,245,249) 整块当底色：LIGHT 竖带 1188/1198 像素漏读（LIM-8）",
+      "target": "project",
+      "found_at": "2026-12-28T05:37:30Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-28T05:37:30Z",
+      "detail": "# M2-AY 偏差取证 B1：固定近白阈值 ≥240 把浅色第三色整块当底色\n\nLIM-8（M2-AT 记下）说「`third` 的底色判定用固定阈值三通道 ≥240，与底色 248 余量只有 8；\n若出现 245 左右的浅灰边会被当底色读不到」。M2-AY 用 disabled Button 的底 `#f1f5f9 = (241,245,249)`\n把这条限制做成了可复现样本 `LIGHT`（`ScrollView height:120` 内 `Button enabled:false width:336` + 6 行 Text，\nstate `disabled=b1`）。\n\n`python .csiv/_probe_ay.py` 实测（右侧 12px 竖带，2x 采样）：\n\n```\n04_settings root   white=11328 near240=0    lt240=240  top=[229,231,235×192, 203,213,225×48]\n10_feed     feed   white=7728  near240=0    lt240=144  top=[229,231,235×144]\nBARTILE     bar    white=6784  near240=0    lt240=96   top=[229,231,235×96]\nLIGHT       bar    white=2948  near240=1198 lt240=158  top=[241,245,249×1188, 203,213,225×116]\n```\n\n- 现有 12 屏 + BARTILE 竖带非白像素全部 <240（`near240=0`），旧阈值在现有语料上不误伤；\n- `LIGHT` 的 1198 个非白 ≥240 像素里 1188 个是 disabled Button 底 `241,245,249`，旧 `isNear(≥240)` 整块当底色，\n  `third` 只剩边框/抗锯齿 158 像素 —— 浅色第三色被漏读。\n\n另记一条口径（不是缺陷）：`LIGHT` 用空 state 画出来是蓝底（`en:true`），因为 `enabled:false` 初值由\n`init_disabled` 折进 state，`dispatch` 吃空串不会自动初始化；样本 state 写 `disabled=b1` 即得 `en=false`。\n\n处置：`bars` 分类改为按已知色距离——`isBar = cdist(p,BAR_RGB) ≤6`，`isNear = cdist(p,BG_RGB) ≤3`\n（`BG_RGB=(255,255,255)` 来自 Canvas `mount/figure` 的 `#ffffff`），其余为第三色。`LIGHT.third` 从 ~158 变为 1356 像素\n（rgb `[237,242,247]`、y 12 起、共行 44.5）；P139 红/绿可判；BAR-15（容差 3→14）只红 P139，BAR-10（3→30）红 P131/P132/P139。\n",
+      "status": "closed",
+      "resolution": "bars 改为按已知色距离分类（isBar cdist≤6 / isNear cdist(p,BG_RGB=(255,255,255))≤3）；新增 LIGHT 样本与门禁判据 P139（third 158→1356），新增变异 BAR-15（容差 3→14 只红 P139）、BAR-10 改锚点（3→30 红 P131/P132/P139）；准出判据 E124 记录阈值口径",
+      "closed_at": "2026-12-28T05:37:30Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "全量 mut_bar 一次 BAR-7 canvas 采集 skip=51 被记 MISS（重跑 15/15 通过；MISS 未区分变异存活与观测失败）",
+      "target": "project",
+      "found_at": "2026-12-28T05:54:23Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-28T05:54:23Z",
+      "detail": "# M2-AY 偏差取证 B3：全量 mut_bar 一次 BAR-7 采集 skip=51 被判 MISS（重跑通过）\n\n第一次全量 `python .csiv/mut_bar.py`（15 例，BAR-9 锚点修复后）输出：\n\n```\nBAR-7  MISS  api=0 red=- | paint=3 skip=51 reds=-  ← 视口高 20 时条高 24：…\n…\nRESULT 14/15\nrestore-check: api=0 red=- | paint=0 skip=0 red=0\nexit=3\n```\n\n其余 14 例 PASS；BAR-7 是 15 例里第一个需要 `build_and_sync()` 的库侧建后编译例。\n`paint=3 skip=51 reds=-` 表示 `check_paint` 这一次 **canvas 采集失败（CK 未加载/超时）**，\n51 条依赖 canvas 的判据全部 `[SKIP]`，红 0——不是像素错，也不是库变异没被看见。\n\n重跑验证：\n\n```\npython .csiv/mut_bar.py --only BAR-7\nBAR-7  PASS  api=0 red=- | paint=3 skip=0 reds=\n  M2-AS 24 下限与视口上限都执行（… spill 0.1111 …）\n  M2-AX 溢出量可读（overPx：BAR0 0、BARMIN 4、BARTINY barH 24 / overPx 16 …）\nRESULT 1/1\nrestore-check: api=0 red=- | paint=0 skip=0 red=0\n```\n\n随后全量重跑 **15/15**（见 `mut_bar_result.json`）。\n\n判读与处置：\n- 这是**观测侧的一次性采集失败**（Chrome 采集超时/资源抖动），不是判据错误，也不是变异存活；\n- `mut_bar.py` 的 `okc` 要求 `pskip == 0`，因此 `skip > 0` 判 `MISS`——方向正确（不可测不得算通过），\n  但 `MISS` 没区分「变异存活」与「观测失败」；本段不改其判读语义（避免为一次抖动改门禁），\n  记为规格卡 §6 B3 与台账 minor；若再发可把 `skip > 0` 单列为 `UNCLEAR`（并保留非绿退出码）；\n- 重跑全量 15/15 之前清掉了 `.csiv/_mut.lock`（异常中断留下的锁；脚本按 pid 存活判定，本次手工清理）。\n",
+      "status": "closed",
+      "resolution": "判据口径（skip>0 不得算通过）与既有门禁阈值不变；重跑 --only BAR-7 与全量均通过（15/15）；记入规格卡 §6 B3 与复盘；后续可把 skip>0 单列 UNCLEAR 的检查器改进",
+      "closed_at": "2026-12-28T05:54:24Z"
     }
   ]
 }

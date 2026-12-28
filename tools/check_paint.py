@@ -1288,6 +1288,13 @@ def main():
         'ScrollView { id: "bar", parent_id: "root", height: 160, padding: 0, direction: Vertical, scrollbar: Auto }',
     ] + ['ListTile { id: "l%d", parent_id: "bar", title: "第 %d 项", subtitle: "说明 %d" }' % (i, i, i)
          for i in range(1, 9)])
+    # M2-AY：LIM-8 的浅色第三色样本。disabled Button 的底 #f1f5f9 = (241,245,249) 在旧 isNear(≥240)
+    # 下被判成底色（1188 像素漏读）；按已知色距离（距纯白 ≤3 才判底）应算第三色。
+    LIGHT_SRC = "\n".join([
+        'Column { id: "root", spacing: 0, padding: 12 }',
+        'ScrollView { id: "bar", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Auto }',
+        'Button { id: "b1", parent_id: "bar", label: "禁用按钮", enabled: false, width: 336 }',
+    ] + ['Text { id: "u%d", parent_id: "bar", text: "行 %d", size: 14 }' % (i, i) for i in range(2, 8)])
     BAR_STYLE_SRC = "\n".join([
         'Column { id: "root", spacing: 8, padding: 12 }',
         'ScrollView { id: "a", parent_id: "root", height: 120, padding: 0, direction: Vertical, scrollbar: Thin }',
@@ -1315,6 +1322,8 @@ def main():
         # M2-AT：带内「第三色」的样本（LIM-6）。8 个带分隔线的 ListTile 撑到内容高于视口：
         # 条 12..62 在上、分隔线 75..140 在下，`rowsBoth` = 0（与 10_feed 的 3 构成分辨力证据）。
         {"tag": "BARTILE", "source": BAR_TILE_SRC, "state": ""},
+        # M2-AY：LIM-8 浅色第三色样本（disabled Button 底 241/245/249，state 必须带 disabled=b1）。
+        {"tag": "LIGHT", "source": LIGHT_SRC, "state": "disabled=b1"},
     ]
     NEST_SPECS = NEST_SPECS + BAR_SPECS
 
@@ -2343,6 +2352,13 @@ def main():
     at_b = (bool(tf) and tf.get("n") == 144
             and abs((tf.get("rowsBoth") or 0) - 3) <= 1
             and tf.get("rgb") == [229, 231, 235])
+    # M2-AY：LIM-8——浅色第三色（disabled Button 底 241/245/249）也要被读到。
+    # 旧 isNear（三通道 ≥240）会把它当成底色；按已知色距离（距纯白 ≤3 才判底）则算第三色。
+    glt = ((ns.get("LIGHT") or {}).get("bars") or {}).get("bar") or {}
+    lti = glt.get("third") or {}
+    lt_rgb = lti.get("rgb") or []
+    ay_a = (bool(lti) and (lti.get("n") or 0) >= 1000
+            and len(lt_rgb) == 3 and lti.get("top") is not None)
 
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
@@ -2434,6 +2450,8 @@ def main():
          f"条 {gti.get('top')}..{gti.get('bot')} = barH {gti.get('barH')}）", at_a),
         (f"M2-AT 第三色与条共行的情形真实存在（10_feed：third {tf.get('n')} 像素 rgb {tf.get('rgb')}、"
          f"共行 {tf.get('rowsBoth')} —— 与 BARTILE 的 0 对照，判据不是恒为 0）", at_b),
+        (f"M2-AY 浅色第三色可识别（LIGHT 禁用底 241/245/249：third {lti.get('n')} 像素 "
+         f"rgb {lt_rgb}、y {lti.get('top')} 起、共行 {lti.get('rowsBoth')}；旧 isNear≥240 会把 1188 像素漏读）", ay_a),
         (f"M2-AR Pillow 同盒表同判（顶 {None if ar_pl0 is None else ar_pl0.get('top')} / "
          f"{None if ar_plmax is None else ar_plmax.get('top')}；左 {None if ar_pl0 is None else ar_pl0.get('left')} / "
          f"右 {None if ar_pl0 is None else ar_pl0.get('right')}）", ar_e),
@@ -2484,6 +2502,7 @@ def main():
                                   or n.startswith("M2-AU ")
                                   or n.startswith("M2-AV ")
                                   or n.startswith("M2-AX ")
+                                  or n.startswith("M2-AY ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2491,7 +2510,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-AI canvas ")) else cpx_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

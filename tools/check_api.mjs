@@ -47,8 +47,8 @@ const lastField = () => ctrFields[ctrFields.length - 1];
 // 产物是 iife（format=iife，导出挂 globalThis），所以在 node 里按普通脚本执行——
 // 与浏览器 <script> 的加载方式一致，不额外引入 bundler。
 vm.runInThisContext(readFileSync(apiPath, 'utf8'), { filename: apiPath });
-const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart, lumen_markdown, lumen_mermaid, lumen_semantics } = globalThis;
-const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart, lumen_semantics };
+const { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart, lumen_markdown, lumen_mermaid, lumen_semantics, lumen_key } = globalThis;
+const need = { lumen_corpus, lumen_layout, lumen_check, lumen_render, lumen_version, lumen_hittest, lumen_dispatch, lumen_input, lumen_chart, lumen_semantics, lumen_key };
 const missing = Object.entries(need).filter(([, v]) => typeof v !== 'function').map(([k]) => k);
 if (missing.length) {
   console.log(`FAIL 缺导出函数：${missing.join(', ')}（检查 moon.pkg 的 exports 或 format）`);
@@ -3774,16 +3774,16 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
   (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
     && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
-    && ctr.apiVersion === '1.37.0')
+    && ctr.apiVersion === '1.38.0')
     ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
     : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
 
-  // 40b 契约 12 导出，且每个名字在实现上真的是函数（契约说了、实现没有 = 假文档）
+  // 40b 契约 13 导出，且每个名字在实现上真的是函数（契约说了、实现没有 = 假文档）
   const wantEx = ['lumen_version', 'lumen_render', 'lumen_layout', 'lumen_check', 'lumen_corpus',
     'lumen_hittest', 'lumen_dispatch', 'lumen_input', 'lumen_chart', 'lumen_markdown', 'lumen_mermaid',
-    'lumen_semantics'];
-  (ctr.exports.length === 12 && wantEx.every((n) => ctr.exports.includes(n) && typeof globalThis[n] === 'function'))
-    ? ok('40b 契约 12 导出且全部在实现上可调（含 lumen_markdown / lumen_mermaid / lumen_semantics）')
+    'lumen_semantics', 'lumen_key'];
+  (ctr.exports.length === 13 && wantEx.every((n) => ctr.exports.includes(n) && typeof globalThis[n] === 'function'))
+    ? ok('40b 契约 13 导出且全部在实现上可调（含 lumen_markdown / lumen_mermaid / lumen_semantics / lumen_key）')
     : bad(`40b 导出表不一致：${ctr.exports.join(',')}`);
 
   // 40c `Rich` 不是 DSL kind：页面里写不出来（E1c）。
@@ -4139,7 +4139,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const S = (src, st) => JSON.parse(lumen_semantics(src, st || ''));
   const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
   const SEM_KEYS = ['id', 'role', 'parent', 'label', 'value', 'x', 'y', 'w', 'h',
-    'disabled', 'checked', 'selected', 'busy', 'actions'];
+    'disabled', 'checked', 'selected', 'busy', 'focused', 'actions'];
   const ROLE_KINDS = new Set(['Text', 'Button', 'Close', 'Checkbox', 'Switch', 'Slider', 'TextField',
     'Tabs', 'ListTile', 'Dialog', 'Card', 'Image', 'Avatar', 'Icon', 'Badge', 'ProgressBar', 'Toast']);
   const SEM_SRC = [
@@ -4175,9 +4175,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     const k = Object.keys(n);
     return k.length === SEM_KEYS.length && k.every((e, i) => e === SEM_KEYS[i]);
   });
-  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.37.0'
-   && ctr.exports.length === 12 && ctr.semanticsShape && (ctr.semanticsRules || []).length === 8 && keyOk)
-    ? ok(`44a lumen_semantics 版本/形状：${s0.version}，${SEM_KEYS.length} 字段键序固定，12 导出，8 条 semanticsRules`)
+  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.38.0'
+   && ctr.exports.length === 13 && ctr.semanticsShape && (ctr.semanticsRules || []).length === 8 && keyOk)
+    ? ok(`44a lumen_semantics 版本/形状：${s0.version}，${SEM_KEYS.length} 字段键序固定，13 导出，8 条 semanticsRules`)
     : bad(`44a 语义树形状不对：version=${s0.version} keys=${keyOk} exports=${ctr.exports.length} rules=${(ctr.semanticsRules || []).length}`);
 
   // 44b 有损投影 + role 表：结构容器与 Divider 缺席；tab/card/checkbox 等逐项
@@ -4308,6 +4308,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
       if (!b) { corpusProbs.push(`${c.name}:${n.id}无盒`); continue; }
       if (!b.vis) corpusProbs.push(`${c.name}:${n.id}不可见`);
       if (n.x !== b.x || n.y !== b.y || n.w !== b.w || n.h !== b.h) corpusProbs.push(`${c.name}:${n.id}几何`);
+      if (n.focused !== false) corpusProbs.push(`${c.name}:${n.id}focused`);
       if (n.parent !== '' && !ids.has(n.parent)) corpusProbs.push(`${c.name}:${n.id}悬空`);
     }
     for (const b of r.boxes) {
@@ -4332,9 +4333,165 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const semBoxKeys = Object.keys(r0.boxes[0]);
   const noLeak = s0.nodes.every((n) => !('handler' in n) && !('kind' in n) && !('diags' in n));
   (semBoxKeys.length === BOX_FIELD_COUNT && ctr.dispatchRules.length === 49
-   && ctr.exports.length === 12 && noLeak)
-    ? ok(`44l 纯加法：盒仍 ${semBoxKeys.length} 字段、dispatchRules 49、导出 12，语义节点不带 handler/kind/diags`)
+   && ctr.exports.length === 13 && noLeak)
+    ? ok(`44l 纯加法：盒仍 ${semBoxKeys.length} 字段、dispatchRules 49、导出 13，语义节点不带 handler/kind/diags`)
     : bad(`44l 夹带改动：fields=${semBoxKeys.length} rules=${ctr.dispatchRules.length} exports=${ctr.exports.length} noLeak=${noLeak}`);
+}
+
+// ===== 45) M2-BD：焦点片段与键盘路由（借 CUI 的无坐标键盘事件）=====
+//
+// 口径：focus 是状态串的新段（v7）；可聚焦 == 语义 actions 非空；Tab 顺序 = 盒表顺序且两端环绕；
+// Enter/Space 按 id 激活（与 dispatch 同一套本体/声明动作，但不走坐标）；焦点不改几何；
+// 语义树第 15 字段 focused 只对可聚焦且等于焦点 id 的节点为真。
+{
+  const K = (src, st, k) => JSON.parse(lumen_key(src, st || '', k));
+  const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+  const SRC = [
+    'Column { id: "root", spacing: 6, padding: 12 }',
+    'Text { id: "title", parent_id: "root", text: "表单" }',
+    'Button { id: "go", parent_id: "root", label: "去", on_tap: "hide:hint" }',
+    'Button { id: "dead", parent_id: "root", label: "哑" }',
+    'Button { id: "off", parent_id: "root", label: "禁", enabled: false, on_tap: "hide:hint" }',
+    'Checkbox { id: "cb", parent_id: "root", label: "同意" }',
+    'Tabs { id: "tabs", parent_id: "root" }',
+    'Button { id: "t1", parent_id: "tabs", label: "甲" }',
+    'Button { id: "t2", parent_id: "tabs", label: "乙" }',
+    'TextField { id: "name", parent_id: "root", placeholder: "姓名" }',
+    'Text { id: "hint", parent_id: "root", text: "提示" }',
+  ].join('\n');
+  const r0 = JSON.parse(lumen_render(SRC));
+  const st0 = r0.state;
+  const ORDER = ['go', 'cb', 't1', 't2', 'name'];
+  const k0 = K(SRC, st0, 'Tab');
+  const respKeys = Object.keys(k0);
+
+  // 45a 契约同源：版本/13 导出/8 条 keyRules/响应 5 字段键序
+  (ctr.apiVersion === '1.38.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
+   && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 8 && ctr.keyShape
+   && respKeys.join(',') === 'handled,key,focus,state,boxes'
+   && typeof globalThis.lumen_key === 'function')
+    ? ok('45a lumen_key 契约同源：1.38.0 / 13 导出 / 8 条 keyRules / 响应 5 字段键序固定')
+    : bad(`45a 契约/响应形状不对：ver=${ctr.apiVersion} ex=${ctr.exports.length} keys=${respKeys.join(',')} rules=${(ctr.keyRules || []).length}`);
+
+  // 45b Tab 顺序 = 盒表顺序、环绕、Shift+Tab 反向；焦点不改几何
+  let cur = st0;
+  const seq = [];
+  let geomOk = true;
+  for (let i = 0; i < ORDER.length; i++) {
+    const k = K(SRC, cur, 'Tab');
+    if (!k.handled) geomOk = false;
+    seq.push(k.focus);
+    cur = k.state;
+    if (JSON.stringify(k.boxes) !== JSON.stringify(r0.boxes)) geomOk = false;
+  }
+  const wrap = K(SRC, cur, 'Tab');
+  const back = K(SRC, st0, 'Shift+Tab');
+  const backFromGo = K(SRC, 'disabled=off;focus=go', 'Shift+Tab');
+  (seq.join(',') === ORDER.join(',') && geomOk && wrap.focus === ORDER[0]
+   && back.focus === ORDER[ORDER.length - 1] && backFromGo.focus === ORDER[ORDER.length - 1])
+    ? ok(`45b Tab 顺序 [${seq.join('→')}]、环绕与 Shift+Tab 反向；每步盒表与 render 逐字节相同（焦点不改几何）`)
+    : bad(`45b Tab 顺序不对：seq=${seq.join(',')} wrap=${wrap.focus} back=${back.focus}/${backFromGo.focus} geomOk=${geomOk}`);
+
+  // 45c 语义树 focused 第 15 字段：只对可聚焦且等于焦点 id 的节点为真
+  const semF = JSON.parse(lumen_semantics(SRC, 'disabled=off;focus=cb'));
+  const fTrue = semF.nodes.filter((n) => n.focused).map((n) => n.id);
+  const semOff = JSON.parse(lumen_semantics(SRC, 'disabled=off;focus=off'));
+  (fTrue.join(',') === 'cb' && semF.nodes.every((n) => Object.keys(n).length === 15)
+   && semOff.nodes.every((n) => !n.focused))
+    ? ok('45c 语义树 focused：focus=cb 仅 cb 为真；focus=off（禁用）无人为真')
+    : bad(`45c focused 不对：true=${fTrue.join(',')} off=${semOff.nodes.filter((n) => n.focused).length}`);
+
+  // 45d Enter on Button == 点盒中心（同一套动作语义，handled/state/boxes 逐项相同）
+  const sGo = 'disabled=off;focus=go';
+  const gb = K(SRC, sGo, 'Enter');
+  const goBox = r0.boxes.find((b) => b.id === 'go');
+  const dGo = JSON.parse(lumen_dispatch(SRC, sGo, goBox.x + Math.floor(goBox.w / 2), goBox.y + Math.floor(goBox.h / 2)));
+  (gb.handled === true && gb.handled === dGo.handled && gb.state === dGo.state
+   && JSON.stringify(gb.boxes) === JSON.stringify(dGo.boxes)
+   && gb.focus === 'go' && gb.state.indexOf('hidden=hint') === 0 && gb.state.indexOf('focus=go') > 0)
+    ? ok(`45d Enter on Button == dispatch 点盒中心：state=${gb.state}，handled/boxes 逐项相同`)
+    : bad(`45d Enter 与 dispatch 不同源：key=${gb.state}/${gb.handled} disp=${dGo.state}/${dGo.handled} focus=${gb.focus}`);
+
+  // 45e 本体激活：Checkbox toggle / Tabs select / Space≡Enter
+  const cbE = K(SRC, 'disabled=off;focus=cb', 'Enter');
+  const t2E = K(SRC, 'disabled=off;focus=t2', 'Enter');
+  const spE = K(SRC, sGo, 'Space');
+  (cbE.handled && cbE.focus === 'cb' && cbE.state.includes('checked=cb')
+   && t2E.handled && t2E.focus === 't2' && t2E.state.includes('selected=t2')
+   && spE.handled && spE.state === gb.state)
+    ? ok('45e Enter 本体：Checkbox checked=cb、Tabs selected=t2、Space≡Enter')
+    : bad(`45e 本体激活不对：cb=${cbE.state} t2=${t2E.state} space=${spE.state}`);
+
+  // 45f TextField 不激活 / 未知键不改焦点 / 无效焦点清除 / 无可聚焦
+  const nameE = K(SRC, 'disabled=off;focus=name', 'Enter');
+  const esc = K(SRC, 'disabled=off;focus=cb', 'Escape');
+  const invTab = K(SRC, 'disabled=off;focus=off', 'Tab');
+  const invEnt = K(SRC, 'disabled=off;focus=off', 'Enter');
+  const NONE = 'Column { id: "root" }\nText { id: "t", parent_id: "root", text: "只有字" }';
+  const nTab = K(NONE, '', 'Tab');
+  (!nameE.handled && nameE.focus === 'name' && nameE.state === 'disabled=off;focus=name'
+   && !esc.handled && esc.focus === 'cb' && esc.state === 'disabled=off;focus=cb'
+   && invTab.handled && invTab.focus === 'go'
+   && !invEnt.handled && invEnt.focus === '' && invEnt.state === 'disabled=off'
+   && !nTab.handled && nTab.focus === '' && nTab.boxes.length === 2)
+    ? ok('45f TextField/未知键/无效焦点/无焦点：Enter 不激活 TextField；Escape 不改焦点；无效焦点清空')
+    : bad(`45f 边界不对：name=${nameE.handled}/${nameE.focus} esc=${esc.focus} inv=${invEnt.state} nTab=${nTab.handled}`);
+
+  // 45g Dialog 合成 Close：Enter 读父 on_close，关闭后焦点清空
+  const DLG = ['Stack { id: "root" }',
+    'Dialog { id: "confirm", parent_id: "root", title: "确认", closable: true, on_close: "hide:confirm" }'].join('\n');
+  const dr = JSON.parse(lumen_render(DLG));
+  const dTab = K(DLG, dr.state, 'Tab');
+  const dEnt = K(DLG, dTab.state, 'Enter');
+  (dTab.focus === 'confirm__close' && dEnt.handled === true && dEnt.focus === ''
+   && dEnt.state.includes('hidden=confirm') && !dEnt.state.includes('focus='))
+    ? ok(`45g Dialog Close：Tab→confirm__close，Enter→${dEnt.state}（焦点清空、不再可聚焦）`)
+    : bad(`45g Close 激活不对：tab=${dTab.focus} ent=${dEnt.handled}/${dEnt.focus}/${dEnt.state}`);
+
+  // 45h dispatch/input 原样保留 focus 段
+  const dKeep = JSON.parse(lumen_dispatch(SRC, 'disabled=off;focus=cb', -9, -9));
+  const iKeep = JSON.parse(lumen_input(SRC, 'disabled=off;focus=name', 'name', 'Ada'));
+  (dKeep.state === 'disabled=off;focus=cb' && iKeep.state.includes('focus=name')
+   && iKeep.state.includes('value=name:Ada') && iKeep.handled === true)
+    ? ok('45h dispatch/input 保留 focus 段：点空白后 focus=cb 仍在；输入后 focus=name 与 value 同在')
+    : bad(`45h focus 丢了：disp=${dKeep.state} input=${iKeep.state}`);
+
+  // 45i 12 屏语料：无 focused；Tab 顺序 == 语义 actions 非空；Tab 一圈回到起点且每步几何 == render
+  const corpusBt = [];
+  let first = null;
+  let steps = 0;
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    const sem = JSON.parse(lumen_semantics(c.source, r.state));
+    if (sem.nodes.some((n) => n.focused)) corpusBt.push(`${c.name}:focused`);
+    const ord = sem.nodes.filter((n) => n.actions.length > 0).map((n) => n.id);
+    if (!ord.length) continue;
+    steps += 1;
+    let stc = r.state;
+    for (let i = 0; i < ord.length; i++) {
+      const kk = K(c.source, stc, 'Tab');
+      if (!kk.handled || kk.focus !== ord[i]) corpusBt.push(`${c.name}:${i}:${kk.focus}!=${ord[i]}`);
+      if (JSON.stringify(kk.boxes) !== JSON.stringify(r.boxes)) corpusBt.push(`${c.name}:${i}:geom`);
+      stc = kk.state;
+    }
+    const kBack = K(c.source, stc, 'Tab');
+    if (kBack.focus !== ord[0]) corpusBt.push(`${c.name}:不环绕`);
+    if (first === null) first = `${c.name}:${ord.join('/')}`;
+  }
+  (corpusBt.length === 0 && steps >= 8)
+    ? ok(`45i 12 屏：${steps} 屏有可聚焦节点，Tab 顺序 == 语义 actions 非空且一圈回到起点，焦点不改几何（首个 ${first}）`)
+    : bad(`45i 语料焦点问题：${corpusBt.slice(0, 4).join(' / ')}`);
+
+  // 45j 纯加法：盒仍 37 字段 / dispatchRules 49 / 响应无 diags/version / 空源坏源不崩
+  const boxK = Object.keys(r0.boxes[0]);
+  const eSrc = K('', '', 'Tab');
+  const badSrc = K('Frobnicate { id: "x" }', '', 'Enter');
+  (boxK.length === BOX_FIELD_COUNT && ctr.dispatchRules.length === 49
+   && !('version' in k0) && !('diags' in k0)
+   && eSrc.handled === false && eSrc.boxes.length === 0
+   && badSrc.handled === false && badSrc.boxes.length === 0)
+    ? ok(`45j 纯加法：盒仍 ${boxK.length} 字段、dispatchRules 49；key 响应无 version/diags；空坏源不崩`)
+    : bad(`45j 夹带改动：fields=${boxK.length} rules=${ctr.dispatchRules.length} keys=${Object.keys(k0).join(',')}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

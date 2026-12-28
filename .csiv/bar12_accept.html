@@ -1,0 +1,82 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BD 验收：焦点片段与键盘路由（借 CUI 的无坐标键盘事件）</h1>
+<p class="sub">契约 <b>1.37.0 → 1.38.0</b>（导出 12 → <b>13</b>；盒 37 字段 / 49 规则 / 10 错误码 / 12 屏语料不变；+<code>keyShape</code> + 8 条 <code>keyRules</code>；state v7；语义树 15 字段）·
+<code>moon test</code> <b>365</b>（+S47–S50、M2BD-1..3） · <code>cmd/api</code> <b>95</b> · <code>check_api</code> <b>321</b>（+§45 a–j） · 变异 <b>mut_bd 5/5</b> · E129<br>
+学习 CUI 0.9.5「焦点片段 + 键盘事件不走坐标」：状态串新增 <code>focus=&lt;id&gt;</code> 段（v7，排 drag 之后）；
+新导出 <code>lumen_key(source, state, key)</code>（Tab/Shift+Tab 环绕移焦，Enter/Space 按 id 激活）；
+可聚焦 == 语义 <code>actions</code> 非空（单一真源）；焦点不改几何、盒不加字段；语义树加第 15 字段 <code>focused</code>。</p>
+<section><div class="lab">① 焦点是状态的一段：Tab 顺序 = 盒表顺序 = 语义节点顺序；可聚焦 == 语义 actions 非空；两端环绕</div>
+<div class="cmd">node .csiv/_probe_bd.mjs（真产物 lumen_key / lumen_semantics）</div><pre>样例 render state: "disabled=off"；Tab 顺序：
+  go → cb → t1 → t2 → name →（环绕）go
+不在顺序里：title(Text) / dead(无 on_tap) / off(enabled:false → disabled) / hint(Text)
+  （Tab 跳禁用/加载中/无动作；无焦点时 Tab→第一个，Shift+Tab→name 最后一个）
+每步 boxes 与 lumen_render 逐字节相同（焦点不改几何，盒仍 37 字段、不加 fo）
+状态串：disabled=off;focus=go  （focus 段排在已知段之后、未知段之前）</pre></section>
+<section><div class="lab">② Enter/Space 按焦点 id 激活（不走坐标，与 dispatch 点盒中心同源）· Dialog Close 关闭后清焦点</div>
+<div class="cmd">Enter/Space 与 dispatch 点盒中心逐项比对（45d）；Close 读父 Dialog 的 on_close（45g）</div><pre>Enter on go  → handled=true focus=go  state=hidden=hint;focus=go   （== dispatch 点盒中心：handled/state/boxes 相同）
+Enter on cb  → handled=true         state=checked=cb;disabled=off;focus=cb     （本体 toggle）
+Enter on t2  → handled=true         state=selected=t2;disabled=off;focus=t2     （本体 select）
+Space on go  → 与 Enter 等价
+Dialog Close：Tab → confirm__close；Enter → handled=true focus="" state=hidden=confirm（不再可聚焦 → 清焦点）
+TextField：Enter handled=false、焦点保持（输入归 lumen_input）；未知键 Escape handled=false 不改焦点</pre></section>
+<section><div class="lab">③ 语义树 focused（第 15 字段，只对可聚焦且等于焦点 id 的节点为真）· 12 屏 12/12 有可聚焦节点（共 28 个）</div>
+<div class="cmd">node .csiv/_probe_bd.mjs（12 屏语料）；check_api 45i 跑通每屏一圈</div><pre>focus=cb（disabled=off） → focused 节点：cb（唯一 1 个）
+focus=off（被禁用）       → focused 节点：[]（无效焦点不虚报）
+
+12 屏可聚焦顺序（= 语义 actions 非空）：
+  01_login:phone/pwd/submit          02_product_list:hdr_more/p1/p2/p3
+  03_detail:fav/buy                  04_settings:it_profile/it_security/it_notify/it_about
+  05_dialog:cancel/ok/confirm__close 06_empty:go
+  07_error:retry                     08_profile:edit
+  09_tabs:tab_a/tab_b/tab_c          10_feed:more/to_top
+  11_form:mail/bio/phone             12_loading:cancel（pay 是 loading → 不在顺序里）</pre></section>
+<section><div class="lab">④ 变异五刀（mut_bd）：可聚焦不筛 actions / Tab 不环绕 / parse_focus 不认 / Enter 不跑 Tabs select / Close 不读 on_close——先跑 check_api</div>
+<div class="cmd">python .csiv\mut_bd.py  →  每例：改源 → moon build js+native → sync_api --apply → check_api / moon test / cmd api</div><pre>[CAUGHT] BD-1 可聚焦不筛 actions    ← check_api: FAIL 45b Tab 顺序不对：seq=title,go,dead,off,cb wrap=tabs back=hint/title
+[CAUGHT] BD-2 Tab 不环绕            ← check_api: FAIL 45b Tab 顺序不对：seq=go,cb,t1,t2,name wrap=name back=name/name
+[CAUGHT] BD-3 parse_focus 不认 focus ← check_api: FAIL 45b Tab 顺序不对：seq=go,go,go,go,go wrap=go back=name/name
+[CAUGHT] BD-4 Enter 不跑 Tabs select ← check_api: FAIL 45e 本体激活不对：cb=checked=cb;disabled=off;focus=cb t2=disabled=off;focus=t2
+[CAUGHT] BD-5 Close 不读 on_close    ← check_api: FAIL 45g Close 激活不对：tab=confirm__close ent=false/confirm__close/focus=confirm__close
+
+CAUGHT 5/5</pre></section>
+<section><div class="lab">⑤ gate 十一道全绿（契约 1.38.0；check_tests 365 / check_api 321 / check_paint 152 / check_skip 5 基线 63 / check_phase pre=169 / check_agent 11）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  ───╯
+[PASS] check_tests  rc=0  TOTAL 实际执行 365 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 152 项，红 0，skip 0；dan_off 底色=(241, 245, 249) pri_off 底色=(241, 245, 249)
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；pre=169 post=0 unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：1.37.0 的交互全是坐标驱动（<code>lumen_dispatch(source, state, x, y)</code>），没有焦点状态、没有 Tab 顺序、没有无坐标激活。
+M2-BD 借 CUI 的焦点片段/无坐标键盘事件思想，新增 <code>focus.mbt</code>（<code>parse_focus</code>/<code>with_focus</code>/<code>key</code>，复用 <code>apply_step</code>/<code>apply_action</code>）
+与导出 <code>lumen_key(source, state, key)</code>：状态串 v7 新增 <code>focus=&lt;id&gt;</code>；Tab 顺序取自语义 <code>actions</code> 非空的节点（禁用/加载中/无动作/Text 不在），两端环绕；
+Enter/Space 按焦点 id 激活（本体 toggle/select → on_change → on_tap，合成 Close 读父 on_close），不走坐标；激活后不再可聚焦就清焦点；TextField 输入仍归 <code>lumen_input</code>。
+焦点不改几何/像素（盒仍 37 字段、不加 <code>fo</code>）；<code>semantics.mbt</code> 抽 <code>view_state</code> 并加第 15 字段 <code>focused</code>。
+<br>契约 1.37.0 → <b>1.38.0</b>（导出 12→13；盒 37 / 规则 49 / 错误码 10 / 12 屏语料不变；新增 keyShape + 8 条 keyRules；state v7；语义 15 字段）；
+<code>api.mbt</code> API_VERSION、<code>moon.pkg</code> exports、<code>check_api</code> 40a/40b/44a/44l/45 同步；gen_agent 重建 rules 15 / kb 582→<b>590</b>。
+<br>偏差 B1：合成 Close 没有 Node，<code>activate_id</code> 从 <code>nodes</code> 查父 id 致 Enter 不读父 <code>on_close</code>、关不了 Dialog →
+改为 kind/parent 从盒表取后 365/365、95/95、321 全绿；记台账 #188 当场关（187→188 全闭）。设计过程 78→81；度量 H 0.3747→<b>0.3754 healthy</b>、d 4.13→<b>4.09</b>、loopValue 0.7433→<b>0.7447</b>（188 闭 / 140 沉淀）。
+一句话：<strong>焦点是状态的一段、可聚焦就是语义动作非空；键盘按 id 激活不走坐标；焦点不改几何，合成盒的 kind/parent 只能向盒表要。</strong>
+</footer>
+</body></html>

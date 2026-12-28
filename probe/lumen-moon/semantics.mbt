@@ -33,6 +33,8 @@ pub struct SemNode {
   checked : Bool
   selected : Bool
   busy : Bool
+  /// M2-BD：焦点投影——`focused` 只对「确实可聚焦（actions 非空）」的节点为 true。
+  focused : Bool
   actions : Array[String]
 }
 
@@ -219,10 +221,10 @@ fn sem_actions(nodes : Array[Node], b : Box, parent_kind : String) -> Array[Stri
 }
 
 ///|
-/// 盒表 → 语义树（扁平数组，按盒表顺序）。同 `dispatch` 的 state 口径：
-/// `state` 原样交给 `parse_state`；空串 = 没有状态段（要初态请传 `lumen_render`
-/// 回的 `state`）。
-pub fn semantics_of(nodes : Array[Node], state : String) -> Array[SemNode] {
+/// 同一 state 下与 `lumen_dispatch` 同一条盒表流水线（parse_state → filter_hidden →
+/// with_values → with_drag → layout_screen → clamp_scroll → apply_scroll → mark_view）。
+/// 返回夹紧后的 UiState（scroll 已钳）与盒表——语义树与键盘入口共用这一份。
+pub fn view_state(nodes : Array[Node], state : String) -> (UiState, Array[Box]) {
   let st0 = parse_state(state)
   let visible = with_drag(
     with_values(filter_hidden(nodes, st0.hidden), st0.value),
@@ -245,6 +247,17 @@ pub fn semantics_of(nodes : Array[Node], state : String) -> Array[SemNode] {
     st.checked,
     st.disabled,
   )
+  (st, boxes)
+}
+
+///|
+/// 盒表 → 语义树（扁平数组，按盒表顺序）。`focus` 是 state 里的焦点 id：
+/// 只有「该节点存在且 actions 非空（可聚焦）」时 focused 才为 true——无效焦点不虚报。
+pub fn sem_from_boxes(
+  nodes : Array[Node],
+  boxes : Array[Box],
+  focus : String,
+) -> Array[SemNode] {
   // 第一趟：谁进树（vis 且 role 非空）。
   let included : Array[(String, String)] = []
   for b in boxes {
@@ -291,6 +304,7 @@ pub fn semantics_of(nodes : Array[Node], state : String) -> Array[SemNode] {
         }
         steps = steps + 1
       }
+      let acts = sem_actions(nodes, b, pk)
       out.push({
         id: b.id,
         role,
@@ -305,11 +319,19 @@ pub fn semantics_of(nodes : Array[Node], state : String) -> Array[SemNode] {
         checked: b.on,
         selected: b.sel,
         busy: b.ld,
-        actions: sem_actions(nodes, b, pk),
+        focused: focus == b.id && acts.length() > 0,
+        actions: acts,
       })
     }
   }
   out
+}
+
+///|
+/// 语义树入口：同一 state 下与 dispatch 同一趟流水线，再投影（口径同 M2-BC）。
+pub fn semantics_of(nodes : Array[Node], state : String) -> Array[SemNode] {
+  let (_, boxes) = view_state(nodes, state)
+  sem_from_boxes(nodes, boxes, parse_focus(state))
 }
 
 ///|
@@ -353,6 +375,7 @@ pub fn semantics_json(nodes : Array[Node], state : String) -> String {
       ",\"checked\":" + sem_bool(n.checked) +
       ",\"selected\":" + sem_bool(n.selected) +
       ",\"busy\":" + sem_bool(n.busy) +
+      ",\"focused\":" + sem_bool(n.focused) +
       ",\"actions\":[" + acts + "]}"
   }
   s + "]"

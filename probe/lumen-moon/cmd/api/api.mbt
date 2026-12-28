@@ -10,7 +10,8 @@
 ///   lumen_hittest(source, x, y) -> {hit, id, kind, depth, path:[...]}  （M1-C）
 ///   lumen_dispatch(source, state, x, y) -> {hit,id,kind,handler,action,handled,blocked,state,boxes:[...]}（M1-D；M2-J 加 blocked）
 ///   lumen_input(source, state, target, text) -> {handled,target,text,state,boxes:[...]}（M2-C）
-///   lumen_semantics(source, state) -> {version, nodes:[{id,role,parent,label,value,x,y,w,h,disabled,checked,selected,busy,actions}]}（M2-BC）
+///   lumen_semantics(source, state) -> {version, nodes:[{id,role,parent,label,value,x,y,w,h,disabled,checked,selected,busy,focused,actions}]}（M2-BC/M2-BD）
+///   lumen_key(source, state, key) -> {handled,key,focus,state,boxes:[...]}（M2-BD）
 
 /// 调用面版本：宿主用它判断产物新旧；改动导出签名或 JSON 形状必须提升。
 /// 1.28.0（M2-Z）：`boxes` 的第 30/31 字段 `tabs` / `tab`（`Tabs.count` / `Tabs.active`），
@@ -57,7 +58,14 @@
 /// 全部从同一 state 下与 `lumen_dispatch` 同一趟流水线的盒表派生。**盒字段仍 37、`dispatchRules` 仍 49、
 /// 错误码仍 10、12 屏语料不变**；导出 11 → **12**（只加这一个）。为什么必须升 minor：新导出是新调用面，
 /// 旧宿主虽不受影响，但「契约说了哪些导出」变了。
-const API_VERSION : String = "1.37.0"
+/// 1.38.0（M2-BD）：**焦点片段与键盘路由**（借 CUI 的焦点片段/无坐标键盘事件）——新导出
+/// `lumen_key(source, state, key)`（13 导出）：状态串新增 `focus=<id>` 段（v7，排在 drag 之后；
+/// 旧串不含 focus 时逐字节不变）；Tab/Shift+Tab 在「可聚焦 == 语义 actions 非空」的盒表顺序里
+/// 环绕移焦，Enter/Space 按 id 激活（与 dispatch 同一套本体 toggle/select → on_change → on_tap，
+/// Close 读父 on_close，但不走坐标）；`lumen_semantics` 的节点加第 15 字段 `focused`（仅可聚焦节点
+/// 可为真）。**盒仍 37 字段 / `dispatchRules` 仍 49 / 错误码仍 10 / 12 屏语料不变**（焦点不改几何、
+/// 不改像素）；`renderShape.state` 文案升到 v7；新增 `keyShape` + `keyRules`。
+const API_VERSION : String = "1.38.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []
@@ -242,6 +250,19 @@ pub fn lumen_semantics(source : String, state : String) -> String {
   let r = @lib.check_file(split_lines(source))
   "{\"version\":\"" + API_VERSION + "\",\"nodes\":" +
   @lib.semantics_json(r.nodes, state) + "}"
+}
+
+/// 键盘入口（M2-BD）：`key` 认 `Tab` / `Shift+Tab` / `Enter` / `Space`，其余 handled=false。
+/// 焦点是状态串的 `focus=<id>` 段；可聚焦 == 语义 actions 非空（禁用/加载中/无动作的不在 Tab 顺序）。
+/// 响应 `{handled,key,focus,state,boxes}`；state 每次归一（无效焦点清掉，scroll 钳位），
+/// 焦点不改变几何（boxes 与同 state 的 render/dispatch 一致）。
+pub fn lumen_key(source : String, state : String, key : String) -> String {
+  let r = @lib.check_file(split_lines(source))
+  let kr = @lib.key(r.nodes, state, key)
+  "{\"handled\":" + (if kr.handled { "true" } else { "false" }) +
+  ",\"key\":\"" + jesc(kr.key) + "\",\"focus\":\"" + jesc(kr.focus) +
+  "\",\"state\":\"" + jesc(kr.state) + "\",\"boxes\":" + @lib.layout_json(kr.boxes) +
+  "}"
 }
 
 /// 内置 11 屏语料原文，宿主页面不必重复抄用例。

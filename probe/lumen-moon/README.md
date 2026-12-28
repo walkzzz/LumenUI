@@ -3279,3 +3279,34 @@ M2-W 的遮罩分成 outer/inner 两趟，但后置层仍最后画——遮罩�
 
 复现：`moon test`（S43–S46）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BC-1..3）
 ｜`node ../../tools/check_api.mjs`（§44）｜`python ../../.csiv/mut_bc.py`（5/5）。
+### M2-BD
+
+焦点片段与键盘路由（借 CUI 0.9.5 的「焦点片段 + 无坐标键盘事件」）。状态串新增 `focus=<id>` 段（**v7**，
+排在 `drag` 之后、未知段之前；旧串不含 focus 时逐字节不变）；新增导出 `lumen_key(source, state, key)`（第 **13** 个导出）：
+`Tab`/`Shift+Tab` 在「可聚焦 == 语义 actions 非空」的盒表顺序（= 语义节点顺序）里两端环绕；
+`Enter`/`Space` 按焦点 id 激活——与 `dispatch` 同一套本体 `toggle/select` → `on_change` → `on_tap`
+（合成 Close 读父 Dialog 的 `on_close`），但不走坐标；激活后不再可聚焦就清焦点。TextField 输入归
+`lumen_input`（Enter 不激活）；未知键 handled=false 不改焦点；**焦点不改几何/像素**（盒仍 37 字段，不加 `fo`）；
+`lumen_semantics` 节点加第 15 字段 `focused`（仅可聚焦且等于焦点 id 为真）。
+**契约 1.37.0 → 1.38.0**（导出 12 → 13；`dispatchRules` 仍 49、错误码仍 10、12 屏语料不变；
+新增 `keyShape` + 8 条 `keyRules`；`renderShape.state` v7、`semanticsShape` 15 字段）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | `focus.mbt` 新增 `KeyResult` / `parse_focus` / `with_focus` / `key` | 焦点段 v7；Tab 顺序来自语义 actions；按 id 激活复用 `apply_step`/`apply_action`；`semantics.mbt` 抽 `view_state` + 第 15 字段 `focused` |
+| 导出 | `cmd/api/api.mbt` `lumen_key(source, state, key)` + `moon.pkg` exports（13） | `{handled,key,focus,state,boxes}`；state 每次归一（scroll 钳位、无效焦点清掉） |
+| 用例 | 根包 S47–S50；`cmd/api/m2bd_wbtest.mbt` M2BD-1/2/3 | focus 段/可聚焦顺序/Tab 环绕/Enter==dispatch 点中心/Checkbox/Tabs/TextField/Close 清焦点 |
+| 门禁 | `tools/check_api.mjs` §45 a–j（311 → **321**）；40a `1.38.0`、40b 13 导出、44a 15 字段 | 12 屏 12 屏 focus 顺序 == 语义 actions 且一圈回起点；焦点不改几何；纯加法 |
+| 变异 | `.csiv/mut_bd.py` BD-1..5（5/5） | 可聚焦不筛 actions / Tab 不环绕 / parse_focus 不认 / Enter 不跑 Tabs select / Close 不读 on_close |
+
+三条要记住的：
+
+1. **焦点是一段可回放的状态**（`focus=<id>`，v7），不是宿主私有内存；可聚焦 == 语义 actions 非空，
+   不另写一份名单（禁用/加载中/无动作的不在 Tab 顺序）。
+2. **Enter/Space 按 id 激活、不走坐标**：不调「点焦点盒中心」（重叠/被遮住的控件会命错人）；
+   动作顺序与 dispatch 相同；合成 Close 没有 Node——kind/parent 必须从**盒表**取（B1）。
+3. **焦点不改几何/像素**：盒仍 37 字段（不加 `fo`）、boxes 与同 state 的 render/dispatch 逐字节相同；
+   焦点经 `lumen_key.focus` 与语义树 `focused` 暴露；视觉焦点环属于下一段。
+
+复现：`moon test`（S47–S50）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BD-1..3）
+｜`node ../../tools/check_api.mjs`（§45）｜`python ../../.csiv/mut_bd.py`（5/5）。

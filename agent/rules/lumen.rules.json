@@ -1,6 +1,6 @@
 {
  "version": "1",
- "apiVersion": "1.37.0",
+ "apiVersion": "1.38.0",
  "boxFields": [
   "id",
   "kind",
@@ -52,7 +52,8 @@
   "lumen_chart",
   "lumen_markdown",
   "lumen_mermaid",
-  "lumen_semantics"
+  "lumen_semantics",
+  "lumen_key"
  ],
  "errorCodes": [
   "E-SELGROUP",

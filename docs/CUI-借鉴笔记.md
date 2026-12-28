@@ -33,12 +33,13 @@
 | 增量 | 持久 Element + 分阶段依赖 + 场景槽 | 当前每次 `dispatch` 全量重挂/重排/平移（§11 明确边界） |
 | 浮层/遮挡 | Overlay 栈 + Portal，绘制命令原子提交 | `Dialog.mask` 整屏两趟 + 后置层（M2-W/M2-AA/M2-BA） |
 | 无障碍 | `SemanticsNode` 投影 + Windows UIA | `lumen_semantics(source, state)` 有损语义投影（M2-BC）；Windows UIA 归宿主/未做 |
+| 焦点/键盘 | 焦点片段 + Capture/Target/Bubble 路由 | `focus` 状态段 + `lumen_key`（Tab/Shift+Tab/Enter/Space，按 id 激活不走坐标，M2-BD）；Capture/Bubble 阶段与焦点陷阱未做 |
 | 文本编辑 | 内置编辑态、选区、IME 锚点、扩展字素簇 | 单行输入整串在状态串；光标/选区/IME 归宿主 |
 
 结论：**不能因为 CUI 有 Element 内核就把 Lumen 改成自渲染**（会推翻 ADR-009 与盒表契约）；
 可借的是**层序/语义投影/文本单位/性能证据纪律**这些与「盒表契约」不冲突的部分。
 
-## 三、已采纳（M2-BA / M2-BB / M2-BC）
+## 三、已采纳（M2-BA / M2-BB / M2-BC / M2-BD）
 
 - **后置层随遮挡层**：`lumen_canvas.js` 的 `figure()` 与 `paint_layout.py` 的 `render()` 都把
   「Tabs 指示条 + 滚动条」按 `maskSplit` 的 outer/inner 分组绘制：
@@ -54,6 +55,12 @@
   结构容器/Divider/滚出视口的不进树；secure 只取盒上掩码值、绝不读 state 明文；
   actions 只列真能执行的）。契约 1.36.0 → **1.37.0**（导出 11 → 12），
   详见 `docs/规格卡-M2-BC-semantics.md` 与 E128。CUI 的增量 `AccessibilityUpdate` / UIA 桥没有搬。
+- **焦点片段与无坐标键盘路由（M2-BD）**：焦点是状态串的一个新段 `focus=<id>`（v7）；新增导出
+  `lumen_key(source, state, key)`：Tab/Shift+Tab 在「可聚焦 == 语义 actions 非空」的盒表顺序里
+  环绕移焦，Enter/Space 按焦点 id 激活（与 dispatch 同一套本体 toggle/select → on_change → on_tap，
+  Close 读父 on_close，但不走坐标）；焦点不改几何；`lumen_semantics` 第 15 字段 `focused`。
+  契约 1.37.0 → **1.38.0**（导出 12 → 13），详见 `docs/规格卡-M2-BD-focus-key.md` 与 E129。
+  CUI 的 Capture/Target/Bubble 三阶段传播、焦点陷阱/模态作用域没有搬（Lumen 没有声明式监听器树）。
 
 ## 四、未采纳、留给后续的候选（带触发条件）
 
@@ -61,7 +68,7 @@
 | :--- | :--- | :--- | :--- |
 | ~~语义树投影（`lumen_semantics`）~~ | **已由 M2-BC 采纳**（`lumen_semantics(source, state)`：盒表的有损投影，14 字段节点；见 `docs/规格卡-M2-BC-semantics.md`）；增量 `AccessibilityUpdate`/UIA 桥未做 | — | — |
 | ~~扩展字素簇的 `max_chars` / 掩码~~ | **已由 M2-BB 采纳**（常用子集 `grapheme_clusters`；见 `docs/规格卡-M2-BB-grapheme-clusters.md`） | — | — |
-| 焦点与键盘路由 | Capture/Target/Bubble + 焦点片段 | 焦点是状态串新维度 + 新入口，属于一整段（设计概要 §13.1 记过的债） | 需要键盘可达性/输入框焦点环时 |
+| ~~焦点与键盘路由~~ | **已由 M2-BD 采纳**（`focus` 状态段 + `lumen_key` 的无坐标键盘路由；见 `docs/规格卡-M2-BD-focus-key.md`）；Capture/Target/Bubble 三阶段与焦点陷阱未做 | — | — |
 | 分阶段依赖/增量重排 | Element 四阶段依赖、干净子树复用 | Lumen 的 `dispatch` 是纯函数接口，没有持久内核；先得定宿主会话契约 | 长列表/高频事件成为真实成本，且有可复现基准时 |
 | Lazy 虚拟化 | `LazyColumn` + 变高 Fenwick 索引 | 需要新布局模型与盒表「未物化」语义，牵动 12 屏基线 | 长列表真实出现（当前语料最长 10_feed 6 行） |
 | 设计令牌 Theme | Theme/FontSizes/Spacing/Radii/Motion | 与绘制边界（ADR-009）和盒字段契约交叉，需单独设计 | 多主题/暗色模式成为需求时 |

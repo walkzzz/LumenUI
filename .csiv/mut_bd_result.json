@@ -1,0 +1,37 @@
+{
+ "total": 5,
+ "caught": 5,
+ "restore_ok": true,
+ "rows": [
+  {
+   "id": "BD-1 可聚焦不筛 actions",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 45b Tab 顺序不对：seq=title,go,dead,off,cb wrap=tabs back=hint/title geomOk=true"
+  },
+  {
+   "id": "BD-2 Tab 不环绕",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 45b Tab 顺序不对：seq=go,cb,t1,t2,name wrap=name back=name/name geomOk=true"
+  },
+  {
+   "id": "BD-3 parse_focus 不认 focus",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 45b Tab 顺序不对：seq=go,go,go,go,go wrap=go back=name/name geomOk=true"
+  },
+  {
+   "id": "BD-4 Enter 不跑 Tabs select",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 45e 本体激活不对：cb=checked=cb;disabled=off;focus=cb t2=disabled=off;focus=t2 space=hidden=hint;focus=go"
+  },
+  {
+   "id": "BD-5 Close 不读 on_close",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 45g Close 激活不对：tab=confirm__close ent=false/confirm__close/focus=confirm__close"
+  }
+ ]
+}

@@ -3458,3 +3458,25 @@ Windows Podman Machine 默认盘挂载 `/mnt/<drive>`（可能只读，故截图
 
 复现：`moon test`（S59–S61）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BI-1..3）｜`node ../../tools/check_api.mjs`（§49）｜`python ../../tools/check_paint.py`（P148/P149）
 ｜`python ../../.csiv/mut_bi.py`（4/4）｜`python ../../tools/gate.py`（12 道）。
+
+### M2-BJ
+
+**按下态**（`press=<id>` 状态段 v9 + 第 40 盒字段 `pr` + 两侧 2px `#475569` 按下环）。**契约 1.42.0 → 1.43.0**
+（盒 39 → **40** 字段、`dispatchRules` 51 → **53**；导出 13 / 语义 15 / keyRules 10 / 错误码 10 / 12 屏语料不变；
+`check_paint` 156 → **158**、`check_skip` 基线 67 → **69**）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 状态 | `probe/lumen-moon/press.mbt` | `parse_press(state)`：`press=<id>` 单 id；只认精确键名、逗号列表拆先到者赢、重复段先到者赢；**库不归一该段**（原样留在 unknown，encode 接 drag 之后；规范顺序 hover → press → focus）；旧串不含 press 逐字节不变 |
+| 盒字段 | `probe/lumen-moon/layout.mbt` | `Box.pr`（第 40 字段，接在 `hv` 后）；`mark_press(nodes, boxes, press)` 与 `mark_hover`/`mark_focus` 同口径：**可按下 == 可悬停 == 可聚焦 == 语义 actions 非空**（同一份 `sem_from_boxes` 真源）；无效/禁用/加载中/无 on_tap/Text/Column/Slider/被隐藏/不存在都不标；不改几何、不改 `fo`/`hv` |
+| 入口 | `event.mbt` / `input.mbt` / `focus.mbt` | `dispatch`（各分支）/`input`/`key` 都标 `pr` 且都保留 press 段（`key` 归一 focus 但原样保留 hover/press） |
+| 契约 | `schema/api-contract.json` | apiVersion 1.43.0；renderShape.state/boxes（`…,barH,fo,hv,pr}`）、dispatchShape.state、keyShape（40 字段盒）、dispatchRules 51 → 53（+v9 press 段、+pr 投影）；chartShape/richShape 文案 40 字段；语义仍 15 字段（不新增 pressed） |
+| 绘制 | `assets/render/lumen_canvas.js` / `tools/paint_layout.py` | 2 逻辑像素 `#475569` 内描边按下环（`PRESS_RING` / `PRESS_W = 2`，四段直角矩形、同一 clip 链）；JS `drawPress` / Pillow `paint_press`；序在悬停环之后、**焦点环之前**（按下 2px 盖住悬停 1px；焦点 2px INK 盖住按下） |
+| 判据 | `tools/check_api.mjs` §50a–f | 契约 1.43.0 / pr 投影（可按下集合，hover/press 并行）/ 保留与并行 / 纯视图位 / 两侧源码同源（常量 + 序）/ 12 屏语料 |
+| 像素 | `tools/check_paint.py` P150–P151 | PRESS 样本（两个 Ghost Button，go 带 hover=go;press=go、other 无）：环顶 1/2 行与环左 = `#475569`，内侧与未按下 other 顶边远离；canvas 与 Pillow 各判一次 |
+| 变异 | `.csiv/mut_bj.py` | BJ-1 `parse_press` 恒空 → 50b；BJ-2 `pr` 不管可不可按下都标 → 50b；BJ-3 canvas 按下环画白 → P150；BJ-4 Pillow 顶段画白 → P151（4/4 CAUGHT） |
+
+用法：宿主在 `pointerdown` 时用 `lumen_hittest(source, x, y)` 把坐标换 id，写 `press=<id>` 进 state；`pointerup`/`pointercancel` 删掉该段（是否随后派发点击由宿主决定）；库把它投影成第 40 字段 `pr`，两侧后端画 2px 按下环。
+
+复现：`moon test`（S62–S64）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BJ-1..3）｜`node ../../tools/check_api.mjs`（§50）｜`python ../../tools/check_paint.py`（P150/P151）
+｜`python ../../.csiv/mut_bj.py`（4/4）｜`python ../../tools/gate.py`（12 道）。

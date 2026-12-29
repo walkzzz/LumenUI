@@ -16,7 +16,7 @@ fn m2be_api_src() -> String {
 test "M2BE-1 第 38 字段 fo：render 全 false；dispatch/key 聚焦盒 fo=true" {
   let src = m2be_api_src()
   assert_eq(lumen_version(), API_VERSION)
-  assert_eq(lumen_version(), "1.42.0")
+  assert_eq(lumen_version(), "1.43.0")
   let r = lumen_render(src)
   // render 初态无焦点：整屏 fo=false、无 true
   assert_true(count_of(r, "\"fo\":false") > 0)

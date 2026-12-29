@@ -177,6 +177,11 @@ pub struct Box {
   /// 无效/禁用/加载中/不可交互的 hover 不虚报）。悬停不改几何（E86）：x/y/w/h 与无悬停时逐值相同；
   /// 绘制层只读它画 1px `#94a3b8` 内描边悬停环（焦点环之前）。
   hv : Bool
+  /// M2-BJ：这个盒是不是当前被按下（第 40 字段 `pr`，末尾）。只有 `press` 段的 id 恰好落在
+  /// **可按下**盒上时为 true（可按下 == 可悬停 == 可聚焦 == 语义 actions 非空，同一份 `sem_from_boxes` 真源；
+  /// 无效/禁用/加载中/不可交互的 press 不虚报）。按下不改几何（E86）：x/y/w/h 与无按下时逐值相同；
+  /// 绘制层只读它画 2px `#475569` 内描边按下环（悬停环之后、焦点环之前）。
+  pr : Bool
 }
 
 ///|
@@ -1125,6 +1130,7 @@ fn emit(
     barH: 0,
     fo: false,
     hv: false,
+    pr: false,
     on: on_of(node),
     prog: prog_of(node),
     frac: frac_of(node),
@@ -1361,6 +1367,7 @@ fn emit(
           barH: 0,
           fo: false,
           hv: false,
+          pr: false,
         })
       }
     }
@@ -1517,6 +1524,9 @@ pub fn layout_json(boxes : Array[Box]) -> String {
      // M2-BI：第 39 字段 `hv` 接在 fo 之后（纯追加，字段顺序是契约）。
      ",\"hv\":" +
      (if b.hv { "true" } else { "false" }) +
+     // M2-BJ：第 40 字段 `pr` 接在 hv 之后（纯追加，字段顺序是契约）。
+     ",\"pr\":" +
+     (if b.pr { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -1701,6 +1711,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       barH: b.barH,
       fo: b.fo,
       hv: b.hv,
+      pr: b.pr,
     })
   }
   out
@@ -1763,6 +1774,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       barH: b.barH,
       fo: b.fo,
       hv: b.hv,
+      pr: b.pr,
     })
   }
   out
@@ -1848,6 +1860,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       barH: b.barH,
       fo: b.fo,
       hv: b.hv,
+      pr: b.pr,
     })
   }
   out
@@ -1908,6 +1921,7 @@ pub fn mark_focus(nodes : Array[Node], boxes : Array[Box], focus : String) -> Ar
       barH: b.barH,
       fo: ok && b.id == focus,
       hv: b.hv,
+      pr: b.pr,
     })
   }
   out
@@ -1969,8 +1983,71 @@ pub fn mark_hover(nodes : Array[Node], boxes : Array[Box], hover : String) -> Ar
       barH: b.barH,
       fo: b.fo,
       hv: ok && b.id == hover,
+      pr: b.pr,
     })
   }
   out
 }
 
+
+///|
+/// M2-BJ：把按下标到盒上（第 40 字段 `pr`）。
+/// 口径与 `mark_hover`/`mark_focus` 完全一致（同一份 `sem_from_boxes` 真源）：只有 `press` 恰好是可按下节点
+/// （语义 actions 非空）时，该 id 的盒 pr=true；无效/已不可按下/被隐藏的 press 一个都不标。
+/// 只改 `pr`，不改几何/其他字段。
+pub fn mark_press(nodes : Array[Node], boxes : Array[Box], press : String) -> Array[Box] {
+  let mut ok = false
+  if press != "" {
+    for n in sem_from_boxes(nodes, boxes, "") {
+      if n.id == press && n.actions.length() > 0 {
+        ok = true
+      }
+    }
+  }
+  let out : Array[Box] = []
+  for b in boxes {
+    out.push({
+      id: b.id,
+      kind: b.kind,
+      parent: b.parent,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      depth: b.depth,
+      label: b.label,
+      sub: b.sub,
+      tr: b.tr,
+      src: b.src,
+      fit: b.fit,
+      radius: b.radius,
+      size: b.size,
+      wt: b.wt,
+      ink: b.ink,
+      sel: b.sel,
+      vis: b.vis,
+      clip: b.clip,
+      ph: b.ph,
+      sec: b.sec,
+      tone: b.tone,
+      en: b.en,
+      on: b.on,
+      prog: b.prog,
+      frac: b.frac,
+      mask: b.mask,
+      elev: b.elev,
+      tabs: b.tabs,
+      tab: b.tab,
+      ld: b.ld,
+      role: b.role,
+      val: b.val,
+      bar: b.bar,
+      barY: b.barY,
+      barH: b.barH,
+      fo: b.fo,
+      hv: b.hv,
+      pr: ok && b.id == press,
+    })
+  }
+  out
+}

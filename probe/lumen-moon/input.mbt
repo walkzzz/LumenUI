@@ -393,7 +393,7 @@ pub fn input(nodes : Array[Node], state : String, target : String, text : String
     unknown: st.unknown,
         drag: st.drag,
   }
-  let boxes = mark_hover(nodes, mark_focus(nodes, mark_view(apply_scroll(base, next.scroll), next.selected, next.checked, next.disabled), parse_focus(encode_state(next))), parse_hover(encode_state(next)))
+  let boxes = mark_press(nodes, mark_hover(nodes, mark_focus(nodes, mark_view(apply_scroll(base, next.scroll), next.selected, next.checked, next.disabled), parse_focus(encode_state(next))), parse_hover(encode_state(next))), parse_press(encode_state(next)))
   {
     handled,
     target,

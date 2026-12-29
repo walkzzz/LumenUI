@@ -1421,7 +1421,26 @@ def main():
              {"name": "other_top", "x": 72, "y": 64},
          ]},
     ]
-    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS + HOVER_SPECS
+    # M2-BJ：按下环（第 40 字段 pr + 两侧 2px #475569 内描边）。与 HOVER 同形：两个 Ghost Button 纵向，
+    # go(12,12,120,44) 带 hover=go;press=go → 环带 2 逻辑像素 #475569（悬停 1px 先画、按下 2px 后画盖住它）；
+    # other(12,64,120,44) 无环。探针：环顶 1/2 行与环左 = PRESS；内侧 (100,20) 非 PRESS；未按下 other 顶边 (72,64) 非 PRESS。
+    PRESS_SRC = "\n".join([
+        'Column { id: "root", spacing: 8, padding: 12 }',
+        'Button { id: "go", parent_id: "root", label: "按下", variant: Ghost, width: Px(120), height: Px(44), on_tap: "hide:tip" }',
+        'Button { id: "other", parent_id: "root", label: "别的", variant: Ghost, width: Px(120), height: Px(44), on_tap: "hide:tip" }',
+        'Text { id: "tip", parent_id: "root", text: "提示", size: 12 }',
+    ])
+    PRESS_SPECS = [
+        {"tag": "PRESS", "source": PRESS_SRC, "state": "hover=go;press=go",
+         "pixProbes": [
+             {"name": "ring_top", "x": 72, "y": 12},
+             {"name": "ring_top2", "x": 72, "y": 13},
+             {"name": "ring_left", "x": 12, "y": 34},
+             {"name": "inner", "x": 100, "y": 20},
+             {"name": "other_top", "x": 72, "y": 64},
+         ]},
+    ]
+    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS + HOVER_SPECS + PRESS_SPECS
 
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
@@ -2629,6 +2648,49 @@ def main():
     p148 = bool(CK.get("ok")) and bool(hov_pix) and hov_ok(hov_pix)
     p149 = bool(CK.get("ok")) and bool(hov_p) and hov_ok(hov_p)
 
+    # ---------- M2-BJ：按下环（第 40 字段 pr；canvas 与 Pillow 同画 2px PRESS_RING 内描边）----------
+    PRS_PTS = {"ring_top": (72, 12), "ring_top2": (72, 13), "ring_left": (12, 34), "inner": (100, 20), "other_top": (72, 64)}
+    PRS_RGB = (71, 85, 105)
+    prs = ns.get("PRESS") or {}
+    prs_pix = prs.get("pix") or {}
+
+    def prs_pl(boxes):
+        """Pillow 用同一份 PRESS 盒表出图，取同样的逻辑点中心色。"""
+        if not boxes:
+            return {}
+        try:
+            bj = CSIV / "_bj_pillow.json"
+            bj.write_text(json.dumps({"screen": "M2-BJ PRESS (Pillow)", "nodes": len(boxes),
+                                      "boxes": boxes}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / "_bj_pillow.png"
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return {}
+            im = Image.open(png).convert("RGB")
+            return {k: im.getpixel((x * 2 + 1, y * 2 + 1)) for k, (x, y) in PRS_PTS.items()}
+        except Exception:
+            return {}
+
+    prs_p = prs_pl(prs.get("boxes"))
+
+    def prs_near(c, want, tol=8):
+        return c is not None and len(c) == 3 and all(abs(c[i] - want[i]) <= tol for i in range(3))
+
+    def prs_ok(mp):
+        """环顶 1/2 行与环左 = PRESS；内侧与未按下 other 顶边都远离 PRESS（反向守卫：全盒画环会红）。"""
+        rt, rt2, rl = mp.get("ring_top"), mp.get("ring_top2"), mp.get("ring_left")
+        inn, ot = mp.get("inner"), mp.get("other_top")
+        if rt is None or rt2 is None or rl is None or inn is None or ot is None:
+            return False
+        return (prs_near(tuple(rt), PRS_RGB) and prs_near(tuple(rt2), PRS_RGB) and prs_near(tuple(rl), PRS_RGB)
+                and not prs_near(tuple(inn), PRS_RGB, 40) and not prs_near(tuple(ot), PRS_RGB, 40))
+
+    p150 = bool(CK.get("ok")) and bool(prs_pix) and prs_ok(prs_pix)
+    p151 = bool(CK.get("ok")) and bool(prs_p) and prs_ok(prs_p)
+
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
         if not boxes:
@@ -2779,6 +2841,14 @@ def main():
          f"inner={hov_p.get('inner')} other_top={hov_p.get('other_top')}）", p149),
     ]
 
+    # M2-BJ：按下环（第 40 字段 pr；两侧各判一次，反向：内侧/未按下盒不得有按下环色；样本带 hover 验证悬停先、按下后）
+    checks += [
+        (f"M2-BJ canvas 按下环（ring_top={prs_pix.get('ring_top')} ring_top2={prs_pix.get('ring_top2')} ring_left={prs_pix.get('ring_left')} = PRESS，"
+         f"inner={prs_pix.get('inner')} other_top={prs_pix.get('other_top')} 远离 PRESS）", p150),
+        (f"M2-BJ Pillow 后端按下环同判（ring_top={prs_p.get('ring_top')} ring_top2={prs_p.get('ring_top2')} ring_left={prs_p.get('ring_left')}，"
+         f"inner={prs_p.get('inner')} other_top={prs_p.get('other_top')}）", p151),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -2807,6 +2877,7 @@ def main():
                                   or n.startswith("M2-BA ")
                                  or n.startswith("M2-BE ")
                                   or n.startswith("M2-BI ")
+                                  or n.startswith("M2-BJ ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2814,7 +2885,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-BI ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-BI ", "M2-BJ ", "M2-AI canvas ")) else cpx_why
             if is_text_gap(n):
                 _w = text_gap_why
             print(f"[SKIP] {n}（{_w}）")

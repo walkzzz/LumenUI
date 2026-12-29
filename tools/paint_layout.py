@@ -607,6 +607,10 @@ FOCUS_W = 2  # M2-BE：焦点环宽（逻辑像素，内描边；两侧同名常
 # 画在焦点环之前（焦点环 2px INK 覆盖它）。
 HOVER_RING = (148, 163, 184)
 HOVER_W = 1
+# M2-BJ：按下环（第 40 字段 pr）。2 逻辑像素内描边，色与 canvas 的 PRESS_RING 同值；
+# 画在悬停环之后、焦点环之前（按下盖悬停；焦点环 2px INK 盖住按下）。
+PRESS_RING = (71, 85, 105)
+PRESS_W = 2
 
 
 def draw_hover(img, b):
@@ -638,6 +642,36 @@ def paint_hover(img, boxes, b, W, H):
     img.paste(part, (x0, y0), part)
     return img
 
+
+
+def draw_press(img, b):
+    """M2-BJ：按下环——2 逻辑像素 PRESS_RING 内描边（与 canvas drawPress 同常量、同四段矩形）。"""
+    d = ImageDraw.Draw(img)
+    x, y = b["x"] * SCALE, b["y"] * SCALE
+    w, h = b["w"] * SCALE, b["h"] * SCALE
+    t = PRESS_W * SCALE
+    d.rectangle([x, y, x + w - 1, y + t - 1], fill=PRESS_RING)
+    d.rectangle([x, y + h - t, x + w - 1, y + h - 1], fill=PRESS_RING)
+    d.rectangle([x, y, x + t - 1, y + h - 1], fill=PRESS_RING)
+    d.rectangle([x + w - t, y, x + w - 1, y + h - 1], fill=PRESS_RING)
+
+
+def paint_press(img, boxes, b, W, H):
+    """把按下环画在悬停环之后、焦点环之前（受同一 clip 链约束）；pr 不为 true 或不显示的盒不画。"""
+    if b.get("pr") is not True or b.get("vis") is False:
+        return img
+    cr = clip_rect(boxes, b)
+    if cr is None:
+        draw_press(img, b)
+        return img
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_press(layer, b)
+    x0, y0, x1, y1 = (max(0, int(cr[0])), max(0, int(cr[1])), min(W, int(cr[2])), min(H, int(cr[3])))
+    if x1 <= x0 or y1 <= y0:
+        return img
+    part = layer.crop((x0, y0, x1, y1))
+    img.paste(part, (x0, y0), part)
+    return img
 
 
 def draw_focus(img, b):
@@ -739,6 +773,9 @@ def render(doc):
         # M2-BI：悬停环（第 39 字段 hv）与 canvas paintGroup 同序：盒 + 选中环之后、焦点环之前。
         for b in group:
             img = paint_hover(img, boxes, b, W, H)
+        # M2-BJ：按下环（第 40 字段 pr）与 canvas paintGroup 同序：悬停环之后、焦点环之前。
+        for b in group:
+            img = paint_press(img, boxes, b, W, H)
         # M2-BE：焦点环（第 38 字段 fo）与 canvas paintGroup 同序：盒 + 选中环之后、后置层之前。
         for b in group:
             img = paint_focus(img, boxes, b, W, H)

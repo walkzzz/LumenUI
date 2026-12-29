@@ -18,7 +18,7 @@ fn m2bi_api_src() -> String {
 test "M2BI-1 契约 1.42.0：第 39 字段 hv 收尾；render 全 false；dispatch 按 hover 段标 hv" {
   let src = m2bi_api_src()
   assert_eq(lumen_version(), API_VERSION)
-  assert_eq(lumen_version(), "1.42.0")
+  assert_eq(lumen_version(), "1.43.0")
   let r = lumen_render(src)
   // render 初态无 hover：整屏 hv=false、无 true
   assert_true(count_of(r, "\"hv\":false") > 0)

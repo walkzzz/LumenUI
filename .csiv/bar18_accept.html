@@ -1,0 +1,57 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BJ 验收：按下态（press 段 v9 + 第 40 盒字段 pr + 两侧 2px #475569 按下环）</h1>
+<p class="sub">契约 <b>1.42.0 → 1.43.0</b>（盒 39 → <b>40</b> 字段末位 <code>pr</code>；<code>dispatchRules</code> 51 → <b>53</b>；导出 13 / 语义 15 / keyRules 10 / 错误码 10 / 12 屏语料不变）·
+<code>moon test</code> <b>393</b>（根 284 + cmd/api 109；+S62–S64、M2BJ-1..3） · <code>check_api</code> <b>351</b>（+§50a–f） ·
+<code>check_paint</code> <b>158</b>（+P150/P151；红 0 skip 0） · <code>check_skip</code> 6 项（基线 69） · 变异 <b>mut_bj 4/4</b> · E135<br>
+<code>press=&lt;id&gt;</code> 是一段状态（v9，与 focus/hover 同族、<b>库不归一</b>，原样留在 unknown、encode 接 drag 之后；规范顺序 hover → press → focus）；
+<code>pr</code> 是它的纯投影，与 <code>fo</code>/<code>hv</code> 共用同一份可交互真源（语义 actions 非空）；两侧画 2 逻辑像素 <code>#475569</code> 内描边按下环
+（盒/选中环之后、悬停环之后、焦点环之前）；不改几何、不改 fo/hv、不进语义树、不参与 dispatch 拦截。</p>
+<section><div class="lab">① 契约 1.43.0 · 字段投影 · 保留与并行 · 纯视图位 · 两侧源码同源 · 12 屏语料：check_api §50a–f</div>
+<div class="cmd">node tools\check_api.mjs  →  §50 a–f（345 → 351 PASS）</div><pre>PASS 50a 契约 1.43.0：盒 40 字段末位 pr（hv 后）、模板含 pr、dispatchRules 53（含 press 两条）、keyRules 10 / 13 导出
+PASS 50b pr 投影：render 全 false；可按下（go/cb/t1/name）唯一 pr；禁用/加载/无动作/Text/不存在/被隐藏的 press 一个都不标；hover/press 可同盒或分行
+PASS 50c 保留与并行：dispatch/input/key 都保留 press 段；key 归一后 hover=go;press=go;focus=go；fo/hv/pr 同盒与分行均可
+PASS 50d pr 纯视图位：剥掉 fo/hv/pr 后与 render 逐字节相同；语义节点无 pr/pressed 键、focused 不因 press 变化
+PASS 50e 两侧绘制同源：PRESS_RING=71,85,105 同 RGB、PRESS_W=2；drawPress/paint_press 存在且序在悬停环之后、焦点环之前
+PASS 50f 12 屏语料：render 全 pr=false；12 屏 press=首个可聚焦 id 恰好唯一 pr 且几何剥 fo/hv/pr 不变</pre></section>
+<section><div class="lab">② 根包 S62–S64：parse_press；pr 只标可按下且四入口都标；纯视图位 + JSON 收尾 + 语义不受影响</div>
+<div class="cmd">moon test  →  393/393（根 284 + cmd/api 109）</div><pre>S62：parse_press 空/单 id/逗号列表先到者赢/重复段先到者赢/press= 空/hover/focus 在前仍认/旧 v8 串不变；press 段留在 unknown 且 encode 后仍在（drag 之后、hover 之后）
+S63：dispatch/input/key 都标 pr 且都保留 press 段；go/cb/t1/name 标；off(禁)/busy(loading)/dead(无 on_tap)/title(Text)/ghost/hidden 全不标且段保留；key 输出 disabled=off;hover=go;press=go;focus=go；fo/hv/pr 可同盒可分行
+S64：同 state 有无 press 除 pr 外逐字段相同；JSON "barH":0,"fo":false,"hv":false,"pr":true 收尾且 pr:true 恰 1；语义 focused 不受 press 影响、不新增 pressed</pre></section>
+<section><div class="lab">③ 像素判据 P150–P151：PRESS 样本（两个 Ghost Button 纵向；go 带 hover=go;press=go；other 无环）— canvas 与 Pillow 各判一次，带反向守卫</div>
+<div class="cmd">python tools\check_paint.py  →  TOTAL 158 项，红 0，skip 0（156 → 158；SKIP_BASE 67 → 69）</div><pre>[PASS] M2-BJ canvas 按下环（ring_top=[71, 85, 105] ring_top2=[71, 85, 105] ring_left=[71, 85, 105] = PRESS，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 PRESS）
+[PASS] M2-BJ Pillow 后端按下环同判（ring_top=(71, 85, 105) ring_top2=(71, 85, 105) ring_left=(71, 85, 105)，inner=(248, 250, 252) other_top=(37, 99, 235)）
+判定：环顶 1/2 行与环左 = #475569（2px 宽）；内侧与未按下 other 顶边都远离 PRESS（反向：全盒画环会红）；样本带 hover=go;press=go，环顶必须按下色而不是悬停色（序：悬停先、按下后）；Pillow 用同一份 PRESS 盒表同一组逻辑点</pre></section>
+<section><div class="lab">④ 变异四刀（mut_bj）：parse_press 恒空 / pr 不管可不可按下都标 / canvas 按下环画白 / Pillow 顶段画白 —— 严格判红（只认预期红行）</div>
+<div class="cmd">python .csiv\mut_bj.py  →  每例：备份 → 改源 → rebuild js+native + sync → 对应门（check_api / check_paint）</div><pre>[CAUGHT] BJ-1 parse_press 恒空            ← check_api: FAIL 50b pr 投影不对（go: / disabled=off;press=cb: / disabled=off;press=t1: / disabled=off;press=name:）
+[CAUGHT] BJ-2 pr 不管可不可按下都标      ← check_api: FAIL 50b pr 投影不对（disabled=off;press=off:off / press=busy:busy / press=dead:dead / press=title:title）
+[CAUGHT] BJ-3 canvas 按下环画成白色      ← check_paint: [FAIL] M2-BJ canvas 按下环（ring_top=[255,255,255] ring_top2=[255,255,255] …）
+[CAUGHT] BJ-4 Pillow 按下环顶段画白      ← check_paint: [FAIL] M2-BJ Pillow 后端按下环同判（ring_top=(255,255,255) ring_top2=(255,255,255) ring_left=(71,85,105) …）
+
+CAUGHT 4/4  restore_ok=true</pre></section>
+<section><div class="lab">⑤ 契约 1.43.0 &amp; 读数：盒 39 → 40（pr）、dispatchRules 51 → 53；语义/导出/错误码/12 屏不变；既有 156 项像素逐字节不变</div>
+<div class="cmd">schema/api-contract.json + api.mbt API_VERSION = 1.43.0 + check_api 40a/44a/45a/46a/47a/48a + 根包 S62–S64 + cmd/api M2BJ-1..3</div><pre>api-contract：apiVersion 1.43.0；note 1.43.0 段；renderShape.state v9、boxes 模板 …,barH,fo,hv,pr} + 第 40 字段说明；dispatchShape.state v9；
+              dispatchRules +2（状态串 v9：+press 段；盒字段 pr 是 press 段的投影）；keyShape 40 字段 + state v9；keyRules 第 1 条补 press 原样保留；chartShape/richShape 40 字段
+两绘制后端：JS const PRESS_RING = '#475569', PRESS_W = 2 + drawPress；Pillow PRESS_RING = (71,85,105)、PRESS_W = 2 + draw_press/paint_press；序 drawHover → drawPress → drawFocus（焦点环优先）
+check_paint 158 / check_skip 6（基线 69） / gate 12 道全绿 / moon test 393、cmd/api 109 / check_api 351 / mut_bj 4/4
+.csiv/layers.json 同步 unit 284 / api 109；台账 193 全闭；设计过程 96 → 99；验收图 assets/render/bar18_accept.png</pre></section>
+<footer>
+一句话：<b>按下是宿主写进 state 的一段（库不归一），<code>pr</code> 是它的纯投影且与 <code>fo</code>/<code>hv</code> 共用「什么算可交互」的同一份真源；
+两侧画同一圈 2px <code>#475569</code> 内描边、悬停先按下后、焦点环优先；它不改几何、不进语义树，也不会让任何既有像素动一格。</b>
+</footer>
+</body></html>

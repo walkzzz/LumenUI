@@ -320,7 +320,7 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
     ""
   }
   let normalized = with_focus(base_state, cur)
-  let boxes0 = mark_hover(nodes, mark_focus(nodes, raw0, cur), parse_hover(normalized))
+  let boxes0 = mark_press(nodes, mark_hover(nodes, mark_focus(nodes, raw0, cur), parse_hover(normalized)), parse_press(normalized))
   if key == "Tab" || key == "Shift+Tab" {
     let n = order.length()
     if n == 0 {
@@ -350,7 +350,7 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
       key,
       focus: nf,
       state: with_focus(normalized, nf),
-      boxes: mark_hover(nodes, mark_focus(nodes, raw0, nf), parse_hover(normalized)),
+      boxes: mark_press(nodes, mark_hover(nodes, mark_focus(nodes, raw0, nf), parse_hover(normalized)), parse_press(normalized)),
     }
   }
   if key == "Enter" || key == "Space" {
@@ -378,7 +378,7 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
       key,
       focus: if keep { cur } else { "" },
       state: s_final,
-      boxes: mark_hover(nodes, mark_focus(nodes, bxn, if keep { cur } else { "" }), parse_hover(s_final)),
+      boxes: mark_press(nodes, mark_hover(nodes, mark_focus(nodes, bxn, if keep { cur } else { "" }), parse_hover(s_final)), parse_press(s_final)),
     }
   }
   if key == "ArrowUp" || key == "ArrowDown" || key == "ArrowLeft" || key == "ArrowRight" {
@@ -395,7 +395,7 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
       key,
       focus: nf,
       state: with_focus(normalized, nf),
-      boxes: mark_hover(nodes, mark_focus(nodes, raw0, nf), parse_hover(normalized)),
+      boxes: mark_press(nodes, mark_hover(nodes, mark_focus(nodes, raw0, nf), parse_hover(normalized)), parse_press(normalized)),
     }
   }
   if key == "Escape" {
@@ -437,7 +437,7 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
       key,
       focus: nf,
       state: s_final,
-      boxes: mark_hover(nodes, mark_focus(nodes, bxn, nf), parse_hover(s_final)),
+      boxes: mark_press(nodes, mark_hover(nodes, mark_focus(nodes, bxn, nf), parse_hover(s_final)), parse_press(s_final)),
     }
   }
   {

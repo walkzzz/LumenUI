@@ -1,0 +1,68 @@
+{
+  "total": 4,
+  "caught": 4,
+  "restore_ok": true,
+  "rows": [
+    {
+      "id": "BJ-1 parse_press 恒空",
+      "verdict": "CAUGHT",
+      "gate": "check_api",
+      "detail": "FAIL 50b pr 投影不对：go: / disabled=off;press=cb: / disabled=off;press=t1: / disabled=off;press=name: / mix:cb/",
+      "gates": [
+        {
+          "gate": "check_api",
+          "rc": 2,
+          "sec": 2.6,
+          "expect_hit": "FAIL 50b pr 投影不对：go: / disabled=off;press=cb: / disabled=off;press=t1: / disabled=off;press=name: / mix:cb/",
+          "first_red": "FAIL 50b pr 投影不对：go: / disabled=off;press=cb: / disabled=off;press=t1: / disabled=off;press=name: / mix:cb/"
+        }
+      ]
+    },
+    {
+      "id": "BJ-2 pr 不管可不可按下都标",
+      "verdict": "CAUGHT",
+      "gate": "check_api",
+      "detail": "FAIL 50b pr 投影不对：disabled=off;press=off:off / disabled=off;press=busy:busy / disabled=off;press=dead:dead / disabled=off;press=title:title",
+      "gates": [
+        {
+          "gate": "check_api",
+          "rc": 2,
+          "sec": 1.7,
+          "expect_hit": "FAIL 50b pr 投影不对：disabled=off;press=off:off / disabled=off;press=busy:busy / disabled=off;press=dead:dead / disabled=off;press=title:title",
+          "first_red": "FAIL 50b pr 投影不对：disabled=off;press=off:off / disabled=off;press=busy:busy / disabled=off;press=dead:dead / disabled=off;press=title:title"
+        }
+      ]
+    },
+    {
+      "id": "BJ-3 canvas 按下环画成白色",
+      "verdict": "CAUGHT",
+      "gate": "check_paint",
+      "detail": "[FAIL] M2-BJ canvas 按下环（ring_top=[255, 255, 255] ring_top2=[255, 255, 255] ring_left=[255, 255, 255] = PRESS，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 PRESS）",
+      "gates": [
+        {
+          "gate": "check_paint",
+          "rc": 3,
+          "sec": 24.1,
+          "expect_hit": "[FAIL] M2-BJ canvas 按下环（ring_top=[255, 255, 255] ring_top2=[255, 255, 255] ring_left=[255, 255, 255] = PRESS，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 PRESS）",
+          "first_red": "[FAIL] M2-BJ canvas 按下环（ring_top=[255, 255, 255] ring_top2=[255, 255, 255] ring_left=[255, 255, 255] = PRESS，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 PRESS）"
+        }
+      ]
+    },
+    {
+      "id": "BJ-4 Pillow 按下环顶段画白",
+      "verdict": "CAUGHT",
+      "gate": "check_paint",
+      "detail": "[FAIL] M2-BJ Pillow 后端按下环同判（ring_top=(255, 255, 255) ring_top2=(255, 255, 255) ring_left=(71, 85, 105)，inner=(248, 250, 252) other_top=(37, 99, 235)）",
+      "gates": [
+        {
+          "gate": "check_paint",
+          "rc": 3,
+          "sec": 24.2,
+          "expect_hit": "[FAIL] M2-BJ Pillow 后端按下环同判（ring_top=(255, 255, 255) ring_top2=(255, 255, 255) ring_left=(71, 85, 105)，inner=(248, 250, 252) other_top=(37, 99, 235)）",
+          "first_red": "[FAIL] M2-BJ Pillow 后端按下环同判（ring_top=(255, 255, 255) ring_top2=(255, 255, 255) ring_left=(71, 85, 105)，inner=(248, 250, 252) other_top=(37, 99, 235)）"
+        }
+      ]
+    }
+  ],
+  "elapsed_s": 350.9
+}

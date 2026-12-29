@@ -44,6 +44,9 @@
   // M2-BI：悬停环（第 39 字段 hv）。1 逻辑像素内描边，色 #94a3b8（与 Pillow 侧 HOVER_RING 同值）；
   // 画在焦点环之前——焦点环 2px INK 会盖住同一边的悬停环（有焦点时焦点环优先）。
   const HOVER_RING = '#94a3b8', HOVER_W = 1;
+  // M2-BJ：按下环（第 40 字段 pr）。2 逻辑像素内描边，色 #475569（与 Pillow 侧 PRESS_RING 同值）；
+  // 画在悬停环之后、焦点环之前——按下盖住悬停（更重），焦点 2px INK 盖住按下（有焦点时焦点优先）。
+  const PRESS_RING = '#475569', PRESS_W = 2;
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   // M2-BH：Obscura 0.3.0 的 Canvas2D 兼容层（特性检测隔离）。
@@ -644,6 +647,33 @@
     paint();
   }
 
+  // M2-BJ：按下环（第 40 字段 pr）。2 逻辑像素内描边，色 = PRESS_RING（与 Pillow 侧同值），
+  // 与悬停环/焦点环同序（盒之后、后置层之前）、同一 clip 链约束；画在悬停环之后、焦点环之前。
+  function drawPress(ctx, b) {
+    if (b.pr !== true || b.vis === false) return;
+    const paint = () => {
+      const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S, t = PRESS_W * S;
+      ctx.fillStyle = PRESS_RING;
+      ctx.fillRect(x, y, w, t);
+      ctx.fillRect(x, y + h - t, w, t);
+      ctx.fillRect(x, y, t, h);
+      ctx.fillRect(x + w - t, y, t, h);
+    };
+    if (b.clip) {
+      const r = clipRectOf(b);
+      if (r) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(r[0], r[1], r[2], r[3]);
+        ctx.clip();
+        paint();
+        ctx.restore();
+        return;
+      }
+    }
+    paint();
+  }
+
   // M2-BE：焦点环（第 38 字段 fo）。2 逻辑像素内描边，色 = INK（与 Pillow 侧同值），
   // 画完本组全部盒之后、后置层之前（与 Pillow render 的 draw_sel 后一趟同序）；
   // 受 scroll clip 约束（clipRectOf 与绘制/命中同一真源）。
@@ -858,6 +888,7 @@
   function paintGroup(ctx, boxes) {
     boxes.forEach(b => drawBox(ctx, b));
     boxes.forEach(b => drawHover(ctx, b));
+    boxes.forEach(b => drawPress(ctx, b));
     boxes.forEach(b => drawFocus(ctx, b));
     overlayTabs(ctx, boxes);
     overlayBars(ctx, boxes);

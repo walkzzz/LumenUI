@@ -88,7 +88,14 @@
 /// 的盒表都标；悬停不改几何（E86）。两个绘制后端画 1 逻辑像素 `#94a3b8` 内描边悬停环
 /// （盒/选中环之后、焦点环之前，受同一 clip 链约束）。导出仍 13、盒 38 → **39** 字段、语义仍 15 字段、
 /// `dispatchRules` 49 → **51**（新增 hover 两条）、错误码 10、12 屏语料不变；`keyRules` 仍 10。
-const API_VERSION : String = "1.42.0"
+/// 1.43.0（M2-BJ）：**按下态（press）**——状态串新增 `press=<id>` 段（v9，单 id；与 focus/hover 同族：
+/// 只认精确键名、逗号列表拆、先到者赢；库不归一该段、原样保留在 unknown 里）。盒表末尾追加第 40
+/// 字段 `pr`（Bool，仅 press id 恰好落在**可按下**盒上为 true；可按下 == 可悬停 == 可聚焦 == 语义 actions 非空，
+/// 单一真源 `sem_from_boxes`；无效/禁用/加载中/不可交互的 press 不虚报）；`render`/`dispatch`/`input`/`key`
+/// 的盒表都标；按下不改几何（E86）也不改 `fo`/`hv`。两个绘制后端画 2 逻辑像素 `#475569` 内描边按下环
+/// （悬停环之后、焦点环之前，受同一 clip 链约束）。导出仍 13、盒 39 → **40** 字段、语义仍 15 字段、
+/// `dispatchRules` 51 → **53**（新增 press 两条）、错误码 10、12 屏语料不变；`keyRules` 仍 10。
+const API_VERSION : String = "1.43.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

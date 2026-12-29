@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "_note": "M2-BI 实测分层（沿用 M2-BG/BH）：unit = 根包 moon test -p walkzzz/lumen-moon（281）；api = 契约包 moon test -p walkzzz/lumen-moon/cmd/api（106）；e2e 本仓暂无独立 E2E 层（保持 null，不填 0）。count/minutes/asserts 取不到就保持 null。Chrome = 156 项像素计分轨（含 M2-BI 的 P148/P149 悬停环）；Podman/Obscura = 截图 + 几何验证轨（A′，文字面 12 条 SKIP 带原因 canvas-text-gap，不进计分）。",
+  "_note": "M2-BJ 实测分层（沿用 M2-BI/BG/BH）：unit = 根包 moon test -p walkzzz/lumen-moon（284）；api = 契约包 moon test -p walkzzz/lumen-moon/cmd/api（109）；e2e 本仓暂无独立 E2E 层（保持 null，不填 0）。count/minutes/asserts 取不到就保持 null。Chrome = 158 项像素计分轨（含 M2-BI 的 P148/P149 悬停环与 M2-BJ 的 P150/P151 按下环）；Podman/Obscura = 截图 + 几何验证轨（A′，文字面 12 条 SKIP 带原因 canvas-text-gap，不进计分）。",
   "unit": {
-    "count": 281,
+    "count": 284,
     "minutes": null,
     "asserts": null
   },
   "api": {
-    "count": 106,
+    "count": 109,
     "minutes": null,
     "asserts": null
   },

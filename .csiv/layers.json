@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_note": "M2-BG 更新实测分层：unit = 根包 moon test -p walkzzz/lumen-moon（278）；api = 契约包 moon test -p walkzzz/lumen-moon/cmd/api（103）；e2e 本仓暂无独立 E2E 层（保持 null，不填 0）。count/minutes/asserts 取不到就保持 null。",
+  "_note": "M2-BH 复核实测分层（零 MoonBit 变更，沿用 M2-BG）：unit = 根包 moon test -p walkzzz/lumen-moon（278）；api = 契约包 moon test -p walkzzz/lumen-moon/cmd/api（103）；e2e 本仓暂无独立 E2E 层（保持 null，不填 0）。count/minutes/asserts 取不到就保持 null。A′ 双轨：Chrome = 154 项像素计分轨；Podman/Obscura = 截图 + 几何验证轨（文字面 12 条 SKIP 带原因 canvas-text-gap，不进 154 计分）。",
   "unit": {
     "count": 278,
     "minutes": null,

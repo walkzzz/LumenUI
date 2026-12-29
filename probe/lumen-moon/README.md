@@ -3388,3 +3388,51 @@ M2-W 的遮罩分成 outer/inner 两趟，但后置层仍最后画——遮罩�
 复现：`moon test`（S56–S58）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BG-1..3）
 ｜`node ../../tools/check_api.mjs`（§48）｜`python ../../tools/gen_agent.py --check`
 ｜`python ../../.csiv/mut_bg.py`（4/4）。
+
+### M2-BH
+
+Obscura 无头渲染适配（原生 + **Podman 容器虚拟渲染**）+ **A′ 双轨**（Chrome = 154 项像素计分轨；Podman/Obscura = 截图 + 几何验证轨）。
+**契约 1.41.0 不变**（不改库；盒 38 / 语义 15 / 导出 13 / 规则 49 / 错误码 10 / 12 屏；Chrome 轨 `check_paint` 154/154 红 0 skip 0；
+Podman/Obscura 轨 154 = 142 PASS / 0 FAIL / 12 SKIP 全 `canvas-text-gap`；`moon test` 381、`cmd/api` 103、`check_api` 339）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 观测 | `tools/canvas_px.py` | `resolve_browser()`：默认 Chrome；`LUMEN_BROWSER=obscura` 原生；`LUMEN_BROWSER=podman` 容器；`none/off/0` 强制不可测；拼错 `browser-invalid`。`extract_px()` 统一正则取 `<pre id="px">` + `html.unescape`；`dump_dom()` / `run_screenshot()` 公共层；`podman_host_root()` / `container_url()` 映射 `/mnt/d/...` 与 `file:///work/...` |
+| 采集器 | `tools/canvas_px.py` / `tools/canvas_kind.py` | 两处都走公共层，成功带 `via`；**都显式判 `obj.get("ok") is False`**（探针自报错如缺 `getImageData` → `ok=false` → SKIP，B1） |
+| 命令 | 原生 Obscura | DOM：`fetch URL --dump html --quiet --timeout <secs>`；截图：`fetch URL --screenshot OUT --quiet --timeout <secs>` + `OBSCURA_SHOT_W/H`（1600×1680） |
+| 命令 | Podman 容器 | DOM：`podman run --network=none --cap-drop=all --security-opt no-new-privileges --rm --read-only --tmpfs /tmp:rw,size=64m -v <src>:/work:ro <image> fetch file:///work/... --dump html --quiet --timeout <secs>`；截图：`--name lumen-shot-<rand> --user 0:0 --env OBSCURA_SHOT_W=1600 --env OBSCURA_SHOT_H=1680`（无 `--rm`）→ `podman cp <name>:/lumen_shot.png <out>` → `podman rm -f <name>`；镜像默认固定 digest `docker.io/h4ckf0r0day/obscura@sha256:0bf9859454d2895c07b89dae9ed7fc87aabe56ab3571d3c6b2ba045f2628583d`（obscura 0.3.0，不跟 `latest`；`LUMEN_OBSCURA_IMAGE` 覆盖） |
+| 门禁 | `tools/check_obscura.py`（第 12 道） | O1–O12：默认 Chrome 回归 / 显式选择 / 原生参数 / Podman 解析与隔离参数 / `#px` 解析实体 / 两采集器经适配器 / 探针 `ok=false` 不假绿 / 截图路由与未写 PNG / Podman run→cp→rm |
+| 门禁 | `tools/check_skip.py` | 5 → **6 项**：S1b 双跑 `LUMEN_BROWSER=obscura LUMEN_OBSCURA=none` 与 `LUMEN_BROWSER=podman LUMEN_PODMAN=none`，要求 rc=3、`[SKIP]`×65、`[FAIL]`=0、原因含 `obscura-missing` / `podman-missing`（不回落 Chrome） |
+| 变异 | `.csiv/mut_bh.py` | BH-1..5（5/5）：忽略 `BROWSER=obscura` → S1b；原生 DOM 退化 Chrome → O3；`#px` 不 unescape → O5；忽略探针 `ok=false` → O7；Podman 去掉 `--network=none` → O11 |
+| 兼容层 | `assets/render/lumen_canvas.js` | A′：特性检测 `COMPAT`（24×24 离屏 canvas 探测 `roundRect`/`arcTo`/`ellipse` 是否出墨）→ `rrPath()` 手写圆角、`ellipsePath()` 48 段多边形、`drawSel` 走 `rrPath`；`TEXT_OK` 探测对齐/基线；compat 下 `text()` 字号 ×4/3 / 手算对齐 / alphabetic 基线 / 粗体双描——**只服务截图，不进 154 计分**；Chrome 分支逐字节不变；导出 `compat`/`textOk`，探针写进 `#px.caps` |
+| 门控 | `tools/check_paint.py` | `caps.text is False` 时只对 12 条文字/混合面判据记 SKIP（`TEXT_GAP_PREFIXES`，含 M2-AG Image 本体铺满：centerAvg 被居中的 IMG 字迹污染；原因串 `canvas-text-gap：Canvas2D 文字排版/字体缺口（Obscura 0.3.0；仅截图补偿，不进 154 计分）`），其余 142 条（几何 11 条）真跑真绿 |
+| 判读 | `tools/obscura_live_check.py` | A′ Podman/Obscura 轨：要求 `check_paint` rc=3、`TOTAL 154`、红 0、skip 12，且 12 条 SKIP 全带 `canvas-text-gap`（其它 SKIP/FAIL 即失败）；符合打印 `A′ 轨：PASS` 退 0，否则退 3 |
+
+Podman 容器虚拟渲染怎么用（不启动本机 Chrome / 不在前端渲染）：
+
+```bat
+:: 1) 安装并启动 Podman（Windows 需 WSL2；Podman Desktop 或 podman CLI）
+:: 2) 拉镜像 + 冒烟（脚本会检查 podman、pull 镜像、打印版本）
+run_m2bh_podman_setup.bat
+:: 3) 用容器跑观测与验收图（设置 LUMEN_BROWSER=podman；A′ 轨期望 TOTAL 154 / 红 0 / skip 12，几何真跑、文字面 SKIP 带原因）
+run_m2bh_podman_live.bat
+```
+
+也可手工：`set LUMEN_BROWSER=podman`（可选 `LUMEN_PODMAN=...\podman.exe`、`LUMEN_OBSCURA_IMAGE=...`、`LUMEN_PODMAN_SRC=/mnt/d/...`），
+然后 `python tools\check_paint.py`、`python .csiv\_shot_bh.py`；任意本地 HTML 预览截图可用 `python tools\obscura_shot.py assets\render\live.html assets\render\live_podman.png 1400 900`（同样在容器里渲染，不在前端开窗）。若 Podman 未装 / 镜像拉不到 / `file://` 被 Obscura 拒绝 /
+`getImageData` 不可用，`check_paint` 会显示 `[SKIP]`（原因点名 `podman-missing` / `obscura --dump html 里没有 #px` / `探针页报错`）
+并退 3——**不会退回 Chrome，也不会写绿**。
+
+查证事实（2026-12 web，未在本机跑真二进制）：Obscura `h4ckf0r0day/obscura` v0.2.9（2026-12-10，Apache-2.0，Rust + V8 自研渲染栈）；
+`fetch --dump html` 输出渲染后 HTML、`--eval` JSON、`-s/--screenshot` 需 render-enabled 构建（默认 1280×720，`OBSCURA_SHOT_W/H` 覆盖）；
+CLI `fetch file://` 不走 CDP，默认允许本地文件；Canvas2D `getImageData` 自 v0.2.8 修正直通 alpha；子 frame canvas 限制不影响顶层探针；
+Docker 镜像 `h4ckf0r0day/obscura`（distroless/cc:nonroot，uid 65532，~57 MB，entrypoint `/obscura`）；
+Windows Podman Machine 默认盘挂载 `/mnt/<drive>`（可能只读，故截图走容器可写层再 `podman cp`）。**第 2 轮起已在本机 Podman + Obscura 0.3.0 真跑**（见下）。
+
+第 2 轮实测（本机 Podman + Obscura 0.3.0，digest pin）：`check_obscura` O1–O12 全 PASS；Chrome 基线 `.csiv/_chrome_baseline_out.txt` =
+`TOTAL 154、红 0、skip 0`；Podman+Obscura `fetch` 首跑 131 PASS / 23 FAIL / 0 SKIP（P1 几何 12 + P2/P3 文字 11，归因见
+`docs/问题-M2-BH-Obscura兼容性.md`）。A′ 双轨后：`check_paint` 在 Podman 下 154 = 142 PASS / 0 FAIL / 12 SKIP（全 `canvas-text-gap`），
+`obscura_live_check.py` 判读通过；`serve + --font-dir + CDP` 通道已打通但 Canvas2D 中文仍豆腐块，只保留给 DOM/CSS 截图。
+
+复现：`python ../../tools/check_obscura.py`（O1–O12）｜`python ../../tools/check_skip.py`（6 项）｜`python ../../tools/gate.py`（12 道，Chrome 计分轨）
+｜`python ../../tools/obscura_live_check.py`（Podman/Obscura A′ 轨）｜`python ../../.csiv/mut_bh.py`（5/5）｜`run_m2bh_podman_live.bat`（真容器）。

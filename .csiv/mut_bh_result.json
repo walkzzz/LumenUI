@@ -1,0 +1,90 @@
+{
+ "total": 5,
+ "caught": 5,
+ "restore_ok": true,
+ "rows": [
+  {
+   "id": "BH-1 忽略 LUMEN_BROWSER=obscura",
+   "verdict": "CAUGHT",
+   "gate": "check_skip",
+   "detail": "[FAIL] S1b 强制后端不可测（LUMEN_BROWSER=obscura/podman）：obscura:rc=0,SKIP=0,FAIL=0,skip=0；podman:rc=3,SKIP=65,FAIL=0,skip=65",
+   "gates": [
+    {
+     "gate": "check_obscura",
+     "rc": 3,
+     "sec": 0.2,
+     "expect_hit": null,
+     "first_red": "[FAIL] O2 Obscura 缺失 / 显式 none / 错误路径 → obscura-missing（不回落 Chrome）；PATH 命中则可执行"
+    },
+    {
+     "gate": "check_skip",
+     "rc": 3,
+     "sec": 57.2,
+     "expect_hit": "[FAIL] S1b 强制后端不可测（LUMEN_BROWSER=obscura/podman）：obscura:rc=0,SKIP=0,FAIL=0,skip=0；podman:rc=3,SKIP=65,FAIL=0,skip=65",
+     "first_red": "[FAIL] S1b 强制后端不可测（LUMEN_BROWSER=obscura/podman）：obscura:rc=0,SKIP=0,FAIL=0,skip=0；podman:rc=3,SKIP=65,FAIL=0,skip=65"
+    }
+   ]
+  },
+  {
+   "id": "BH-2 原生 Obscura DOM 退化成 Chrome",
+   "verdict": "CAUGHT",
+   "gate": "check_obscura",
+   "detail": "[FAIL] O3 DOM 采集参数：Obscura = fetch URL --dump html --quiet --timeout 25；Chrome 旧参数逐项不变",
+   "gates": [
+    {
+     "gate": "check_obscura",
+     "rc": 3,
+     "sec": 0.2,
+     "expect_hit": "[FAIL] O3 DOM 采集参数：Obscura = fetch URL --dump html --quiet --timeout 25；Chrome 旧参数逐项不变",
+     "first_red": "[FAIL] O3 DOM 采集参数：Obscura = fetch URL --dump html --quiet --timeout 25；Chrome 旧参数逐项不变"
+    }
+   ]
+  },
+  {
+   "id": "BH-3 #px 不还原 HTML 实体",
+   "verdict": "CAUGHT",
+   "gate": "check_obscura",
+   "detail": "[FAIL] O5 #px 解析：Chrome/Obscura 两种 HTML 同构；HTML 实体还原（A&B <x>）；PENDING/缺 #px/坏 JSON 显式报错",
+   "gates": [
+    {
+     "gate": "check_obscura",
+     "rc": 3,
+     "sec": 0.2,
+     "expect_hit": "[FAIL] O5 #px 解析：Chrome/Obscura 两种 HTML 同构；HTML 实体还原（A&B <x>）；PENDING/缺 #px/坏 JSON 显式报错",
+     "first_red": "[FAIL] O5 #px 解析：Chrome/Obscura 两种 HTML 同构；HTML 实体还原（A&B <x>）；PENDING/缺 #px/坏 JSON 显式报错"
+    }
+   ]
+  },
+  {
+   "id": "BH-4 collect 忽略探针 ok=false",
+   "verdict": "CAUGHT",
+   "gate": "check_obscura",
+   "detail": "[FAIL] O7 缺口不假绿：探针十屏齐但 ok=false → collect ok=false 且带原因（getImageData）；缺 Obscura 二进制不启子进程、unmeasurable=true",
+   "gates": [
+    {
+     "gate": "check_obscura",
+     "rc": 3,
+     "sec": 0.2,
+     "expect_hit": "[FAIL] O7 缺口不假绿：探针十屏齐但 ok=false → collect ok=false 且带原因（getImageData）；缺 Obscura 二进制不启子进程、unmeasurable=true",
+     "first_red": "[FAIL] O7 缺口不假绿：探针十屏齐但 ok=false → collect ok=false 且带原因（getImageData）；缺 Obscura 二进制不启子进程、unmeasurable=true"
+    }
+   ]
+  },
+  {
+   "id": "BH-5 Podman 去掉 --network=none",
+   "verdict": "CAUGHT",
+   "gate": "check_obscura",
+   "detail": "[FAIL] O11 Podman 命令行：--network=none --cap-drop=all --security-opt no-new-privileges --read-only --tmpfs /tmp -v <src>:/work:ro（可选 LUMEN_PODMAN_FONT_SRC → /fonts:ro）；URL ",
+   "gates": [
+    {
+     "gate": "check_obscura",
+     "rc": 3,
+     "sec": 0.2,
+     "expect_hit": "[FAIL] O11 Podman 命令行：--network=none --cap-drop=all --security-opt no-new-privileges --read-only --tmpfs /tmp -v <src>:/work:ro（可选 LUMEN_PODMAN_FONT_SRC → /fonts:ro）；URL ",
+     "first_red": "[FAIL] O11 Podman 命令行：--network=none --cap-drop=all --security-opt no-new-privileges --read-only --tmpfs /tmp -v <src>:/work:ro（可选 LUMEN_PODMAN_FONT_SRC → /fonts:ro）；URL "
+    }
+   ]
+  }
+ ],
+ "elapsed_s": 58.4
+}

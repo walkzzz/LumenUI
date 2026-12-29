@@ -43,15 +43,134 @@
         BAR_W = { auto: 4, thin: 3, rounded: 6 };
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
-  function rr(ctx, x, y, w, h, r, fill, stroke) {
+  // M2-BH：Obscura 0.3.0 的 Canvas2D 兼容层（特性检测隔离）。
+  // 实测（docs/问题-M2-BH-Obscura兼容性.md）：roundRect / arcTo / ellipse 是空实现；textAlign /
+  // textBaseline 被忽略；bold 前缀把字号减半；字号整体按 ~0.75× 渲染；容器里 Canvas2D 吃不到 CJK 字体。
+  // COMPAT=true 时用 arc/lineTo 手写圆角路径、多边形近似椭圆；text() 做对齐/基线/字号/伪粗体补偿。
+  // **这些补偿只服务截图 / 几何可用性，不进入 154 项像素计分**（文字面判据由 check_paint 逐条 SKIP + 原因）。
+  // Chrome 分支保持原调用与像素输出逐字节不变。
+  function _canvasProbe() {
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    const c = document.createElement('canvas');
+    c.width = 24; c.height = 24;
+    const x = c.getContext && c.getContext('2d');
+    return x || null;
+  }
+  function _hasInk(x) {
+    try {
+      const d = x.getImageData(0, 0, 24, 24).data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] < 120 && d[i + 1] < 120 && d[i + 2] < 120) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  function _drawsRoundRect() {
+    const x = _canvasProbe(); if (!x) return false;
+    try {
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, 24, 24);
+      if (typeof x.roundRect !== 'function') return false;
+      x.beginPath(); x.roundRect(4, 4, 16, 16, 4);
+      x.fillStyle = '#000000'; x.fill();
+      return _hasInk(x);
+    } catch (e) { return false; }
+  }
+  function _drawsArcTo() {
+    const x = _canvasProbe(); if (!x) return false;
+    try {
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, 24, 24);
+      x.beginPath(); x.moveTo(8, 4); x.arcTo(20, 4, 20, 20, 4);
+      x.arcTo(20, 20, 4, 20, 4); x.arcTo(4, 20, 4, 4, 4); x.arcTo(4, 4, 20, 4, 4);
+      x.closePath(); x.fillStyle = '#000000'; x.fill();
+      return _hasInk(x);
+    } catch (e) { return false; }
+  }
+  function _drawsEllipse() {
+    const x = _canvasProbe(); if (!x) return false;
+    try {
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, 24, 24);
+      if (typeof x.ellipse !== 'function') return false;
+      x.beginPath(); x.ellipse(12, 12, 8, 5, 0, 0, Math.PI * 2);
+      x.fillStyle = '#000000'; x.fill();
+      return _hasInk(x);
+    } catch (e) { return false; }
+  }
+  function _textProbeOk() {
+    if (typeof document === 'undefined' || !document.createElement) return true;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 120; c.height = 40;
+      const x = c.getContext('2d');
+      if (!x) return false;
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, 120, 40);
+      x.font = '20px sans-serif';
+      x.fillStyle = '#000000';
+      x.textBaseline = 'top';
+      x.textAlign = 'center';
+      x.fillText('HH', 60, 8);
+      const d = x.getImageData(0, 0, 120, 40).data;
+      let minX = 1e9, maxX = -1, minY = 1e9;
+      for (let y = 0; y < 40; y++) for (let xx = 0; xx < 120; xx++) {
+        const i = (y * 120 + xx) * 4;
+        if (d[i] < 128 && d[i + 1] < 128 && d[i + 2] < 128) {
+          if (xx < minX) minX = xx;
+          if (xx > maxX) maxX = xx;
+          if (y < minY) minY = y;
+        }
+      }
+      if (maxX < 0) return false;
+      const cx = (minX + maxX) / 2;
+      return minY >= 8 && Math.abs(cx - 60) <= 6;
+    } catch (e) { return false; }
+  }
+  const COMPAT = typeof document !== 'undefined' && document.createElement
+    ? !(_drawsRoundRect() && _drawsArcTo() && _drawsEllipse())
+    : false;
+  const TEXT_OK = _textProbeOk();
+
+  function rrPath(ctx, x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
     ctx.beginPath();
+    if (!COMPAT) {
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      return;
+    }
     ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
+    ctx.lineTo(x + w - r, y);
+    ctx.arc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+    ctx.lineTo(x + r, y + h);
+    ctx.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+    ctx.lineTo(x, y + r);
+    ctx.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
     ctx.closePath();
+  }
+
+  function ellipsePath(ctx, cx, cy, rx, ry) {
+    if (!COMPAT) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      return;
+    }
+    ctx.beginPath();
+    const N = 48;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const px = cx + Math.cos(a) * rx;
+      const py = cy + Math.sin(a) * ry;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function rr(ctx, x, y, w, h, r, fill, stroke) {
+    rrPath(ctx, x, y, w, h, r);
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = S; ctx.stroke(); }
   }
@@ -60,12 +179,32 @@
   // 关键字可用，没有真正的可变字重；把 700 说成「比 600 更粗」是做不到的承诺（同 D27）。
   function text(ctx, str, x, y, px, color, align, weight) {
     if (!str) return;
-    const bold = weight && weight >= 600 ? 'bold ' : '';
-    ctx.font = `${bold}${px * S}px ${FONT}`;
+    if (!COMPAT) {
+      const bold = weight && weight >= 600 ? 'bold ' : '';
+      ctx.font = `${bold}${px * S}px ${FONT}`;
+      ctx.fillStyle = color;
+      ctx.textBaseline = 'top';
+      ctx.textAlign = align || 'left';
+      ctx.fillText(str, x, y);
+      return;
+    }
+    // M2-BH COMPAT（只服务截图 / 几何可用性，不进 154 计分）：
+    // 字号 ×4/3 抵消 Obscura 的 0.75×；不用 bold（会减半），粗体用手动双描；
+    // 对齐用 tabsTextW 手算；top 基线用 alphabetic 基线近似（by 基于原始字号，避免与 ×4/3 叠加）。
+    const fs = Math.max(1, Math.round(px * S * (4 / 3)));
+    ctx.font = fs + 'px ' + FONT;
     ctx.fillStyle = color;
-    ctx.textBaseline = 'top';
-    ctx.textAlign = align || 'left';
-    ctx.fillText(str, x, y);
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    const tw = tabsTextW(str, px) * S;
+    let dx = x;
+    if (align === 'center') dx = x - tw / 2;
+    else if (align === 'right') dx = x - tw;
+    const by = y + px * S * 0.95;
+    ctx.fillText(str, dx, by);
+    if (weight && weight >= 600) {
+      ctx.fillText(str, dx + Math.max(1, Math.round(px * S * 0.06)), by);
+    }
   }
 
   // M2-AC：段装得下字吗（逻辑像素）。**不截断、不缩放、不加省略号**——
@@ -242,8 +381,7 @@
         return;
       }
       case 'Avatar':
-        ctx.beginPath();
-        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+        ellipsePath(ctx, x + w / 2, y + h / 2, w / 2, h / 2);
         ctx.fillStyle = MUTED; ctx.fill(); return;
       case 'Icon':
         rr(ctx, x, y, w, h, 6 * S, MUTED); return;
@@ -399,8 +537,7 @@
         if (role === 'mm_node_circle') {
           // `(( ))` 画**椭圆**而不是胶囊：宽 64 高 34 时胶囊两端是半圆、中间一条直边，
           // 与矩形只差两个圆角；椭圆才对得上「圆」这个语义。用 ellipse。
-          ctx.beginPath();
-          ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+          ellipsePath(ctx, x + w / 2, y + h / 2, w / 2, h / 2);
           ctx.fillStyle = WHITE; ctx.fill();
           ctx.strokeStyle = NODE_LINE; ctx.lineWidth = S; ctx.stroke(); return;
         }
@@ -455,8 +592,12 @@
       ctx.save();
       ctx.strokeStyle = SEL;
       ctx.lineWidth = 3 * S;
-      ctx.beginPath();
-      ctx.roundRect(x + S, y + S, w - 2 * S, h - 2 * S, 8 * S);
+      if (COMPAT) {
+        rrPath(ctx, x + S, y + S, w - 2 * S, h - 2 * S, 8 * S);
+      } else {
+        ctx.beginPath();
+        ctx.roundRect(x + S, y + S, w - 2 * S, h - 2 * S, 8 * S);
+      }
       ctx.stroke();
       ctx.restore();
     }
@@ -777,7 +918,8 @@
   // 门禁逐组比对（P82）。
   // M2-AH：`FONT` 也导出——判据要拿**同一个字体串**去量 advance（`measureText`），
   // 不导出就只能观测器里再抄一份，抄一份就多一份会漂的事实（规则 13①）。
-  window.LumenCanvas = { mount, drawBox, paintAll, overlayTabs, overlayBars, bench, maskSplit, tabsFit, tabsTextW, FONT };
+  window.LumenCanvas = { mount, drawBox, paintAll, overlayTabs, overlayBars, bench, maskSplit, tabsFit, tabsTextW, FONT,
+    compat: COMPAT, textOk: TEXT_OK };
 })();
 
 

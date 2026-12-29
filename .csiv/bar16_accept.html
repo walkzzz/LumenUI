@@ -1,0 +1,86 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BH 验收：Obscura 无头渲染适配（原生 + Podman 容器虚拟渲染）</h1>
+<p class="sub">契约 <b>1.41.0 不变</b>（不改库；盒 38 / 语义 15 / 导出 13 / 49 规则 / 10 错误码 / 12 屏 / <code>check_paint</code> 154 全不变）·
+<code>moon test</code> <b>381</b> · <code>cmd/api</code> <b>103</b> · <code>check_api</code> <b>339</b> ·
+新第 12 道 <code>check_obscura</code> <b>O1–O12</b> · <code>check_skip</code> <b>6</b> 项（+S1b）·
+变异 <b>mut_bh 5/5</b> · E133<br>
+用户要求「用 Podman 容器做虚拟渲染、不要在前端渲染、我要用电脑」：<code>LUMEN_BROWSER=podman</code> 在无头容器里跑 Obscura，
+<code>--network=none</code>、<code>--cap-drop=all</code>、工作区只读挂载、不启动本机浏览器/前端渲染；默认仍 Chrome（既有门禁回归不变）。</p>
+<section><div class="lab">① 查证：Obscura v0.2.9（Rust + V8 自研渲染栈）与官方 Docker 镜像</div>
+<div class="cmd">web 检索 2026-12（本机无 Obscura/Podman，真容器实测待 live bat）</div><pre>仓库 h4ckf0r0day/obscura（Apache-2.0，v0.2.9，2026-12-10）：fetch URL --dump html 输出渲染后 HTML；-s/--screenshot 需 render 构建（默认 1280×720，OBSCURA_SHOT_W/H 覆盖）
+CLI fetch file:// 不走 CDP，默认允许本地文件；CDP 的 file:// 才需 --allow-file-access（PR #158）
+Canvas2D getImageData 自 v0.2.8 修正直通 alpha，v0.2.9 修 rect()；子 frame canvas 限制不影响顶层探针（#1537）
+Docker 镜像 h4ckf0r0day/obscura：distroless/cc:nonroot（uid 65532，~57 MB，entrypoint /obscura，CMD serve）；自带渲染引擎
+Windows Podman Machine 默认盘挂载 /mnt/&lt;drive&gt;（可能只读）→ 本段映射 /mnt/d/...:/work:ro，截图写容器可写层再 podman cp 拷出</pre></section>
+<section><div class="lab">② 适配器：公共后端层（canvas_px）+ 两采集器共用（canvas_kind）+ 显式缺口</div>
+<div class="cmd">LUMEN_BROWSER=chrome(默认)|obscura|podman|none；LUMEN_OBSCURA / LUMEN_PODMAN / LUMEN_OBSCURA_IMAGE / LUMEN_PODMAN_SRC</div><pre>resolve_browser：默认 Chrome；LUMEN_BROWSER=obscura 原生（LUMEN_OBSCURA 路径或 PATH）；LUMEN_BROWSER=podman 容器；none/off/0 强制不可测；拼错 browser-invalid；显式缺二进制报 obscura-missing / podman-missing（不回落 Chrome）
+原生 Obscura：fetch URL --dump html --quiet --timeout &lt;secs&gt;；截图 fetch URL --screenshot OUT --quiet --timeout &lt;secs&gt; + OBSCURA_SHOT_W/H=1600×1680
+Podman DOM：podman run --network=none --cap-drop=all --security-opt no-new-privileges --rm --read-only --tmpfs /tmp:rw,size=64m -v &lt;src&gt;:/work:ro &lt;image&gt; fetch file:///work/... --dump html --quiet --timeout &lt;secs&gt;
+Podman 截图：--name lumen-shot-&lt;rand&gt; --user 0:0 --env OBSCURA_SHOT_W=1600 --env OBSCURA_SHOT_H=1680（无 --rm）→ podman cp &lt;name&gt;:/lumen_shot.png OUT → podman rm -f &lt;name&gt;
+extract_px：正则取 &lt;pre id="px"&gt; + 统一 html.unescape（Chrome / Obscura 两种 HTML 同构）；canvas_kind 删掉重复 Chrome 命令，共用 dump_dom/extract_px 并带 via
+缺口：缺二进制不启子进程 unmeasurable=true；PENDING / 缺 #px / 坏 JSON 点名；探针自报 ok=false（如 getImageData 报错）显式 ok=false → check_paint [SKIP] 退 3（B1）</pre></section>
+<section><div class="lab">③ 新第 12 道门禁 check_obscura（O1–O12，注入 env + 假进程/假 HTML，不要求真装）+ check_skip S1b</div>
+<div class="cmd">python tools\check_obscura.py  →  TOTAL 12 项，红 0，skip 0</div><pre>O1  默认仍走 Chrome；LUMEN_OBSCURA=路径 显式原生；BROWSER=chrome/none/拼错 与旧 LUMEN_CHROME=none 口径
+O2  Obscura 缺失 / 显式 none / 错误路径 → obscura-missing（不回落 Chrome）；PATH 命中可用
+O3  DOM 参数：Obscura = fetch URL --dump html --quiet --timeout 25；Chrome 旧参数逐项不变
+O4  截图参数：Obscura = fetch URL --screenshot OUT --quiet --timeout 60 + OBSCURA_SHOT_W/H；Chrome 旧参数不变
+O5  #px 解析：两种 HTML 同构；实体还原（A&amp;B &lt;x&gt;）；PENDING/缺 #px/坏 JSON 显式报错
+O6  canvas_px.collect 经 Obscura 十屏齐（8 档 + t09 + t09b）且 via=obscura；真走 fetch --dump html
+O7  探针十屏齐但 ok=false（getImageData）→ collect ok=false 且带原因；缺二进制不启子进程、unmeasurable=true
+O8  canvas_kind.collect 走同一适配器（fetch --dump html --timeout 30），11 屏齐且 via=obscura
+O9  截图经原生 Obscura + OBSCURA_SHOT_W/H；未写出 PNG → 显式 ok=false
+O10 Podman 解析：LUMEN_PODMAN 可执行；镜像默认 docker.io/h4ckf0r0day/obscura:latest 可覆盖；缺/none → podman-missing（不回落 Chrome）
+O11 Podman 参数：--network=none --cap-drop=all --security-opt no-new-privileges --read-only --tmpfs /tmp -v &lt;src&gt;:/work:ro；URL /work；截图 --name/--user 0:0/--env SHOT 无 --rm
+O12 Podman 截图路由：run → cp 容器 /lumen_shot.png 到宿主机 → rm -f；ok 且 bytes&gt;0
+
+S1b（check_skip 5→6 项）：LUMEN_BROWSER=obscura LUMEN_OBSCURA=none 与 LUMEN_BROWSER=podman LUMEN_PODMAN=none 各跑 check_paint → rc=3、[SKIP]=65、[FAIL]=0、skip=65、原因含 obscura-missing / podman-missing</pre></section>
+<section><div class="lab">④ 变异五刀（mut_bh）：忽略显式 Obscura / 原生命令退化 / 不还原实体 / 忽略探针 ok=false / 去掉容器网络隔离</div>
+<div class="cmd">python .csiv\mut_bh.py  →  每例：备份 → 改 tools/canvas_px.py → check_obscura（+BH-1 追加 check_skip）→ 还原</div><pre>[CAUGHT] BH-1 忽略 LUMEN_BROWSER=obscura       ← check_skip: S1b（显式 Obscura 缺失退回 Chrome → skip=0）
+[CAUGHT] BH-2 原生 Obscura DOM 退化成 Chrome   ← check_obscura: O3
+[CAUGHT] BH-3 #px 不还原 HTML 实体             ← check_obscura: O5
+[CAUGHT] BH-4 collect 忽略探针 ok=false         ← check_obscura: O7
+[CAUGHT] BH-5 Podman 去掉 --network=none        ← check_obscura: O11
+
+CAUGHT 5/5</pre></section>
+<section><div class="lab">⑤ gate 十二道全绿（契约 1.41.0；check_tests 381 / check_api 339 / check_paint 154 / check_skip 6 / check_phase 5 / check_agent 11 / check_obscura 12）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  Total tests: 381, passed: 381, failed: 0.
+[PASS] check_tests  rc=0  TOTAL 实际执行 381 个用例
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  12 屏
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 154 项，红 0，skip 0
+[PASS] check_skip  rc=0  TOTAL 6 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+[PASS] check_obscura  rc=0  TOTAL 12 项，红 0，skip 0
+TOTAL 12 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：像素采集与验收图写死 Chrome（<code>--headless=new --dump-dom</code> / <code>--screenshot</code>），<code>canvas_kind</code> 还有第二份拼命令与 unescape。
+M2-BH 抽出 <code>tools/canvas_px.py</code> 的公共后端层（默认 Chrome；原生 Obscura；<b>Podman 容器里的 Obscura</b>），<code>canvas_kind</code> 共用；
+两采集器显式判探针 <code>ok=false</code>（B1，原先只靠缺屏间接发现）。Podman 走 <code>--network=none --cap-drop=all --security-opt no-new-privileges</code>、工作区只读挂载、
+容器内截图后 <code>podman cp</code> 拷出；宿主机不跑前端渲染。本机无 Obscura/Podman（只有 Docker Desktop，按用户要求不用），
+O1–O12 用注入/假进程验证；<b>真实容器渲染待用户装 Podman 后跑 <code>run_m2bh_podman_setup.bat</code> + <code>run_m2bh_podman_live.bat</code></b>（缺能力必须 SKIP 退 3，不写绿）。
+<br>契约 1.41.0 不变：盒 38 / 语义 15 / 导出 13 / 49 规则 / 10 错误码 / 12 屏 / <code>check_paint</code> 154 全不变；<code>moon test</code> 381、<code>cmd/api</code> 103、<code>check_api</code> 339。
+台账 191→192 全闭（B1 当场关）；设计过程 90→93；规格卡 68；E133；kb 由 <code>gen_agent --rebuild</code> 重建。
+度量：由 <code>度量.py</code> 以 <code>.csiv/obs_bh.json</code> 重算；csiv-runtime 复评取 <code>latest.evidence.values</code> + <code>--layers .csiv/layers.json</code>。
+一句话：<strong>默认 Chrome 回归不动；Obscura 原生与 Podman 容器 Obscura 只是可注入后端——参数独立判、解析统一一份、缺口一律 SKIP；用容器只需 LUMEN_BROWSER=podman。</strong>
+</footer>
+</body></html>

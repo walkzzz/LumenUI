@@ -1740,6 +1740,27 @@ def main():
 
     cpx_why = "" if CPX.get("ok") else str(CPX.get("why") or "未知")[:90]
     ck_why = "" if CK.get("ok") else str(CK.get("why") or "未知")[:90]
+    # M2-BH A′（双轨）：Canvas2D 文字能力缺口（Obscura 0.3.0）走逐判据 SKIP；几何判据仍真跑。
+    # 口径：Chrome = 154 项计分轨；Podman/Obscura = 截图 + 几何验证轨；SKIP 带原因、绝不计绿。
+    cpx_caps = CPX.get("caps") or {}
+    ck_caps = CK.get("caps") or {}
+    TEXT_GAP_PREFIXES = (
+        "M2-AG ListTile 两行",
+        "M2-AG ListTile 单行",
+        "M2-AG Image 本体铺满",
+        "M2-AH 墨迹不超声明",
+        "M2-AH 声明不虚高",
+        "M2-AH 声明 ≥ 两端 advance",
+        "M2-AI canvas 侧同构",
+        "M2-AK TextField 占位符按 advance 画",
+        "M2-AK TextField 边框闭合 + 灰占位符 vs 墨真值",
+        "M2-AN 标题分级",
+        "M2-AN 代码块底比字浅 20+",
+        "M2-AN 节点有框有字且居中",
+    )
+    canvas_text_gap = (ck_caps.get("text") is False) or (cpx_caps.get("text") is False)
+    text_gap_why = ("canvas-text-gap：Canvas2D 文字排版/字体缺口（Obscura 0.3.0；仅截图补偿，不进 154 计分）"
+                    if canvas_text_gap else "")
 
     checks += [
         (f"M2-AG Image 圆角裁角（r=48 四角 {[kcorners(p) for p in r48]} ≤0.02；"
@@ -2693,7 +2714,12 @@ def main():
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
     # 现在两个不可测源：canvas 像素采集（M2-AD 的 8 档 Tabs）与 canvas 逐 kind 采集（M2-AG）。
+    def is_text_gap(n):
+        return bool(text_gap_why) and any(n.startswith(p) for p in TEXT_GAP_PREFIXES)
+
     def is_skipped(n):
+        if is_text_gap(n):
+            return True
         return (bool(cpx_why) and (n.startswith("M2-AD ") or n.startswith("M2-AZ "))) or \
                (bool(ck_why) and (n.startswith("M2-AG ") or n.startswith("M2-AH ")
                                   or n.startswith("M2-AK ")
@@ -2719,6 +2745,8 @@ def main():
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
                                          "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-AI canvas ")) else cpx_why
+            if is_text_gap(n):
+                _w = text_gap_why
             print(f"[SKIP] {n}（{_w}）")
         else:
             print(f"[{'PASS' if ok else 'FAIL'}] {n}")

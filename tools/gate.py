@@ -1,11 +1,11 @@
 """Lumen 全套门禁（M2-H 新增，M2-J 加到七道，M2-L 加构建，M2-AE 加 skip 三态，
-M2-AF 加到十道，M2-AO 加到十一道）。
+M2-AF 加到十道，M2-AO 加到十一道，M2-BH 加到十二道）。
 
 为什么要有这个入口：本段的真事故之一就是「改完实现忘了抬基线」——`moon test` 已经 110，
 `tools/check_tests.py` 里还写着 108，单看 `moon test` 全绿就会误判门禁全绿。
 分散手跑五道命令，漏掉一道没人会发现；串成一个入口，任一道红就整体红。
 
-十一道（顺序即依赖顺序，前面的红了后面照跑，以便一次看全）：
+十二道（顺序即依赖顺序，前面的红了后面照跑，以便一次看全）：
   0. build js            先重建产物（M2-L 补：此前 check_api/build_viewer 读的是上次构建的残留）
   1. moon test          库包 + cmd/api（真用例数）
   2. check_tests.py     用例数基线（防止用例被删/包被漏收集）
@@ -17,6 +17,7 @@ M2-AF 加到十道，M2-AO 加到十一道）。
   8. check_skip.py      skip 协议自检（M2-AE：不可测与失败必须分得开）
   9. check_phase.py     发现阶段自检（M2-AF：`e` 的全部输入是一个字符串字段，它得有人看着）
  10. check_agent.py     agent 交付面（M2-AO：真起 MCP 子进程走 stdio，A1–A10）
+ 11. check_obscura.py   无头渲染后端适配自检（M2-BH：默认 Chrome 不变、原生 Obscura + Podman 容器注入/参数/解析/缺口不假绿，O1–O12）
 
 三态（M2-AE）：`ok` / `fail` / `skip`。`skip` 表示「这一次没能观测」——
 它既不算绿也不算红。存在 `skip` 时整体仍退 3（不能因为看不见就当没事），
@@ -112,6 +113,8 @@ def main():
         # stdio 子进程走 JSON-RPC，与 check_api 的「一次 vm 加载」不是同一种形态；
         # 并进去会让 check_api 从「纯函数判据」变成「会 spawn 进程的判据」。
         ("check_agent", [sys.executable, "tools/check_agent.py"], ROOT),
+        # M2-BH 第 12 道：无头渲染后端适配（纯函数 + 假进程，不要求本机真装 Obscura）。
+        ("check_obscura", [sys.executable, "tools/check_obscura.py"], ROOT),
     ]
     sts = []
     st, rc = build_js_artifact()

@@ -20,14 +20,10 @@ Image 5 / ListTile 18 / Divider 5 / Dialog+mask 1 在 Pillow 侧都有像素判�
 """
 import json
 import os
-import random
-import shutil
-import subprocess
 import sys
-from html import unescape as html_unescape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import canvas_px  # noqa: E402  只借它的 _chrome()（LUMEN_CHROME 注入口径必须与 P84–P89 一致）
+import canvas_px  # noqa: E402  共用浏览器解析 / DOM 采集 / #px 解析（M2-BH：Chrome 默认不变，Obscura 可注入）
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROBE = os.path.join(ROOT, ".csiv", "_kind_probe.html")
@@ -718,7 +714,7 @@ const NEST_SPECS = %s;
   }
   window.LumenCanvas.mount(screens, 'grid', 'kind_stats');
   const cvs = document.querySelectorAll('#grid canvas');
-  const out = { ok: true, screens: {} };
+  const out = { ok: true, screens: {}, caps: (window.LumenCanvas && window.LumenCanvas.compat !== undefined) ? { compat: !!window.LumenCanvas.compat, text: window.LumenCanvas.textOk !== false } : null };
   for (let i = 0; i < screens.length; i++) {
     const cv = cvs[i];
     if (!cv) { out.ok = false; out.why = 'canvas 数量不足：' + cvs.length + '/' + screens.length; break; }
@@ -803,13 +799,6 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spe
     `nest_spec`（M2-AQ）：[{tag, source, state, regions, rawProbes}]，源文本内联（不进语料）。
     返回的面 `obj["nest"]` 与 `obj["scroll"]` 并列，同样是独立样本面（B4）。
     """
-    chrome = canvas_px._chrome()
-    if not chrome:
-        env = (os.environ.get("LUMEN_CHROME") or "").strip()
-        why = "chrome-missing：找不到 Chrome/Chromium"
-        if env:
-            why += "（LUMEN_CHROME=%s）" % env
-        return {"ok": False, "why": why, "screens": {}, "unmeasurable": True}
     try:
         os.makedirs(os.path.dirname(PROBE), exist_ok=True)
         with open(PROBE, "w", encoding="utf-8", newline="\n") as f:
@@ -817,35 +806,31 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spe
     except Exception as e:
         return {"ok": False, "why": "探针页写不出来：" + repr(e), "screens": {}}
 
-    prof = os.path.join(os.environ.get("TEMP", "."), "kind_%d" % random.randint(1, 10 ** 7))
     url = "file:///" + PROBE.replace("\\", "/")
-    try:
-        r = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                            "--force-device-scale-factor=1", "--window-size=1400,900",
-                            "--virtual-time-budget=20000", "--user-data-dir=" + prof,
-                            "--dump-dom", url],
-                           capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout_ms / 1000.0)
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "why": "chrome 超时（%d ms）" % timeout_ms, "screens": {}}
-    finally:
-        shutil.rmtree(prof, ignore_errors=True)
-
-    dom = r.stdout or ""
-    i = dom.find('<pre id="px">')
-    if i < 0:
-        return {"ok": False, "why": "dump-dom 里没有 #px（chrome rc=%d）" % r.returncode,
-                "screens": {}}
-    j = dom.find("</pre>", i)
-    body = dom[i + len('<pre id="px">'):j].strip()
-    if body in ("PENDING", ""):
-        return {"ok": False, "why": "探针页没跑完（#px 仍是 PENDING）", "screens": {}}
-    try:
-        # `--dump-dom` 输出的是 HTML 序列化结果：`&` `<` `>` 会被写成 `&amp;` `&lt;` `&gt;`。
-        # 不还原就会把 `A&amp;B` 当成 label（M2-AH 的 adv 表第一跑少了 & < > 三项）。
-        obj = json.loads(html_unescape(body))
-    except Exception as e:
-        return {"ok": False, "why": "统计 JSON 解析失败：" + repr(e), "screens": {}}
+    got = canvas_px.dump_dom(url, timeout_ms=timeout_ms, prof_prefix="kind")
+    if not got.get("ok"):
+        out = {"ok": False, "why": got.get("why") or "浏览器没跑起来", "screens": {},
+               "via": got.get("kind") or ""}
+        if got.get("unmeasurable"):
+            out["unmeasurable"] = True
+        return out
+    dom = got.get("dom") or ""
+    rc = got.get("rc", 0)
+    kind = got.get("kind") or "chrome"
+    # 共用解析：HTML 实体先还原（`&` `<` `>` 会被写成 `&amp;` `&lt;` `&gt;`，M2-AH）
+    obj, perr = canvas_px.extract_px(dom)
+    if obj is None:
+        if perr == "pending":
+            return {"ok": False, "why": "探针页没跑完（#px 仍是 PENDING）", "screens": {}}
+        if perr == "no-px":
+            where = ("dump-dom 里没有 #px（chrome rc=%d）" % rc if kind == "chrome"
+                     else "obscura --dump html 里没有 #px（obscura rc=%d）" % rc)
+            return {"ok": False, "why": where, "screens": {}}
+        return {"ok": False, "why": "统计 JSON 解析失败：" + perr[5:], "screens": {}}
+    # M2-BH：探针页自己报错（例如缺 canvas getImageData / mount 失败）必须显式 ok=false。
+    if obj.get("ok") is False:
+        return {"ok": False, "why": "探针页报错：" + str(obj.get("why") or "未知"),
+                "screens": obj.get("screens") or {}}
     obj.setdefault("screens", {})
     # M2-AP：滚动屏是**独立样本面**，从 `screens` 拆到 `scroll`。
     # 为什么必须拆：既有判据（M2-AG 的「ListTile 单行 21 盒」、M2-AH 的「43 个 label」）
@@ -867,6 +852,9 @@ def collect(timeout_ms=30000, kinds=None, chart_spec=None, rich=None, scroll_spe
         return {"ok": False, "why": "缺屏：只拿到 %d/%d%s" % (got, want,
                                                           ("；" + why) if why else ""),
                 "screens": obj["screens"], "scroll": obj["scroll"], "nest": obj["nest"]}
+    # M2-BH B1：成功路径显式置 ok=True（同 canvas_px；探针页 ok 不透传）。
+    obj["ok"] = True
+    obj["via"] = kind
     return obj
 
 

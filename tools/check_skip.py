@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
-"""第 9 道门禁：`skip` 协议自检（S1–S5，M2-AE）。
+"""第 9 道门禁：`skip` 协议自检（S1/S1b–S5，M2-AE；S1b 为 M2-BH 增补）。
 
 为什么需要一道独立的门：`skip` 的分支在正常机器上**永远不会走到**。
 不写这道门，「不可测」那段代码就是一段没跑过的代码——而它恰好是
 唯一能防住「工具坏了却显示全绿」的东西（D89）。
 
-S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 35、[SKIP]×35、无 [FAIL]
+S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 65、[SKIP]×65、无 [FAIL]
+S1b 强制后端不可测（LUMEN_BROWSER=obscura + LUMEN_OBSCURA=none）跑 check_paint：
+    rc=3、skip 65、[SKIP]×65、无 [FAIL]，且原因含 obscura-missing（M2-BH：不回落 Chrome 装绿）
     （26 = M2-AD 的 6 条 P84–P89 + M2-AG 的 8 条 P90–P97 + M2-AH 的 3 条 P98/P99/P101
       + M2-AI 的 1 条 P107（canvas 侧同构；P102–P106 走 Pillow，不吃 chrome）
       + M2-AK 的 2 条 P108/P109
@@ -52,7 +54,9 @@ def main():
     checks = []
 
     # ---- S1 强制不可测 ----
-    rc, out = run_paint({"LUMEN_CHROME": "none"})
+    # M2-BH：显式 LUMEN_BROWSER=chrome 把父环境里的 obscura/podman 隔离掉，
+    # 否则用户机设了 LUMEN_BROWSER=podman 时 S1 会真的去跑容器（skip 变 0）。
+    rc, out = run_paint({"LUMEN_BROWSER": "chrome", "LUMEN_CHROME": "none"})
     skips = [ln for ln in out.splitlines() if ln.startswith("[SKIP]")]
     fails = [ln for ln in out.splitlines() if ln.startswith("[FAIL]")]
     total = [ln for ln in out.splitlines() if ln.startswith("TOTAL ")]
@@ -73,6 +77,27 @@ def main():
           and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"
                    f"skip={m.group(1) if m else '缺'}", s1))
+
+    # ---- S1b 强制 Obscura / Podman 后端但不可用（M2-BH）----
+    # 显式选 obscura 或 podman 而可执行文件不在：必须与 S1 同形，原因里带对应 missing；
+    # 若实现悄悄退回 Chrome，这里会变成 rc=0 / skip=0（装绿）。
+    s1b_parts = []
+    s1b_ok = True
+    for label, extra_env, miss in [
+        ("obscura", {"LUMEN_BROWSER": "obscura", "LUMEN_OBSCURA": "none"}, "obscura-missing"),
+        ("podman", {"LUMEN_BROWSER": "podman", "LUMEN_PODMAN": "none"}, "podman-missing"),
+    ]:
+        rc2, out2 = run_paint(extra_env)
+        skips2 = [ln for ln in out2.splitlines() if ln.startswith("[SKIP]")]
+        fails2 = [ln for ln in out2.splitlines() if ln.startswith("[FAIL]")]
+        total2 = [ln for ln in out2.splitlines() if ln.startswith("TOTAL ")]
+        m2 = re.search(r"skip\s+(\d+)", total2[0]) if total2 else None
+        ok2 = (rc2 == 3 and len(skips2) == SKIP_BASE and not fails2
+               and bool(m2) and int(m2.group(1)) == SKIP_BASE
+               and any(miss in ln for ln in skips2))
+        s1b_ok = s1b_ok and ok2
+        s1b_parts.append(f"{label}:rc={rc2},SKIP={len(skips2)},FAIL={len(fails2)},skip={m2.group(1) if m2 else '缺'}")
+    checks.append(("S1b 强制后端不可测（LUMEN_BROWSER=obscura/podman）：" + "；".join(s1b_parts), s1b_ok))
 
     # ---- S2 采集可用 ----
     try:

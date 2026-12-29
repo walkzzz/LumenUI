@@ -156,8 +156,19 @@
 
 ### 8.2 偏差
 
-（实现/自检期遇到再回填；未遇到则写「无」。）
+无。首版实现与判据一次通过本地自检（S62–S64 / M2BJ-1..3 / §50a–f / P150–P151），台账未新增问题。
 
 ## §9 收口读数（以 `.csiv/_finish_bj.log` / `metrics.json` 为准）
 
-（收尾后回填。）
+| 项 | 前（M2-BI） | 后（M2-BJ） |
+| :--- | :--- | :--- |
+| 契约 | 1.42.0（盒 39 / 规则 51） | **1.43.0**（盒 **40** 字段末位 `pr`；`dispatchRules` **53**；导出 13 / 语义 15 / keyRules 10 / 错误码 10 / 12 屏不变） |
+| `moon test` / `cmd/api` | 387 / 106 | **393 / 109**（根 284 + api 109；+S62–S64、M2BJ-1..3） |
+| `check_api` / `check_paint` | 345 / 156 | **351 / 158**（+§50a–f、+P150/P151，红 0 skip 0） |
+| `check_skip` | 6 项（基线 67） | **6 项**（基线 **69**，S1/S1b 各 69 SKIP） |
+| `mut_bj` | — | **4/4 CAUGHT**（BJ-1..4；restore_ok=true） |
+| gate | 12 道全绿 | **12 道全绿**（红 0 skip 0） |
+| 台账 / 设计过程 | 193 全闭 / 93 | **193 全闭 / 99**（本轮 3 条） |
+| kb | 634 | **644**（由 `gen_agent.py --rebuild` 重建，rules 15 / kb 644 / 字段 40 / 导出 13 / 错误码 10） |
+| 验收图 | `bar17_accept.png` | **`assets/render/bar18_accept.png`**（`.csiv/bar18_accept.html`） |
+| 度量 / csiv | H=0.3806 healthy | **H=0.3814 healthy**（p=1、c=1、d=3.73、e=0、tau=0.5622；csiv-runtime `release-readiness` PASS） |

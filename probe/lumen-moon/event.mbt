@@ -856,7 +856,7 @@ pub fn dispatch(
     unknown: st0.unknown,
     drag: st0.drag,
   }
-  let boxes = mark_focus(nodes, mark_view(apply_scroll(base, st.scroll), st.selected, st.checked, st.disabled), parse_focus(encode_state(st)))
+  let boxes = mark_hover(nodes, mark_focus(nodes, mark_view(apply_scroll(base, st.scroll), st.selected, st.checked, st.disabled), parse_focus(encode_state(st))), parse_hover(encode_state(st)))
   match hit_test(boxes, x, y) {
     None => {
       // 点空不改状态——但钳位后的值要如实回（宿主递了越界偏移，这里已经改成合法的了）
@@ -1067,7 +1067,7 @@ pub fn dispatch(
         handled,
         blocked: false,
         state: encode_state(next),
-        boxes: mark_focus(nodes, mark_view(apply_scroll(base2, next.scroll), next.selected, next.checked, next.disabled), parse_focus(encode_state(next))),
+        boxes: mark_hover(nodes, mark_focus(nodes, mark_view(apply_scroll(base2, next.scroll), next.selected, next.checked, next.disabled), parse_focus(encode_state(next))), parse_hover(encode_state(next))),
       }
       out
     }

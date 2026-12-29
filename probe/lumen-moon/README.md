@@ -3436,3 +3436,25 @@ Windows Podman Machine 默认盘挂载 `/mnt/<drive>`（可能只读，故截图
 
 复现：`python ../../tools/check_obscura.py`（O1–O12）｜`python ../../tools/check_skip.py`（6 项）｜`python ../../tools/gate.py`（12 道，Chrome 计分轨）
 ｜`python ../../tools/obscura_live_check.py`（Podman/Obscura A′ 轨）｜`python ../../.csiv/mut_bh.py`（5/5）｜`run_m2bh_podman_live.bat`（真容器）。
+
+### M2-BI
+
+**悬停态**（`hover=<id>` 状态段 v8 + 第 39 盒字段 `hv` + 两侧 1px `#94a3b8` 悬停环）。**契约 1.41.0 → 1.42.0**
+（盒 38 → **39** 字段、`dispatchRules` 49 → **51**；导出 13 / 语义 15 / keyRules 10 / 错误码 10 / 12 屏语料不变；
+`check_paint` 154 → **156**、`check_skip` 基线 65 → **67**）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 状态 | `probe/lumen-moon/hover.mbt` | `parse_hover(state)`：`hover=<id>` 单 id；只认精确键名、逗号列表拆先到者赢、重复段先到者赢；**库不归一该段**（原样留在 unknown，encode 接 drag 之后；规范顺序 hover 在 focus 前）；旧串不含 hover 逐字节不变 |
+| 盒字段 | `probe/lumen-moon/layout.mbt` | `Box.hv`（第 39 字段，接在 `fo` 后）；`mark_hover(nodes, boxes, hover)` 与 `mark_focus` 同口径：**可悬停 == 可聚焦 == 语义 actions 非空**（同一份 `sem_from_boxes` 真源）；无效/禁用/加载中/无 on_tap/Text/Column/Slider/被隐藏/不存在都不标；不改几何、不改 `fo` |
+| 入口 | `event.mbt` / `input.mbt` / `focus.mbt` | `dispatch`（各分支）/`input`/`key` 都标 `hv` 且都保留 hover 段（`key` 归一 focus 但原样保留 hover） |
+| 契约 | `schema/api-contract.json` | apiVersion 1.42.0；renderShape.state/boxes（`…,barH,fo,hv}`）、dispatchShape.state、keyShape（39 字段盒）、dispatchRules 49 → 51（+v8 hover 段、+hv 投影）；chartShape/richShape 文案 39 字段；语义仍 15 字段（不新增 hovered） |
+| 绘制 | `assets/render/lumen_canvas.js` / `tools/paint_layout.py` | 1 逻辑像素 `#94a3b8` 内描边悬停环（`HOVER_RING` / `HOVER_W = 1`，四段直角矩形、同一 clip 链）；JS `drawHover` / Pillow `paint_hover`；序在盒/选中环之后、**焦点环之前**（焦点环 2px INK 会盖住同边悬停环） |
+| 判据 | `tools/check_api.mjs` §49a–f | 契约 1.42.0 / hv 投影（可悬停集合）/ 保留与并行 / 纯视图位 / 两侧源码同源 / 12 屏语料 |
+| 像素 | `tools/check_paint.py` P148–P149 | HOVER 样本（两个 Ghost Button，go 带 hover=go、other 无）：环顶/环左 = `#94a3b8`，内侧与未悬停 other 顶边远离；canvas 与 Pillow 各判一次 |
+| 变异 | `.csiv/mut_bi.py` | BI-1 `parse_hover` 恒空 → 49b；BI-2 `hv` 不管可悬停都标 → 49b；BI-3 canvas 悬停环画白 → P148；BI-4 Pillow 顶段画白 → P149（4/4 CAUGHT） |
+
+用法：宿主在 `pointermove` 时用 `lumen_hittest(source, x, y)` 把坐标换 id，写 `hover=<id>` 进 state（离开/点空就删掉该段）；库把它投影成第 39 字段 `hv`，两侧后端画 1px 悬停环。
+
+复现：`moon test`（S59–S61）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BI-1..3）｜`node ../../tools/check_api.mjs`（§49）｜`python ../../tools/check_paint.py`（P148/P149）
+｜`python ../../.csiv/mut_bi.py`（4/4）｜`python ../../tools/gate.py`（12 道）。

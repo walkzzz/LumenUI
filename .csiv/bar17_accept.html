@@ -1,0 +1,56 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BI 验收：悬停态（hover 段 v8 + 第 39 盒字段 hv + 两侧 1px #94a3b8 悬停环）</h1>
+<p class="sub">契约 <b>1.41.0 → 1.42.0</b>（盒 38 → <b>39</b> 字段末位 <code>hv</code>；<code>dispatchRules</code> 49 → <b>51</b>；导出 13 / 语义 15 / keyRules 10 / 错误码 10 / 12 屏语料不变）·
+<code>moon test</code> <b>387</b>（根 281 + cmd/api 106；+S59–S61、M2BI-1..3） · <code>check_api</code> <b>345</b>（+§49a–f） ·
+<code>check_paint</code> <b>156</b>（+P148/P149；红 0 skip 0） · <code>check_skip</code> 6 项（基线 67） · 变异 <b>mut_bi 4/4</b> · E134<br>
+<code>hover=&lt;id&gt;</code> 是一段状态（v8，与 focus 同族、<b>库不归一</b>，原样留在 unknown、encode 接 drag 之后）；<code>hv</code> 是它的纯投影，
+且与 <code>fo</code> 共用同一份可交互真源（语义 actions 非空）；两侧画 1 逻辑像素 <code>#94a3b8</code> 内描边悬停环（盒/选中环之后、焦点环之前）；不改几何、不改 fo、不进语义树。</p>
+<section><div class="lab">① 契约 1.42.0 · 字段投影 · 保留与并行 · 纯视图位 · 两侧源码同源 · 12 屏语料：check_api §49a–f</div>
+<div class="cmd">node tools\check_api.mjs  →  §49 a–f（339 → 345 PASS）</div><pre>PASS 49a 契约 1.42.0：盒 39 字段末位 hv（fo 后）、模板含 hv、dispatchRules 51（含 hover 两条）、keyRules 10 / 13 导出
+PASS 49b hv 投影：render 全 false；可悬停（go/cb/t1/name）唯一 hv；禁用/加载/无动作/Text/不存在/被隐藏的 hover 一个都不标
+PASS 49c 保留与并行：dispatch/input/key 都保留 hover 段；key 归一后 hover 在 focus 前（hover=go;focus=go）；fo/hv 同盒与分行均可
+PASS 49d hv 纯视图位：剥掉 fo/hv 后与 render 逐字节相同；语义节点无 hv/hovered 键、focused 不因 hover 变化
+PASS 49e 两侧绘制同源：HOVER_RING=148,163,184 同 RGB、HOVER_W=1；drawHover/paint_hover 存在且序在焦点环之前
+PASS 49f 12 屏语料：render 全 hv=false；N 屏 hover=首个可聚焦 id 恰好唯一 hv 且几何剥 fo/hv 不变</pre></section>
+<section><div class="lab">② 根包 S59–S61：parse_hover；hv 只标可悬停且四入口都标；纯视图位 + JSON 收尾 + 语义不受影响</div>
+<div class="cmd">moon test  →  387/387（cmd/api 106/106）</div><pre>S59：parse_hover 空/单 id/逗号列表先到者赢/重复段先到者赢/hover= 空/focus 在前仍认/旧 v7 串不变；hover 段留在 unknown 且 encode 后仍在（drag 之后）
+S60：dispatch/input/key 都标 hv 且都保留 hover 段；go/cb/t1/name 标；off(禁)/busy(loading)/dead(无 on_tap)/title(Text)/ghost/hidden 全不标且段保留；key 输出 disabled=off;hover=go;focus=go；fo 与 hv 可同盒可分行
+S61：同 state 有无 hover 除 hv 外逐字段相同；JSON "barH":0,"fo":false,"hv":true 收尾且 hv:true 恰 1；语义 focused 不受 hover 影响、不新增字段</pre></section>
+<section><div class="lab">③ 像素判据 P148–P149：HOVER 样本（两个 Ghost Button 纵向；go 带 hover=go；other 无环）— canvas 与 Pillow 各判一次，带反向守卫</div>
+<div class="cmd">python tools\check_paint.py  →  TOTAL 156 项，红 0，skip 0（154 → 156；SKIP_BASE 65 → 67）</div><pre>[PASS] M2-BI canvas 悬停环（ring_top=[148, 163, 184] ring_left=[148, 163, 184] = HOVER，inner=[255, 255, 255] other_top=[37, 99, 235] 远离 HOVER）
+[PASS] M2-BI Pillow 后端悬停环同判（ring_top=(148, 163, 184) ring_left=(148, 163, 184)，inner=(248, 250, 252) other_top=(37, 99, 235)）
+判定：环顶/环左 = #94a3b8；内侧与未悬停 other 顶边都远离 HOVER（反向：全盒画环会红）；Pillow 用同一份 HOVER 盒表同一组逻辑点</pre></section>
+<section><div class="lab">④ 变异四刀（mut_bi）：parse_hover 恒空 / hv 不管可悬停都标 / canvas 悬停环画白 / Pillow 顶段画白 —— 严格判红（只认预期红行）</div>
+<div class="cmd">python .csiv\mut_bi.py  →  每例：备份 → 改源 → rebuild js+native + sync → 对应门（check_api / check_paint）</div><pre>[CAUGHT] BI-1 parse_hover 恒空            ← check_api: FAIL 49b hv 投影不对（go: / hover=cb: / hover=t1: / hover=name:）
+[CAUGHT] BI-2 hv 不管可不可悬停都标      ← check_api: FAIL 49b hv 投影不对（hover=off:off / hover=busy:busy / hover=dead:dead / hover=title:title）
+[CAUGHT] BI-3 canvas 悬停环画成白色      ← check_paint: [FAIL] M2-BI canvas 悬停环（ring_top=[255,255,255] …）
+[CAUGHT] BI-4 Pillow 悬停环顶段画白      ← check_paint: [FAIL] M2-BI Pillow 后端悬停环同判（ring_top=(255,255,255) ring_left=(148,163,184) …）
+
+CAUGHT 4/4</pre></section>
+<section><div class="lab">⑤ 契约 1.42.0 &amp; 读数：盒 38 → 39（hv）、dispatchRules 49 → 51；语义/导出/错误码/12 屏不变；既有 154 项像素逐字节不变</div>
+<div class="cmd">schema/api-contract.json + api.mbt API_VERSION = 1.42.0 + check_api 40a/44a/45a/46a/47a/48a + 根包 S59–S61 + cmd/api M2BI-1..3</div><pre>api-contract：apiVersion 1.42.0；note 1.42.0 段；renderShape.state v8、boxes 模板 …,barH,fo,hv} + 第 39 字段说明；dispatchShape.state v8；
+              dispatchRules +2（状态串 v8：+hover 段；盒字段 hv 是 hover 段的投影）；keyShape 39 字段 + state v8；keyRules 第 1 条补 hover 原样保留；chartShape/richShape 39 字段
+两绘制后端：JS const HOVER_RING = '#94a3b8', HOVER_W = 1 + drawHover；Pillow HOVER_RING = (148,163,184)、HOVER_W = 1 + draw_hover/paint_hover；序 drawHover → drawFocus（焦点环优先）
+check_paint 156 / check_skip 6（基线 67） / gate 12 道全绿 / moon test 387、cmd/api 106 / check_api 345 / mut_bi 4/4
+.csiv/layers.json 同步 unit 281 / api 106；台账 192 → 193 全闭；设计过程 90 → 93；验收图 assets/render/bar17_accept.png</pre></section>
+<footer>
+一句话：<b>悬停是宿主写进 state 的一段（库不归一），<code>hv</code> 是它的纯投影且与 <code>fo</code> 共用「什么算可交互」的同一份真源；
+两侧画同一圈 1px <code>#94a3b8</code> 内描边、焦点环优先；它不改几何、不进语义树，也不会让任何既有像素动一格。</b>
+</footer>
+</body></html>

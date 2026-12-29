@@ -41,6 +41,9 @@
         // 圆角的栅格化在 canvas（抗锯齿）与 Pillow（无抗锯齿）上必然分叉，
         // 判据读不到稳定值（规格卡 §2 D5 与本条互为解释）。
         BAR_W = { auto: 4, thin: 3, rounded: 6 };
+  // M2-BI：悬停环（第 39 字段 hv）。1 逻辑像素内描边，色 #94a3b8（与 Pillow 侧 HOVER_RING 同值）；
+  // 画在焦点环之前——焦点环 2px INK 会盖住同一边的悬停环（有焦点时焦点环优先）。
+  const HOVER_RING = '#94a3b8', HOVER_W = 1;
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
   // M2-BH：Obscura 0.3.0 的 Canvas2D 兼容层（特性检测隔离）。
@@ -614,6 +617,33 @@
     return !!(p && p.kind === 'Tabs');
   }
 
+  // M2-BI：悬停环（第 39 字段 hv）。1 逻辑像素内描边，色 = HOVER_RING（与 Pillow 侧同值），
+  // 与焦点环同序（盒之后、后置层之前）、同一 clip 链约束；画在焦点环**之前**（焦点环 2px 覆盖它）。
+  function drawHover(ctx, b) {
+    if (b.hv !== true || b.vis === false) return;
+    const paint = () => {
+      const x = b.x * S, y = b.y * S, w = b.w * S, h = b.h * S, t = HOVER_W * S;
+      ctx.fillStyle = HOVER_RING;
+      ctx.fillRect(x, y, w, t);
+      ctx.fillRect(x, y + h - t, w, t);
+      ctx.fillRect(x, y, t, h);
+      ctx.fillRect(x + w - t, y, t, h);
+    };
+    if (b.clip) {
+      const r = clipRectOf(b);
+      if (r) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(r[0], r[1], r[2], r[3]);
+        ctx.clip();
+        paint();
+        ctx.restore();
+        return;
+      }
+    }
+    paint();
+  }
+
   // M2-BE：焦点环（第 38 字段 fo）。2 逻辑像素内描边，色 = INK（与 Pillow 侧同值），
   // 画完本组全部盒之后、后置层之前（与 Pillow render 的 draw_sel 后一趟同序）；
   // 受 scroll clip 约束（clipRectOf 与绘制/命中同一真源）。
@@ -827,6 +857,7 @@
   // 不能「全部后置层一律最后画」——那会让遮罩下的一条指示条/滚动条绕过整屏遮罩。
   function paintGroup(ctx, boxes) {
     boxes.forEach(b => drawBox(ctx, b));
+    boxes.forEach(b => drawHover(ctx, b));
     boxes.forEach(b => drawFocus(ctx, b));
     overlayTabs(ctx, boxes);
     overlayBars(ctx, boxes);

@@ -1403,7 +1403,25 @@ def main():
              {"name": "other_top", "x": 72, "y": 65},
          ]},
     ]
-    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS
+    # M2-BI：悬停环（第 39 字段 hv + 两侧 1px #94a3b8 内描边）。与 FOCUS 同形：两个 Ghost Button 纵向，
+    # go(12,12,120,44) 带 hover=go → 环带 1 逻辑像素 #94a3b8；other(12,64,120,44) 无环。
+    # 探针：环顶/环左 = HOVER；内侧 (100,20) 非 HOVER；未悬停 other 顶边 (72,64) 非 HOVER。
+    HOVER_SRC = "\n".join([
+        'Column { id: "root", spacing: 8, padding: 12 }',
+        'Button { id: "go", parent_id: "root", label: "悬停", variant: Ghost, width: Px(120), height: Px(44), on_tap: "hide:tip" }',
+        'Button { id: "other", parent_id: "root", label: "别的", variant: Ghost, width: Px(120), height: Px(44), on_tap: "hide:tip" }',
+        'Text { id: "tip", parent_id: "root", text: "提示", size: 12 }',
+    ])
+    HOVER_SPECS = [
+        {"tag": "HOVER", "source": HOVER_SRC, "state": "hover=go",
+         "pixProbes": [
+             {"name": "ring_top", "x": 72, "y": 12},
+             {"name": "ring_left", "x": 12, "y": 34},
+             {"name": "inner", "x": 100, "y": 20},
+             {"name": "other_top", "x": 72, "y": 64},
+         ]},
+    ]
+    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS + HOVER_SPECS
 
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
@@ -2568,6 +2586,49 @@ def main():
     p146 = bool(CK.get("ok")) and bool(foc_pix) and foc_ok(foc_pix)
     p147 = bool(CK.get("ok")) and bool(foc_p) and foc_ok(foc_p)
 
+    # ---------- M2-BI：悬停环（第 39 字段 hv；canvas 与 Pillow 同画 1px HOVER_RING 内描边）----------
+    HOV_PTS = {"ring_top": (72, 12), "ring_left": (12, 34), "inner": (100, 20), "other_top": (72, 64)}
+    HOV_RGB = (148, 163, 184)
+    hov = ns.get("HOVER") or {}
+    hov_pix = hov.get("pix") or {}
+
+    def hov_pl(boxes):
+        """Pillow 用同一份 HOVER 盒表出图，取同样的逻辑点中心色。"""
+        if not boxes:
+            return {}
+        try:
+            bj = CSIV / "_bi_pillow.json"
+            bj.write_text(json.dumps({"screen": "M2-BI HOVER (Pillow)", "nodes": len(boxes),
+                                      "boxes": boxes}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / "_bi_pillow.png"
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return {}
+            im = Image.open(png).convert("RGB")
+            return {k: im.getpixel((x * 2 + 1, y * 2 + 1)) for k, (x, y) in HOV_PTS.items()}
+        except Exception:
+            return {}
+
+    hov_p = hov_pl(hov.get("boxes"))
+
+    def hov_near(c, want, tol=8):
+        return c is not None and len(c) == 3 and all(abs(c[i] - want[i]) <= tol for i in range(3))
+
+    def hov_ok(mp):
+        """环顶/环左 = HOVER；内侧与未悬停 other 顶边都远离 HOVER（反向守卫：全盒画环会红）。"""
+        rt, rl = mp.get("ring_top"), mp.get("ring_left")
+        inn, ot = mp.get("inner"), mp.get("other_top")
+        if rt is None or rl is None or inn is None or ot is None:
+            return False
+        return (hov_near(tuple(rt), HOV_RGB) and hov_near(tuple(rl), HOV_RGB)
+                and not hov_near(tuple(inn), HOV_RGB, 40) and not hov_near(tuple(ot), HOV_RGB, 40))
+
+    p148 = bool(CK.get("ok")) and bool(hov_pix) and hov_ok(hov_pix)
+    p149 = bool(CK.get("ok")) and bool(hov_p) and hov_ok(hov_p)
+
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
         if not boxes:
@@ -2710,6 +2771,14 @@ def main():
          f"inner={foc_p.get('inner')} other_top={foc_p.get('other_top')}）", p147),
     ]
 
+    # M2-BI：悬停环（第 39 字段 hv；两侧各判一次，反向：内侧/未悬停盒不得有悬停环色）
+    checks += [
+        (f"M2-BI canvas 悬停环（ring_top={hov_pix.get('ring_top')} ring_left={hov_pix.get('ring_left')} = HOVER，"
+         f"inner={hov_pix.get('inner')} other_top={hov_pix.get('other_top')} 远离 HOVER）", p148),
+        (f"M2-BI Pillow 后端悬停环同判（ring_top={hov_p.get('ring_top')} ring_left={hov_p.get('ring_left')}，"
+         f"inner={hov_p.get('inner')} other_top={hov_p.get('other_top')}）", p149),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -2737,6 +2806,7 @@ def main():
                                   or n.startswith("M2-AY ")
                                   or n.startswith("M2-BA ")
                                  or n.startswith("M2-BE ")
+                                  or n.startswith("M2-BI ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2744,7 +2814,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-BI ", "M2-AI canvas ")) else cpx_why
             if is_text_gap(n):
                 _w = text_gap_why
             print(f"[SKIP] {n}（{_w}）")

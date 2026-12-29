@@ -180,6 +180,7 @@ fn rt_box(
     barY: 0,
     barH: 0,
     fo: false,
+    hv: false,
     ld: false,
     role,
     val: 0,

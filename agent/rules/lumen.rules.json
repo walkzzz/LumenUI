@@ -1,6 +1,6 @@
 {
  "version": "1",
- "apiVersion": "1.41.0",
+ "apiVersion": "1.42.0",
  "boxFields": [
   "id",
   "kind",
@@ -39,7 +39,8 @@
   "bar",
   "barY",
   "barH",
-  "fo"
+  "fo",
+  "hv"
  ],
  "exports": [
   "lumen_version",

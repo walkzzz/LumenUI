@@ -172,6 +172,11 @@ pub struct Box {
   /// （可聚焦 == 语义 actions 非空，与 `lumen_semantics` 的 `focused` 同口径；无效焦点不虚报）。
   /// 焦点不改几何（E86）：x/y/w/h 与无焦点时逐值相同；绘制层只读它画 2px 内描边焦点环。
   fo : Bool
+  /// M2-BI：这个盒是不是当前悬停（第 39 字段 `hv`，末尾）。只有 `hover` 段的 id 恰好落在
+  /// **可悬停**盒上时为 true（可悬停 == 可聚焦 == 语义 actions 非空，同一份 `sem_from_boxes` 真源；
+  /// 无效/禁用/加载中/不可交互的 hover 不虚报）。悬停不改几何（E86）：x/y/w/h 与无悬停时逐值相同；
+  /// 绘制层只读它画 1px `#94a3b8` 内描边悬停环（焦点环之前）。
+  hv : Bool
 }
 
 ///|
@@ -1119,6 +1124,7 @@ fn emit(
     barY: 0,
     barH: 0,
     fo: false,
+    hv: false,
     on: on_of(node),
     prog: prog_of(node),
     frac: frac_of(node),
@@ -1354,6 +1360,7 @@ fn emit(
           barY: 0,
           barH: 0,
           fo: false,
+          hv: false,
         })
       }
     }
@@ -1507,6 +1514,9 @@ pub fn layout_json(boxes : Array[Box]) -> String {
       b.barH.to_string() +
      ",\"fo\":" +
      (if b.fo { "true" } else { "false" }) +
+     // M2-BI：第 39 字段 `hv` 接在 fo 之后（纯追加，字段顺序是契约）。
+     ",\"hv\":" +
+     (if b.hv { "true" } else { "false" }) +
       "}"
   }
   s + "]"
@@ -1690,6 +1700,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       barY: b.barY,
       barH: b.barH,
       fo: b.fo,
+      hv: b.hv,
     })
   }
   out
@@ -1751,6 +1762,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       barY: b.barY,
       barH: b.barH,
       fo: b.fo,
+      hv: b.hv,
     })
   }
   out
@@ -1835,6 +1847,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       barY: b.barY,
       barH: b.barH,
       fo: b.fo,
+      hv: b.hv,
     })
   }
   out
@@ -1894,6 +1907,68 @@ pub fn mark_focus(nodes : Array[Node], boxes : Array[Box], focus : String) -> Ar
       barY: b.barY,
       barH: b.barH,
       fo: ok && b.id == focus,
+      hv: b.hv,
+    })
+  }
+  out
+}
+
+///|
+/// M2-BI：把悬停标到盒上（第 39 字段 `hv`）。
+/// 口径与 `mark_focus` 完全一致（同一份 `sem_from_boxes` 真源）：只有 `hover` 恰好是可悬停节点
+/// （语义 actions 非空）时，该 id 的盒 hv=true；无效/已不可悬停/被隐藏的 hover 一个都不标。
+/// 只改 `hv`，不改几何/其他字段。
+pub fn mark_hover(nodes : Array[Node], boxes : Array[Box], hover : String) -> Array[Box] {
+  let mut ok = false
+  if hover != "" {
+    for n in sem_from_boxes(nodes, boxes, "") {
+      if n.id == hover && n.actions.length() > 0 {
+        ok = true
+      }
+    }
+  }
+  let out : Array[Box] = []
+  for b in boxes {
+    out.push({
+      id: b.id,
+      kind: b.kind,
+      parent: b.parent,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      depth: b.depth,
+      label: b.label,
+      sub: b.sub,
+      tr: b.tr,
+      src: b.src,
+      fit: b.fit,
+      radius: b.radius,
+      size: b.size,
+      wt: b.wt,
+      ink: b.ink,
+      sel: b.sel,
+      vis: b.vis,
+      clip: b.clip,
+      ph: b.ph,
+      sec: b.sec,
+      tone: b.tone,
+      en: b.en,
+      on: b.on,
+      prog: b.prog,
+      frac: b.frac,
+      mask: b.mask,
+      elev: b.elev,
+      tabs: b.tabs,
+      tab: b.tab,
+      ld: b.ld,
+      role: b.role,
+      val: b.val,
+      bar: b.bar,
+      barY: b.barY,
+      barH: b.barH,
+      fo: b.fo,
+      hv: ok && b.id == hover,
     })
   }
   out

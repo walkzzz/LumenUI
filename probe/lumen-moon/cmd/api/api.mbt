@@ -81,7 +81,14 @@
 /// 严格越界过滤，打分 `主轴距离 + 2×垂直偏差` 取最小（并列取垂直偏差小者，再并列取盒表顺序靠前者）；
 /// 无当前焦点或无合格候选 → handled=false、不改焦点（无环绕）。盒仍 38 字段 / 语义 15 字段 / 导出 13 /
 /// `dispatchRules` 49 / 错误码 10 / 12 屏不变；零像素变化。`keyRules` 9 → **10**（新增方向键条）。
-const API_VERSION : String = "1.41.0"
+/// 1.42.0（M2-BI）：**悬停态（hover）**——状态串新增 `hover=<id>` 段（v8，单 id；与 focus 同族：
+/// 只认精确键名、逗号列表拆、先到者赢；库不归一该段、原样保留在 unknown 里）。盒表末尾追加第 39
+/// 字段 `hv`（Bool，仅 hover id 恰好落在**可悬停**盒上为 true；可悬停 == 可聚焦 == 语义 actions 非空，
+/// 单一真源 `sem_from_boxes`；无效/禁用/加载中/不可交互的 hover 不虚报）；`render`/`dispatch`/`input`/`key`
+/// 的盒表都标；悬停不改几何（E86）。两个绘制后端画 1 逻辑像素 `#94a3b8` 内描边悬停环
+/// （盒/选中环之后、焦点环之前，受同一 clip 链约束）。导出仍 13、盒 38 → **39** 字段、语义仍 15 字段、
+/// `dispatchRules` 49 → **51**（新增 hover 两条）、错误码 10、12 屏语料不变；`keyRules` 仍 10。
+const API_VERSION : String = "1.42.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

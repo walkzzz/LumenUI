@@ -200,6 +200,7 @@ fn with_bar(b : Box, bar : String, barY : Int, barH : Int) -> Box {
     barY,
     barH,
     fo: b.fo,
+    hv: b.hv,
   }
 }
 
@@ -271,6 +272,7 @@ fn copy_box(b : Box, y : Int) -> Box {
       barY: b.barY,
       barH: b.barH,
       fo: b.fo,
+      hv: b.hv,
   }
 }
 
@@ -315,6 +317,7 @@ fn with_view(b : Box, vis : Bool, clip : String) -> Box {
       barY: b.barY,
       barH: b.barH,
       fo: b.fo,
+      hv: b.hv,
   }
 }
 

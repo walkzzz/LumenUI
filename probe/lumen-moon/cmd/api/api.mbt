@@ -69,7 +69,14 @@
 /// 为 true，与语义树 `focused` 同口径；焦点不改几何）；`render`/`dispatch`/`input`/`key` 的盒表都标；
 /// 两个绘制后端画 2 逻辑像素 INK 内描边焦点环（盒/选中环之后、后置层之前，受同一 clip 链约束）。
 /// 导出仍 13、盒 37→**38** 字段、`dispatchRules` 49、错误码 10、12 屏语料不变。
-const API_VERSION : String = "1.39.0"
+/// 1.40.0（M2-BF）：**模态焦点圈 + Escape**（借 CUI 的 Overlay 焦点作用域）——只改 `lumen_key`
+/// 的可观察行为（盒仍 38 字段 / 语义仍 15 字段 / 导出仍 13 / `dispatchRules` 仍 49 / 错误码 10 /
+/// 12 屏语料不变）：(1) 当前屏存在可见且 `mask=true` 的 Dialog 时取盒表最后一个为作用域，
+/// Tab/Shift+Tab 只在其祖先链子树里环绕（作用域内无可聚焦 → handled=false、focus 清空；
+/// 焦点在作用域外按无效清掉）；(2) `Escape`：该模态 Dialog 的 `on_close` 非空 → 与 Close 盒同一个
+/// `apply_action`（多步原子），成功 handled=true 且焦点清空；无模态 / `on_close` 空 / 动作走不通 →
+/// handled=false、不改焦点；(3) 无模态的屏与 1.39.0 逐字节相同。`keyRules` 8 → **9**（新增 Escape 条）。
+const API_VERSION : String = "1.40.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

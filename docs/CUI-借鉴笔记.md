@@ -61,8 +61,14 @@
   Close 读父 on_close，但不走坐标）；焦点不改几何；`lumen_semantics` 第 15 字段 `focused`。
   契约 1.37.0 → **1.38.0**（导出 12 → 13），详见 `docs/规格卡-M2-BD-focus-key.md` 与 E129。
   M2-BE 补上**焦点环**（第 38 盒字段 `fo` + 两侧 2px INK 内描边，契约 1.39.0，见
-  `docs/规格卡-M2-BE-focus-ring.md` 与 E130）；CUI 的 Capture/Target/Bubble 三阶段传播、焦点陷阱/模态作用域
-  仍没有搬（Lumen 没有声明式监听器树）。
+  `docs/规格卡-M2-BE-focus-ring.md` 与 E130）；CUI 的 Capture/Target/Bubble 三阶段传播仍没有搬
+  （Lumen 没有声明式监听器树）。
+- **模态焦点圈 + Escape（M2-BF）**：借 CUI「Overlay 按声明顺序与 owner 管理 + 焦点作用域」的最小一条——
+  可见且 `mask=true` 的 Dialog 取盒表最后一个为作用域，Tab/Shift+Tab 只在其 `parent` 链子树的可聚焦节点里
+  环绕（作用域外焦点按无效清掉）；Escape 走该 Dialog 的 `on_close`（与 Close 盒同一个 `apply_action`），
+  成功即清掉子树内焦点。契约 1.39.0 → **1.40.0**（仅 `lumen_key` 行为：`keyRules` 8 → 9；盒 38 / 语义 15 /
+  导出 13 / 规则 49 / 错误码 10 / 12 屏 / 像素全不变），详见 `docs/规格卡-M2-BF-modal-focus.md` 与 E131。
+  通用焦点陷阱、叠层焦点恢复、三阶段传播仍未搬。
 
 ## 四、未采纳、留给后续的候选（带触发条件）
 
@@ -70,7 +76,7 @@
 | :--- | :--- | :--- | :--- |
 | ~~语义树投影（`lumen_semantics`）~~ | **已由 M2-BC 采纳**（`lumen_semantics(source, state)`：盒表的有损投影，14 字段节点；见 `docs/规格卡-M2-BC-semantics.md`）；增量 `AccessibilityUpdate`/UIA 桥未做 | — | — |
 | ~~扩展字素簇的 `max_chars` / 掩码~~ | **已由 M2-BB 采纳**（常用子集 `grapheme_clusters`；见 `docs/规格卡-M2-BB-grapheme-clusters.md`） | — | — |
-| ~~焦点与键盘路由~~ | **已由 M2-BD 采纳**（`focus` 状态段 + `lumen_key` 的无坐标键盘路由；见 `docs/规格卡-M2-BD-focus-key.md`）；Capture/Target/Bubble 三阶段与焦点陷阱未做 | — | — |
+| ~~焦点与键盘路由~~ | **已由 M2-BD 采纳**（`focus` 状态段 + `lumen_key` 的无坐标键盘路由；见 `docs/规格卡-M2-BD-focus-key.md`）；**M2-BF 已采纳最小模态焦点圈 + Escape**（见 `docs/规格卡-M2-BF-modal-focus.md`）；Capture/Target/Bubble 三阶段与通用焦点陷阱未做 | — | — |
 | 分阶段依赖/增量重排 | Element 四阶段依赖、干净子树复用 | Lumen 的 `dispatch` 是纯函数接口，没有持久内核；先得定宿主会话契约 | 长列表/高频事件成为真实成本，且有可复现基准时 |
 | Lazy 虚拟化 | `LazyColumn` + 变高 Fenwick 索引 | 需要新布局模型与盒表「未物化」语义，牵动 12 屏基线 | 长列表真实出现（当前语料最长 10_feed 6 行） |
 | 设计令牌 Theme | Theme/FontSizes/Spacing/Radii/Motion | 与绘制边界（ADR-009）和盒字段契约交叉，需单独设计 | 多主题/暗色模式成为需求时 |

@@ -12,6 +12,12 @@
 ///    声明动作 on_tap，Close 读父 Dialog 的 on_close），只是**不走坐标**：目标由焦点 id 定，
 ///    所以被遮住/重叠的控件不会像「点中心」那样命错人。焦点不再可聚焦（例如被自己隐藏）就清空。
 /// 5. 未知键 handled=false、不改焦点（无效焦点会在任何一次 key 调用里被清掉）。
+/// 6. **模态焦点圈（M2-BF）**：当前屏存在可见且 `mask=true` 的 Dialog 时，取盒表顺序最后一个
+///    为作用域；Tab/Shift+Tab 只在「祖先链包含该 Dialog」的可聚焦节点里环绕；焦点不在作用域内
+///    按无效清掉（无 modal Dialog 的屏幕与 1.39.0 逐字节相同）。
+/// 7. **Escape（M2-BF）**：存在该模态 Dialog 且其 `on_close` 非空 → 走与 Close 盒相同的
+///    `apply_action(nodes, on_close, st)`（多步原子）；成功则 handled=true、焦点清空；
+///    无模态 / `on_close` 为空 / 动作走不通 → handled=false、不改焦点、状态只做归一。
 pub struct KeyResult {
   handled : Bool
   key : String
@@ -80,11 +86,53 @@ pub fn with_focus(state : String, id : String) -> String {
 }
 
 ///|
-/// Tab 顺序：语义树里 actions 非空的节点 id，按盒表顺序。
-fn focus_order(nodes : Array[Node], boxes : Array[Box]) -> Array[String] {
+/// M2-BF：模态焦点作用域——当前屏**可见**（vis=true）且 `mask=true` 的 `Dialog` 中，
+/// 盒表顺序最后一个的 id；没有这样的 Dialog 时返回空串（不圈，行为与 1.39.0 相同）。
+/// 为什么取「最后一个」：盒表顺序 = 绘制顺序 ⇒ 最后画的模态框在最上层，用户看见的是它，
+/// 焦点圈与 Tab 作用域就该跟着它走；多个同时可见时只圈最上面那个。
+fn modal_scope(boxes : Array[Box]) -> String {
+  let mut scope = ""
+  for b in boxes {
+    if b.kind == "Dialog" && b.mask && b.vis {
+      scope = b.id
+    }
+  }
+  scope
+}
+
+///|
+/// 盒 id 的声明祖先链（盒表 `parent`）里是否包含 `scope`（含 id == scope 本身）；
+/// `scope == ""` 恒真（不圈）。用声明父而不是矩形包含：05_dialog 的 row2 与按钮区重叠，
+/// 靠包含关系会把兄弟错认成祖先（M1-C 命中链踩过的同一个坑）。
+fn ancestor_in(boxes : Array[Box], id : String, scope : String) -> Bool {
+  if scope == "" {
+    return true
+  }
+  let mut cur = id
+  let mut steps = 0
+  while cur != "" && steps <= boxes.length() {
+    if cur == scope {
+      return true
+    }
+    let mut next = ""
+    for b in boxes {
+      if b.id == cur {
+        next = b.parent
+      }
+    }
+    cur = next
+    steps = steps + 1
+  }
+  false
+}
+
+///|
+/// Tab 顺序：语义树里 actions 非空的节点 id，按盒表顺序；`scope != ""` 时只留
+/// 祖先链包含该模态 Dialog 的节点（M2-BF 模态焦点圈）。
+fn focus_order(nodes : Array[Node], boxes : Array[Box], scope : String) -> Array[String] {
   let out : Array[String] = []
   for n in sem_from_boxes(nodes, boxes, "") {
-    if n.actions.length() > 0 {
+    if n.actions.length() > 0 && ancestor_in(boxes, n.id, scope) {
       out.push(n.id)
     }
   }
@@ -192,12 +240,14 @@ fn activate_id(
 }
 
 ///|
-/// 键盘入口（M2-BD）：`key` 认 `"Tab"` / `"Shift+Tab"` / `"Enter"` / `"Space"`，其余一律 handled=false。
-/// 响应 `{handled,key,focus,state,boxes}`：state 每次都归一（focus 段无效会被清掉；Tab/Enter 改焦点）。
+/// 键盘入口（M2-BD/M2-BF）：`key` 认 `"Tab"` / `"Shift+Tab"` / `"Enter"` / `"Space"` / `"Escape"`，
+/// 其余一律 handled=false。响应 `{handled,key,focus,state,boxes}`：state 每次都归一
+/// （focus 段无效/不在模态作用域内会被清掉；Tab/Enter/Escape 改焦点）。
 pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
   let (st0, raw0) = view_state(nodes, state)
   let base_state = encode_state(st0)
-  let order = focus_order(nodes, raw0)
+  let scope = modal_scope(raw0)
+  let order = focus_order(nodes, raw0, scope)
   let raw_focus = parse_focus(base_state)
   let cur = if focus_index(order, raw_focus) >= 0 {
     raw_focus
@@ -251,7 +301,7 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
     let st_base = parse_state(normalized)
     let (handled, raw) = activate_id(nodes, boxes0, st_base, cur)
     let (stn, bxn) = view_state(nodes, encode_state(raw))
-    let order2 = focus_order(nodes, bxn)
+    let order2 = focus_order(nodes, bxn, modal_scope(bxn))
     let keep = focus_index(order2, cur) >= 0
     let s_final = if keep {
       encode_state(stn)
@@ -264,6 +314,48 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
       focus: if keep { cur } else { "" },
       state: s_final,
       boxes: mark_focus(nodes, bxn, if keep { cur } else { "" }),
+    }
+  }
+  if key == "Escape" {
+    // M2-BF：只在「有可见 mask Dialog 且 on_close 非空、动作真走通」时接管；否则与旧未知键同口径。
+    if scope == "" {
+      return { handled: false, key, focus: cur, state: normalized, boxes: boxes0 }
+    }
+    let action = node_str(nodes, scope, "on_close")
+    if action == "" {
+      return { handled: false, key, focus: cur, state: normalized, boxes: boxes0 }
+    }
+    let st_base = parse_state(normalized)
+    let (ok, raw) = apply_action(nodes, action, st_base)
+    if !ok {
+      return { handled: false, key, focus: cur, state: normalized, boxes: boxes0 }
+    }
+    let (stn, bxn) = view_state(nodes, encode_state(raw))
+    // 焦点在该 Dialog 子树内 → 清空（关掉模态就不该还把焦点留在里面）；
+    // 焦点若不在作用域内（理论上已被归一清掉）→ 按新盒表重新判是否仍可聚焦。
+    let keep = if cur != "" && ancestor_in(raw0, cur, scope) {
+      false
+    } else if cur != "" {
+      focus_index(focus_order(nodes, bxn, modal_scope(bxn)), cur) >= 0
+    } else {
+      false
+    }
+    let nf = if keep {
+      cur
+    } else {
+      ""
+    }
+    let s_final = if keep {
+      encode_state(stn)
+    } else {
+      with_focus(encode_state(stn), "")
+    }
+    return {
+      handled: true,
+      key,
+      focus: nf,
+      state: s_final,
+      boxes: mark_focus(nodes, bxn, nf),
     }
   }
   {

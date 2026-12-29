@@ -3339,3 +3339,28 @@ M2-W 的遮罩分成 outer/inner 两趟，但后置层仍最后画——遮罩�
 复现：`moon test`（S51/S52）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BE-1/2）
 ｜`node ../../tools/check_api.mjs`（§46）｜`python ../../tools/check_paint.py`（P146/P147）
 ｜`python ../../.csiv/mut_be.py`（4/4）。
+
+### M2-BF
+
+模态焦点圈 + Escape（借 CUI 的 Overlay 焦点作用域）。**契约 1.39.0 → 1.40.0**：只改 `lumen_key` 的
+可观察行为（`keyRules` 8 → **9**）；盒仍 38 字段 / 语义仍 15 字段 / 导出仍 13 / `dispatchRules` 仍 49 /
+错误码仍 10 / 12 屏语料不变；**零像素变化**（`check_paint` 154 不变）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | `focus.mbt` `modal_scope` / `ancestor_in` / `focus_order(scope)` / `key("Escape")` | 可见且 `mask=true` 的 Dialog 取盒表最后一个为作用域；Tab/Shift+Tab 只在其 `parent` 链子树环绕（作用域外焦点按无效清掉；空作用域 handled=false）；Escape 走该 Dialog 的 `on_close`（与 Close 盒同一个 `apply_action`），成功清子树内焦点 |
+| 导出 | 无新导出（`lumen_key` 行为变化：`keyRules` 8→**9**） | 无模态/非 mask Dialog 的屏与 1.39.0 逐字节相同 |
+| 用例 | 根包 S53–S55；`cmd/api/m2bf_wbtest.mbt` M2BF-1/2/3 | 作用域序/环绕/背景不可达/作用域外清焦点；Escape 关模态清焦点与边界；非 mask 回归 + 12 屏仅 05_dialog 有模态 |
+| 门禁 | `tools/check_api.mjs` §47 a–f（327 → **333**）；`check_paint` 154 不变、`SKIP_BASE` 65 不变 | 契约 1.40.0 + keyRules 9；作用域序与几何不改；焦点归一与空作用域；Escape 四处核对；on_close 空/失败/非 mask；12 屏语料 |
+| 变异 | `.csiv/mut_bf.py` BF-1..4（4/4） | 不圈作用域 / Escape 不读 on_close / Escape 不清焦点 / 无 mask 也圈 |
+
+三条要记住的：
+
+1. **模态边界 = 可见且 `mask=true` 的 Dialog，取盒表最后一个**；`mask:false` 不是模态；叠层只圈最上层。
+2. **祖先链走盒表 `parent`，不走矩形包含**；作用域内无可聚焦就空着（handled=false、focus 清空），不退回全表。
+3. **Escape 只做 `apply_action(nodes, on_close, st)`**：无模态 / on_close 空 / 动作走不通 → handled=false 不改焦点；
+   成功 → handled=true 且清子树内焦点（状态串去 focus 段）。
+
+复现：`moon test`（S53–S55）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BF-1..3）
+｜`node ../../tools/check_api.mjs`（§47）｜`python ../../tools/gen_agent.py --check`
+｜`python ../../.csiv/mut_bf.py`（4/4）。

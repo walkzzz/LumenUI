@@ -2352,6 +2352,19 @@
       "status": "closed",
       "resolution": "删掉多余 ] 后 check_paint 154 项 0 红；P146/P147 像素判据与 check_api §46e 源码审计门禁钉住两侧焦点环口径；check_skip 阈值 SKIP_BASE 63→65 同步；用例 S51/S52、M2BE-1/2 钉住 fo 口径",
       "closed_at": "2026-12-28T16:16:37Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "M2-BE 抬盒字段到 38 时 api-contract.json 的 keyShape.boxes 说明仍写 37 字段盒（文档漂移）；M2-BF 顺手改为 38 字段",
+      "target": "project",
+      "found_at": "2026-12-29T00:48:02Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-29T00:48:02Z",
+      "detail": "B1（M2-BF 发现的 M2-BE 残留文档漂移）：`schema/api-contract.json` 的 `keyShape.boxes` 说明仍写「与 renderShape.boxes 逐字段相同的 **37 字段盒**」，但 M2-BE 已把盒形状抬到 38 字段（末尾 `fo`）。该句无判据读取（check_api 45a 只判 keyShape 存在、46a/47a 判 38 字段），所以 M2-BE 的 gate 全绿也没发现。M2-BF 改 keyShape（补 Escape 口径）与 keyRules（8→9）时顺手改为「38 字段盒」，并在台账记一条 minor 当场关闭。无测试跑红。\n",
+      "status": "closed",
+      "resolution": "把 keyShape.boxes 改为 38 字段盒并补 handled 的 Escape 口径；keyRules 8→9 同步；check_api 45a/46a/47a 继续钉 38 字段与 9 条规则；moon check 0 errors/0 warnings、moon test 375/375；mut_bf 4/4",
+      "closed_at": "2026-12-29T00:48:02Z"
     }
   ]
 }

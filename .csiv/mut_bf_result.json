@@ -1,0 +1,96 @@
+{
+ "total": 4,
+ "caught": 4,
+ "restore_ok": true,
+ "rows": [
+  {
+   "id": "BF-1 不圈模态作用域",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 47b 作用域不对：seq=bg1,bg2,cancel wrap=ok back=dlg__close/bg2 ok=true",
+   "gates": [
+    {
+     "gate": "check_api",
+     "rc": 2,
+     "sec": 2.4,
+     "expect_hit": "FAIL 47b 作用域不对：seq=bg1,bg2,cancel wrap=ok back=dlg__close/bg2 ok=true",
+     "first_red": "FAIL 47b 作用域不对：seq=bg1,bg2,cancel wrap=ok back=dlg__close/bg2 ok=true"
+    },
+    {
+     "gate": "moon test",
+     "rc": 2,
+     "sec": 4.8,
+     "expect_hit": null,
+     "first_red": "[walkzzz/lumen-moon] test cmd/api/m2bf_wbtest.mbt:18 (\"M2BF-1 模态焦点圈：Tab 只在 Dialog 子树环绕，背景按钮不可达\") failed: cmd/api/m2bf_wbtest.mbt:24:3-24:57@walkzzz/lumen-moon FAILED: `fa"
+    }
+   ]
+  },
+  {
+   "id": "BF-2 Escape 不读 on_close",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 47d Escape 不对：handled=false focus=ok state=focus=ok noDlg=false fo=ok esc2=false/focus=ok",
+   "gates": [
+    {
+     "gate": "check_api",
+     "rc": 2,
+     "sec": 1.7,
+     "expect_hit": "FAIL 47d Escape 不对：handled=false focus=ok state=focus=ok noDlg=false fo=ok esc2=false/focus=ok",
+     "first_red": "FAIL 47d Escape 不对：handled=false focus=ok state=focus=ok noDlg=false fo=ok esc2=false/focus=ok"
+    },
+    {
+     "gate": "moon test",
+     "rc": 2,
+     "sec": 3.1,
+     "expect_hit": null,
+     "first_red": "[walkzzz/lumen-moon] test cmd/api/m2bf_wbtest.mbt:46 (\"M2BF-2 Escape：读 on_close 关闭 Dialog、状态/盒表/焦点正确\") failed: cmd/api/m2bf_wbtest.mbt:49:3-49:52@walkzzz/lumen-moon FAILE"
+    }
+   ]
+  },
+  {
+   "id": "BF-3 Escape 后不清焦点",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 47d Escape 不对：handled=true focus=ok state=hidden=dlg;focus=ok noDlg=true fo= esc2=false/hidden=dlg",
+   "gates": [
+    {
+     "gate": "check_api",
+     "rc": 2,
+     "sec": 1.3,
+     "expect_hit": "FAIL 47d Escape 不对：handled=true focus=ok state=hidden=dlg;focus=ok noDlg=true fo= esc2=false/hidden=dlg",
+     "first_red": "FAIL 47d Escape 不对：handled=true focus=ok state=hidden=dlg;focus=ok noDlg=true fo= esc2=false/hidden=dlg"
+    },
+    {
+     "gate": "moon test",
+     "rc": 2,
+     "sec": 2.7,
+     "expect_hit": null,
+     "first_red": "[walkzzz/lumen-moon] test cmd/api/m2bf_wbtest.mbt:46 (\"M2BF-2 Escape：读 on_close 关闭 Dialog、状态/盒表/焦点正确\") failed: cmd/api/m2bf_wbtest.mbt:51:3-51:50@walkzzz/lumen-moon FAILE"
+    }
+   ]
+  },
+  {
+   "id": "BF-4 无 mask 也圈作用域",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 47e 边界不对：nc=inside/false/inside/focus=inside bc=false/inside/focus=inside plain=inside/true/",
+   "gates": [
+    {
+     "gate": "check_api",
+     "rc": 2,
+     "sec": 1.4,
+     "expect_hit": "FAIL 47e 边界不对：nc=inside/false/inside/focus=inside bc=false/inside/focus=inside plain=inside/true/",
+     "first_red": "FAIL 47e 边界不对：nc=inside/false/inside/focus=inside bc=false/inside/focus=inside plain=inside/true/"
+    },
+    {
+     "gate": "moon test",
+     "rc": 2,
+     "sec": 2.6,
+     "expect_hit": null,
+     "first_red": "[walkzzz/lumen-moon] test cmd/api/m2bf_wbtest.mbt:89 (\"M2BF-3 无模态回归：非 mask Dialog / 旧样本 Tab 与 Escape 不变\") failed: cmd/api/m2bf_wbtest.mbt:104:3-104:54@walkzzz/lumen-moon "
+    }
+   ]
+  }
+ ],
+ "elapsed_s": 743.3
+}

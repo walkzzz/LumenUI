@@ -3776,7 +3776,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
   (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
     && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
-    && ctr.apiVersion === '1.39.0')
+    && ctr.apiVersion === '1.40.0')
     ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
     : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
 
@@ -4177,7 +4177,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     const k = Object.keys(n);
     return k.length === SEM_KEYS.length && k.every((e, i) => e === SEM_KEYS[i]);
   });
-  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.39.0'
+  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.40.0'
    && ctr.exports.length === 13 && ctr.semanticsShape && (ctr.semanticsRules || []).length === 8 && keyOk)
     ? ok(`44a lumen_semantics 版本/形状：${s0.version}，${SEM_KEYS.length} 字段键序固定，13 导出，8 条 semanticsRules`)
     : bad(`44a 语义树形状不对：version=${s0.version} keys=${keyOk} exports=${ctr.exports.length} rules=${(ctr.semanticsRules || []).length}`);
@@ -4368,12 +4368,12 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const k0 = K(SRC, st0, 'Tab');
   const respKeys = Object.keys(k0);
 
-  // 45a 契约同源：版本/13 导出/8 条 keyRules/响应 5 字段键序
-  (ctr.apiVersion === '1.39.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
-   && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 8 && ctr.keyShape
+  // 45a 契约同源：版本/13 导出/9 条 keyRules/响应 5 字段键序
+  (ctr.apiVersion === '1.40.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
+   && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 9 && ctr.keyShape
    && respKeys.join(',') === 'handled,key,focus,state,boxes'
    && typeof globalThis.lumen_key === 'function')
-    ? ok('45a lumen_key 契约同源：1.39.0 / 13 导出 / 8 条 keyRules / 响应 5 字段键序固定')
+    ? ok('45a lumen_key 契约同源：1.40.0 / 13 导出 / 9 条 keyRules / 响应 5 字段键序固定')
     : bad(`45a 契约/响应形状不对：ver=${ctr.apiVersion} ex=${ctr.exports.length} keys=${respKeys.join(',')} rules=${(ctr.keyRules || []).length}`);
 
   // 45b Tab 顺序 = 盒表顺序、环绕、Shift+Tab 反向；焦点不改几何
@@ -4526,12 +4526,12 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
   const boxKeys = Object.keys(r0.boxes[0]);
 
-  // 46a 契约/字段：1.39.0、38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则
-  (ctr.apiVersion === '1.39.0' && ctr.apiVersion === v && boxKeys.length === 38
+  // 46a 契约/字段：1.40.0、38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则
+  (ctr.apiVersion === '1.40.0' && ctr.apiVersion === v && boxKeys.length === 38
    && boxKeys[boxKeys.length - 2] === 'barH' && boxKeys[boxKeys.length - 1] === 'fo'
    && ctr.renderShape.boxes.includes('bar,barY,barH,fo}')
    && ctr.exports.length === 13 && ctr.dispatchRules.length === 49)
-    ? ok('46a 契约 1.39.0：盒 38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则')
+    ? ok('46a 契约 1.40.0：盒 38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则')
     : bad(`46a 契约/字段不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-2)} ex=${ctr.exports.length}`);
 
   // 46b render 全 false / dispatch / key 焦点 fo 唯一；无效焦点（dead）不虚报
@@ -4611,6 +4611,144 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   (badF.length === 0 && nb === 102 && nfCount >= 8)
     ? ok(`46f 12 屏纯加法：${nb} 盒 render 全 fo=false；${nfCount} 屏 Tab 后恰好 1 个 fo 且 == focus`)
     : bad(`46f 语料 fo 问题：${badF.slice(0, 4).join(' / ')}`);
+}
+
+// ===== 47) M2-BF：模态焦点圈 + Escape（借 CUI 的 Overlay 焦点作用域）=====
+//
+// 口径：可见且 mask=true 的 Dialog 中取盒表最后一个为作用域，Tab/Shift+Tab 只在其祖先链子树环绕；
+// Escape 走该 Dialog 的 on_close（与 Close 盒同一个 apply_action），成功则焦点清空；
+// 无模态 / 非 mask Dialog 的屏与 1.39.0 逐字节相同。
+{
+  const K = (src, st, k) => JSON.parse(lumen_key(src, st || '', k));
+  const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+  const SRC = [
+    'Stack { id: "root", padding: 0 }',
+    'Column { id: "bg", parent_id: "root", spacing: 8, padding: 16 }',
+    'Button { id: "bg1", parent_id: "bg", label: "背景一", on_tap: "hide:hint" }',
+    'Button { id: "bg2", parent_id: "bg", label: "背景二", on_tap: "hide:hint" }',
+    'Text { id: "hint", parent_id: "bg", text: "提示" }',
+    'Dialog { id: "dlg", parent_id: "root", title: "确认删除？", closable: true, mask: true, on_close: "hide:dlg" }',
+    'Row { id: "acts", parent_id: "dlg", spacing: 12, align: CenterRight }',
+    'Button { id: "cancel", parent_id: "acts", label: "取消", on_tap: "hide:dlg" }',
+    'Button { id: "ok", parent_id: "acts", label: "删除", variant: Danger, on_tap: "hide:dlg" }',
+  ].join('\n');
+  const r0 = JSON.parse(lumen_render(SRC));
+  const st0 = r0.state;
+  const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
+  const strip = (bs) => JSON.stringify(bs.map(({ fo, ...rest }) => rest));
+  const SCOPE_ORDER = ['cancel', 'ok', 'dlg__close'];
+
+  // 47a 契约 1.40.0：keyRules 9 条（含模态作用域与 Escape）、13 导出、49 dispatchRules、38 盒字段
+  const k0 = K(SRC, st0, 'Tab');
+  const boxKeys = Object.keys(k0.boxes[0]);
+  (ctr.apiVersion === '1.40.0' && v === '1.40.0' && ctr.exports.length === 13
+   && ctr.dispatchRules.length === 49 && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 9
+   && ctr.keyRules.some((r) => r.includes('Escape')) && ctr.keyRules.some((r) => r.includes('mask=true'))
+   && boxKeys.length === 38)
+    ? ok('47a 契约 1.40.0：keyRules 9 条（含模态作用域与 Escape）、13 导出 / 49 规则 / 38 盒字段不变')
+    : bad(`47a 契约不对：ver=${ctr.apiVersion}/${v} ex=${ctr.exports.length} rules=${(ctr.keyRules || []).length} fields=${boxKeys.length}`);
+
+  // 47b 模态作用域：Tab 只在 dlg 子树（cancel→ok→dlg__close）环绕，背景按钮全程不可达
+  let cur = st0;
+  const seq = [];
+  let bOk = true;
+  for (let i = 0; i < SCOPE_ORDER.length; i++) {
+    const k = K(SRC, cur, 'Tab');
+    if (!k.handled) bOk = false;
+    seq.push(k.focus);
+    cur = k.state;
+    if (strip(k.boxes) !== strip(r0.boxes)) bOk = false;
+    if (foIds(k.boxes) !== k.focus) bOk = false;
+  }
+  const wrap = K(SRC, cur, 'Tab');
+  const back0 = K(SRC, st0, 'Shift+Tab');
+  const back1 = K(SRC, 'focus=cancel', 'Shift+Tab');
+  (seq.join(',') === SCOPE_ORDER.join(',') && wrap.focus === SCOPE_ORDER[0]
+   && back0.focus === SCOPE_ORDER[SCOPE_ORDER.length - 1] && back1.focus === SCOPE_ORDER[SCOPE_ORDER.length - 1] && bOk)
+    ? ok(`47b 模态焦点圈：Tab 序 [${seq.join('→')}] 在 dlg 子树环绕，背景 bg1/bg2 不可达，几何不改`)
+    : bad(`47b 作用域不对：seq=${seq.join(',')} wrap=${wrap.focus} back=${back0.focus}/${back1.focus} ok=${bOk}`);
+
+  // 47c 焦点归一 + 作用域内无可聚焦：focus=bg1（作用域外）清掉；空作用域 Tab handled=false
+  const kOut = K(SRC, 'focus=bg1', 'Tab');
+  const kOutE = K(SRC, 'focus=bg1', 'Enter');
+  const EMPTY = [
+    'Stack { id: "root" }',
+    'Button { id: "bg", parent_id: "root", label: "背景", on_tap: "hide:hint" }',
+    'Dialog { id: "dlg", parent_id: "root", title: "空", mask: true }',
+    'Text { id: "note", parent_id: "dlg", text: "只有字" }',
+  ].join('\n');
+  const kEmpty = K(EMPTY, '', 'Tab');
+  (kOut.focus === 'cancel' && kOut.state === 'focus=cancel'
+   && !kOutE.handled && kOutE.focus === '' && kOutE.state === st0
+   && !kEmpty.handled && kEmpty.focus === '' && foIds(kEmpty.boxes) === '')
+    ? ok('47c 焦点归一：作用域外 focus=bg1 按无效清掉（Tab 落 cancel）；作用域内无可聚焦 → handled=false、focus 空')
+    : bad(`47c 归一不对：out=${kOut.focus}/${kOut.state} outE=${kOutE.handled}/${kOutE.focus}/${kOutE.state} empty=${kEmpty.handled}/${kEmpty.focus}`);
+
+  // 47d Escape：读 on_close 关 dlg；焦点清空、state=hidden=dlg、dlg 子树与 Close 不在盒表、fo 全 false
+  const esc = K(SRC, 'focus=ok', 'Escape');
+  const esc2 = K(SRC, esc.state, 'Escape');
+  const noDlg = !esc.boxes.some((b) => b.id === 'dlg' || b.id === 'cancel' || b.id === 'ok' || b.id === 'dlg__close');
+  (esc.handled === true && esc.focus === '' && esc.state === 'hidden=dlg'
+   && foIds(esc.boxes) === '' && noDlg && esc.boxes.some((b) => b.id === 'bg1')
+   && !esc2.handled && esc2.focus === '' && esc2.state === 'hidden=dlg')
+    ? ok(`47d Escape 关模态：focus=ok → state=${esc.state}，焦点清空、dlg 子树消失、fo 全 false；再按 Escape handled=false`)
+    : bad(`47d Escape 不对：handled=${esc.handled} focus=${esc.focus} state=${esc.state} noDlg=${noDlg} fo=${foIds(esc.boxes)} esc2=${esc2.handled}/${esc2.state}`);
+
+  // 47e Escape 边界：on_close 空 / 动作走不通 → handled=false 不改焦点；非 mask Dialog 不圈
+  const NOCLOSE = [
+    'Stack { id: "root" }',
+    'Button { id: "bg", parent_id: "root", label: "背景", on_tap: "hide:hint" }',
+    'Dialog { id: "dlg", parent_id: "root", title: "只读", mask: true }',
+    'Button { id: "inside", parent_id: "dlg", label: "里面", on_tap: "hide:hint" }',
+  ].join('\n');
+  const BADCLOSE = [
+    'Stack { id: "root" }',
+    'Button { id: "bg", parent_id: "root", label: "背景", on_tap: "hide:hint" }',
+    'Dialog { id: "dlg", parent_id: "root", title: "坏关闭", mask: true, on_close: "show:ghost" }',
+    'Button { id: "inside", parent_id: "dlg", label: "里面", on_tap: "hide:hint" }',
+  ].join('\n');
+  const ncTab = K(NOCLOSE, '', 'Tab');
+  const ncEsc = K(NOCLOSE, 'focus=inside', 'Escape');
+  const bcEsc = K(BADCLOSE, 'focus=inside', 'Escape');
+  const PLAIN = [
+    'Stack { id: "root" }',
+    'Button { id: "bg1", parent_id: "root", label: "背景", on_tap: "hide:hint" }',
+    'Dialog { id: "dlg", parent_id: "root", title: "普通", closable: true, on_close: "hide:dlg" }',
+    'Button { id: "inside", parent_id: "dlg", label: "里面", on_tap: "hide:hint" }',
+  ].join('\n');
+  const pTab = K(PLAIN, '', 'Tab');
+  const pEsc = K(PLAIN, 'focus=bg1', 'Escape');
+  (ncTab.focus === 'inside' && !ncEsc.handled && ncEsc.focus === 'inside' && ncEsc.state === 'focus=inside'
+   && !bcEsc.handled && bcEsc.focus === 'inside' && bcEsc.state === 'focus=inside'
+   && pTab.focus === 'bg1' && !pEsc.handled && pEsc.focus === 'bg1' && pEsc.state === 'focus=bg1')
+    ? ok('47e Escape 边界：on_close 空 / 动作走不通 → handled=false 不改焦点；非 mask Dialog 不圈（Tab 全表、Escape 仍是未知键）')
+    : bad(`47e 边界不对：nc=${ncTab.focus}/${ncEsc.handled}/${ncEsc.focus}/${ncEsc.state} bc=${bcEsc.handled}/${bcEsc.focus}/${bcEsc.state} plain=${pTab.focus}/${pEsc.handled}/${pEsc.focus}`);
+
+  // 47f 12 屏语料：只有 05_dialog 有可见 mask Dialog；其 Tab 序 cancel→ok→confirm__close；其余屏 Escape 仍是未知键
+  const modalNames = [];
+  const badM = [];
+  let escNoop = 0;
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    const hasModal = r.boxes.some((b) => b.kind === 'Dialog' && b.mask === true && b.vis !== false);
+    if (hasModal) modalNames.push(c.name);
+    const es = K(c.source, r.state, 'Escape');
+    if (!hasModal) {
+      if (es.handled) badM.push(`${c.name}:escape`);
+      else escNoop += 1;
+    }
+  }
+  const c5 = corpus.find((c) => c.name === '05_dialog');
+  const d1 = K(c5.source, '', 'Tab');
+  const d2 = K(c5.source, d1.state, 'Tab');
+  const d3 = K(c5.source, d2.state, 'Tab');
+  const d4 = K(c5.source, d3.state, 'Tab');
+  const d5 = K(c5.source, d2.state, 'Escape');
+  (modalNames.join(',') === '05_dialog' && badM.length === 0
+   && d1.focus === 'cancel' && d2.focus === 'ok' && d3.focus === 'confirm__close' && d4.focus === 'cancel'
+   && d5.handled && d5.focus === '' && d5.state.includes('hidden=confirm'))
+    ? ok(`47f 12 屏语料：仅 05_dialog 有可见 mask Dialog，Tab 序 cancel→ok→confirm__close→cancel；其余 ${escNoop} 屏 Escape 仍是未知键（handled=false）`)
+    : bad(`47f 语料问题：modal=${modalNames.join(',')} bad=${badM.slice(0, 4).join('/')} seq=${d1.focus},${d2.focus},${d3.focus},${d4.focus} esc5=${d5.handled}/${d5.state}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

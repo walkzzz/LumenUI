@@ -12,14 +12,14 @@
     {
      "gate": "check_paint",
      "rc": 3,
-     "sec": 24.0,
+     "sec": 21.2,
      "expect_hit": "[FAIL] M2-BE canvas 焦点环（ring_top=[255, 255, 255] ring_left=[255, 255, 255] = INK，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 INK）",
      "first_red": "[FAIL] M2-BE canvas 焦点环（ring_top=[255, 255, 255] ring_left=[255, 255, 255] = INK，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 INK）"
     },
     {
      "gate": "check_api",
      "rc": 2,
-     "sec": 2.0,
+     "sec": 1.8,
      "expect_hit": null,
      "first_red": "FAIL 46e 绘制同源不对：canvas=false pillow=true"
     }
@@ -34,14 +34,14 @@
     {
      "gate": "check_paint",
      "rc": 3,
-     "sec": 29.6,
+     "sec": 27.7,
      "expect_hit": "[FAIL] M2-BE Pillow 后端焦点环同判（ring_top=(248, 250, 252) ring_left=(248, 250, 252)，inner=(248, 250, 252) other_top=(248, 250, 252)）",
      "first_red": "[FAIL] M2-BE Pillow 后端焦点环同判（ring_top=(248, 250, 252) ring_left=(248, 250, 252)，inner=(248, 250, 252) other_top=(248, 250, 252)）"
     },
     {
      "gate": "check_api",
      "rc": 2,
-     "sec": 2.1,
+     "sec": 1.8,
      "expect_hit": null,
      "first_red": "FAIL 46e 绘制同源不对：canvas=true pillow=false"
     }
@@ -56,14 +56,14 @@
     {
      "gate": "check_paint",
      "rc": 3,
-     "sec": 32.7,
+     "sec": 26.6,
      "expect_hit": "[FAIL] M2-BE canvas 焦点环（ring_top=[255, 255, 255] ring_left=[255, 255, 255] = INK，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 INK）",
      "first_red": "[FAIL] M2-BE canvas 焦点环（ring_top=[255, 255, 255] ring_left=[255, 255, 255] = INK，inner=[255, 255, 255] other_top=[255, 255, 255] 远离 INK）"
     },
     {
      "gate": "check_api",
      "rc": 2,
-     "sec": 2.8,
+     "sec": 1.6,
      "expect_hit": null,
      "first_red": "FAIL 45b Tab 顺序不对：seq=go,cb,t1,t2,name wrap=go back=name/name geomOk=false"
     }
@@ -78,19 +78,19 @@
     {
      "gate": "check_paint",
      "rc": 3,
-     "sec": 43.7,
+     "sec": 25.3,
      "expect_hit": "[FAIL] M2-BE canvas 焦点环（ring_top=[17, 24, 39] ring_left=[17, 24, 39] = INK，inner=[255, 255, 255] other_top=[17, 24, 39] 远离 INK）",
      "first_red": "[FAIL] M2-AG Image 圆角裁角（r=48 四角 [[0.64, 0.64, 0.64, 0.64]] ≤0.02；反向 r=-1 四角 ≥0.25：[[0.94, 0.94, 0.94, 0.94], [0.94, 0.94, 0.94, 0.94]]）"
     },
     {
      "gate": "check_api",
      "rc": 2,
-     "sec": 1.7,
+     "sec": 1.6,
      "expect_hit": null,
      "first_red": "FAIL 46e 绘制同源不对：canvas=false pillow=true"
     }
    ]
   }
  ],
- "elapsed_s": 404.7
+ "elapsed_s": 226.2
 }

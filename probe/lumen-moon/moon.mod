@@ -27,4 +27,5 @@ description = ""
 
 import {
   "moonbitlang/parser@0.4.11",
+  "walkzzz/mtest@0.1.90",
 }

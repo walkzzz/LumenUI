@@ -1,0 +1,7 @@
+import {
+  "walkzzz/mtest/cmd/cli" @cli,
+  "moonbitlang/core/env" @env,
+}
+
+pkgtype(kind: "executable")
+supported_targets = "+native"

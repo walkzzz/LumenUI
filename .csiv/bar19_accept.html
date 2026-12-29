@@ -1,0 +1,66 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BK 验收：接入 mtest 测试框架（native 薄壳 cmd/mtest + mtest_suite 34 用例 + 第 13 道门禁）</h1>
+<p class="sub">契约 <b>1.43.0 不变</b>（盒 40 / dispatchRules 53 / 导出 13 / 语义 15 / keyRules 10 / 错误码 10 / 12 屏全部不变；库/盒表/绘制/语义零改动）·
+既有 <code>moon test</code> <b>393/393</b> 原样保留（根 284 + cmd/api 109） · gate 12 → <b>13 道</b>（+<code>check_mtest</code> M1–M8 全 PASS） ·
+<code>moon run cmd/mtest --target native -- -q</code> → <b>34 run, 0 failed / gate: ALLOW</b> · JUnit <b>tests=34 failures=0 errors=0 skipped=0</b> ·
+mtest <b>34 用例 / 7 suite / 12 标签 / 1 lazy 夹具</b> · 变异 <b>mut_bk 4/4</b> · E136<br>
+<code>walkzzz/mtest@0.1.90</code> 只进 <code>moon.mod</code>；<code>cmd/mtest</code> 是 <code>supported_targets="+native"</code> 的转调薄壳；
+<code>mtest_suite</code> 导出 <code>pub fn mtest_register</code>，只依赖 @lib 公开 API 与 @api 13 个 JSON 导出；<code>mtest.toml</code> 开 strict_config + strict_markers + block policy。</p>
+<section><div class="lab">① mtest CLI 与套件：发现 34 条 / 全量 34 run 0 failed / fixtures 1-1-0 / markers 12 项 / trace-config config_keys=11</div>
+<div class="cmd">moon run cmd/mtest --target native -- list｜-q --junit-xml=…｜fixtures｜markers｜list --trace-config</div><pre>mtest 0.1.90
+list：34 条（contract 4 / default 6 / render 12 / state 1 / pointer 4 / interaction 4 / api 3）
+-q：==== mtest summary ====   34 run, 0 failed   gate: ALLOW
+fixtures: 1 defined, 1 used, 0 unused   unused: none
+markers: api 4 / contract 17 / dispatch 1 / hover 3 / input 1 / interaction 4 / keyboard 1 / pointer 7 / press 5 / render 13 / semantics 2 / state 1
+trace-config: config_keys=11（verbose/tb/reruns/workers/strict_config/strict_markers/markers + policy.stage/min_pass_rate/max_failures/max_flaky）
+JUnit XML: &lt;testsuites name="mtest" tests="34" failures="0" errors="0" skipped="0"&gt; · 7 个 testsuite</pre></section>
+<section><div class="lab">② 第 13 道门禁 check_mtest（M1–M8）：原生编译零警告 + 薄壳版本 + 清单/全量/XML/夹具/标记/过滤/严格配置</div>
+<div class="cmd">python tools\check_mtest.py  →  TOTAL 8 项，红 0，skip 0</div><pre>[PASS] M1 原生编译零警告 + cmd/mtest --version == mtest 0.1.90
+[PASS] M2 发现与清单：list 34 条（render 12 条、关键用例/夹具参数化条目齐）
+[PASS] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声
+[PASS] M4 JUnit XML：tests=34 failures=0 errors=0 skipped=0；7 个 suite 与关键 testcase 齐
+[PASS] M5 夹具报告：fixtures: 1 defined, 1 used, 0 unused；unused: none（lumen_version 被 lazy 用例消费）
+[PASS] M6 标记报告：12 个声明标签的计数逐项相等（strict_markers 生效）
+[PASS] M7 过滤与标签选择：list -k pointer = 4 条；-q -m press → 5 run, 0 failed, gate: ALLOW
+[PASS] M8 配置严格加载：trace-config config_keys=11；strict_config/strict_markers/markers/policy 逐项在
+TOTAL 8 项，红 0，skip 0</pre></section>
+<section><div class="lab">③ 零回归与契约 1.43.0：既有 393 个 moon test 原样、12 道既有门禁全绿、js/native release 零警告</div>
+<div class="cmd">moon test（root 284 + cmd/api 109）｜gate.py 12 → 13 道｜moon check 0 errors 0 warnings｜build_js js release 零警告</div><pre>moon test: Total tests: 393, passed: 393, failed: 0（既有白盒用例零改动）
+gate 13 道：build_js / moon test / check_tests / check_api(351) / build_viewer / check_pages / check_ledger /
+           check_paint(158，红 0 skip 0) / check_skip(6，基线 69) / check_phase(5) / check_agent(11) / check_obscura(12) / check_mtest(M1–M8)
+契约：apiVersion 1.43.0 不变；盒 40 字段（末位 pr）/ dispatchRules 53 / keyRules 10 / 导出 13 / 语义 15 / 错误码 10 / 12 屏不变
+moon.mod import: moonbitlang/parser@0.4.11 + walkzzz/mtest@0.1.90；cmd/mtest supported_targets="+native"；mtest_suite 不收窄 target（防 runner 警告）</pre></section>
+<section><div class="lab">④ 变异四刀（mut_bk）：suite 断言写错 / 薄壳不转调 / 夹具值改错 / 配置标签拼错 —— 全部走 check_mtest，严格判红</div>
+<div class="cmd">python .csiv\mut_bk.py  →  每例：备份 → 改源 → native release rebuild → check_mtest → 还原</div><pre>[CAUGHT] BK-1 suite hover 投影断言写错      ← check_mtest: [FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声
+[CAUGHT] BK-2 cmd/mtest 薄壳不转调 CLI      ← check_mtest: [FAIL] M1 原生编译零警告 + cmd/mtest --version == mtest 0.1.90
+[CAUGHT] BK-3 lumen_version 夹具值改错      ← check_mtest: [FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声
+[CAUGHT] BK-4 mtest.toml 声明标签 press 拼错 ← check_mtest: [FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声
+
+CAUGHT 4/4  restore_ok=true</pre></section>
+<section><div class="lab">⑤ 收口读数：契约 1.43.0 不变 · 13 道门禁 · mtest 34/7/12/1 · mut_bk 4/4 · 台账 193 全闭 · 设计过程 99→102 · kb 654</div>
+<div class="cmd">docs/规格卡-M2-BK-mtest.md + docs/准出判据.md E136 + 设计概要 §13BH + README M2-BK + .csiv/obs_bk.json</div><pre>mtest：34 用例 / 7 suite（lumen.contract 4、default 6、lumen.render 12、lumen.state 1、lumen.pointer 4、lumen.interaction 4、lumen.api 3）
+       12 标签 / 1 Session 值夹具 lumen_version / 参数化 5 个 state 回环 / 34 run 0 failed / gate ALLOW
+check_mtest M1–M8 全 PASS；gate 13 道全绿；moon test 393/393；mut_bk 4/4；台账 193 全闭；设计过程 99→102；kb 654
+度量：H=0.3817 healthy（p=1、c=1、d=3.71、e=0、tau=0.5622）；验收图 assets/render/bar19_accept.png
+偏差：B1 mtest.toml 多行 markers 被行式 TOML 静默回退（config_keys=0）→ 单行数组 + M8；B2 BK-4 首版注释/锚点 → 合法单行元素替换后 4/4</pre></section>
+<footer>
+一句话：<b>mtest 以黑盒注册包接进 Lumen 的 native 测试层——薄壳只转调 CLI，注册包只碰公开 API，配置严格、第 13 道门禁钉死 34 用例 /
+7 suite / 12 标签 / 1 夹具；契约 1.43.0 与既有 393 个 <code>moon test</code> 一格不动、原样全绿。</b>
+</footer>
+</body></html>

@@ -1,0 +1,68 @@
+{
+  "total": 4,
+  "caught": 4,
+  "restore_ok": true,
+  "rows": [
+    {
+      "id": "BK-1 suite hover 投影断言写错",
+      "verdict": "CAUGHT",
+      "gate": "check_mtest",
+      "detail": "[FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声",
+      "gates": [
+        {
+          "gate": "check_mtest",
+          "rc": 3,
+          "sec": 72.1,
+          "expect_hit": "[FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声",
+          "first_red": "[FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声"
+        }
+      ]
+    },
+    {
+      "id": "BK-2 cmd/mtest 薄壳不转调 CLI",
+      "verdict": "CAUGHT",
+      "gate": "check_mtest",
+      "detail": "[FAIL] M1 原生编译零警告 + cmd/mtest --version == mtest 0.1.90",
+      "gates": [
+        {
+          "gate": "check_mtest",
+          "rc": 3,
+          "sec": 3.3,
+          "expect_hit": "[FAIL] M1 原生编译零警告 + cmd/mtest --version == mtest 0.1.90",
+          "first_red": "[FAIL] M1 原生编译零警告 + cmd/mtest --version == mtest 0.1.90"
+        }
+      ]
+    },
+    {
+      "id": "BK-3 lumen_version 夹具值改错",
+      "verdict": "CAUGHT",
+      "gate": "check_mtest",
+      "detail": "[FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声",
+      "gates": [
+        {
+          "gate": "check_mtest",
+          "rc": 3,
+          "sec": 77.8,
+          "expect_hit": "[FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声",
+          "first_red": "[FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声"
+        }
+      ]
+    },
+    {
+      "id": "BK-4 mtest.toml 声明标签 press 拼错",
+      "verdict": "CAUGHT",
+      "gate": "check_mtest",
+      "detail": "[FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声",
+      "gates": [
+        {
+          "gate": "check_mtest",
+          "rc": 3,
+          "sec": 55.3,
+          "expect_hit": "[FAIL] M3 全量运行：-q → rc=0、34 run, 0 failed、gate: ALLOW、无 warning/scope/plugin 噪声",
+          "first_red": "[FAIL] M2 发现与清单：list 34 条（render 12 条、关键用例/夹具参数化条目齐）"
+        }
+      ]
+    }
+  ],
+  "elapsed_s": 306.4
+}

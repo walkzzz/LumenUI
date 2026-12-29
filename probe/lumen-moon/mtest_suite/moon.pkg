@@ -1,0 +1,5 @@
+import {
+  "walkzzz/mtest" @mtest,
+  "walkzzz/lumen-moon" @lib,
+  "walkzzz/lumen-moon/cmd/api" @api,
+}

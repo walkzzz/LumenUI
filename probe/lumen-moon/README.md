@@ -3480,3 +3480,22 @@ Windows Podman Machine 默认盘挂载 `/mnt/<drive>`（可能只读，故截图
 
 复现：`moon test`（S62–S64）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BJ-1..3）｜`node ../../tools/check_api.mjs`（§50）｜`python ../../tools/check_paint.py`（P150/P151）
 ｜`python ../../.csiv/mut_bj.py`（4/4）｜`python ../../tools/gate.py`（12 道）。
+
+### M2-BK
+
+**接入 mtest 测试框架**（`walkzzz/mtest@0.1.90`；契约 **1.43.0 不变**，库/盒表/绘制零改动；既有 393 个 `moon test` 原样保留；
+门禁 12 → **13 道** +`check_mtest`；mtest 黑盒套件 **34 用例 / 7 suite / 12 标签 / 1 lazy 夹具**）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 依赖 | `moon.mod` | `import { "moonbitlang/parser@0.4.11", "walkzzz/mtest@0.1.90" }`；根包/cmd/api 不引入 mtest |
+| 薄壳 CLI | `cmd/mtest/`（`moon.pkg`、`main.mbt`） | `supported_targets="+native"` 可执行包：`async fn main { @cli.run_cli(@env.args()[1:]) }`；入口 `moon run cmd/mtest --target native -- <args>` |
+| 注册包 | `mtest_suite/suite.mbt`（`moon.pkg`） | `pub fn mtest_register(registry, fixtures)`；黑盒只用 @lib 公开 API + @api 13 导出；suites：`lumen.contract`(4) / default(6: lazy fixture 1 + `state/parse_roundtrip` 参数化 5) / `lumen.render`(12) / `lumen.state`(1) / `lumen.pointer`(4) / `lumen.interaction`(4) / `lumen.api`(3) |
+| 配置 | `mtest.toml` | `[run] strict_config=true strict_markers=true markers=12 个`；`[policy] stage="block" min_pass_rate=1.0 max_failures=0 max_flaky=0` |
+| 门禁 | `tools/check_mtest.py`（第 13 道，M1–M8） | M1 native 编译零警告 + `--version == mtest 0.1.90`；M2 `list` 34 条；M3 `-q --junit-xml` → `34 run, 0 failed` / `gate: ALLOW`；M4 XML tests=34 failures=0 errors=0 skipped=0 / 7 suite；M5 `fixtures: 1 defined, 1 used, 0 unused`；M6 markers 12 项逐项相等；M7 `-k pointer`=4、`-m press`=5 run；M8 `--trace-config` config_keys=11 / strict_config / strict_markers / 12 markers / policy |
+| 变异 | `.csiv/mut_bk.py` | BK-1 suite hover 断言写错→M3；BK-2 薄壳不转调→M1；BK-3 夹具值改 9.9.9→M3；BK-4 标签 press→pressed→M3（4/4 CAUGHT） |
+| 忽略 | `.gitignore` | `probe/lumen-moon/.mtest_cache/`、`probe/lumen-moon/mtest_runner_tmp/`（mtest 缓存与临时 runner，不提交） |
+
+用法：在 `probe/lumen-moon` 下 `moon run cmd/mtest --target native -- list`（/`-q` /`fixtures` /`markers` / `-k <kw>` / `-m <tag>` / `--junit-xml=<path>`）；
+`mtest.toml` 默认从模块根读取。复现门禁：`python ../../tools/check_mtest.py`（M1–M8）｜`python ../../tools/gate.py`（13 道）｜
+`python ../../.csiv/mut_bk.py`（4/4）｜`moon test`（既有 393）。

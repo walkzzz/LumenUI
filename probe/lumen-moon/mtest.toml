@@ -1,0 +1,16 @@
+# mtest configuration for walkzzz/lumen-moon (M2-BK)
+# 接入面：mtest_suite 包导出 mtest_register；cmd/mtest 是只转调 mtest cmd/cli 的 native 薄壳。
+[run]
+verbose = false
+tb = "short"
+reruns = 0
+workers = 1
+strict_config = true
+strict_markers = true
+markers = ["contract", "render", "api", "semantics", "state", "pointer", "hover", "press", "interaction", "dispatch", "keyboard", "input"]
+
+[policy]
+stage = "block"
+min_pass_rate = 1.0
+max_failures = 0
+max_flaky = 0

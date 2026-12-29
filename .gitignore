@@ -51,3 +51,7 @@ assets/render/lumen_api.js
 .csiv/api-contract.pre-*.json
 .csiv/card_boxes_*.json
 .csiv/card_paint_*.png
+
+# M2-BK：mtest 缓存与临时 runner（mtest CLI 生成，运行后可重建）
+probe/lumen-moon/.mtest_cache/
+probe/lumen-moon/mtest_runner_tmp/

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_note": "M2-BK 实测分层（沿用 M2-BJ/BJ/BI/BG/BH）：unit = 根包 moon test -p walkzzz/lumen-moon（284）；api = 契约包 moon test -p walkzzz/lumen-moon/cmd/api（109）；mtest = mtest_suite 黑盒注册包 34 用例 / 7 suite / 12 标签 / 1 lazy 夹具（native 薄壳 cmd/mtest，第 13 道 check_mtest；不计入 unit/api，e2e 仍保持 null——本仓暂无独立 E2E 层）。count/minutes/asserts 取不到就保持 null。Chrome = 158 项像素计分轨（含 M2-BI 的 P148/P149 悬停环与 M2-BJ 的 P150/P151 按下环）；Podman/Obscura = 截图 + 几何验证轨（A′，文字面 12 条 SKIP 带原因 canvas-text-gap，不进计分）。",
+  "_note": "M2-BK 实测分层（沿用 M2-BJ/BI/BG/BH）：unit = 根包 moon test -p walkzzz/lumen-moon（284）；api = 契约包 moon test -p walkzzz/lumen-moon/cmd/api（109）；mtest = mtest_suite 黑盒注册包 34 用例 / 7 suite / 12 标签 / 1 lazy 夹具（native 薄壳 cmd/mtest，第 13 道 check_mtest；不计入 unit/api，e2e 仍保持 null——本仓暂无独立 E2E 层）。count/minutes/asserts 取不到就保持 null。Chrome = 158 项像素计分轨（含 M2-BI 的 P148/P149 悬停环与 M2-BJ 的 P150/P151 按下环）；Podman/Obscura = 截图 + 几何验证轨（A′，文字面 12 条 SKIP 带原因 canvas-text-gap，不进计分）。",
   "unit": {
     "count": 284,
     "minutes": null,

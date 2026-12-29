@@ -1,0 +1,73 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BG 验收：方向键焦点导航（空间选焦）</h1>
+<p class="sub">契约 <b>1.40.0 → 1.41.0</b>（只改 `lumen_key` 可观察行为：`keyRules` 9 → <b>10</b>；盒 38 / 语义 15 / 导出 13 / 49 规则 / 10 错误码 / 12 屏 / 像素全不变）·
+<code>moon test</code> <b>381</b>（+S56–S58、M2BG-1/2/3） · <code>cmd/api</code> <b>103</b> · <code>check_api</code> <b>339</b>（+§48 a–f） ·
+<code>check_paint</code> <b>154 不变</b> · 变异 <b>mut_bg 4/4</b> · E132<br>
+<code>ArrowUp</code>/<code>ArrowDown</code>/<code>ArrowLeft</code>/<code>ArrowRight</code> 从当前焦点盒按方向在作用域内选最近可聚焦候选：
+方向用盒中心严格越界过滤，<code>score = 主轴距离 + 2×垂直偏差</code>（并列取垂直偏差小者，再并列取盒表顺序）；
+无当前焦点或无合格候选 → handled=false、不改焦点（不环绕）。</p>
+<section><div class="lab">① 方向键网格四向 + 边界不环绕 + 垂直偏差罚分：S56/S57 · M2BG-1 · check_api §48a–f</div>
+<div class="cmd">node tools\check_api.mjs  →  §48 a–f（333 → 339 PASS）</div><pre>PASS 48a 契约 1.41.0：keyRules 10 条（新增方向键条）、13 导出 / 49 规则 / 38 盒字段不变
+PASS 48b 方向键网格四向：8 步全对且几何不改/fo==focus；四边边界 handled=false 不改焦点
+PASS 48c 垂直偏差罚分：s→Right=f（正对 92）而非斜着更近的 d（40+2×48=136）；d→Left/Up=s；s→Down=d
+PASS 48d 无焦点/无效焦点/不可聚焦焦点：方向键 handled=false、focus 空、state 归一
+PASS 48e 模态作用域：cancel→Right=ok；cancel→Left handled=false（背景不可达）；Tab/Escape 回归不变
+PASS 48f 12 屏语料：方向键焦点不越出可聚焦集合且几何不改（N 次真移动）；05_dialog cancel→Right=ok</pre></section>
+<section><div class="lab">② 根包 S56–S58：2×3 网格四向/边界；垂直罚分；无焦点不接管与模态作用域不越界</div>
+<div class="cmd">moon test  →  381/381（cmd/api 103/103）</div><pre>S56：a1→Right a2→Right a3；a3 右 / 顶行上 / 底行下 / 首列左 → handled=false 不改焦点；a1↓b1、a2↓b2、b2↑a2、b3↑a3、a3←a2、b3←b2；每步几何不改、fo==focus
+S57：s(56,36)→Right=f（正对 92）而非 d（主轴 40、垂直 48 → 136）；d→Left/Up=s；s→Down=d；盒表不改
+S58：无焦点/无效焦点/不可聚焦焦点（hint）→ handled=false focus 空 state 归一；模态作用域 cancel→Right=ok、cancel→Left handled=false；Escape 关模态、Tab 作用域回归</pre></section>
+<section><div class="lab">③ 变异四刀（mut_bg）：不计垂直偏差 / 无候选仍 handled=true / 无焦点也选焦 / 不查模态作用域——判红只认预期 FAIL 48x 红行</div>
+<div class="cmd">python .csiv\mut_bg.py  →  每例：备份 → 改 focus.mbt → rebuild js+native + sync → check_api / moon test</div><pre>[CAUGHT] BG-1 不计垂直偏差          ← check_api: FAIL 48c 罚分不对（s→Right 选了斜着的 d）
+[CAUGHT] BG-2 无候选仍报 handled=true ← check_api: FAIL 48b 网格不对（edges=true）
+[CAUGHT] BG-3 无焦点也去选焦        ← check_api: FAIL 48d 边界不对（nf=true）
+[CAUGHT] BG-4 方向键不查模态作用域   ← check_api: FAIL 48e 作用域不对（cancel 左移跑到背景）
+
+CAUGHT 4/4</pre></section>
+<section><div class="lab">④ 契约 1.41.0 &amp; 零像素变化：keyRules 9 → 10；盒/语义/导出/规则/错误码/语料不变</div>
+<div class="cmd">schema/api-contract.json + check_api 40a/44a/45a/46a/47a + 根包 S56–S58 + cmd/api M2BG-1..3</div><pre>契约 1.40.0 → 1.41.0：note 1.41.0 段；keyShape.handled 补方向键；keyRules 9 → 10 条（新增方向键条，未知键条摘出四个 Arrow 键）
+api.mbt API_VERSION = 1.41.0；check_api 40a/44a/45a/46a/47a 字面量 1.41.0；45a/47a keyRules 10；新增 §48 a–f
+M2BG-1/2/3：1.41.0；跨 JSON 四向移动 focus/state/fo；边界/无焦点/无效焦点 state 归一；模态作用域 + Escape/Tab 回归
+零像素变化：check_paint 154 不变、SKIP_BASE 65 不变；12 屏 102 盒几何/像素与 1.40.0 逐字节相同
+.csiv/layers.json 同步 unit 278 / api 103</pre></section>
+<section><div class="lab">⑤ gate 十一道全绿（契约 1.41.0；check_tests 381 / check_api 339 / check_paint 154 / check_skip 5 基线 65 / check_phase 5 / check_agent 11）</div>
+<div class="cmd">python tools\gate.py  →  rc=0</div><pre>[PASS] build_js  rc=0  Finished. moon: no work to do
+[PASS] moon test  rc=0  Total tests: 381, passed: 381, failed: 0.
+[PASS] check_tests  rc=0  TOTAL 实际执行 381 个用例（foreign_library 包已被默认收集，故不另加）
+[PASS] check_api  rc=0  RESULT OK
+[PASS] build_viewer  rc=0  screens.js -&gt; D:\forMoonbit365\LumenUI\assets\render\screens.js（12 屏）
+[PASS] check_pages  rc=0  TOTAL pages=3 errors=0
+[PASS] check_ledger  rc=0  RESULT OK
+[PASS] check_paint  rc=0  TOTAL 154 项，红 0，skip 0
+[PASS] check_skip  rc=0  TOTAL 5 项，红 0，skip 0
+[PASS] check_phase  rc=0  TOTAL 5 项，红 0，skip 0；unphased=19
+[PASS] check_agent  rc=0  TOTAL 11 项，红 0，skip 0
+TOTAL 11 道，红 0，skip 0（全绿）</pre></section>
+<footer>
+起点：1.40.0 的 <code>lumen_key</code> 只认 Tab/Shift+Tab/Enter/Space/Escape，四个方向键落进未知键分支（按了等于没按）；
+<code>focus_order</code> 已有 M2-BF 的模态作用域但只供 Tab/Enter 用。M2-BG 在 <code>focus.mbt</code> 新增 <code>box_center</code> 与
+<code>arrow_target</code>：候选 = 作用域内可聚焦节点（不含自身），方向用盒中心严格越界（同排行/列中心相等不算方向候选），
+<code>score = 主轴距离 + 2×垂直偏差</code> 取最小（并列取垂直偏差小者，再并列保留遍历中先出现者 = 盒表顺序）；命中改 focus 段与 fo，几何不改。
+<br>契约 1.40.0 → <b>1.41.0</b>（仅 <code>lumen_key</code> 行为：<code>keyRules</code> 9 → <b>10</b>；盒 38 / 语义 15 / 导出 13 / 49 规则 / 10 错误码 / 12 屏 / 像素全不变）；
+api.mbt API_VERSION、check_api 40a/44a/45a/46a/47a 字面量与 45a/47a keyRules 10 同步；新增 §48 a–f（333→<b>339</b>）；gen_agent 重建 rules/kb 606→<b>614</b>。
+<br>偏差 B1：S56 首版测试循环把「b3 上移」的按键分支写错（走了 ArrowDown）→ 本地 moon test 1 红（"b3" != "a3"），改成显式 (state, arrow, want) 三元组后 381/381 全绿；产品代码未改；记台账 #191 当场关（190→191 全闭）。设计过程 87→90。
+度量：由 度量.py 以 <code>.csiv/obs_bg.json</code> 重算并写入 <code>.csiv/metrics.json</code>；csiv-runtime 复评取 <code>latest.evidence.values</code> + <code>--layers .csiv/layers.json</code>。
+一句话：<strong>方向键是从当前焦点盒按方向的最近可聚焦候选——盒中心严格越界、主轴加两倍垂直偏差、与 Tab 共用模态作用域；无焦点或无候选就不接管、不环绕、不改几何。</strong>
+</footer>
+</body></html>

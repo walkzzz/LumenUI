@@ -18,6 +18,10 @@
 /// 7. **Escape（M2-BF）**：存在该模态 Dialog 且其 `on_close` 非空 → 走与 Close 盒相同的
 ///    `apply_action(nodes, on_close, st)`（多步原子）；成功则 handled=true、焦点清空；
 ///    无模态 / `on_close` 为空 / 动作走不通 → handled=false、不改焦点、状态只做归一。
+/// 8. **方向键空间选焦（M2-BG）**：`ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` 从当前焦点盒
+///    按方向挑最近的可聚焦候选（候选 = 作用域内的 order，不含自身）：方向用盒中心严格越界过滤，
+///    打分 `主轴距离 + 2×垂直偏差` 取最小（并列取垂直偏差小者，再并列取盒表顺序靠前者）；
+///    无当前焦点或无合格候选 → handled=false、不改焦点（方向键不环绕）。
 pub struct KeyResult {
   handled : Bool
   key : String
@@ -140,6 +144,66 @@ fn focus_order(nodes : Array[Node], boxes : Array[Box], scope : String) -> Array
 }
 
 ///|
+/// 盒中心（整数像素）。方向键选焦只看中心点：矩形重叠屏（05_dialog）上中心比边缘稳定。
+fn box_center(boxes : Array[Box], id : String) -> (Int, Int) {
+  for b in boxes {
+    if b.id == id {
+      return (b.x + b.w / 2, b.y + b.h / 2)
+    }
+  }
+  (-1, -1)
+}
+
+///|
+/// M2-BG：方向键空间导航。从 `cur` 的盒中心出发，在 `order`（作用域内可聚焦节点）里找
+/// 方向上的最近候选：方向过滤用中心坐标严格越界（Down: ty>cy / Up: ty<cy / Right: tx>cx / Left: tx<cx）；
+/// 打分 `score = primary + 2 * perp`（主轴距离优先、垂直偏差重罚——正对的远处优于斜着的近处）；
+/// 并列取 perp 小者，再并列取盒表顺序靠前者（遍历 order 只在严格更优时替换）。
+/// 没有合格候选返回空串（handled=false、不改焦点：方向键不像 Tab 有环绕）。
+fn arrow_target(
+  boxes : Array[Box],
+  order : Array[String],
+  cur : String,
+  dir : String,
+) -> String {
+  let (cx, cy) = box_center(boxes, cur)
+  let vertical = dir == "ArrowUp" || dir == "ArrowDown"
+  let mut best = ""
+  let mut best_score = -1
+  let mut best_perp = -1
+  for id in order {
+    if id == cur {
+      continue
+    }
+    let (tx, ty) = box_center(boxes, id)
+    let ok = if dir == "ArrowDown" {
+      ty > cy
+    } else if dir == "ArrowUp" {
+      ty < cy
+    } else if dir == "ArrowRight" {
+      tx > cx
+    } else {
+      tx < cx
+    }
+    if ok {
+      let d_primary = if vertical {
+        if ty >= cy { ty - cy } else { cy - ty }
+      } else if tx >= cx { tx - cx } else { cx - tx }
+      let d_perp = if vertical {
+        if tx >= cx { tx - cx } else { cx - tx }
+      } else if ty >= cy { ty - cy } else { cy - ty }
+      let score = d_primary + 2 * d_perp
+      if best == "" || score < best_score || (score == best_score && d_perp < best_perp) {
+        best = id
+        best_score = score
+        best_perp = d_perp
+      }
+    }
+  }
+  best
+}
+
+///|
 fn focus_index(order : Array[String], id : String) -> Int {
   let mut at = -1
   for i in 0..<order.length() {
@@ -240,9 +304,10 @@ fn activate_id(
 }
 
 ///|
-/// 键盘入口（M2-BD/M2-BF）：`key` 认 `"Tab"` / `"Shift+Tab"` / `"Enter"` / `"Space"` / `"Escape"`，
-/// 其余一律 handled=false。响应 `{handled,key,focus,state,boxes}`：state 每次都归一
-/// （focus 段无效/不在模态作用域内会被清掉；Tab/Enter/Escape 改焦点）。
+/// 键盘入口（M2-BD/M2-BF/M2-BG）：`key` 认 `"Tab"` / `"Shift+Tab"` / `"Enter"` / `"Space"` / `"Escape"` /
+/// `"ArrowUp"` / `"ArrowDown"` / `"ArrowLeft"` / `"ArrowRight"`，其余一律 handled=false。
+/// 响应 `{handled,key,focus,state,boxes}`：state 每次都归一
+/// （focus 段无效/不在模态作用域内会被清掉；Tab/Enter/Escape/方向键改焦点）。
 pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
   let (st0, raw0) = view_state(nodes, state)
   let base_state = encode_state(st0)
@@ -314,6 +379,23 @@ pub fn key(nodes : Array[Node], state : String, key : String) -> KeyResult {
       focus: if keep { cur } else { "" },
       state: s_final,
       boxes: mark_focus(nodes, bxn, if keep { cur } else { "" }),
+    }
+  }
+  if key == "ArrowUp" || key == "ArrowDown" || key == "ArrowLeft" || key == "ArrowRight" {
+    // M2-BG：方向键空间选焦。无当前焦点 → 不接管（方向键没有「顺序起点」）；无候选 → 不动。
+    if cur == "" {
+      return { handled: false, key, focus: "", state: normalized, boxes: boxes0 }
+    }
+    let nf = arrow_target(raw0, order, cur, key)
+    if nf == "" {
+      return { handled: false, key, focus: cur, state: normalized, boxes: boxes0 }
+    }
+    return {
+      handled: true,
+      key,
+      focus: nf,
+      state: with_focus(normalized, nf),
+      boxes: mark_focus(nodes, raw0, nf),
     }
   }
   if key == "Escape" {

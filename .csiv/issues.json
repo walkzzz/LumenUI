@@ -2365,6 +2365,19 @@
       "status": "closed",
       "resolution": "把 keyShape.boxes 改为 38 字段盒并补 handled 的 Escape 口径；keyRules 8→9 同步；check_api 45a/46a/47a 继续钉 38 字段与 9 条规则；moon check 0 errors/0 warnings、moon test 375/375；mut_bf 4/4",
       "closed_at": "2026-12-29T00:48:02Z"
+    },
+    {
+      "severity": "minor",
+      "stage": "VERIFY",
+      "summary": "M2-BG S56 首版测试循环的按键分支写错（b3 该 ArrowUp 误走 ArrowDown），本地 moon test 1 红；改成显式 (state, arrow, want) 三元组后全绿，产品代码未改",
+      "target": "project",
+      "found_at": "2026-12-29T02:52:10Z",
+      "found_phase": "pre-release",
+      "at": "2026-12-29T02:52:10Z",
+      "detail": "B1（M2-BG 首版测试循环写错按键分支）：`probe/lumen-moon/m2bg_wbtest.mbt` 的 S56 末尾「几何不改/fo==focus」循环用 `if k.contains(\"a1\") || k.contains(\"a2\") || k.contains(\"b3\") { \"ArrowDown\" } else { \"ArrowLeft\" }` 选按键——`b3` 该走 `ArrowUp` 却走了 `ArrowDown`，本地 `moon test` 1 红（`\"b3\" != \"a3\"`）。改成显式 `(state, arrow, want)` 三元组循环后 381/381 全绿；产品代码未改，没有任何门禁被这次错误骗过（先红后绿）。记台账 minor 当场关闭。\n",
+      "status": "closed",
+      "resolution": "S56 循环改成显式 (state, arrow, want) 数据驱动用例表（规则：方向键断言只走三元组）；moon test 381/381 全绿；产品代码零改动；用例 S56–S58 与 M2BG-1..3 钉住方向键规则口径；门禁 check_api §48 a–f 守住；mut_bg 4/4 回归",
+      "closed_at": "2026-12-29T03:16:29Z"
     }
   ]
 }

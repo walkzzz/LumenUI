@@ -1,0 +1,96 @@
+{
+ "total": 4,
+ "caught": 4,
+ "restore_ok": true,
+ "rows": [
+  {
+   "id": "BG-1 不计垂直偏差",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 48c 罚分不对：R=d L=s U=s D=d",
+   "gates": [
+    {
+     "gate": "check_api",
+     "rc": 2,
+     "sec": 1.8,
+     "expect_hit": "FAIL 48c 罚分不对：R=d L=s U=s D=d",
+     "first_red": "FAIL 48c 罚分不对：R=d L=s U=s D=d"
+    },
+    {
+     "gate": "moon test",
+     "rc": 2,
+     "sec": 5.7,
+     "expect_hit": null,
+     "first_red": "[walkzzz/lumen-moon] test m2bg_wbtest.mbt:108 (\"S57 垂直偏差罚分：正对较远胜过斜着较近（score = 主轴 + 2×垂直）\") failed: m2bg_wbtest.mbt:122:3-122:26@walkzzz/lumen-moon FAILED: `\"d\" != \"f\"`"
+    }
+   ]
+  },
+  {
+   "id": "BG-2 无候选仍报 handled=true",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 48b 网格不对： edges=true/true/true/true",
+   "gates": [
+    {
+     "gate": "check_api",
+     "rc": 2,
+     "sec": 2.9,
+     "expect_hit": "FAIL 48b 网格不对： edges=true/true/true/true",
+     "first_red": "FAIL 48b 网格不对： edges=true/true/true/true"
+    },
+    {
+     "gate": "moon test",
+     "rc": 2,
+     "sec": 9.3,
+     "expect_hit": null,
+     "first_red": "[walkzzz/lumen-moon] test cmd/api/m2bg_wbtest.mbt:43 (\"M2BG-2 方向键边界：无焦点/无效焦点不接管、边界不环绕、不改几何\") failed: cmd/api/m2bg_wbtest.mbt:53:3-53:56@walkzzz/lumen-moon FAILED: `false`"
+    }
+   ]
+  },
+  {
+   "id": "BG-3 无焦点也去选焦",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 48d 边界不对：nf=true/a1/focus=a1 inv=true/a1 inv2=false/",
+   "gates": [
+    {
+     "gate": "check_api",
+     "rc": 2,
+     "sec": 1.7,
+     "expect_hit": "FAIL 48d 边界不对：nf=true/a1/focus=a1 inv=true/a1 inv2=false/",
+     "first_red": "FAIL 48d 边界不对：nf=true/a1/focus=a1 inv=true/a1 inv2=false/"
+    },
+    {
+     "gate": "moon test",
+     "rc": 2,
+     "sec": 3.4,
+     "expect_hit": null,
+     "first_red": "[walkzzz/lumen-moon] test cmd/api/m2bg_wbtest.mbt:43 (\"M2BG-2 方向键边界：无焦点/无效焦点不接管、边界不环绕、不改几何\") failed: cmd/api/m2bg_wbtest.mbt:46:3-46:54@walkzzz/lumen-moon FAILED: `false`"
+    }
+   ]
+  },
+  {
+   "id": "BG-4 方向键不查模态作用域",
+   "verdict": "CAUGHT",
+   "gate": "check_api",
+   "detail": "FAIL 48e 作用域不对：R=true/ok L=true/bg2 N=false/ T=cancel E=true",
+   "gates": [
+    {
+     "gate": "check_api",
+     "rc": 2,
+     "sec": 1.7,
+     "expect_hit": "FAIL 48e 作用域不对：R=true/ok L=true/bg2 N=false/ T=cancel E=true",
+     "first_red": "FAIL 48e 作用域不对：R=true/ok L=true/bg2 N=false/ T=cancel E=true"
+    },
+    {
+     "gate": "moon test",
+     "rc": 2,
+     "sec": 3.5,
+     "expect_hit": null,
+     "first_red": "[walkzzz/lumen-moon] test cmd/api/m2bg_wbtest.mbt:63 (\"M2BG-3 模态作用域内方向键不越界到背景；Escape/Tab 回归\") failed: cmd/api/m2bg_wbtest.mbt:80:3-80:53@walkzzz/lumen-moon FAILED: `false"
+    }
+   ]
+  }
+ ],
+ "elapsed_s": 864.6
+}

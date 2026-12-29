@@ -3364,3 +3364,27 @@ M2-W 的遮罩分成 outer/inner 两趟，但后置层仍最后画——遮罩�
 复现：`moon test`（S53–S55）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BF-1..3）
 ｜`node ../../tools/check_api.mjs`（§47）｜`python ../../tools/gen_agent.py --check`
 ｜`python ../../.csiv/mut_bf.py`（4/4）。
+
+### M2-BG
+
+方向键焦点导航（空间选焦）。**契约 1.40.0 → 1.41.0**：只改 `lumen_key` 可观察行为
+（`keyRules` 9 → **10**）；盒仍 38 字段 / 语义仍 15 字段 / 导出仍 13 / `dispatchRules` 仍 49 /
+错误码仍 10 / 12 屏语料不变；**零像素变化**（`check_paint` 154 不变）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 库 | `focus.mbt` `box_center` / `arrow_target` / `key("ArrowUp|Down|Left|Right")` | 从当前焦点盒按方向在作用域内选最近可聚焦候选：盒中心严格越界；`score = 主轴 + 2×垂直偏差`，并列取垂直偏差小者再取盒表顺序；无焦点/无候选 handled=false 不改焦点（不环绕） |
+| 导出 | 无新导出（`lumen_key` 认 4 个 Arrow 键：`keyRules` 9→**10**） | 与 Tab 共用模态作用域 order；焦点不改几何 |
+| 用例 | 根包 S56–S58；`cmd/api/m2bg_wbtest.mbt` M2BG-1/2/3 | 2×3 网格四向与边界；垂直偏差罚分；无/无效焦点不接管 + 模态作用域不越界 |
+| 门禁 | `tools/check_api.mjs` §48 a–f（333 → **339**）；`check_paint` 154 不变、`SKIP_BASE` 65 不变 | 契约 1.41.0 + keyRules 10；网格四向+边界；垂直罚分；无/无效焦点；模态作用域；12 屏语料 |
+| 变异 | `.csiv/mut_bg.py` BG-1..4（4/4） | 不计垂直偏差 / 无候选仍 handled=true / 无焦点也选焦 / 不查模态作用域 |
+
+三条要记住的：
+
+1. **候选集与 Tab 同一份作用域 order**（语义 actions 非空 ∩ 模态作用域，不含自身）；方向键不做环绕。
+2. **方向用盒中心严格越界；打分 = 主轴 + 2×垂直偏差**（正对远处胜斜着近处），并列取垂直偏差小者再取盒表顺序。
+3. **无当前焦点不接管、无候选不改焦点**；命中只改 focus 段与 `fo`，几何/其他盒字段不变。
+
+复现：`moon test`（S56–S58）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BG-1..3）
+｜`node ../../tools/check_api.mjs`（§48）｜`python ../../tools/gen_agent.py --check`
+｜`python ../../.csiv/mut_bg.py`（4/4）。

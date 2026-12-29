@@ -3776,7 +3776,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
   (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
     && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
-    && ctr.apiVersion === '1.40.0')
+    && ctr.apiVersion === '1.41.0')
     ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
     : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
 
@@ -4177,7 +4177,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     const k = Object.keys(n);
     return k.length === SEM_KEYS.length && k.every((e, i) => e === SEM_KEYS[i]);
   });
-  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.40.0'
+  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.41.0'
    && ctr.exports.length === 13 && ctr.semanticsShape && (ctr.semanticsRules || []).length === 8 && keyOk)
     ? ok(`44a lumen_semantics 版本/形状：${s0.version}，${SEM_KEYS.length} 字段键序固定，13 导出，8 条 semanticsRules`)
     : bad(`44a 语义树形状不对：version=${s0.version} keys=${keyOk} exports=${ctr.exports.length} rules=${(ctr.semanticsRules || []).length}`);
@@ -4368,12 +4368,12 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const k0 = K(SRC, st0, 'Tab');
   const respKeys = Object.keys(k0);
 
-  // 45a 契约同源：版本/13 导出/9 条 keyRules/响应 5 字段键序
-  (ctr.apiVersion === '1.40.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
-   && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 9 && ctr.keyShape
+  // 45a 契约同源：版本/13 导出/10 条 keyRules/响应 5 字段键序
+  (ctr.apiVersion === '1.41.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
+   && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 10 && ctr.keyShape
    && respKeys.join(',') === 'handled,key,focus,state,boxes'
    && typeof globalThis.lumen_key === 'function')
-    ? ok('45a lumen_key 契约同源：1.40.0 / 13 导出 / 9 条 keyRules / 响应 5 字段键序固定')
+    ? ok('45a lumen_key 契约同源：1.41.0 / 13 导出 / 10 条 keyRules / 响应 5 字段键序固定')
     : bad(`45a 契约/响应形状不对：ver=${ctr.apiVersion} ex=${ctr.exports.length} keys=${respKeys.join(',')} rules=${(ctr.keyRules || []).length}`);
 
   // 45b Tab 顺序 = 盒表顺序、环绕、Shift+Tab 反向；焦点不改几何
@@ -4526,12 +4526,12 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
   const boxKeys = Object.keys(r0.boxes[0]);
 
-  // 46a 契约/字段：1.40.0、38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则
-  (ctr.apiVersion === '1.40.0' && ctr.apiVersion === v && boxKeys.length === 38
+  // 46a 契约/字段：1.41.0、38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则
+  (ctr.apiVersion === '1.41.0' && ctr.apiVersion === v && boxKeys.length === 38
    && boxKeys[boxKeys.length - 2] === 'barH' && boxKeys[boxKeys.length - 1] === 'fo'
    && ctr.renderShape.boxes.includes('bar,barY,barH,fo}')
    && ctr.exports.length === 13 && ctr.dispatchRules.length === 49)
-    ? ok('46a 契约 1.40.0：盒 38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则')
+    ? ok('46a 契约 1.41.0：盒 38 字段末位 fo（barH 后）、模板含 fo、13 导出 / 49 规则')
     : bad(`46a 契约/字段不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-2)} ex=${ctr.exports.length}`);
 
   // 46b render 全 false / dispatch / key 焦点 fo 唯一；无效焦点（dead）不虚报
@@ -4638,14 +4638,15 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const strip = (bs) => JSON.stringify(bs.map(({ fo, ...rest }) => rest));
   const SCOPE_ORDER = ['cancel', 'ok', 'dlg__close'];
 
-  // 47a 契约 1.40.0：keyRules 9 条（含模态作用域与 Escape）、13 导出、49 dispatchRules、38 盒字段
+  // 47a 契约 1.41.0：keyRules 10 条（含模态作用域、Escape 与方向键）、13 导出、49 dispatchRules、38 盒字段
   const k0 = K(SRC, st0, 'Tab');
   const boxKeys = Object.keys(k0.boxes[0]);
-  (ctr.apiVersion === '1.40.0' && v === '1.40.0' && ctr.exports.length === 13
-   && ctr.dispatchRules.length === 49 && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 9
+  (ctr.apiVersion === '1.41.0' && v === '1.41.0' && ctr.exports.length === 13
+   && ctr.dispatchRules.length === 49 && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 10
    && ctr.keyRules.some((r) => r.includes('Escape')) && ctr.keyRules.some((r) => r.includes('mask=true'))
+   && ctr.keyRules.some((r) => r.includes('Arrow'))
    && boxKeys.length === 38)
-    ? ok('47a 契约 1.40.0：keyRules 9 条（含模态作用域与 Escape）、13 导出 / 49 规则 / 38 盒字段不变')
+    ? ok('47a 契约 1.41.0：keyRules 10 条（含模态作用域、Escape 与方向键）、13 导出 / 49 规则 / 38 盒字段不变')
     : bad(`47a 契约不对：ver=${ctr.apiVersion}/${v} ex=${ctr.exports.length} rules=${(ctr.keyRules || []).length} fields=${boxKeys.length}`);
 
   // 47b 模态作用域：Tab 只在 dlg 子树（cancel→ok→dlg__close）环绕，背景按钮全程不可达
@@ -4749,6 +4750,142 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
    && d5.handled && d5.focus === '' && d5.state.includes('hidden=confirm'))
     ? ok(`47f 12 屏语料：仅 05_dialog 有可见 mask Dialog，Tab 序 cancel→ok→confirm__close→cancel；其余 ${escNoop} 屏 Escape 仍是未知键（handled=false）`)
     : bad(`47f 语料问题：modal=${modalNames.join(',')} bad=${badM.slice(0, 4).join('/')} seq=${d1.focus},${d2.focus},${d3.focus},${d4.focus} esc5=${d5.handled}/${d5.state}`);
+}
+
+// ===== 48) M2-BG：方向键焦点导航（空间选焦）=====
+//
+// 口径：ArrowUp/Down/Left/Right 从当前焦点盒按方向选作用域内最近的可聚焦候选（盒中心严格越界过滤，
+// score = 主轴 + 2×垂直偏差，并列取垂直偏差小者再取盒表顺序）；无焦点/无候选 → handled=false 不改焦点。
+{
+  const K = (src, st, k) => JSON.parse(lumen_key(src, st || '', k));
+  const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+  const SRC = [
+    'Column { id: "root", spacing: 8, padding: 16 }',
+    'Row { id: "r1", parent_id: "root", spacing: 12 }',
+    'Button { id: "a1", parent_id: "r1", label: "1", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Button { id: "a2", parent_id: "r1", label: "2", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Button { id: "a3", parent_id: "r1", label: "3", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Row { id: "r2", parent_id: "root", spacing: 12 }',
+    'Button { id: "b1", parent_id: "r2", label: "4", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Button { id: "b2", parent_id: "r2", label: "5", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Button { id: "b3", parent_id: "r2", label: "6", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Text { id: "hint", parent_id: "root", text: "提示" }',
+  ].join('\n');
+  const r0 = JSON.parse(lumen_render(SRC));
+  const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
+  const strip = (bs) => JSON.stringify(bs.map(({ fo, ...rest }) => rest));
+
+  // 48a 契约 1.41.0：keyRules 10 条（新增方向键条，含 ArrowUp/ArrowRight），13 导出 / 49 规则 / 38 盒字段
+  const k0 = K(SRC, r0.state, 'Tab');
+  const boxKeys = Object.keys(k0.boxes[0]);
+  (ctr.apiVersion === '1.41.0' && v === '1.41.0' && ctr.exports.length === 13
+   && ctr.dispatchRules.length === 49 && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 10
+   && ctr.keyRules.some((r) => r.includes('ArrowUp') && r.includes('ArrowRight'))
+   && ctr.keyShape && String(ctr.keyShape.handled).includes('方向键')
+   && boxKeys.length === 38)
+    ? ok('48a 契约 1.41.0：keyRules 10 条（新增方向键条）、13 导出 / 49 规则 / 38 盒字段不变')
+    : bad(`48a 契约不对：ver=${ctr.apiVersion}/${v} ex=${ctr.exports.length} rules=${(ctr.keyRules || []).length} fields=${boxKeys.length}`);
+
+  // 48b 网格四向 + 边界：8 步方向移动全对且几何不改/fo==focus；四边边界 handled=false 不改焦点
+  const steps = [
+    ['focus=a1', 'ArrowRight', 'a2'], ['focus=a2', 'ArrowRight', 'a3'],
+    ['focus=a1', 'ArrowDown', 'b1'], ['focus=a2', 'ArrowDown', 'b2'],
+    ['focus=b2', 'ArrowUp', 'a2'], ['focus=b3', 'ArrowUp', 'a3'],
+    ['focus=a3', 'ArrowLeft', 'a2'], ['focus=b3', 'ArrowLeft', 'b2'],
+  ];
+  const badB = [];
+  for (const [st, key, want] of steps) {
+    const k = K(SRC, st, key);
+    if (!k.handled || k.focus !== want || k.state !== `focus=${want}`) badB.push(`${st}/${key}:${k.focus}`);
+    if (strip(k.boxes) !== strip(r0.boxes)) badB.push(`${st}/${key}:geom`);
+    if (foIds(k.boxes) !== want) badB.push(`${st}/${key}:fo`);
+  }
+  const edgeR = K(SRC, 'focus=a3', 'ArrowRight');
+  const edgeU = K(SRC, 'focus=a1', 'ArrowUp');
+  const edgeD = K(SRC, 'focus=b1', 'ArrowDown');
+  const edgeL = K(SRC, 'focus=b1', 'ArrowLeft');
+  (badB.length === 0 && !edgeR.handled && edgeR.focus === 'a3' && edgeR.state === 'focus=a3'
+   && !edgeU.handled && edgeU.focus === 'a1'
+   && !edgeD.handled && edgeD.focus === 'b1'
+   && !edgeL.handled && edgeL.focus === 'b1')
+    ? ok('48b 方向键网格四向：8 步全对且几何不改/fo==focus；四边边界 handled=false 不改焦点')
+    : bad(`48b 网格不对：${badB.slice(0, 4).join(' / ')} edges=${edgeR.handled}/${edgeU.handled}/${edgeD.handled}/${edgeL.handled}`);
+
+  // 48c 垂直偏差罚分：s 右移选正对的 f（92+0）而不是斜着更近的 d（40+2×48=136）
+  const DIAG = [
+    'Column { id: "root", spacing: 8, padding: 16 }',
+    'Row { id: "r1", parent_id: "root", spacing: 12 }',
+    'Button { id: "s", parent_id: "r1", label: "S", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Button { id: "f", parent_id: "r1", label: "F", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Row { id: "r2", parent_id: "root", spacing: 12 }',
+    'Text { id: "pad", parent_id: "r2", text: "-", width: Px(28), height: Px(40) }',
+    'Button { id: "d", parent_id: "r2", label: "D", width: Px(80), height: Px(40), on_tap: "hide:hint" }',
+    'Text { id: "hint", parent_id: "root", text: "提示" }',
+  ].join('\n');
+  const dR = K(DIAG, 'focus=s', 'ArrowRight');
+  const dL = K(DIAG, 'focus=d', 'ArrowLeft');
+  const dU = K(DIAG, 'focus=d', 'ArrowUp');
+  const dD = K(DIAG, 'focus=s', 'ArrowDown');
+  (dR.handled && dR.focus === 'f' && dL.handled && dL.focus === 's'
+   && dU.handled && dU.focus === 's' && dD.handled && dD.focus === 'd')
+    ? ok('48c 垂直偏差罚分：s→Right=f（正对 92）而非斜着更近的 d（40+2×48=136）；d→Left/Up=s；s→Down=d')
+    : bad(`48c 罚分不对：R=${dR.focus} L=${dL.focus} U=${dU.focus} D=${dD.focus}`);
+
+  // 48d 无焦点 / 无效焦点 / 不可聚焦焦点：方向键不接管、focus 空、state 归一
+  const nf = K(SRC, '', 'ArrowDown');
+  const inv = K(SRC, 'focus=ghost', 'ArrowRight');
+  const inv2 = K(SRC, 'focus=hint', 'ArrowLeft');
+  (!nf.handled && nf.focus === '' && nf.state === r0.state
+   && !inv.handled && inv.focus === '' && inv.state === r0.state
+   && !inv2.handled && inv2.focus === '' && inv2.state === r0.state)
+    ? ok('48d 无焦点/无效焦点/不可聚焦焦点：方向键 handled=false、focus 空、state 归一')
+    : bad(`48d 边界不对：nf=${nf.handled}/${nf.focus}/${nf.state} inv=${inv.handled}/${inv.focus} inv2=${inv2.handled}/${inv2.focus}`);
+
+  // 48e 模态作用域内方向键不越界：cancel 右移→ok；cancel 左移 handled=false（背景 bg1/bg2 不可达）；Tab/Escape 回归
+  const MODAL = [
+    'Stack { id: "root", padding: 0 }',
+    'Column { id: "bg", parent_id: "root", spacing: 8, padding: 16 }',
+    'Button { id: "bg1", parent_id: "bg", label: "背景一", on_tap: "hide:hint" }',
+    'Button { id: "bg2", parent_id: "bg", label: "背景二", on_tap: "hide:hint" }',
+    'Text { id: "hint", parent_id: "bg", text: "提示" }',
+    'Dialog { id: "dlg", parent_id: "root", title: "确认", closable: true, mask: true, on_close: "hide:dlg" }',
+    'Row { id: "acts", parent_id: "dlg", spacing: 12 }',
+    'Button { id: "cancel", parent_id: "acts", label: "取消", on_tap: "hide:dlg" }',
+    'Button { id: "ok", parent_id: "acts", label: "删除", on_tap: "hide:dlg" }',
+  ].join('\n');
+  const mR = K(MODAL, 'focus=cancel', 'ArrowRight');
+  const mL = K(MODAL, 'focus=cancel', 'ArrowLeft');
+  const mN = K(MODAL, '', 'ArrowDown');
+  const mT = K(MODAL, '', 'Tab');
+  const mE = K(MODAL, 'focus=ok', 'Escape');
+  (mR.handled && mR.focus === 'ok' && !mL.handled && mL.focus === 'cancel'
+   && !mN.handled && mN.focus === ''
+   && mT.focus === 'cancel' && mE.handled && mE.state === 'hidden=dlg' && mE.focus === '')
+    ? ok('48e 模态作用域：cancel→Right=ok；cancel→Left handled=false（背景不可达）；Tab/Escape 回归不变')
+    : bad(`48e 作用域不对：R=${mR.handled}/${mR.focus} L=${mL.handled}/${mL.focus} N=${mN.handled}/${mN.focus} T=${mT.focus} E=${mE.handled}`);
+
+  // 48f 12 屏语料：方向键焦点不越出可聚焦集合且几何不改；05_dialog 的 cancel 右移必须到 ok
+  const badF = [];
+  let nfArrow = 0;
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    const sem = JSON.parse(lumen_semantics(c.source, r.state));
+    const ord = sem.nodes.filter((n) => n.actions.length > 0).map((n) => n.id);
+    if (!ord.length) continue;
+    const t = K(c.source, r.state, 'Tab');
+    for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+      const k = K(c.source, t.state, key);
+      if (k.handled && !ord.includes(k.focus)) badF.push(`${c.name}:${key}:${k.focus}`);
+      if (!k.handled && k.focus !== t.focus) badF.push(`${c.name}:${key}:unchanged`);
+      if (strip(k.boxes) !== strip(r.boxes)) badF.push(`${c.name}:${key}:geom`);
+      if (k.handled) nfArrow += 1;
+    }
+  }
+  const c5 = corpus.find((c) => c.name === '05_dialog');
+  const c5r = K(c5.source, 'focus=cancel', 'ArrowRight');
+  (badF.length === 0 && c5r.handled && c5r.focus === 'ok')
+    ? ok(`48f 12 屏语料：方向键焦点不越出可聚焦集合且几何不改（${nfArrow} 次真移动）；05_dialog cancel→Right=ok`)
+    : bad(`48f 语料问题：${badF.slice(0, 4).join(' / ')} c5=${c5r.handled}/${c5r.focus}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

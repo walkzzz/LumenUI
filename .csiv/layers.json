@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "_note": "M2-BF 收尾补齐实测分层：unit = 根包 moon test -p walkzzz/lumen-moon（275）；api = 契约包 moon test -p walkzzz/lumen-moon/cmd/api（100）；e2e 本仓暂无独立 E2E 层（保持 null，不填 0）。count/minutes/asserts 取不到就保持 null。",
+  "_note": "M2-BG 更新实测分层：unit = 根包 moon test -p walkzzz/lumen-moon（278）；api = 契约包 moon test -p walkzzz/lumen-moon/cmd/api（103）；e2e 本仓暂无独立 E2E 层（保持 null，不填 0）。count/minutes/asserts 取不到就保持 null。",
   "unit": {
-    "count": 275,
+    "count": 278,
     "minutes": null,
     "asserts": null
   },
   "api": {
-    "count": 100,
+    "count": 103,
     "minutes": null,
     "asserts": null
   },

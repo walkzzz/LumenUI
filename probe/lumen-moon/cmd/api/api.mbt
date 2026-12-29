@@ -76,7 +76,12 @@
 /// 焦点在作用域外按无效清掉）；(2) `Escape`：该模态 Dialog 的 `on_close` 非空 → 与 Close 盒同一个
 /// `apply_action`（多步原子），成功 handled=true 且焦点清空；无模态 / `on_close` 空 / 动作走不通 →
 /// handled=false、不改焦点；(3) 无模态的屏与 1.39.0 逐字节相同。`keyRules` 8 → **9**（新增 Escape 条）。
-const API_VERSION : String = "1.40.0"
+/// 1.41.0（M2-BG）：**方向键焦点导航**（`lumen_key` 认 `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`）——
+/// 从当前焦点盒按方向在作用域内做空间选焦：候选 = 作用域内可聚焦节点（不含自身），方向用盒中心
+/// 严格越界过滤，打分 `主轴距离 + 2×垂直偏差` 取最小（并列取垂直偏差小者，再并列取盒表顺序靠前者）；
+/// 无当前焦点或无合格候选 → handled=false、不改焦点（无环绕）。盒仍 38 字段 / 语义 15 字段 / 导出 13 /
+/// `dispatchRules` 49 / 错误码 10 / 12 屏不变；零像素变化。`keyRules` 9 → **10**（新增方向键条）。
+const API_VERSION : String = "1.41.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

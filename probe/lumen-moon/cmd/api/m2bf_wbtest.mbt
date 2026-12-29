@@ -18,7 +18,7 @@ fn m2bf_api_src() -> String {
 test "M2BF-1 模态焦点圈：Tab 只在 Dialog 子树环绕，背景按钮不可达" {
   let src = m2bf_api_src()
   assert_eq(lumen_version(), API_VERSION)
-  assert_eq(lumen_version(), "1.40.0")
+  assert_eq(lumen_version(), "1.41.0")
   let k1 = lumen_key(src, "", "Tab")
   assert_true(count_of(k1, "\"handled\":true") == 1)
   assert_true(count_of(k1, "\"focus\":\"cancel\"") == 1)

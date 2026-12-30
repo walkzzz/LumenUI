@@ -1,0 +1,68 @@
+{
+  "total": 4,
+  "caught": 4,
+  "restore_ok": true,
+  "rows": [
+    {
+      "id": "BM-1 shape_of 恒空",
+      "verdict": "CAUGHT",
+      "gate": "check_api",
+      "detail": "FAIL 52b shape 投影不对：none= circle= round= square= im= gate=[1,1,1] ver=1.45.0",
+      "gates": [
+        {
+          "gate": "check_api",
+          "rc": 2,
+          "sec": 1.1,
+          "expect_hit": "FAIL 52b shape 投影不对：none= circle= round= square= im= gate=[1,1,1] ver=1.45.0",
+          "first_red": "FAIL 52b shape 投影不对：none= circle= round= square= im= gate=[1,1,1] ver=1.45.0"
+        }
+      ]
+    },
+    {
+      "id": "BM-2 canvas Avatar 恒画椭圆",
+      "verdict": "CAUGHT",
+      "gate": "check_paint",
+      "detail": "[FAIL] M2-BM canvas Avatar shape（default_corner=[255, 255, 255] 非 MUTED、default_center=[229, 231, 235]；circle_corner=[255, 255, 255] 非 MUTED、circle_center=[229, 231, 235]",
+      "gates": [
+        {
+          "gate": "check_paint",
+          "rc": 3,
+          "sec": 16.4,
+          "expect_hit": "[FAIL] M2-BM canvas Avatar shape（default_corner=[255, 255, 255] 非 MUTED、default_center=[229, 231, 235]；circle_corner=[255, 255, 255] 非 MUTED、circle_center=[229, 231, 235]",
+          "first_red": "[FAIL] M2-BM canvas Avatar shape（default_corner=[255, 255, 255] 非 MUTED、default_center=[229, 231, 235]；circle_corner=[255, 255, 255] 非 MUTED、circle_center=[229, 231, 235]"
+        }
+      ]
+    },
+    {
+      "id": "BM-3 Pillow Avatar 恒画椭圆",
+      "verdict": "CAUGHT",
+      "gate": "check_paint",
+      "detail": "[FAIL] M2-BM Pillow 后端 Avatar shape 同判（default_corner=(248, 250, 252)，circle_corner=(248, 250, 252)，round_corner=(248, 250, 252)，round_near=(248, 250, 252)，square_corner=",
+      "gates": [
+        {
+          "gate": "check_paint",
+          "rc": 3,
+          "sec": 16.9,
+          "expect_hit": "[FAIL] M2-BM Pillow 后端 Avatar shape 同判（default_corner=(248, 250, 252)，circle_corner=(248, 250, 252)，round_corner=(248, 250, 252)，round_near=(248, 250, 252)，square_corner=",
+          "first_red": "[FAIL] M2-BM Pillow 后端 Avatar shape 同判（default_corner=(248, 250, 252)，circle_corner=(248, 250, 252)，round_corner=(248, 250, 252)，round_near=(248, 250, 252)，square_corner="
+        }
+      ]
+    },
+    {
+      "id": "BM-4 shape_of 把 Rounded 折成 circle",
+      "verdict": "CAUGHT",
+      "gate": "check_api",
+      "detail": "FAIL 52b shape 投影不对：none= circle=circle round=circle square=square im= gate=[1,1,1] ver=1.45.0",
+      "gates": [
+        {
+          "gate": "check_api",
+          "rc": 2,
+          "sec": 1.1,
+          "expect_hit": "FAIL 52b shape 投影不对：none= circle=circle round=circle square=square im= gate=[1,1,1] ver=1.45.0",
+          "first_red": "FAIL 52b shape 投影不对：none= circle=circle round=circle square=square im= gate=[1,1,1] ver=1.45.0"
+        }
+      ]
+    }
+  ],
+  "elapsed_s": 297.4
+}

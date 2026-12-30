@@ -39,7 +39,7 @@ const shapeOk = (x) => {
 // E86 的**账本**：盒字段数只在这里写一次。加一个字段 = 改这一个数 + 改契约，
 // 不再散落到 33a/35i/39j/40d 四处（漏一处就是「门禁红但代码对」，E91 录入的那类反例）。
 // 34 → 37（M2-AR：`bar` / `barY` / `barH`，滚动条）→ 38（M2-BE：`fo`，焦点位）。
-const BOX_FIELD_COUNT = 40;
+const BOX_FIELD_COUNT = 41;
 // 字段相对顺序（只问「A 在 B 前面」，不问具体下标）
 const fieldBefore = (a, b) => ctrFields.indexOf(a) >= 0 && ctrFields.indexOf(a) < ctrFields.indexOf(b);
 const lastField = () => ctrFields[ctrFields.length - 1];
@@ -2881,14 +2881,15 @@ const yRej = (src) => JSON.parse(lumen_check(src)).diags;
 //     不钉「一共多少个」以外的绝对值——`ctrFields.length` 与契约同源，不是硬写的数。
 fieldBefore('mask', 'elev') && fieldBefore('elev', 'tabs') && fieldBefore('tabs', 'tab') &&
   fieldBefore('tab', 'ld') && fieldBefore('ld', 'role') && fieldBefore('role', 'val') &&
-  fieldBefore('mask', 'tabs') && lastField() === 'pr' &&
-  // M2-BE：第 38 字段 `fo` 接在 barH 之后；M2-BI：第 39 字段 `hv` 接在 fo 之后；M2-BJ：第 40 字段 `pr` 接在 hv 之后（纯追加）。
-  fieldBefore('barH', 'fo') && fieldBefore('fo', 'hv') && fieldBefore('hv', 'pr') &&
+  fieldBefore('mask', 'tabs') && lastField() === 'shape' &&
+  // M2-BE：第 38 字段 `fo` 接在 barH 之后；M2-BI：第 39 字段 `hv` 接在 fo 之后；M2-BJ：第 40 字段 `pr` 接在 hv 之后；
+  // M2-BM：第 41 字段 `shape` 接在 pr 之后（纯追加）。
+  fieldBefore('barH', 'fo') && fieldBefore('fo', 'hv') && fieldBefore('hv', 'pr') && fieldBefore('pr', 'shape') &&
   // M2-AR：链尾再伸三格（`bar`/`barY`/`barH`，第 35/36/37）。仍只钉**相对顺序**与**当前末尾**，
   // 数量取自账本常量（与契约同源），不在这里另写一个数。
   fieldBefore('val', 'bar') && fieldBefore('bar', 'barY') && fieldBefore('barY', 'barH') &&
   ctrFields.length === BOX_FIELD_COUNT
-  ? ok(`33a elev/tabs/tab/ld/role/val/bar/barY/barH 顺序正确（共 ${ctrFields.length} 字段，末尾四格 barH/fo/hv/pr 为滚动条尾字段与视图位）`)
+  ? ok(`33a elev/tabs/tab/ld/role/val/bar/barY/barH 顺序正确（共 ${ctrFields.length} 字段，末尾五格 barH/fo/hv/pr/shape 为滚动条尾字段、视图位与 Avatar 形状）`)
   : bad(`33a 字段位置不对：last=${lastField()} n=${ctrFields.length}`);
 
 // 33b `elev` 三态可分：`-1` = 没写、`0` = 显式贴平、`12` = 浮起
@@ -3301,9 +3302,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   //     字段数 32 → 34。**每一次加字段都要在这里显式承认一次**——这是 E86 的账本，
   //     不是随口报数：字段数悄悄变了而这条没红，E86 就退化成一句口号。
   const keys = Object.keys(bar3);
-  // M2-AR：34 → 37（bar/barY/barH）；M2-BE：→ 38（fo）；M2-BI：→ 39（hv）；M2-BJ：→ 40（末位 pr）。数取自账本常量。
-  (keys.length === BOX_FIELD_COUNT && keys[keys.length - 4] === 'barH' && keys[keys.length - 3] === 'fo' && keys[keys.length - 2] === 'hv' && keys[keys.length - 1] === 'pr')
-    ? ok(`35i Box ${keys.length} 字段（末四位 barH/fo/hv/pr：M2-AR 滚动条 + M2-BE 焦点位 + M2-BI 悬停位 + M2-BJ 按下位，E86 账本）`)
+  // M2-AR：34 → 37（bar/barY/barH）；M2-BE：→ 38（fo）；M2-BI：→ 39（hv）；M2-BJ：→ 40（pr）；M2-BM：→ 41（末位 shape）。数取自账本常量。
+  (keys.length === BOX_FIELD_COUNT && keys[keys.length - 5] === 'barH' && keys[keys.length - 4] === 'fo' && keys[keys.length - 3] === 'hv' && keys[keys.length - 2] === 'pr' && keys[keys.length - 1] === 'shape')
+    ? ok(`35i Box ${keys.length} 字段（末五位 barH/fo/hv/pr/shape：M2-AR 滚动条 + M2-BE 焦点位 + M2-BI 悬停位 + M2-BJ 按下位 + M2-BM Avatar 形状，E86 账本）`)
     : bad(`35i 字段数变了：${keys.length} → ${keys.join(',')}`);
 
   // 35j 段的位置只认子盒：`Box.tabs` 是段数（子数优先），`Box.tab` 是 active 解析值
@@ -3711,8 +3712,8 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
 
   // 39j 盒字段 34 个，末两位 role/val（E86 的账本，与 35i 同一个口径）
   const ck = Object.keys(o.boxes[0]);
-  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 4] === 'barH' && ck[ck.length - 3] === 'fo' && ck[ck.length - 2] === 'hv' && ck[ck.length - 1] === 'pr')
-    ? ok(`39j 图表盒仍有 ${ck.length} 字段（末四位 barH/fo/hv/pr）`)
+  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 5] === 'barH' && ck[ck.length - 4] === 'fo' && ck[ck.length - 3] === 'hv' && ck[ck.length - 2] === 'pr' && ck[ck.length - 1] === 'shape')
+    ? ok(`39j 图表盒仍有 ${ck.length} 字段（末五位 barH/fo/hv/pr/shape）`)
     : bad(`39j 字段数变了：${ck.length} → ${ck.join(',')}`);
 
   // 39k 纯加法：12 屏真语料的 role 全空、val 全 0（否则旧宿主的盒表被污染）
@@ -3776,7 +3777,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   // 40a 版本与契约同源（每个新导出都必须有这一条：改了形状不升版本，宿主无从知道）
   (typeof lumen_markdown === 'function' && typeof lumen_mermaid === 'function'
     && md.version === ctr.apiVersion && mm.version === ctr.apiVersion
-    && ctr.apiVersion === '1.44.0')
+    && ctr.apiVersion === '1.45.0')
     ? ok(`40a 两个新导出在且版本一致：${md.version}（契约 ${ctr.apiVersion}）`)
     : bad(`40a 版本不对：md=${md.version} mm=${mm.version} 契约=${ctr.apiVersion}`);
 
@@ -3798,9 +3799,9 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
 
   // 40d 盒仍是 34 字段、末两位 role/val（这是「纯加法」的账本：M2-AN 一个字段都没加）
   const ck = Object.keys(md.boxes[0]);
-  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 4] === 'barH' && ck[ck.length - 3] === 'fo' && ck[ck.length - 2] === 'hv' && ck[ck.length - 1] === 'pr'
-    && md.boxes.every((b) => b.val === 0 && b.bar === '' && b.barH === 0 && b.fo === false && b.hv === false && b.pr === false))
-    ? ok(`40d 富文本盒 ${ck.length} 字段（末四位 barH/fo/hv/pr；滚动条在 Rich 上恒空、fo/hv/pr 恒 false，val 恒 0）`)
+  (ck.length === BOX_FIELD_COUNT && ck[ck.length - 5] === 'barH' && ck[ck.length - 4] === 'fo' && ck[ck.length - 3] === 'hv' && ck[ck.length - 2] === 'pr' && ck[ck.length - 1] === 'shape'
+    && md.boxes.every((b) => b.val === 0 && b.bar === '' && b.barH === 0 && b.fo === false && b.hv === false && b.pr === false && b.shape === ''))
+    ? ok(`40d 富文本盒 ${ck.length} 字段（末五位 barH/fo/hv/pr/shape；滚动条在 Rich 上恒空、fo/hv/pr 恒 false、shape 恒空，val 恒 0）`)
     : bad(`40d 字段数变了：${ck.length} → ${ck.join(',')}`);
 
   // 40e 块结构：11 行源 → 15 盒，role 计数逐项相等。
@@ -4177,7 +4178,7 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
     const k = Object.keys(n);
     return k.length === SEM_KEYS.length && k.every((e, i) => e === SEM_KEYS[i]);
   });
-  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.44.0'
+  (typeof lumen_semantics === 'function' && s0.version === ctr.apiVersion && ctr.apiVersion === '1.45.0'
    && ctr.exports.length === 13 && ctr.semanticsShape && (ctr.semanticsRules || []).length === 8 && keyOk)
     ? ok(`44a lumen_semantics 版本/形状：${s0.version}，${SEM_KEYS.length} 字段键序固定，13 导出，8 条 semanticsRules`)
     : bad(`44a 语义树形状不对：version=${s0.version} keys=${keyOk} exports=${ctr.exports.length} rules=${(ctr.semanticsRules || []).length}`);
@@ -4369,11 +4370,11 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const respKeys = Object.keys(k0);
 
   // 45a 契约同源：版本/13 导出/10 条 keyRules/响应 5 字段键序
-  (ctr.apiVersion === '1.44.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
+  (ctr.apiVersion === '1.45.0' && ctr.exports.length === 13 && ctr.exports.includes('lumen_key')
    && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 10 && ctr.keyShape
    && respKeys.join(',') === 'handled,key,focus,state,boxes'
    && typeof globalThis.lumen_key === 'function')
-    ? ok('45a lumen_key 契约同源：1.44.0 / 13 导出 / 10 条 keyRules / 响应 5 字段键序固定')
+    ? ok('45a lumen_key 契约同源：1.45.0 / 13 导出 / 10 条 keyRules / 响应 5 字段键序固定')
     : bad(`45a 契约/响应形状不对：ver=${ctr.apiVersion} ex=${ctr.exports.length} keys=${respKeys.join(',')} rules=${(ctr.keyRules || []).length}`);
 
   // 45b Tab 顺序 = 盒表顺序、环绕、Shift+Tab 反向；焦点不改几何
@@ -4526,13 +4527,13 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
   const boxKeys = Object.keys(r0.boxes[0]);
 
-  // 46a 契约/字段：1.44.0、40 字段末位 pr（hv 后）、模板含 pr、13 导出 / 53 规则
-  (ctr.apiVersion === '1.44.0' && ctr.apiVersion === v && boxKeys.length === 40
-   && boxKeys[boxKeys.length - 4] === 'barH' && boxKeys[boxKeys.length - 3] === 'fo' && boxKeys[boxKeys.length - 2] === 'hv' && boxKeys[boxKeys.length - 1] === 'pr'
-   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr}')
+  // 46a 契约/字段：1.45.0、41 字段末位 shape（pr 后）、模板含 pr,shape、13 导出 / 53 规则
+  (ctr.apiVersion === '1.45.0' && ctr.apiVersion === v && boxKeys.length === 41
+   && boxKeys[boxKeys.length - 5] === 'barH' && boxKeys[boxKeys.length - 4] === 'fo' && boxKeys[boxKeys.length - 3] === 'hv' && boxKeys[boxKeys.length - 2] === 'pr' && boxKeys[boxKeys.length - 1] === 'shape'
+   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr,shape}')
    && ctr.exports.length === 13 && ctr.dispatchRules.length === 53)
-    ? ok('46a 契约 1.44.0：盒 40 字段末位 pr（hv 后）、模板含 pr/fo/hv、13 导出 / 53 规则')
-    : bad(`46a 契约/字段不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-3)} ex=${ctr.exports.length}`);
+    ? ok('46a 契约 1.45.0：盒 41 字段末位 shape（pr 后）、模板含 fo/hv/pr/shape、13 导出 / 53 规则')
+    : bad(`46a 契约/字段不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-4)} ex=${ctr.exports.length}`);
 
   // 46b render 全 false / dispatch / key 焦点 fo 唯一；无效焦点（dead）不虚报
   const dGo = D(SRC, 'focus=go');
@@ -4638,15 +4639,15 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const strip = (bs) => JSON.stringify(bs.map(({ fo, ...rest }) => rest));
   const SCOPE_ORDER = ['cancel', 'ok', 'dlg__close'];
 
-  // 47a 契约 1.44.0：keyRules 10 条（含模态作用域、Escape 与方向键）、13 导出、53 dispatchRules、40 盒字段
+  // 47a 契约 1.45.0：keyRules 10 条（含模态作用域、Escape 与方向键）、13 导出、53 dispatchRules、41 盒字段
   const k0 = K(SRC, st0, 'Tab');
   const boxKeys = Object.keys(k0.boxes[0]);
-  (ctr.apiVersion === '1.44.0' && v === '1.44.0' && ctr.exports.length === 13
+  (ctr.apiVersion === '1.45.0' && v === '1.45.0' && ctr.exports.length === 13
    && ctr.dispatchRules.length === 53 && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 10
    && ctr.keyRules.some((r) => r.includes('Escape')) && ctr.keyRules.some((r) => r.includes('mask=true'))
    && ctr.keyRules.some((r) => r.includes('Arrow'))
-   && boxKeys.length === 40)
-    ? ok('47a 契约 1.44.0：keyRules 10 条（含模态作用域、Escape 与方向键）、13 导出 / 53 规则 / 40 盒字段不变')
+   && boxKeys.length === 41)
+    ? ok('47a 契约 1.45.0：keyRules 10 条（含模态作用域、Escape 与方向键）、13 导出 / 53 规则 / 41 盒字段不变')
     : bad(`47a 契约不对：ver=${ctr.apiVersion}/${v} ex=${ctr.exports.length} rules=${(ctr.keyRules || []).length} fields=${boxKeys.length}`);
 
   // 47b 模态作用域：Tab 只在 dlg 子树（cancel→ok→dlg__close）环绕，背景按钮全程不可达
@@ -4775,15 +4776,15 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
   const strip = (bs) => JSON.stringify(bs.map(({ fo, ...rest }) => rest));
 
-  // 48a 契约 1.44.0：keyRules 10 条（含方向键条，含 ArrowUp/ArrowRight），13 导出 / 53 规则 / 40 盒字段
+  // 48a 契约 1.45.0：keyRules 10 条（含方向键条，含 ArrowUp/ArrowRight），13 导出 / 53 规则 / 41 盒字段
   const k0 = K(SRC, r0.state, 'Tab');
   const boxKeys = Object.keys(k0.boxes[0]);
-  (ctr.apiVersion === '1.44.0' && v === '1.44.0' && ctr.exports.length === 13
+  (ctr.apiVersion === '1.45.0' && v === '1.45.0' && ctr.exports.length === 13
    && ctr.dispatchRules.length === 53 && Array.isArray(ctr.keyRules) && ctr.keyRules.length === 10
    && ctr.keyRules.some((r) => r.includes('ArrowUp') && r.includes('ArrowRight'))
    && ctr.keyShape && String(ctr.keyShape.handled).includes('方向键')
-   && boxKeys.length === 40)
-    ? ok('48a 契约 1.44.0：keyRules 10 条（新增方向键条）、13 导出 / 53 规则 / 40 盒字段不变')
+   && boxKeys.length === 41)
+    ? ok('48a 契约 1.45.0：keyRules 10 条（新增方向键条）、13 导出 / 53 规则 / 41 盒字段不变')
     : bad(`48a 契约不对：ver=${ctr.apiVersion}/${v} ex=${ctr.exports.length} rules=${(ctr.keyRules || []).length} fields=${boxKeys.length}`);
 
   // 48b 网格四向 + 边界：8 步方向移动全对且几何不改/fo==focus；四边边界 handled=false 不改焦点
@@ -4917,17 +4918,17 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
   const stripFH = (bs) => JSON.stringify(bs.map(({ fo, hv, ...rest }) => rest));
 
-  // 49a 契约 1.44.0：40 字段末位 pr（hv 后）、模板含 pr、dispatchRules 53（含 hover 两条）、keyRules 10、13 导出
+  // 49a 契约 1.45.0：41 字段末位 shape（pr 后）、模板含 pr,shape、dispatchRules 53（含 hover 两条）、keyRules 10、13 导出
   const k0 = K(SRC, st0, 'Tab');
   const boxKeys = Object.keys(r0.boxes[0]);
   const hasHoverRules = ctr.dispatchRules.filter((r) => r.includes('hover') && r.includes('hv')).length >= 1;
-  (ctr.apiVersion === '1.44.0' && ctr.apiVersion === v && ctr.exports.length === 13
-   && boxKeys.length === 40 && boxKeys[boxKeys.length - 4] === 'barH'
-   && boxKeys[boxKeys.length - 3] === 'fo' && boxKeys[boxKeys.length - 2] === 'hv' && boxKeys[boxKeys.length - 1] === 'pr'
-   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr}')
+  (ctr.apiVersion === '1.45.0' && ctr.apiVersion === v && ctr.exports.length === 13
+   && boxKeys.length === 41 && boxKeys[boxKeys.length - 5] === 'barH'
+   && boxKeys[boxKeys.length - 4] === 'fo' && boxKeys[boxKeys.length - 3] === 'hv' && boxKeys[boxKeys.length - 2] === 'pr' && boxKeys[boxKeys.length - 1] === 'shape'
+   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr,shape}')
    && ctr.dispatchRules.length === 53 && hasHoverRules && (ctr.keyRules || []).length === 10)
-    ? ok('49a 契约 1.44.0：盒 40 字段末位 pr（hv 后）、模板含 pr、dispatchRules 53（含 hover 两条）、keyRules 10 / 13 导出')
-    : bad(`49a 契约不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-4)} rules=${ctr.dispatchRules.length} kr=${(ctr.keyRules || []).length}`);
+    ? ok('49a 契约 1.45.0：盒 41 字段末位 shape（pr 后）、模板含 pr/shape、dispatchRules 53（含 hover 两条）、keyRules 10 / 13 导出')
+    : bad(`49a 契约不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-5)} rules=${ctr.dispatchRules.length} kr=${(ctr.keyRules || []).length}`);
 
   // 49b 投影：render 全 false；dispatch hover=<id> 唯一 hv 且 == id；禁用/加载/无动作/Text/不存在/被隐藏 一个都不标
   const hGo = D(SRC, 'disabled=off;hover=go');
@@ -5037,17 +5038,17 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const foIds = (bs) => bs.filter((b) => b.fo === true).map((b) => b.id).join(',');
   const stripFHP = (bs) => JSON.stringify(bs.map(({ fo, hv, pr, ...rest }) => rest));
 
-  // 50a 契约 1.44.0：40 字段末位 pr（hv 后）、模板含 pr、dispatchRules 53（press 两条）、keyRules 10、13 导出
+  // 50a 契约 1.45.0：41 字段末位 shape（pr 后）、模板含 pr,shape、dispatchRules 53（press 两条）、keyRules 10、13 导出
   const k0 = K(SRC, st0, 'Tab');
   const boxKeys = Object.keys(r0.boxes[0]);
   const hasPressRules = ctr.dispatchRules.filter((r) => r.includes('press') && r.includes('pr')).length >= 1;
-  (ctr.apiVersion === '1.44.0' && ctr.apiVersion === v && ctr.exports.length === 13
-   && boxKeys.length === 40 && boxKeys[boxKeys.length - 4] === 'barH'
-   && boxKeys[boxKeys.length - 3] === 'fo' && boxKeys[boxKeys.length - 2] === 'hv' && boxKeys[boxKeys.length - 1] === 'pr'
-   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr}')
+  (ctr.apiVersion === '1.45.0' && ctr.apiVersion === v && ctr.exports.length === 13
+   && boxKeys.length === 41 && boxKeys[boxKeys.length - 5] === 'barH'
+   && boxKeys[boxKeys.length - 4] === 'fo' && boxKeys[boxKeys.length - 3] === 'hv' && boxKeys[boxKeys.length - 2] === 'pr' && boxKeys[boxKeys.length - 1] === 'shape'
+   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr,shape}')
    && ctr.dispatchRules.length === 53 && hasPressRules && (ctr.keyRules || []).length === 10)
-    ? ok('50a 契约 1.44.0：盒 40 字段末位 pr（hv 后）、模板含 pr、dispatchRules 53（含 press 两条）、keyRules 10 / 13 导出')
-    : bad(`50a 契约不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-4)} rules=${ctr.dispatchRules.length} kr=${(ctr.keyRules || []).length}`);
+    ? ok('50a 契约 1.45.0：盒 41 字段末位 shape（pr 后）、模板含 pr/shape、dispatchRules 53（含 press 两条）、keyRules 10 / 13 导出')
+    : bad(`50a 契约不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-5)} rules=${ctr.dispatchRules.length} kr=${(ctr.keyRules || []).length}`);
 
   // 50b 投影：render 全 false；dispatch press=<id> 唯一 pr 且 == id；禁用/加载/无动作/Text/不存在/被隐藏 一个都不标；hover 与 press 并行
   const pGo = D(SRC, 'disabled=off;press=go');
@@ -5162,21 +5163,21 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   const inkOf = (r, id) => (r.boxes.find((b) => b.id === id) || {}).ink;
   const stripInk = (bs) => JSON.stringify(bs.map(({ ink, ...rest }) => rest));
 
-  // 51a 契约 1.44.0：40 字段尾 barH/fo/hv/pr、模板含 pr、53 规则（rule 88 扩到 Divider/Icon）、keyRules 10、13 导出
+  // 51a 契约 1.45.0：41 字段尾 barH/fo/hv/pr/shape、模板含 pr,shape、53 规则（Item 37 扩 Divider/Icon ink）、keyRules 10、13 导出
   const boxKeys = Object.keys(r0.boxes[0]);
   const hasInkRule = ctr.dispatchRules.some((r) => r.includes('Divider') && r.includes('Icon') && r.includes('ink'));
-  (ctr.apiVersion === '1.44.0' && ctr.apiVersion === v && ctr.exports.length === 13
-   && boxKeys.length === 40 && boxKeys[boxKeys.length - 4] === 'barH'
-   && boxKeys[boxKeys.length - 3] === 'fo' && boxKeys[boxKeys.length - 2] === 'hv' && boxKeys[boxKeys.length - 1] === 'pr'
-   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr}')
+  (ctr.apiVersion === '1.45.0' && ctr.apiVersion === v && ctr.exports.length === 13
+   && boxKeys.length === 41 && boxKeys[boxKeys.length - 5] === 'barH'
+   && boxKeys[boxKeys.length - 4] === 'fo' && boxKeys[boxKeys.length - 3] === 'hv' && boxKeys[boxKeys.length - 2] === 'pr' && boxKeys[boxKeys.length - 1] === 'shape'
+   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr,shape}')
    && ctr.dispatchRules.length === 53 && hasInkRule && (ctr.keyRules || []).length === 10)
-    ? ok('51a 契约 1.44.0：盒 40 字段末位 pr（hv 后）、模板含 pr、dispatchRules 53（rule 88 扩 Divider/Icon ink）、keyRules 10 / 13 导出')
-    : bad(`51a 契约不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-4)} rules=${ctr.dispatchRules.length} inkRule=${hasInkRule} kr=${(ctr.keyRules || []).length}`);
+    ? ok('51a 契约 1.45.0：盒 41 字段末位 shape（pr 后）、模板含 pr/shape、dispatchRules 53（第 37 条扩 Divider/Icon ink）、keyRules 10 / 13 导出')
+    : bad(`51a 契约不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-5)} rules=${ctr.dispatchRules.length} inkRule=${hasInkRule} kr=${(ctr.keyRules || []).length}`);
 
   // 51b ink 投影：Divider/Icon 的 Named/Rgb/#hex color 精确折 #rrggbb；无 color 为空；Text ink 不受影响
   const inkOk = inkOf(r0, 'div') === '#dc2626' && inkOf(r0, 'ic') === '#2563eb'
     && inkOf(r0, 'hex') === '#123456' && inkOf(r0, 'plain') === '' && inkOf(r0, 'ic_plain') === ''
-    && inkOf(r0, 't') === '#2563eb' && String(r0.version) === '1.44.0';
+    && inkOf(r0, 't') === '#2563eb' && String(r0.version) === '1.45.0';
   inkOk
     ? ok('51b ink 投影：Divider Named(error)=#dc2626 / Icon Rgb(37,99,235)=#2563eb / #123456 / 无 color 空串；Text primary 仍是 #2563eb')
     : bad(`51b ink 投影不对：div=${inkOf(r0,'div')} ic=${inkOf(r0,'ic')} hex=${inkOf(r0,'hex')} plain=${inkOf(r0,'plain')} icp=${inkOf(r0,'ic_plain')} t=${inkOf(r0,'t')} ver=${r0.version}`);
@@ -5212,6 +5213,116 @@ const Z_PRIMARY = '#2563eb', Z_MUTED = '#e5e7eb';
   (bad51d.length === 0 && nDiv >= 5)
     ? ok(`51d 纯绘制位：有/无 color 剥 ink 后盒表逐字节相同；语义树一致；12 屏 ${nDiv} 个 Divider ink 全空、无 Icon`)
     : bad(`51d 不纯：${bad51d.slice(0, 4).join(' / ')} nDiv=${nDiv}`);
+}
+
+// ============================================================================
+// 52) M2-BM：`Avatar.shape` 落地（Circle/Rounded/Square → 第 41 盒字段 shape → 两侧绘制）
+//
+// 口径：schema 里早已声明的 `Avatar.shape`（shape3）由 layout 的 shape_of 折成小写
+// circle|rounded|square 放进第 41 字段 shape（空串=没写=既有椭圆，E89）；两侧绘制读它画三态；
+// 不改几何/状态/语义/命中/焦点/键盘，不改 12 屏语料。
+// ============================================================================
+{
+  const D = (src, st) => JSON.parse(lumen_dispatch(src, st, -9, -9));
+  const ctr = JSON.parse(readFileSync(join(root, 'schema', 'api-contract.json'), 'utf8'));
+  const v = lumen_version();
+  const SRC = [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Avatar { id: "av_none", parent_id: "root", src: "a.png", size: 64 }',
+    'Avatar { id: "av_circle", parent_id: "root", src: "b.png", size: 64, shape: Circle }',
+    'Avatar { id: "av_round", parent_id: "root", src: "c.png", size: 64, shape: Rounded }',
+    'Avatar { id: "av_square", parent_id: "root", src: "d.png", size: 64, shape: Square }',
+    'Image { id: "im", parent_id: "root", src: "e.png", width: Px(32), height: Px(32) }',
+  ].join('\n');
+  const NONE = [
+    'Column { id: "root", spacing: 8, padding: 12 }',
+    'Avatar { id: "av_none", parent_id: "root", src: "a.png", size: 64 }',
+    'Avatar { id: "av_circle", parent_id: "root", src: "b.png", size: 64 }',
+    'Avatar { id: "av_round", parent_id: "root", src: "c.png", size: 64 }',
+    'Avatar { id: "av_square", parent_id: "root", src: "d.png", size: 64 }',
+    'Image { id: "im", parent_id: "root", src: "e.png", width: Px(32), height: Px(32) }',
+  ].join('\n');
+  const r0 = JSON.parse(lumen_render(SRC));
+  const rn = JSON.parse(lumen_render(NONE));
+  const shOf = (r, id) => (r.boxes.find((b) => b.id === id) || {}).shape;
+
+  // 52a 契约 1.45.0：41 字段尾 barH/fo/hv/pr/shape、模板含 pr,shape、53 规则（含 Avatar.shape 说明）、keyRules 10、13 导出
+  const boxKeys = Object.keys(r0.boxes[0]);
+  const hasShapeRule = ctr.dispatchRules.some((r) => r.includes('Avatar.shape') && r.includes('shape'));
+  (ctr.apiVersion === '1.45.0' && ctr.apiVersion === v && ctr.exports.length === 13
+   && boxKeys.length === 41 && boxKeys[boxKeys.length - 5] === 'barH'
+   && boxKeys[boxKeys.length - 4] === 'fo' && boxKeys[boxKeys.length - 3] === 'hv'
+   && boxKeys[boxKeys.length - 2] === 'pr' && boxKeys[boxKeys.length - 1] === 'shape'
+   && ctr.renderShape.boxes.includes('bar,barY,barH,fo,hv,pr,shape}')
+   && ctr.renderShape.boxes.includes('第 41 个字段 `shape`')
+   && ctr.dispatchRules.length === 53 && hasShapeRule && (ctr.keyRules || []).length === 10)
+    ? ok('52a 契约 1.45.0：盒 41 字段末位 shape（pr 后）、模板含 pr,shape、dispatchRules 53（含 Avatar.shape 说明）、keyRules 10 / 13 导出')
+    : bad(`52a 契约不对：ver=${ctr.apiVersion}/${v} keys=${boxKeys.length}:${boxKeys.slice(-5)} rules=${ctr.dispatchRules.length} shapeRule=${hasShapeRule} kr=${(ctr.keyRules || []).length}`);
+
+  // 52b shape 投影：四态精确；非 Avatar 空；小写/越域 E1b 拒；Image 写 shape E1a 拒
+  const badShape = JSON.parse(lumen_check('Avatar { id: "a", shape: Circle2 }'));
+  const badLower = JSON.parse(lumen_check('Avatar { id: "a", shape: circle }'));
+  const badKind = JSON.parse(lumen_check('Image { id: "i", shape: Square }'));
+  const gateOk = badShape.rejected === 1 && badShape.diags.some((d) => d.code === 'E1b')
+    && badLower.rejected === 1 && badLower.diags.some((d) => d.code === 'E1b')
+    && badKind.rejected === 1 && badKind.diags.some((d) => d.code === 'E1a');
+  const shOk = shOf(r0, 'av_none') === '' && shOf(r0, 'av_circle') === 'circle'
+    && shOf(r0, 'av_round') === 'rounded' && shOf(r0, 'av_square') === 'square'
+    && shOf(r0, 'im') === '' && shOf(r0, 'root') === ''
+    && String(r0.version) === '1.45.0';
+  (shOk && gateOk)
+    ? ok('52b Avatar.shape 四态投影：不写空串 / Circle=circle / Rounded=rounded / Square=square；非 Avatar 恒空；非法写法 E1b、Image 写 shape E1a')
+    : bad(`52b shape 投影不对：none=${shOf(r0,'av_none')} circle=${shOf(r0,'av_circle')} round=${shOf(r0,'av_round')} square=${shOf(r0,'av_square')} im=${shOf(r0,'im')} gate=${JSON.stringify([badShape.rejected, badLower.rejected, badKind.rejected])} ver=${r0.version}`);
+
+  // 52c 两侧绘制同源：JS/Pillow 的 Avatar 分支都读 shape，8*S / 8*SCALE、MUTED、三态都在，且无声明大写枚举
+  const cvs = readFileSync(join(root, 'assets', 'render', 'lumen_canvas.js'), 'utf8');
+  const pl = readFileSync(join(root, 'tools', 'paint_layout.py'), 'utf8');
+  const jsStart = cvs.indexOf("case 'Avatar'");
+  const jsEnd = cvs.indexOf("case 'Icon'", jsStart);
+  const jsAv = jsStart >= 0 && jsEnd > jsStart ? cvs.slice(jsStart, jsEnd) : '';
+  const pyStart = pl.indexOf('if k == "Avatar":');
+  const pyEnd = pl.indexOf('if k == "Icon":', pyStart);
+  const pyAv = pyStart >= 0 && pyEnd > pyStart ? pl.slice(pyStart, pyEnd) : '';
+  const cOk = jsAv.includes("const avShape = b.shape || 'circle';")
+    && jsAv.includes("if (avShape === 'square')")
+    && jsAv.includes('ctx.fillStyle = MUTED; ctx.fillRect(x, y, w, h); return;')
+    && jsAv.includes("if (avShape === 'rounded')")
+    && jsAv.includes('rr(ctx, x, y, w, h, Math.min(8 * S, Math.min(w, h) / 2), MUTED); return;')
+    && jsAv.includes('ellipsePath(ctx, x + w / 2, y + h / 2, w / 2, h / 2);')
+    && !/Circle|Rounded|Square/.test(jsAv);
+  const pOk = pyAv.includes('av_shape = b.get("shape") or "circle"')
+    && pyAv.includes('if av_shape == "square":')
+    && pyAv.includes('d.rectangle(r, fill=MUTED)')
+    && pyAv.includes('elif av_shape == "rounded":')
+    && pyAv.includes('rounded(d, r, min(8 * SCALE, min(w, h) // 2), fill=MUTED)')
+    && pyAv.includes('d.ellipse(r, fill=MUTED)')
+    && !/Circle|Rounded|Square/.test(pyAv);
+  (cOk && pOk)
+    ? ok('52c 两侧绘制同源：JS/Pillow Avatar 分支都读 shape（8*S / 8*SCALE、MUTED、circle/rounded/square 三态；无声明大写枚举）')
+    : bad(`52c 绘制同源不对：canvas=${cOk} pillow=${pOk} jsBlock=${jsAv.length} pyBlock=${pyAv.length}`);
+
+  // 52d 纯绘制位：四态剥 shape 后盒表逐字节相同；语义树一致且无 shape；dispatch 保留 shape；12 屏无 Avatar / shape 全空
+  const stripShape = (bs) => JSON.stringify(bs.map(({ shape, ...rest }) => rest));
+  const semA = lumen_semantics(SRC, r0.state);
+  const semB = lumen_semantics(NONE, rn.state);
+  const d0 = D(SRC, r0.state);
+  const bad52d = [];
+  if (stripShape(r0.boxes) !== stripShape(rn.boxes)) bad52d.push('geom');
+  if (semA !== semB) bad52d.push('semantics');
+  if (semA.includes('"shape"')) bad52d.push('sem-field');
+  if (shOf(d0, 'av_round') !== 'rounded' || shOf(d0, 'av_square') !== 'square') bad52d.push('dispatch');
+  let nBox = 0;
+  for (const c of corpus) {
+    const r = JSON.parse(lumen_render(c.source));
+    if (r.boxes.some((b) => b.kind === 'Avatar')) bad52d.push(`${c.name}:avatar`);
+    for (const b of r.boxes) {
+      nBox += 1;
+      if (b.shape !== '') bad52d.push(`${c.name}:${b.id}:${b.shape}`);
+    }
+  }
+  (bad52d.length === 0)
+    ? ok(`52d 纯绘制位：四态剥 shape 后盒表逐字节相同；语义树一致且无 shape；dispatch 保留 shape；12 屏 ${nBox} 盒无 Avatar 且 shape 全空`)
+    : bad(`52d 不纯：${bad52d.slice(0, 4).join(' / ')}`);
 }
 
 console.log(fail === 0 ? 'RESULT OK' : `RESULT FAIL errors=${fail}`);

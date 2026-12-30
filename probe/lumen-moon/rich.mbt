@@ -182,6 +182,7 @@ fn rt_box(
     fo: false,
     hv: false,
    pr: false,
+    shape: "",
     ld: false,
     role,
     val: 0,

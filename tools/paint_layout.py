@@ -350,7 +350,15 @@ def draw_box(d, b, under_tabs=False):
             d.text((x + 2 * SCALE, y + 26 * SCALE), b["src"], font=font(11 * SCALE), fill=(107, 114, 128))
         return
     if k == "Avatar":
-        d.ellipse(r, fill=MUTED)
+        # M2-BM：`Avatar.shape`（circle|rounded|square；空串=没写=circle）。
+        # 三态都用 MUTED；rounded 圆角半径 8 逻辑像素、钳到 min(w,h)/2（与 canvas 同式，E79）。
+        av_shape = b.get("shape") or "circle"
+        if av_shape == "square":
+            d.rectangle(r, fill=MUTED)
+        elif av_shape == "rounded":
+            rounded(d, r, min(8 * SCALE, min(w, h) // 2), fill=MUTED)
+        else:
+            d.ellipse(r, fill=MUTED)
         return
     if k == "Icon":
         # M2-BL：`Icon.color` 同走 `ink`；没写时保持旧回退色 MUTED。

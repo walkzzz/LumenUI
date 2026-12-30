@@ -183,6 +183,11 @@ pub struct Box {
   /// 无效/禁用/加载中/不可交互的 press 不虚报）。按下不改几何（E86）：x/y/w/h 与无按下时逐值相同；
   /// 绘制层只读它画 2px `#475569` 内描边按下环（悬停环之后、焦点环之前）。
   pr : Bool
+  /// M2-BM：`Avatar.shape` 的规范化小写值——`"circle"` / `"rounded"` / `"square"`；**空串 = 没写**
+  /// （空串不在枚举域内，可当哨兵，E89；缺省表现 = 既有椭圆）。只有 `Avatar` 有值，其余 kind 恒空串。
+  /// 声明侧是 `Circle`/`Rounded`/`Square` 大写枚举，归一化在库侧（E87），绘制层只吃小写值。
+  /// **不改几何**（E86）：`sizeof` 不读它，`w`/`h` 仍只由 `size` 决定；纯绘制位，不进状态/语义。
+  shape : String
 }
 
 ///|
@@ -538,6 +543,26 @@ fn fit_of(node : Node) -> String {
     "contain"
   } else if raw == "Fill" {
     "fill"
+  } else {
+    ""
+  }
+}
+
+///|
+/// M2-BM：`Avatar.shape` 的声明枚举 → 小写值。**没写 → 空串**（哨兵，E89）：
+/// 空串不在 `circle|rounded|square` 域内，所以能区分「没写」与「显式 Circle」（两者都画椭圆，但盒里可区分）。
+/// 只有 Avatar 读它；非法拼写到不了这里（闸门先拒），落到 else 一律当没写。
+fn shape_of(node : Node) -> String {
+  if node.kind != "Avatar" {
+    return ""
+  }
+  let raw = str_field(node.fields, "shape")
+  if raw == "Circle" {
+    "circle"
+  } else if raw == "Rounded" {
+    "rounded"
+  } else if raw == "Square" {
+    "square"
   } else {
     ""
   }
@@ -1132,6 +1157,7 @@ fn emit(
     fo: false,
     hv: false,
     pr: false,
+    shape: shape_of(node),
     on: on_of(node),
     prog: prog_of(node),
     frac: frac_of(node),
@@ -1369,6 +1395,7 @@ fn emit(
           fo: false,
           hv: false,
           pr: false,
+          shape: "",
         })
       }
     }
@@ -1528,6 +1555,10 @@ pub fn layout_json(boxes : Array[Box]) -> String {
      // M2-BJ：第 40 字段 `pr` 接在 hv 之后（纯追加，字段顺序是契约）。
      ",\"pr\":" +
      (if b.pr { "true" } else { "false" }) +
+     // M2-BM：第 41 字段 `shape` 接在 pr 之后（纯追加，字段顺序是契约）。
+     ",\"shape\":\"" +
+     esc(b.shape) +
+     "\"" +
       "}"
   }
   s + "]"
@@ -1713,6 +1744,7 @@ pub fn mark_checked(boxes : Array[Box], checked : Array[String]) -> Array[Box] {
       fo: b.fo,
       hv: b.hv,
       pr: b.pr,
+      shape: b.shape,
     })
   }
   out
@@ -1776,6 +1808,7 @@ pub fn mark_enabled(boxes : Array[Box], disabled : Array[String]) -> Array[Box] 
       fo: b.fo,
       hv: b.hv,
       pr: b.pr,
+      shape: b.shape,
     })
   }
   out
@@ -1862,6 +1895,7 @@ pub fn mark_selected(boxes : Array[Box], selected : Array[String]) -> Array[Box]
       fo: b.fo,
       hv: b.hv,
       pr: b.pr,
+      shape: b.shape,
     })
   }
   out
@@ -1923,6 +1957,7 @@ pub fn mark_focus(nodes : Array[Node], boxes : Array[Box], focus : String) -> Ar
       fo: ok && b.id == focus,
       hv: b.hv,
       pr: b.pr,
+      shape: b.shape,
     })
   }
   out
@@ -1985,6 +2020,7 @@ pub fn mark_hover(nodes : Array[Node], boxes : Array[Box], hover : String) -> Ar
       fo: b.fo,
       hv: ok && b.id == hover,
       pr: b.pr,
+      shape: b.shape,
     })
   }
   out
@@ -2048,6 +2084,7 @@ pub fn mark_press(nodes : Array[Node], boxes : Array[Box], press : String) -> Ar
       fo: b.fo,
       hv: b.hv,
       pr: ok && b.id == press,
+      shape: b.shape,
     })
   }
   out

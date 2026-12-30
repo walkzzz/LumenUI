@@ -1,0 +1,56 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BM 验收：Avatar.shape 落地（Circle/Rounded/Square → 第 41 盒字段 shape → 两侧绘制）</h1>
+<p class="sub">契约 <b>1.44.0 → 1.45.0</b>（盒 <b>40 → 41</b> 字段末位 <code>shape</code> / dispatchRules 仍 <b>53</b> / keyRules 10 / 导出 13 / 语义 15 / 错误码 10 / 12 屏不变）·
+<code>moon test</code> <b>397</b>（根 286 + cmd/api 111；+S66、M2BM-1） · <code>check_api</code> <b>359</b>（+§52a–d） ·
+<code>check_paint</code> <b>162</b>（+P154/P155；红 0 skip 0） · <code>check_skip</code> 6 项（基线 73） · 变异 <b>mut_bm 4/4</b> · E138<br>
+<code>Avatar.shape</code> 早已在 schema（<code>shape3</code>）里且闸门一直校验，但起点四写法盒表逐字节相同、两侧都恒画椭圆；本段新增第 41 盒字段 <code>shape</code>
+（库侧折小写 <code>circle|rounded|square</code>，<b>空串 = 没写</b>，E89），两侧画三态：不写/Circle 保持既有椭圆（零像素变化）、Rounded 画 8 逻辑像素圆角矩形（钳到 <code>min(w,h)/2</code>）、Square 画直角矩形（均填 MUTED）；
+纯绘制位，不改几何/状态/语义/命中/焦点/键盘，12 屏 102 盒无 Avatar 且 <code>shape</code> 全空。</p>
+<section><div class="lab">① 契约 1.45.0 · shape 四态投影 + 闸门 · 两侧源码同源 · 纯绘制位 + 12 屏：check_api §52a–d</div>
+<div class="cmd">node tools\check_api.mjs  →  §52 a–d（355 → 359 PASS）</div><pre>PASS 52a 契约 1.45.0：盒 41 字段末位 shape（pr 后）、模板含 pr,shape、dispatchRules 53（含 Avatar.shape 说明）、keyRules 10 / 13 导出
+PASS 52b Avatar.shape 四态投影：不写空串 / Circle=circle / Rounded=rounded / Square=square；非 Avatar 恒空；非法写法 E1b、Image 写 shape E1a
+PASS 52c 两侧绘制同源：JS/Pillow Avatar 分支都读 shape（8*S / 8*SCALE、MUTED、circle/rounded/square 三态；无声明大写枚举）
+PASS 52d 纯绘制位：四态剥 shape 后盒表逐字节相同；语义树一致且无 shape；dispatch 保留 shape；12 屏 102 盒无 Avatar 且 shape 全空</pre></section>
+<section><div class="lab">② 像素判据 P154–P155：AVSHAPE 样本（四个 64×64 Avatar：不写 / Circle / Rounded / Square）— canvas 与 Pillow 各判一次，带反向守卫</div>
+<div class="cmd">python tools\check_paint.py  →  TOTAL 162 项，红 0，skip 0（160 → 162；SKIP_BASE 71 → 73）</div><pre>[PASS] M2-BM canvas Avatar shape（default_corner=[255,255,255] 非 MUTED、default_center=[229,231,235]；circle_corner=[255,255,255] 非 MUTED、circle_center=[229,231,235]；round_corner=[255,255,255] 非 MUTED、round_near=[229,231,235] = MUTED、round_center=[229,231,235]；square_corner=[229,231,235] = MUTED、square_center=[229,231,235]）
+[PASS] M2-BM Pillow 后端 Avatar shape 同判（default_corner=(248, 250, 252)，circle_corner=(248, 250, 252)，round_corner=(248, 250, 252)，round_near=(229, 231, 235)，square_corner=(229, 231, 235)）
+判定：默认/Circle 角点空、中心满；Rounded 角点空但 round_near 满（专防 Rounded 画成 Circle）；Square 角点满；Pillow 用同一份 AVSHAPE 盒表同一组 9 个逻辑探针</pre></section>
+<section><div class="lab">③ 单测与零回归：S66 / M2BM-1 · moon test 397 · mtest 34 · gate 13 道 · js/native 零警告</div>
+<div class="cmd">moon test（root 286 + cmd/api 111）｜moon run cmd/mtest --target native -- -q（34 run, 0 failed）｜gate.py 13 道</div><pre>S66：不写→shape=""；Circle→"circle"；Rounded→"rounded"；Square→"square"；非 Avatar 恒空；四态几何与其它字段逐项相同；JSON 尾 pr 后接 shape
+M2BM-1：lumen_version()=="1.45.0"；render JSON "shape":"rounded" / "shape":"square" / 不写空串且贴盒尾；空坏源不崩
+moon test: Total tests: 397, passed: 397, failed: 0（mtest_suite 仍 34 用例 / 7 suite / 12 标签 / 1 夹具；版本断言更新 1.45.0）
+gate 13 道全绿：build_js / moon test / check_tests / check_api(359) / build_viewer / check_pages / check_ledger / check_paint(162) /
+             check_skip(6，基线 73) / check_phase(5) / check_agent(11) / check_obscura(12) / check_mtest(M1–M8)
+契约：apiVersion 1.45.0；盒 41 字段（末位 shape）/ dispatchRules 53（第 37 条补 Avatar.shape）/ keyRules 10 / 导出 13 / 语义 15 / 错误码 10 / 12 屏不变</pre></section>
+<section><div class="lab">④ 变异四刀（mut_bm）：库侧 shape_of × 2 + canvas/Pillow 忽略 shape —— 全部严格判红</div>
+<div class="cmd">python .csiv\mut_bm.py  →  每例：备份 → 改源（库侧重建 sync）→ 门禁 → 还原（297.4s）</div><pre>[CAUGHT] BM-1 shape_of 恒空             ← check_api: FAIL 52b shape 投影不对：none= circle= round= square= …
+[CAUGHT] BM-2 canvas Avatar 恒画椭圆    ← check_paint: [FAIL] M2-BM canvas Avatar shape（round_corner 非 MUTED / round_near 未满 …）
+[CAUGHT] BM-3 Pillow Avatar 恒画椭圆    ← check_paint: [FAIL] M2-BM Pillow 后端 Avatar shape 同判（round_near=(248,250,252) …）
+[CAUGHT] BM-4 Rounded 折成 circle       ← check_api: FAIL 52b shape 投影不对：none= circle=circle round=circle square=square …
+
+CAUGHT 4/4  restore_ok=true</pre></section>
+<section><div class="lab">⑤ 收口读数：契约 1.45.0 · 13 道门禁 · check_api 359 / check_paint 162 / skip 基线 73 · mut_bm 4/4 · 台账 193 全闭 · 设计过程 105→108</div>
+<div class="cmd">docs/规格卡-M2-BM-avatar-shape.md + docs/准出判据.md E138 + 设计概要 §13BJ + README M2-BM + .csiv/obs_bm.json</div><pre>moon test 397/397（根 286 + cmd/api 111）；check_api 359；check_paint 162（红 0 skip 0）；check_skip 6（基线 73）；mtest 34/34
+mut_bm 4/4；gate 13 道全绿；台账 193 全闭；设计过程 105→108；度量与验收图见 .csiv/obs_bm.json / assets/render/bar21_accept.png
+一句话：Avatar.shape 经第 41 盒字段 shape 落两侧；Circle/不写仍是椭圆，Rounded 8px 圆角、Square 直角；不改几何/状态/语义。</pre></section>
+<footer>
+一句话：<b><code>Avatar.shape</code>（Circle/Rounded/Square）早已在 schema 里，本段把它搬进第 41 盒字段 <code>shape</code> 并让两侧绘制真的读它——
+Circle/不写保持既有椭圆（零回归），Rounded 画 8 逻辑像素圆角矩形、Square 画直角矩形；纯绘制位，不改几何/状态/语义，12 屏一格像素不动。</b>
+</footer>
+</body></html>

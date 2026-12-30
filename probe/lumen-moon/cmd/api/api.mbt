@@ -99,7 +99,12 @@
 /// 显式 `color`（`Named`/`Rgb`/`#rrggbb`）经既有唯一色表折成 `#rrggbb` 后，canvas 与 Pillow 都按它画
 /// （Divider 线 / Icon 占位底色）；没写 `color` 时保持既有回退色（JS LINE / Pillow BORDER / MUTED）。
 /// 几何/状态/语义/命中/键盘不变；盒仍 40 字段、`dispatchRules` 仍 53、`keyRules` 10、导出 13、语义 15、错误码 10、12 屏不变。
-const API_VERSION : String = "1.44.0"
+/// 1.45.0（M2-BM）：**Avatar.shape 落地**——第 41 个盒字段 `shape`（String，末尾追加在 `pr` 之后）：
+/// `Avatar.shape`（Circle/Rounded/Square）由库侧折成小写 `circle|rounded|square`，**空串 = 没写**（缺省=既有椭圆，E89）；
+/// 只有 Avatar 有值，其余 kind 恒空串。两侧绘制读 `shape` 画三态：Circle/不写=椭圆、Rounded=8 逻辑像素圆角矩形
+/// （钳到 min(w,h)/2）、Square=直角矩形（均填 MUTED）。**只加纯绘制盒字段**：盒 40 → 41 字段、`dispatchRules` 仍 53
+/// （第 37 条补 Avatar.shape 说明）、`keyRules` 10、导出 13、语义 15、错误码 10、12 屏不变；几何/状态/命中/焦点/键盘零改动。
+const API_VERSION : String = "1.45.0"
 
 fn split_lines(src : String) -> Array[String] {
   let out : Array[String] = []

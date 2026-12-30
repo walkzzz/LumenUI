@@ -387,9 +387,19 @@
         }
         return;
       }
-      case 'Avatar':
+      case 'Avatar': {
+        // M2-BM：`Avatar.shape`（circle|rounded|square；空串=没写=circle）。
+        // 三态都用 MUTED；rounded 圆角半径 8 逻辑像素、钳到 min(w,h)/2（与 Pillow 同式，E79）。
+        const avShape = b.shape || 'circle';
+        if (avShape === 'square') {
+          ctx.fillStyle = MUTED; ctx.fillRect(x, y, w, h); return;
+        }
+        if (avShape === 'rounded') {
+          rr(ctx, x, y, w, h, Math.min(8 * S, Math.min(w, h) / 2), MUTED); return;
+        }
         ellipsePath(ctx, x + w / 2, y + h / 2, w / 2, h / 2);
         ctx.fillStyle = MUTED; ctx.fill(); return;
+      }
       case 'Icon':
         // M2-BL：`Icon.color` 同走 `ink`；没写时保持旧回退色 MUTED。
         rr(ctx, x, y, w, h, 6 * S, b.ink || MUTED); return;

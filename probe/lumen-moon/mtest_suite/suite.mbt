@@ -168,9 +168,9 @@ pub fn mtest_register(
     @mtest.CaseMeta::new("contract/version")
     .with_suite("lumen.contract")
     .with_tags(["contract"])
-    .with_description("cmd/api 的 13 导出与契约版本同源（1.44.0）"),
+    .with_description("cmd/api 的 13 导出与契约版本同源（1.45.0）"),
     () => {
-      eq_str(@api.lumen_version(), "1.44.0", "api version")
+      eq_str(@api.lumen_version(), "1.45.0", "api version")
     },
   )
 
@@ -239,7 +239,7 @@ pub fn mtest_register(
     "contract/version_from_fixture",
     [@mtest.lazy_fixture("lumen_version")],
     value => {
-      eq_str(value, "1.44.0", "fixture lumen_version")
+      eq_str(value, "1.45.0", "fixture lumen_version")
     },
   )
 
@@ -265,7 +265,7 @@ pub fn mtest_register(
         eq_int(count_sub(js, "\"hv\":true"), 0, screen_name + " hv false")
         check(js.contains("\"barH\":0,\"fo\":false,\"hv\":false,\"pr\":false"), screen_name + " tail")
         let api_render = @api.lumen_render(src)
-        check(api_render.contains("\"version\":\"1.44.0\""), screen_name + " api version")
+        check(api_render.contains("\"version\":\"1.45.0\""), screen_name + " api version")
       },
     )
   }
@@ -535,9 +535,9 @@ pub fn mtest_register(
     .with_description("cmd/api 导出：version/render/layout/check/hittest/dispatch/input/semantics/key/corpus 形状"),
     () => {
       let src = demo_source()
-      eq_str(@api.lumen_version(), "1.44.0", "api version")
+      eq_str(@api.lumen_version(), "1.45.0", "api version")
       let r = @api.lumen_render(src)
-      check(r.contains("\"version\":\"1.44.0\""), "render version")
+      check(r.contains("\"version\":\"1.45.0\""), "render version")
       check(r.contains("\"mounted\":"), "render mounted")
       check(r.contains("\"boxes\":["), "render boxes")
       check(@api.lumen_layout(src).has_prefix("["), "layout array")

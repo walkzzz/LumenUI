@@ -1459,7 +1459,31 @@ def main():
              {"name": "plain_icon", "x": 24, "y": 76},
          ]},
     ]
-    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS + HOVER_SPECS + PRESS_SPECS + DIVICON_SPECS
+    # M2-BM：Avatar.shape（Circle/Rounded/Square → 第 41 盒字段 shape → 两侧绘制）。
+    # Column(spacing 8, padding 12)：四个 64×64 Avatar 纵向（不写 / Circle / Rounded / Square）。
+    # 探针：默认与 Circle 角点非 MUTED、中心 MUTED；Rounded 角点非 MUTED、round_near 与中心 MUTED；Square 角点与中心 MUTED。
+    AVSHAPE_SRC = "\n".join([
+        'Column { id: "root", spacing: 8, padding: 12 }',
+        'Avatar { id: "av_none", parent_id: "root", src: "a.png", size: 64 }',
+        'Avatar { id: "av_circle", parent_id: "root", src: "b.png", size: 64, shape: Circle }',
+        'Avatar { id: "av_round", parent_id: "root", src: "c.png", size: 64, shape: Rounded }',
+        'Avatar { id: "av_square", parent_id: "root", src: "d.png", size: 64, shape: Square }',
+    ])
+    AVSHAPE_SPECS = [
+        {"tag": "AVSHAPE", "source": AVSHAPE_SRC, "state": "",
+         "pixProbes": [
+             {"name": "default_corner", "x": 12, "y": 12},
+             {"name": "default_center", "x": 44, "y": 44},
+             {"name": "circle_corner", "x": 12, "y": 84},
+             {"name": "circle_center", "x": 44, "y": 116},
+             {"name": "round_corner", "x": 12, "y": 156},
+             {"name": "round_near", "x": 16, "y": 158},
+             {"name": "round_center", "x": 44, "y": 188},
+             {"name": "square_corner", "x": 12, "y": 228},
+             {"name": "square_center", "x": 44, "y": 260},
+         ]},
+    ]
+    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS + HOVER_SPECS + PRESS_SPECS + DIVICON_SPECS + AVSHAPE_SPECS
 
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
@@ -2754,6 +2778,61 @@ def main():
     p152 = bool(CK.get("ok")) and bool(dic_pix) and dic_ok(dic_pix)
     p153 = bool(CK.get("ok")) and bool(dic_p) and dic_ok(dic_p)
 
+    # ---------- M2-BM：Avatar.shape（Circle/Rounded/Square → 第 41 盒字段 shape → 两侧绘制）----------
+    AVS_PTS = {
+        "default_corner": (12, 12), "default_center": (44, 44),
+        "circle_corner": (12, 84), "circle_center": (44, 116),
+        "round_corner": (12, 156), "round_near": (16, 158), "round_center": (44, 188),
+        "square_corner": (12, 228), "square_center": (44, 260),
+    }
+    AVS_MUTED = (229, 231, 235)
+    avs = ns.get("AVSHAPE") or {}
+    avs_pix = avs.get("pix") or {}
+
+    def avs_pl(boxes):
+        """Pillow 用同一份 AVSHAPE 盒表出图，取同样的 9 个逻辑点中心色。"""
+        if not boxes:
+            return {}
+        try:
+            bj = CSIV / "_bm_pillow.json"
+            bj.write_text(json.dumps({"screen": "M2-BM AVSHAPE (Pillow)", "nodes": len(boxes),
+                                      "boxes": boxes}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / "_bm_pillow.png"
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return {}
+            im = Image.open(png).convert("RGB")
+            return {k: im.getpixel((x * 2 + 1, y * 2 + 1)) for k, (x, y) in AVS_PTS.items()}
+        except Exception:
+            return {}
+
+    avs_p = avs_pl(avs.get("boxes"))
+
+    def avs_near(c, want, tol=8):
+        return c is not None and len(c) == 3 and all(abs(c[i] - want[i]) <= tol for i in range(3))
+
+    def avs_ok(mp):
+        """默认/Circle 角点非 MUTED、中心 MUTED；Rounded 角点非 MUTED、round_near/中心 MUTED；Square 角点/中心 MUTED。"""
+        need = ["default_corner", "default_center", "circle_corner", "circle_center",
+                "round_corner", "round_near", "round_center", "square_corner", "square_center"]
+        if any(mp.get(k) is None for k in need):
+            return False
+        return (not avs_near(tuple(mp["default_corner"]), AVS_MUTED)
+                and avs_near(tuple(mp["default_center"]), AVS_MUTED)
+                and not avs_near(tuple(mp["circle_corner"]), AVS_MUTED)
+                and avs_near(tuple(mp["circle_center"]), AVS_MUTED)
+                and not avs_near(tuple(mp["round_corner"]), AVS_MUTED)
+                and avs_near(tuple(mp["round_near"]), AVS_MUTED)
+                and avs_near(tuple(mp["round_center"]), AVS_MUTED)
+                and avs_near(tuple(mp["square_corner"]), AVS_MUTED)
+                and avs_near(tuple(mp["square_center"]), AVS_MUTED))
+
+    p154 = bool(CK.get("ok")) and bool(avs_pix) and avs_ok(avs_pix)
+    p155 = bool(CK.get("ok")) and bool(avs_p) and avs_ok(avs_p)
+
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
         if not boxes:
@@ -2920,6 +2999,16 @@ def main():
          f"plain_div={dic_p.get('plain_div')}，plain_icon={dic_p.get('plain_icon')}）", p153),
     ]
 
+    # M2-BM：Avatar.shape（三态；两侧各判一次 + 反向：Circle 角点空、Rounded 角点空但 near 满、Square 角点满）
+    checks += [
+        (f"M2-BM canvas Avatar shape（default_corner={avs_pix.get('default_corner')} 非 MUTED、default_center={avs_pix.get('default_center')}；"
+         f"circle_corner={avs_pix.get('circle_corner')} 非 MUTED、circle_center={avs_pix.get('circle_center')}；"
+         f"round_corner={avs_pix.get('round_corner')} 非 MUTED、round_near={avs_pix.get('round_near')} = MUTED、round_center={avs_pix.get('round_center')}；"
+         f"square_corner={avs_pix.get('square_corner')} = MUTED、square_center={avs_pix.get('square_center')}）", p154),
+        (f"M2-BM Pillow 后端 Avatar shape 同判（default_corner={avs_p.get('default_corner')}，circle_corner={avs_p.get('circle_corner')}，"
+         f"round_corner={avs_p.get('round_corner')}，round_near={avs_p.get('round_near')}，square_corner={avs_p.get('square_corner')}）", p155),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -2950,6 +3039,7 @@ def main():
                                   or n.startswith("M2-BI ")
                                   or n.startswith("M2-BJ ")
                                   or n.startswith("M2-BL ")
+                                  or n.startswith("M2-BM ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2957,7 +3047,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-BI ", "M2-BJ ", "M2-BL ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-BI ", "M2-BJ ", "M2-BL ", "M2-BM ", "M2-AI canvas ")) else cpx_why
             if is_text_gap(n):
                 _w = text_gap_why
             print(f"[SKIP] {n}（{_w}）")

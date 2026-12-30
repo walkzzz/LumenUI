@@ -3519,3 +3519,25 @@ Windows Podman Machine 默认盘挂载 `/mnt/<drive>`（可能只读，故截图
 用法：给 `Divider` 或 `Icon` 写 `color: Named("error")` / `Rgb(37, 99, 235)` / `"#rrggbb"` 即可在两侧画出该色（库侧唯一色表折成 `#rrggbb` 放盒 `ink`）；
 不写 `color` 保持原默认色。复现：`moon test`（S65）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BL-1）｜`node ../../tools/check_api.mjs`（§51）｜
 `python ../../tools/check_paint.py`（P152/P153）｜`python ../../.csiv/mut_bl.py`（4/4）｜`python ../../tools/gate.py`（13 道）。
+
+
+### M2-BM
+
+**`Avatar.shape` 落地**（Circle/Rounded/Square → 第 41 盒字段 `shape` → 两侧绘制）。**契约 1.44.0 → 1.45.0**
+（盒 40 → **41** 字段；`dispatchRules` 仍 53（第 37 条补 Avatar.shape 说明）/ `keyRules` 10 / 导出 13 / 语义 15 / 错误码 10 / 12 屏不变；
+`check_paint` 160 → **162**、`check_skip` 基线 71 → **73**；`moon test` 395 → **397**）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 盒字段 | `probe/lumen-moon/layout.mbt` | `Box.shape`（第 41 字段，末尾接在 `pr` 后）；`shape_of` 只对 `Avatar` 把声明枚举折小写 `circle\|rounded\|square`，**空串 = 没写**（E89 哨兵，缺省=既有椭圆）；显式 `Circle` 与不写都能进盒（前者 `"circle"`、后者 `""`，都画椭圆）；其余 kind 恒空串；emit/JSON/全部复制点同步（scroll/chart/rich/mark_*） |
+| 绘制 | `assets/render/lumen_canvas.js` / `tools/paint_layout.py` | 缺省/`circle` 保持既有椭圆；`rounded` 画 8 逻辑像素圆角矩形并钳到 `min(w,h)/2`（JS `Math.min(8 * S, Math.min(w, h) / 2)` / Pillow `min(8 * SCALE, min(w, h) // 2)`）；`square` 画直角矩形；三者都填 `MUTED`，绘制层不出现大写声明枚举 |
+| 契约 | `schema/api-contract.json` + `api.mbt` | apiVersion 1.45.0；note 1.45.0 段；renderShape.boxes 模板末尾 `,shape` + 文案；`dispatchRules` 第 37 条补 Avatar.shape；chartShape/keyShape/richShape 的 40→41 字段文案；`API_VERSION = "1.45.0"` |
+| 判据 | `tools/check_api.mjs` §52a–d | 契约 1.45.0 / shape 四态投影与非 Avatar 空 + 闸门 E1b/E1a / 两侧源码同源 / 纯绘制位 + 12 屏 102 盒无 Avatar 且 shape 全空 |
+| 像素 | `tools/check_paint.py` P154–P155 | AVSHAPE 样本（四个 64×64 Avatar：不写 / Circle / Rounded / Square）：默认与 Circle 角点非 MUTED、中心 MUTED；Rounded 角点非 MUTED、`round_near` 与中心 MUTED；Square 角点与中心 MUTED；canvas 与 Pillow 各判一次 |
+| 测试 | 根包 S66 / cmd/api M2BM-1 | 四态进盒、非 Avatar 空、几何/其它字段逐项相同、JSON 尾 `pr` 后接 `shape`；render JSON `"shape":"rounded"/"square"/""`、空坏源不崩；mtest_suite 版本断言 1.45.0（仍 34 用例） |
+| 变异 | `.csiv/mut_bm.py` | BM-1 `shape_of` 恒空→52b；BM-2 canvas Avatar 恒椭圆→P154；BM-3 Pillow Avatar 恒椭圆→P155；BM-4 Rounded 折成 circle→52b（4/4 CAUGHT） |
+
+用法：给 `Avatar` 写 `shape: Rounded` / `shape: Square` / `shape: Circle` 即可在两侧画出对应形状；不写 `shape` 保持既有椭圆（零像素变化）；
+`Rounded` 圆角半径是 8 逻辑像素（随 `min(w,h)/2` 钳位），`shape` 只影响绘制，不改 Avatar 的布局尺寸与语义。
+复现：`moon test`（S66）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BM-1）｜`node ../../tools/check_api.mjs`（§52）｜
+`python ../../tools/check_paint.py`（P154/P155）｜`python ../../.csiv/mut_bm.py`（4/4）｜`python ../../tools/gate.py`（13 道）。

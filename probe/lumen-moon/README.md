@@ -3499,3 +3499,23 @@ Windows Podman Machine 默认盘挂载 `/mnt/<drive>`（可能只读，故截图
 用法：在 `probe/lumen-moon` 下 `moon run cmd/mtest --target native -- list`（/`-q` /`fixtures` /`markers` / `-k <kw>` / `-m <tag>` / `--junit-xml=<path>`）；
 `mtest.toml` 默认从模块根读取。复现门禁：`python ../../tools/check_mtest.py`（M1–M8）｜`python ../../tools/gate.py`（13 道）｜
 `python ../../.csiv/mut_bk.py`（4/4）｜`moon test`（既有 393）。
+
+### M2-BL
+
+**图形件颜色落地**（`Divider.color` / `Icon.color` → `Box.ink` → 两侧绘制）。**契约 1.43.0 → 1.44.0**
+（盒仍 40 字段 / `dispatchRules` 仍 53（rule 88 文案扩 Divider/Icon）/ `keyRules` 10 / 导出 13 / 语义 15 / 错误码 10 / 12 屏不变；
+`check_paint` 158 → **160**、`check_skip` 基线 69 → **71**；`moon test` 393 → **395**）。
+
+| 层 | 位置 | 内容 |
+| :--- | :--- | :--- |
+| 盒字段 | `probe/lumen-moon/layout.mbt` | 复用第 17 字段 `ink`（`ink_of` 早已把 `Named`/`Rgb`/`#rrggbb` 折成 `#rrggbb`）；注释扩为 Text 文字 / Divider 线 / Icon 占位底色；**不改布局算法** |
+| 绘制 | `assets/render/lumen_canvas.js` / `tools/paint_layout.py` | JS Divider `ctx.fillStyle = b.ink \|\| LINE`、Icon `rr(..., b.ink \|\| MUTED)`；Pillow Divider `rgb_of(b.get("ink"), BORDER)`、Icon `rgb_of(b.get("ink"), MUTED)`；空 ink 保持旧回退色（现 158 像素不变） |
+| 契约 | `schema/api-contract.json` + `api.mbt` | apiVersion 1.44.0；note 1.44.0 段；renderShape.boxes 的 `ink` 文案扩 Divider/Icon；rule 88 补 Divider/Icon `color → ink`；盒/规则/导出/语义计数不变 |
+| 判据 | `tools/check_api.mjs` §51a–d | 契约 1.44.0 / ink 投影 Named·Rgb·#hex / 两侧源码同源 / 纯绘制位 + 12 屏 Divider ink 空、无 Icon |
+| 像素 | `tools/check_paint.py` P152–P153 | DIVICON 样本：div_color=`#dc2626`、icon_color=`#2563eb`；plain_div 远离红、plain_icon 远离蓝（反向守卫）；canvas 与 Pillow 各判一次 |
+| 测试 | 根包 S65 / cmd/api M2BL-1 | Divider/Icon color 折 ink；有/无 color 几何与其它字段相同；render JSON `"ink":"#dc2626"` 等；mtest_suite 版本断言 1.44.0（仍 34 用例） |
+| 变异 | `.csiv/mut_bl.py` | BL-1 canvas Divider 忽略 ink→P152；BL-2 canvas Icon→P152；BL-3 Pillow Divider→P153；BL-4 Pillow Icon→P153（4/4 CAUGHT） |
+
+用法：给 `Divider` 或 `Icon` 写 `color: Named("error")` / `Rgb(37, 99, 235)` / `"#rrggbb"` 即可在两侧画出该色（库侧唯一色表折成 `#rrggbb` 放盒 `ink`）；
+不写 `color` 保持原默认色。复现：`moon test`（S65）｜`moon test -p walkzzz/lumen-moon/cmd/api`（M2BL-1）｜`node ../../tools/check_api.mjs`（§51）｜
+`python ../../tools/check_paint.py`（P152/P153）｜`python ../../.csiv/mut_bl.py`（4/4）｜`python ../../tools/gate.py`（13 道）。

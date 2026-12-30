@@ -1,0 +1,68 @@
+{
+  "total": 4,
+  "caught": 4,
+  "restore_ok": true,
+  "rows": [
+    {
+      "id": "BL-1 canvas Divider 忽略 ink",
+      "verdict": "CAUGHT",
+      "gate": "check_paint",
+      "detail": "[FAIL] M2-BL canvas Divider/Icon color（div_color=[203, 213, 225] = #dc2626，icon_color=[37, 99, 235] = #2563eb；plain_div=[203, 213, 225] 远离红、plain_icon=[229, 231, 235] 远离蓝",
+      "gates": [
+        {
+          "gate": "check_paint",
+          "rc": 3,
+          "sec": 27.5,
+          "expect_hit": "[FAIL] M2-BL canvas Divider/Icon color（div_color=[203, 213, 225] = #dc2626，icon_color=[37, 99, 235] = #2563eb；plain_div=[203, 213, 225] 远离红、plain_icon=[229, 231, 235] 远离蓝",
+          "first_red": "[FAIL] M2-BL canvas Divider/Icon color（div_color=[203, 213, 225] = #dc2626，icon_color=[37, 99, 235] = #2563eb；plain_div=[203, 213, 225] 远离红、plain_icon=[229, 231, 235] 远离蓝"
+        }
+      ]
+    },
+    {
+      "id": "BL-2 canvas Icon 忽略 ink",
+      "verdict": "CAUGHT",
+      "gate": "check_paint",
+      "detail": "[FAIL] M2-BL canvas Divider/Icon color（div_color=[220, 38, 38] = #dc2626，icon_color=[229, 231, 235] = #2563eb；plain_div=[203, 213, 225] 远离红、plain_icon=[229, 231, 235] 远离蓝",
+      "gates": [
+        {
+          "gate": "check_paint",
+          "rc": 3,
+          "sec": 31.9,
+          "expect_hit": "[FAIL] M2-BL canvas Divider/Icon color（div_color=[220, 38, 38] = #dc2626，icon_color=[229, 231, 235] = #2563eb；plain_div=[203, 213, 225] 远离红、plain_icon=[229, 231, 235] 远离蓝",
+          "first_red": "[FAIL] M2-BL canvas Divider/Icon color（div_color=[220, 38, 38] = #dc2626，icon_color=[229, 231, 235] = #2563eb；plain_div=[203, 213, 225] 远离红、plain_icon=[229, 231, 235] 远离蓝"
+        }
+      ]
+    },
+    {
+      "id": "BL-3 Pillow Divider 忽略 ink",
+      "verdict": "CAUGHT",
+      "gate": "check_paint",
+      "detail": "[FAIL] M2-BL Pillow 后端 Divider/Icon color 同判（div_color=(209, 213, 219)，icon_color=(37, 99, 235)；plain_div=(209, 213, 219)，plain_icon=(229, 231, 235)）",
+      "gates": [
+        {
+          "gate": "check_paint",
+          "rc": 3,
+          "sec": 30.3,
+          "expect_hit": "[FAIL] M2-BL Pillow 后端 Divider/Icon color 同判（div_color=(209, 213, 219)，icon_color=(37, 99, 235)；plain_div=(209, 213, 219)，plain_icon=(229, 231, 235)）",
+          "first_red": "[FAIL] M2-BL Pillow 后端 Divider/Icon color 同判（div_color=(209, 213, 219)，icon_color=(37, 99, 235)；plain_div=(209, 213, 219)，plain_icon=(229, 231, 235)）"
+        }
+      ]
+    },
+    {
+      "id": "BL-4 Pillow Icon 忽略 ink",
+      "verdict": "CAUGHT",
+      "gate": "check_paint",
+      "detail": "[FAIL] M2-BL Pillow 后端 Divider/Icon color 同判（div_color=(220, 38, 38)，icon_color=(229, 231, 235)；plain_div=(209, 213, 219)，plain_icon=(229, 231, 235)）",
+      "gates": [
+        {
+          "gate": "check_paint",
+          "rc": 3,
+          "sec": 27.6,
+          "expect_hit": "[FAIL] M2-BL Pillow 后端 Divider/Icon color 同判（div_color=(220, 38, 38)，icon_color=(229, 231, 235)；plain_div=(209, 213, 219)，plain_icon=(229, 231, 235)）",
+          "first_red": "[FAIL] M2-BL Pillow 后端 Divider/Icon color 同判（div_color=(220, 38, 38)，icon_color=(229, 231, 235)；plain_div=(209, 213, 219)，plain_icon=(229, 231, 235)）"
+        }
+      ]
+    }
+  ],
+  "elapsed_s": 117.3
+}

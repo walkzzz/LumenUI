@@ -323,7 +323,8 @@ def draw_box(d, b, under_tabs=False):
         d.text((ix + (iw - d.textlength(tag, font=f)) / 2, iy + (ih - 14 * SCALE) / 2), tag, font=f, fill=(107, 114, 128))
         return
     if k == "Divider":
-        d.rectangle(r, fill=BORDER)
+        # M2-BL：`Divider.color` 已由库折成 `ink`（#rrggbb）；没写时保持旧回退色 BORDER。
+        d.rectangle(r, fill=rgb_of(b.get("ink"), BORDER))
         return
     if k == "ListTile":
         # M2-R：两行（主行 + 副行）与右对齐尾随。高度 48/64 已由布局核定，这里只跟随（E85）。
@@ -352,7 +353,8 @@ def draw_box(d, b, under_tabs=False):
         d.ellipse(r, fill=MUTED)
         return
     if k == "Icon":
-        rounded(d, r, 6 * SCALE, fill=MUTED)
+        # M2-BL：`Icon.color` 同走 `ink`；没写时保持旧回退色 MUTED。
+        rounded(d, r, 6 * SCALE, fill=rgb_of(b.get("ink"), MUTED))
         return
     if k == "Badge":
         # M2-O：底色来自盒里的 `tone`（原来写死 #ef4444，`tone: Warning` 毫无反应）。

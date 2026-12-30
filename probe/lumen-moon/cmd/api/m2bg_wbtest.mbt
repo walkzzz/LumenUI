@@ -19,7 +19,7 @@ fn m2bg_api_src() -> String {
 test "M2BG-1 方向键跨 JSON：右移/下移改焦点、state 归一、fo 唯一" {
   let src = m2bg_api_src()
   assert_eq(lumen_version(), API_VERSION)
-  assert_eq(lumen_version(), "1.43.0")
+  assert_eq(lumen_version(), "1.44.0")
   let t = lumen_key(src, "", "Tab")
   assert_true(count_of(t, "\"focus\":\"a1\"") == 1)
   let r = lumen_key(src, "focus=a1", "ArrowRight")

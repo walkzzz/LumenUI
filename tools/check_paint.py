@@ -1440,7 +1440,26 @@ def main():
              {"name": "other_top", "x": 72, "y": 64},
          ]},
     ]
-    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS + HOVER_SPECS + PRESS_SPECS
+    # M2-BL：图形件颜色（Divider.color / Icon.color → Box.ink → 两侧绘制）。
+    # Column(spacing 8, padding 12)：div(12,12,120,2) 红、ic(12,22,24,24) 蓝、plain(12,54,120,2) 默认、ic_plain(12,64,24,24) 默认。
+    # 探针：div_color=(60,12) = #dc2626、icon_color=(24,34) = #2563eb；plain_div=(60,54) 远离红、plain_icon=(24,76) 远离蓝。
+    DIVICON_SRC = "\n".join([
+        'Column { id: "root", spacing: 8, padding: 12 }',
+        'Divider { id: "div", parent_id: "root", thickness: 2, width: Px(120), color: Named("error") }',
+        'Icon { id: "ic", parent_id: "root", size: 24, color: Rgb(37, 99, 235) }',
+        'Divider { id: "plain", parent_id: "root", thickness: 2, width: Px(120) }',
+        'Icon { id: "ic_plain", parent_id: "root", size: 24 }',
+    ])
+    DIVICON_SPECS = [
+        {"tag": "DIVICON", "source": DIVICON_SRC, "state": "",
+         "pixProbes": [
+             {"name": "div_color", "x": 60, "y": 12},
+             {"name": "icon_color", "x": 24, "y": 34},
+             {"name": "plain_div", "x": 60, "y": 54},
+             {"name": "plain_icon", "x": 24, "y": 76},
+         ]},
+    ]
+    NEST_SPECS = NEST_SPECS + BAR_SPECS + MASKOV_SPECS + FOCUS_SPECS + HOVER_SPECS + PRESS_SPECS + DIVICON_SPECS
 
     CK = {"ok": False, "why": "未加载"}
     _ckp = ROOT / "tools" / "canvas_kind.py"
@@ -2691,6 +2710,50 @@ def main():
     p150 = bool(CK.get("ok")) and bool(prs_pix) and prs_ok(prs_pix)
     p151 = bool(CK.get("ok")) and bool(prs_p) and prs_ok(prs_p)
 
+    # ---------- M2-BL：图形件颜色（Divider.color / Icon.color → Box.ink → 两侧绘制）----------
+    DIC_PTS = {"div_color": (60, 12), "icon_color": (24, 34), "plain_div": (60, 54), "plain_icon": (24, 76)}
+    DIC_ERR = (220, 38, 38)
+    DIC_PRI = (37, 99, 235)
+    dic = ns.get("DIVICON") or {}
+    dic_pix = dic.get("pix") or {}
+
+    def dic_pl(boxes):
+        """Pillow 用同一份 DIVICON 盒表出图，取同样的逻辑点中心色。"""
+        if not boxes:
+            return {}
+        try:
+            bj = CSIV / "_bl_pillow.json"
+            bj.write_text(json.dumps({"screen": "M2-BL DIVICON (Pillow)", "nodes": len(boxes),
+                                      "boxes": boxes}, ensure_ascii=False, indent=1),
+                          encoding="utf-8")
+            png = CSIV / "_bl_pillow.png"
+            ppr = subprocess.run([sys.executable, "tools/paint_layout.py", str(bj), "-o", str(png)],
+                                 cwd=str(ROOT), capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace")
+            if ppr.returncode != 0:
+                return {}
+            im = Image.open(png).convert("RGB")
+            return {k: im.getpixel((x * 2 + 1, y * 2 + 1)) for k, (x, y) in DIC_PTS.items()}
+        except Exception:
+            return {}
+
+    dic_p = dic_pl(dic.get("boxes"))
+
+    def dic_near(c, want, tol=8):
+        return c is not None and len(c) == 3 and all(abs(c[i] - want[i]) <= tol for i in range(3))
+
+    def dic_ok(mp):
+        """div_color=#dc2626、icon_color=#2563eb；plain_div 远离红、plain_icon 远离蓝（反向：全部涂色会红）。"""
+        dc, ic = mp.get("div_color"), mp.get("icon_color")
+        pd, pi = mp.get("plain_div"), mp.get("plain_icon")
+        if dc is None or ic is None or pd is None or pi is None:
+            return False
+        return (dic_near(tuple(dc), DIC_ERR) and dic_near(tuple(ic), DIC_PRI)
+                and not dic_near(tuple(pd), DIC_ERR, 40) and not dic_near(tuple(pi), DIC_PRI, 40))
+
+    p152 = bool(CK.get("ok")) and bool(dic_pix) and dic_ok(dic_pix)
+    p153 = bool(CK.get("ok")) and bool(dic_p) and dic_ok(dic_p)
+
     def bar_pl(boxes, tag):
         """Pillow 后端对**同一份**盒表出图，按同一条色判（E116：两条后端各判一次）。"""
         if not boxes:
@@ -2849,6 +2912,14 @@ def main():
          f"inner={prs_p.get('inner')} other_top={prs_p.get('other_top')}）", p151),
     ]
 
+    # M2-BL：图形件颜色（Divider.color / Icon.color → ink；两侧各判一次 + 反向）
+    checks += [
+        (f"M2-BL canvas Divider/Icon color（div_color={dic_pix.get('div_color')} = #dc2626，icon_color={dic_pix.get('icon_color')} = #2563eb；"
+         f"plain_div={dic_pix.get('plain_div')} 远离红、plain_icon={dic_pix.get('plain_icon')} 远离蓝）", p152),
+        (f"M2-BL Pillow 后端 Divider/Icon color 同判（div_color={dic_p.get('div_color')}，icon_color={dic_p.get('icon_color')}；"
+         f"plain_div={dic_p.get('plain_div')}，plain_icon={dic_p.get('plain_icon')}）", p153),
+    ]
+
     # M2-AE：三态收尾。
     # 三态 = PASS / FAIL / SKIP。`SKIP` 是「这一次没能观测」：不计红（红只表示
     # 「观测到了而且不对」），但也不许当通过——有 skip 就退 3（D89）。
@@ -2878,6 +2949,7 @@ def main():
                                  or n.startswith("M2-BE ")
                                   or n.startswith("M2-BI ")
                                   or n.startswith("M2-BJ ")
+                                  or n.startswith("M2-BL ")
                                   or n.startswith("M2-AI canvas ")))
 
     bad = [n for n, ok in checks if not ok and not is_skipped(n)]
@@ -2885,7 +2957,7 @@ def main():
         if is_skipped(n):
             _w = ck_why if n.startswith(("M2-AG ", "M2-AH ", "M2-AK ", "M2-AL ", "M2-AM ", "M2-AN ",
                                          "M2-AP ", "M2-AQ ", "M2-AR ", "M2-AS ", "M2-AT ",
-                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-BI ", "M2-BJ ", "M2-AI canvas ")) else cpx_why
+                                         "M2-AU ", "M2-AV ", "M2-AX ", "M2-AY ", "M2-BA ", "M2-BE ", "M2-BI ", "M2-BJ ", "M2-BL ", "M2-AI canvas ")) else cpx_why
             if is_text_gap(n):
                 _w = text_gap_why
             print(f"[SKIP] {n}（{_w}）")

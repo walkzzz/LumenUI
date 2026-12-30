@@ -364,7 +364,8 @@
         return;
       }
       case 'Divider':
-        ctx.fillStyle = LINE; ctx.fillRect(x, y, w, Math.max(1, h)); return;
+        // M2-BL：`Divider.color` 已由库折成 `ink`（#rrggbb）；没写时保持旧回退色 LINE。
+        ctx.fillStyle = b.ink || LINE; ctx.fillRect(x, y, w, Math.max(1, h)); return;
       case 'ListTile': {
         // M2-R：两行（主行 + 副行）与右对齐尾随。高度 48/64 **已由布局核定**（`sub` 非空才 64），
         // 这里只跟随，不许自己加高——否则滚动视口、命中测试与像素三者各说各话（E85）。
@@ -390,7 +391,8 @@
         ellipsePath(ctx, x + w / 2, y + h / 2, w / 2, h / 2);
         ctx.fillStyle = MUTED; ctx.fill(); return;
       case 'Icon':
-        rr(ctx, x, y, w, h, 6 * S, MUTED); return;
+        // M2-BL：`Icon.color` 同走 `ink`；没写时保持旧回退色 MUTED。
+        rr(ctx, x, y, w, h, 6 * S, b.ink || MUTED); return;
       case 'Badge':
         // M2-O：底色来自盒里的 `tone`（原来是写死 #ef4444，`tone: Warning` 毫无反应）。
         rr(ctx, x, y, w, h, 9 * S, TONE[b.tone] || TONE.danger); return;

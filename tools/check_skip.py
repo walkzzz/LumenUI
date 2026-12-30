@@ -5,9 +5,9 @@
 不写这道门，「不可测」那段代码就是一段没跑过的代码——而它恰好是
 唯一能防住「工具坏了却显示全绿」的东西（D89）。
 
-S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 69、[SKIP]×69、无 [FAIL]
+S1  强制不可测（LUMEN_CHROME=none）跑 check_paint：rc=3、skip 71、[SKIP]×71、无 [FAIL]
 S1b 强制后端不可测（LUMEN_BROWSER=obscura + LUMEN_OBSCURA=none）跑 check_paint：
-    rc=3、skip 69、[SKIP]×69、无 [FAIL]，且原因含 obscura-missing（M2-BH：不回落 Chrome 装绿）
+    rc=3、skip 71、[SKIP]×71、无 [FAIL]，且原因含 obscura-missing（M2-BH：不回落 Chrome 装绿）
     （26 = M2-AD 的 6 条 P84–P89 + M2-AG 的 8 条 P90–P97 + M2-AH 的 3 条 P98/P99/P101
       + M2-AI 的 1 条 P107（canvas 侧同构；P102–P106 走 Pillow，不吃 chrome）
       + M2-AK 的 2 条 P108/P109
@@ -74,7 +74,8 @@ def main():
     # M2-BE：63 → 65（焦点环 P146/P147 读自 canvas_kind 的 FOCUS 样本，同样依赖 chrome）。
     # M2-BI：65 → 67（悬停环 P148/P149 读自 canvas_kind 的 HOVER 样本，同样依赖 chrome）。
     # M2-BJ：67 → 69（按下环 P150/P151 读自 canvas_kind 的 PRESS 样本，同样依赖 chrome）。
-    SKIP_BASE = 69
+    # M2-BL：69 → 71（图形件颜色 P152/P153 读自 canvas_kind 的 DIVICON 样本，同样依赖 chrome）。
+    SKIP_BASE = 71
     s1 = (rc == 3 and len(skips) == SKIP_BASE and not fails
           and bool(m) and int(m.group(1)) == SKIP_BASE)
     checks.append((f"S1 强制不可测：rc={rc}、[SKIP]={len(skips)}、[FAIL]={len(fails)}、"

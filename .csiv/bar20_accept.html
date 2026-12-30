@@ -1,0 +1,55 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 20px;background:#fff;color:#111827;
+     font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;width:1600px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.3px}
+.sub{font-size:12.5px;color:#475569;margin:0 0 18px;line-height:1.6}
+section{margin:0 0 14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.lab{background:#f1f5f9;padding:7px 12px;font-size:13.5px;font-weight:600;color:#1e293b;
+     border-bottom:1px solid #e2e8f0}
+.cmd{padding:6px 12px;font:12px/1.5 Consolas,monospace;color:#4f46e5;background:#fafaff;
+     border-bottom:1px dashed #e2e8f0}
+pre{margin:0;padding:10px 12px;font:12.4px/1.66 Consolas,"Microsoft YaHei","Cascadia Mono",monospace;
+   white-space:pre-wrap;word-break:break-all;color:#0f172a;background:#fff}
+footer{margin-top:6px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;
+       color:#475569;line-height:1.65}
+code{font-family:Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:3px}
+</style></head><body>
+<h1>M2-BL 验收：图形件颜色落地（Divider.color / Icon.color → Box.ink → 两侧绘制）</h1>
+<p class="sub">契约 <b>1.43.0 → 1.44.0</b>（盒仍 <b>40</b> 字段 / dispatchRules 仍 <b>53</b> / keyRules 10 / 导出 13 / 语义 15 / 错误码 10 / 12 屏不变；渲染行为扩展）·
+<code>moon test</code> <b>395</b>（根 285 + cmd/api 110；+S65、M2BL-1） · <code>check_api</code> <b>355</b>（+§51a–d） ·
+<code>check_paint</code> <b>160</b>（+P152/P153；红 0 skip 0） · <code>check_skip</code> 6 项（基线 71） · 变异 <b>mut_bl 4/4</b> · E137<br>
+<code>Divider.color</code> / <code>Icon.color</code> 早已在 schema 与 <code>Box.ink</code> 里；本段让两侧绘制真的读它——显式 color（<code>Named</code>/<code>Rgb</code>/<code>#rrggbb</code>）
+经唯一色表折成 <code>#rrggbb</code> 后同名同值；没写 color 保持各自旧回退色（JS LINE / Pillow BORDER / Icon MUTED），既有 158 项像素逐字节不变；颜色是纯绘制位，不改几何/状态/语义/命中/焦点/键盘。</p>
+<section><div class="lab">① 契约 1.44.0 · ink 投影（Named/Rgb/#hex/无 color）· 两侧源码同源 · 纯绘制位 + 12 屏：check_api §51a–d</div>
+<div class="cmd">node tools\check_api.mjs  →  §51 a–d（351 → 355 PASS）</div><pre>PASS 51a 契约 1.44.0：盒 40 字段末位 pr（hv 后）、模板含 pr、dispatchRules 53（rule 88 扩 Divider/Icon ink）、keyRules 10 / 13 导出
+PASS 51b ink 投影：Divider Named(error)=#dc2626 / Icon Rgb(37,99,235)=#2563eb / #123456 / 无 color 空串；Text primary 仍是 #2563eb
+PASS 51c 两侧绘制同源：JS Divider/Icon 读 b.ink（回退 LINE/MUTED）；Pillow 读 rgb_of(b.get("ink"), BORDER/MUTED)
+PASS 51d 纯绘制位：有/无 color 剥 ink 后盒表逐字节相同；语义树一致；12 屏 5 个 Divider ink 全空、无 Icon</pre></section>
+<section><div class="lab">② 像素判据 P152–P153：DIVICON 样本（Divider 红 / Icon 蓝 / 无 color Divider / 无 color Icon）— canvas 与 Pillow 各判一次，带反向守卫</div>
+<div class="cmd">python tools\check_paint.py  →  TOTAL 160 项，红 0，skip 0（158 → 160；SKIP_BASE 69 → 71）</div><pre>[PASS] M2-BL canvas Divider/Icon color（div_color=[220, 38, 38] = #dc2626，icon_color=[37, 99, 235] = #2563eb；plain_div=[203, 213, 225] 远离红、plain_icon=[229, 231, 235] 远离蓝）
+[PASS] M2-BL Pillow 后端 Divider/Icon color 同判（div_color=(220, 38, 38)，icon_color=(37, 99, 235)；plain_div=(209, 213, 219)，plain_icon=(229, 231, 235)）
+判定：显式 color 两侧同 #rrggbb；无 color 的 plain_div（JS LINE / Pillow BORDER）与 plain_icon（MUTED）远离彩色目标（反向：全部涂色会红）；Pillow 用同一份 DIVICON 盒表同一组逻辑点</pre></section>
+<section><div class="lab">③ 单测与零回归：S65 / M2BL-1 · moon test 395 · mtest 34 · gate 13 道 · js/native 零警告</div>
+<div class="cmd">moon test（root 285 + cmd/api 110）｜moon run cmd/mtest --target native -- -q（34 run, 0 failed）｜gate.py 13 道</div><pre>S65：Divider color: Named("error") → ink=#dc2626；Icon color: Rgb(37,99,235) → ink=#2563eb；无 color → ink=""；有/无 color 几何与其它字段逐项相同；Text ink 不受影响
+M2BL-1：lumen_version()=="1.44.0"；render JSON "ink":"#dc2626" / "#2563eb" / 无 color 空；空坏源不崩
+moon test: Total tests: 395, passed: 395, failed: 0（mtest_suite 仍 34 用例 / 7 suite / 12 标签 / 1 夹具；版本断言更新 1.44.0）
+gate 13 道全绿：build_js / moon test / check_tests / check_api(355) / build_viewer / check_pages / check_ledger / check_paint(160) /
+             check_skip(6，基线 71) / check_phase(5) / check_agent(11) / check_obscura(12) / check_mtest(M1–M8)
+契约：apiVersion 1.44.0；盒 40 字段（末位 pr）/ dispatchRules 53（rule 88 扩 Divider/Icon）/ keyRules 10 / 导出 13 / 语义 15 / 错误码 10 / 12 屏不变</pre></section>
+<section><div class="lab">④ 变异四刀（mut_bl）：canvas/Pillow × Divider/Icon 忽略 ink —— 全部走 check_paint，严格判红</div>
+<div class="cmd">python .csiv\mut_bl.py  →  每例：备份 → 改源 → check_paint → 还原（117.3s）</div><pre>[CAUGHT] BL-1 canvas Divider 忽略 ink    ← check_paint: [FAIL] M2-BL canvas Divider/Icon color（div_color=[203,213,225] = #dc2626 …）
+[CAUGHT] BL-2 canvas Icon 忽略 ink       ← check_paint: [FAIL] M2-BL canvas Divider/Icon color（icon_color=[229,231,235] = #2563eb …）
+[CAUGHT] BL-3 Pillow Divider 忽略 ink    ← check_paint: [FAIL] M2-BL Pillow 后端 Divider/Icon color 同判（div_color=(209,213,219) …）
+[CAUGHT] BL-4 Pillow Icon 忽略 ink       ← check_paint: [FAIL] M2-BL Pillow 后端 Divider/Icon color 同判（icon_color=(229,231,235) …）
+
+CAUGHT 4/4  restore_ok=true</pre></section>
+<section><div class="lab">⑤ 收口读数：契约 1.44.0 · 13 道门禁 · check_api 355 / check_paint 160 / skip 基线 71 · mut_bl 4/4 · 台账 193 全闭 · 设计过程 102→105</div>
+<div class="cmd">docs/规格卡-M2-BL-graphics-color.md + docs/准出判据.md E137 + 设计概要 §13BI + README M2-BL + .csiv/obs_bl.json</div><pre>moon test 395/395（根 285 + cmd/api 110）；check_api 355；check_paint 160（红 0 skip 0）；check_skip 6（基线 71）；mtest 34/34
+mut_bl 4/4；gate 13 道全绿；台账 193 全闭；设计过程 102→105；度量与验收图见 .csiv/obs_bl.json / assets/render/bar20_accept.png
+一句话：Divider.color / Icon.color 只经 Box.ink 这一条链落两侧；显式色同名同值，没写色保持旧像素；不改几何/状态/语义。</pre></section>
+<footer>
+一句话：<b><code>Divider.color</code> / <code>Icon.color</code> 早已在 schema 与 <code>Box.ink</code> 里，本段只是让两侧绘制真的读它（<code>b.ink || LINE/MUTED</code>、
+<code>rgb_of(b.get("ink"), BORDER/MUTED)</code>）——显式色同名同值，没写色保持旧回退像素；颜色是纯绘制位，不改几何/状态/语义。</b>
+</footer>
+</body></html>

@@ -18,7 +18,7 @@ fn m2bj_api_src() -> String {
 test "M2BJ-1 契约 1.43.0：第 40 字段 pr 收尾；render 全 false；dispatch 按 press 段标 pr" {
   let src = m2bj_api_src()
   assert_eq(lumen_version(), API_VERSION)
-  assert_eq(lumen_version(), "1.43.0")
+  assert_eq(lumen_version(), "1.44.0")
   let r = lumen_render(src)
   // render 初态无 press：整屏 pr=false、无 true
   assert_true(count_of(r, "\"pr\":false") > 0)
